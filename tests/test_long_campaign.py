@@ -1,0 +1,134 @@
+import json
+
+import pytest
+from fastapi import HTTPException
+
+import app.memories as memories
+from app.provider import ChatResult, Settings
+from app.reorganize import reorganize_router
+
+
+def entry(identifier, text, scene, status="approved", **fields):
+    return memories.MemoryEntry(
+        id=identifier, text=text, source="vissuto in prima persona", session=scene.id, message_numbers=[2],
+        evidence=[memories.MemoryEvidence(message_number=2, quote="Lia osserva il ponte")], status=status, **fields,
+    )
+
+
+def routes(router):
+    return {(next(iter(route.methods)), route.path): route.endpoint for route in router.routes}
+
+
+@pytest.fixture
+def scene(make_scene):
+    return make_scene([("Saluto Lia.", "*Lia osserva il ponte.* «Hai visto Berto al mercato?» *chiede Lia.*")])
+
+
+@pytest.fixture
+def memory_routes(project):
+    settings = Settings.read(project.settings_path)
+    return routes(memories.memories_router(project, lambda: settings, lambda _profile: None))
+
+
+def test_scene_names_skip_sentence_starts_and_the_npc(scene):
+    names = memories.scene_names(scene, "Valdombra", "Lia")
+    assert {"Valdombra", "Berto"} <= names
+    assert not {"Lia", "Hai", "Saluto"} & names
+
+
+def test_pinned_memories_have_their_own_section(scene):
+    text = memories.memory_markdown("Lia", [], [
+        entry("a", "Milo Ferri ha risarcito Lia", scene, pinned=True),
+        entry("b", "Il consiglio ha fissato il pedaggio", scene),
+    ])
+    assert text.index("## Ricordi importanti\n\nMilo Ferri ha risarcito Lia.") < text.index("## Ricordi\n\nIl consiglio")
+
+
+def test_context_prefers_pinned_then_pertinent_memories(project, scene):
+    archive = memories.MemoryArchive(entries=[
+        entry("pinned", "Milo Ferri ha consegnato a Lia un astrolabio", scene, pinned=True),
+        entry("pertinent", "Berto ha promesso a Lia un passaggio sul suo carro", scene),
+        *[entry(f"routine{index}", f"Un mercante ha pagato il pedaggio numero {index} al ponte", scene)
+          for index in range(30)],
+    ])
+    memories.save_archive(project, scene, archive)
+    context = memories.memory_context(project, project.read(scene.id), 200)
+    assert "astrolabio" in context
+    assert "Berto ha promesso" in context
+    assert "numero 29" in context
+    assert "numero 0 " not in context
+    assert context.index("## Ricordi importanti") < context.index("Berto ha promesso") < context.index("numero 29")
+
+
+def test_archive_and_restore(project, scene, memory_routes):
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[entry("a", "Berto ha salutato Lia", scene)]))
+    review = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}")]
+    pin = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}/pin")]
+    pin(scene.id, "a", memories.PinRequest(pinned=True))
+    with pytest.raises(HTTPException) as error:
+        review(scene.id, "a", memories.EntryReview(status="archived"))
+    assert error.value.status_code == 409
+    pin(scene.id, "a", memories.PinRequest(pinned=False))
+    state = review(scene.id, "a", memories.EntryReview(status="archived"))
+    assert state.entries[0].status == "archived"
+    assert "Berto ha salutato" not in memories.memory_context(project, project.read(scene.id), 1024)
+    with pytest.raises(HTTPException):
+        review(scene.id, "a", memories.EntryReview(status="pending"))
+    state = review(scene.id, "a", memories.EntryReview(status="approved"))
+    assert state.entries[0].status == "approved"
+
+
+def test_merge_archives_its_sources_until_undone(project, scene, memory_routes):
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        entry("a", "Berto ha promesso un carro a Lia", scene),
+        entry("b", "Berto ha ripetuto la promessa del carro", scene),
+        memories.MemoryEntry(
+            id="m", text="Berto ha promesso due volte un carro a Lia", source="detto da Berto", evidence=[],
+            session=scene.id, message_numbers=[], origin="merge", merged_from=["a", "b"],
+        ),
+    ]))
+    review = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}")]
+    state = review(scene.id, "m", memories.EntryReview(status="approved"))
+    assert [item.status for item in state.entries] == ["archived", "archived", "approved"]
+    state = review(scene.id, "m", memories.EntryReview(status="pending"))
+    assert [item.status for item in state.entries] == ["approved", "approved", "pending"]
+
+
+class ReorganizeProvider:
+    def __init__(self, reply):
+        self.reply = reply
+        self.requests = []
+
+    def structured_chat(self, messages, schema):
+        self.requests.append(json.loads(messages[1]["content"]))
+        return ChatResult(content=json.dumps(self.reply), done_reason="stop")
+
+
+def test_reorganize_proposes_valid_merges_and_archives(project, scene):
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        entry("a", "Berto ha promesso un carro a Lia", scene),
+        entry("b", "Berto ha ripetuto la promessa del carro", scene),
+        entry("c", "Un mercante ha pagato il pedaggio", scene),
+        entry("d", "Milo Ferri ha risarcito Lia", scene, pinned=True),
+    ]))
+    provider = ReorganizeProvider({
+        "fusioni": [
+            {"numeri": [1, 2], "testo": "Berto ha promesso due volte un carro a Lia", "fonte": "detto da Berto"},
+            {"numeri": [2, 3], "testo": "Berto e un mercante sono passati dal ponte", "fonte": "vissuto in prima persona"},
+        ],
+        "archiviazioni": [{"numero": 3, "motivo": "Pedaggio di routine."}, {"numero": 9, "motivo": "Numero errato."}],
+    })
+    settings = Settings.read(project.settings_path)
+    endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
+    result = endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](scene.id)
+    assert [item["testo"] for item in provider.requests[0]["ricordi"]] == [
+        "Berto ha promesso un carro a Lia", "Berto ha ripetuto la promessa del carro", "Un mercante ha pagato il pedaggio",
+    ]
+    assert result.rejected_proposals == 2
+    merge = result.entries[-1]
+    assert (merge.origin, merge.status, merge.merged_from) == ("merge", "pending", ["a", "b"])
+    assert result.entries[2].archive_reason == "Pedaggio di routine."
+    state = endpoints[("PUT", "/api/sessions/{session_id}/memories/reorganize/{entry_id}")](
+        scene.id, "c", memories.MemoryReview(status="approved"),
+    )
+    assert (state.entries[2].status, state.entries[2].archive_reason) == ("archived", None)

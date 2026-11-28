@@ -1,0 +1,530 @@
+import logging
+import os
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Annotated, Callable, Literal
+from unicodedata import normalize
+from uuid import uuid4
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    PositiveInt,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
+
+from app.story_time import MOMENTS, DailyWeather, Moment, Season, StoryDate, daily_weather
+
+
+SLUG_PATTERN = r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
+FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
+MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
+WORLD_CARD = "lore.md"
+# The people of a world: the NPCs and the player characters, each with its folder and card.
+CastKind = Literal["characters", "players"]
+CAST = {
+    "characters": ("personaggi", "character.md"),
+    "players": ("giocatori", "player.md"),
+}
+LOCATION_CARD = "luogo.md"
+CAMPAIGN_FILE = "campagna.json"
+# The order chosen by the player for the entries of a folder, as a list of their ids.
+ORDER_FILE = "ordine.json"
+logger = logging.getLogger(__name__)
+ORDER_ADAPTER = TypeAdapter(list[str])
+
+
+class LibraryEntry(BaseModel):
+    id: Slug
+    name: str
+
+
+class WorldEntry(LibraryEntry):
+    locations: list[LibraryEntry]
+    characters: list[LibraryEntry]
+    players: list[LibraryEntry]
+
+
+class CampaignRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    world: Slug
+    player: Slug
+    start_season: Season = "primavera"
+
+
+CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
+
+
+class CardRequest(BaseModel):
+    """A new card written from a template: its first heading is the name."""
+
+    markdown: CardText
+
+
+class LocationRequest(CardRequest):
+    opening: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] = ""
+
+
+class TimeAdvance(BaseModel):
+    """How much story time passes when a scene ends."""
+
+    # Some time always passes: two scenes of a campaign never share a story date.
+    kind: Literal["stesso_giorno", "giorni"]
+    days: PositiveInt = 1
+    moment: Moment = "mattina"
+
+    def apply(self, date: StoryDate) -> StoryDate:
+        if self.kind == "giorni":
+            return date.advance(self.days, self.moment)
+        if MOMENTS.index(self.moment) <= MOMENTS.index(date.moment):
+            raise ValueError(f"Nello stesso giorno il momento deve venire dopo: ora è {date.moment}.")
+        return date.advance(0, self.moment)
+
+
+TimeNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+
+
+class TimeSkip(TimeAdvance):
+    """Story time passing in the middle of a scene, with what happened meanwhile."""
+
+    note: TimeNote = ""
+
+
+class CampaignOrigin(BaseModel):
+    """The campaign and the checkpoint a loaded campaign continues from."""
+
+    campaign: Slug
+    checkpoint: Slug
+    # The checkpoint name when it was loaded: the checkpoint may be renamed or deleted later.
+    name: str
+
+
+class Campaign(CampaignRequest):
+    id: Slug
+    created_at: AwareDatetime
+    date: StoryDate = Field(default_factory=StoryDate)
+    # Keep the original seed when a checkpoint is loaded into a new campaign.
+    weather_seed: Slug | None = None
+    # Whether the model proposes what the NPCs do off screen when story time passes.
+    offscreen: bool = True
+    origin: CampaignOrigin | None = None
+
+    def weather(self, date: StoryDate) -> DailyWeather:
+        return daily_weather(self.weather_seed or self.id, date)
+
+
+class SceneSelection(BaseModel):
+    campaign: Slug
+    location: Slug
+    character: Slug
+    # The player character of the scene; without one, the last one used in the campaign.
+    player: Slug | None = None
+    # What happened in the story time before this scene, written by the player when the previous one ended.
+    time_note: TimeNote = ""
+
+
+class Message(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+    opening_pass: bool = False
+    # The versions of the last narrator reply, while the player can still choose among them.
+    variants: list[str] = Field(default_factory=list)
+    # Set on the transcript marker when time passes inside an open scene.
+    story_date: StoryDate | None = None
+
+
+class SessionSummary(SceneSelection):
+    id: Slug
+    world: Slug
+    player: Slug
+    updated_at: AwareDatetime
+    date: StoryDate | None = None
+    closed: bool = False
+
+
+class SceneCompaction(BaseModel):
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    compacted_messages: PositiveInt
+
+
+class PromptCalibration(BaseModel):
+    provider: str
+    base_url: str
+    model: str
+    factor: Annotated[float, Field(ge=1, allow_inf_nan=False)]
+
+
+class Session(SessionSummary):
+    messages: list[Message]
+    started_on: StoryDate | None = None
+    weather: DailyWeather | None = None
+    compaction: SceneCompaction | None = None
+    prompt_calibration: PromptCalibration | None = None
+
+    def can_pass_opening(self) -> bool:
+        return bool(self.messages) and self.messages[0].story_date is None and all(
+            message.role == "assistant" for message in self.messages
+        )
+
+    def date_at(self, message_number: int) -> StoryDate | None:
+        for message in reversed(self.messages[:message_number]):
+            if message.story_date is not None:
+                return message.story_date
+        return self.started_on or self.date
+
+    @model_validator(mode="after")
+    def check_compaction_boundary(self):
+        if self.compaction is not None:
+            cut = self.compaction.compacted_messages
+            if (
+                cut > len(self.messages)
+                or self.messages[cut - 1].role != "assistant"
+                or (cut < len(self.messages) and self.messages[cut].role != "user")
+            ):
+                raise ValueError("La compattazione deve terminare al confine tra due turni.")
+        return self
+
+
+class CharacterNotes(BaseModel):
+    sheet: str
+    memories: str | None
+
+
+class ProjectDataError(Exception):
+    pass
+
+
+class StoryDateTaken(Exception):
+    pass
+
+
+class SceneClosed(Exception):
+    pass
+
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError as error:
+        raise FileNotFoundError(f"File richiesto {path.parent.name}/{path.name} assente.") from error
+    except UnicodeDecodeError as error:
+        raise ProjectDataError(f"Il file {path.parent.name}/{path.name} deve usare UTF-8.") from error
+
+
+def slugify(name: str) -> str:
+    ascii_name = normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.casefold()).strip("-")
+
+
+def write_atomically(project_root: Path, destination: Path, data: bytes) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_dir = project_root / ".local" / "writes"
+    temporary_dir.mkdir(parents=True, exist_ok=True)
+    handle = NamedTemporaryFile(dir=temporary_dir, delete=False)
+    temporary = Path(handle.name)
+    try:
+        with handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+class Project:
+    """The game files: the configuration in config/ and the worlds, with everything played in them, in mondi/."""
+
+    def __init__(self, root: Path):
+        self.root = root.resolve()
+        self.config_dir = self.root / "config"
+        self.settings_path = self.config_dir / "settings.json"
+        self.worlds_dir = self.root / "mondi"
+
+    def entries(self, directory: Path, card: str) -> list[LibraryEntry]:
+        """The entries of a folder in the saved order; those missing from it follow, by name."""
+        found = [
+            LibraryEntry(id=path.parent.name, name=self.display_name(path))
+            for path in directory.glob(f"*/{card}")
+            if re.fullmatch(SLUG_PATTERN, path.parent.name) and path.is_file()
+        ]
+        rank = {slug: index for index, slug in enumerate(self.read_order(directory))}
+        return sorted(found, key=lambda entry: (rank.get(entry.id, len(rank)), entry.name.casefold()))
+
+    def read_order(self, directory: Path) -> list[str]:
+        try:
+            return ORDER_ADAPTER.validate_json((directory / ORDER_FILE).read_bytes())
+        except FileNotFoundError:
+            return []
+        except ValidationError:
+            logger.warning("Ignoring the unreadable order in %s.", directory / ORDER_FILE)
+            return []
+
+    def save_order(self, directory: Path, card: str, ids: list[str]) -> list[LibraryEntry]:
+        """Save a new order of all the entries of a folder."""
+        known = {entry.id for entry in self.entries(directory, card)}
+        if sorted(ids) != sorted(known):
+            raise ProjectDataError("L'ordine deve contenere ogni elemento una sola volta.")
+        write_atomically(self.root, directory / ORDER_FILE, ORDER_ADAPTER.dump_json(ids, indent=2) + b"\n")
+        return self.entries(directory, card)
+
+    def worlds(self) -> list[WorldEntry]:
+        return [
+            WorldEntry(
+                **world.model_dump(),
+                locations=self.entries(self.location_dir(world.id), LOCATION_CARD),
+                characters=self.cast(world.id, "characters"),
+                players=self.cast(world.id, "players"),
+            )
+            for world in self.entries(self.worlds_dir, WORLD_CARD)
+        ]
+
+    def display_name(self, path: Path) -> str:
+        heading = FIRST_HEADING.search(read_text(path))
+        return heading[1].strip() if heading else path.parent.name
+
+    def world_card(self, world: Slug) -> str:
+        return read_text(self.worlds_dir / world / WORLD_CARD)
+
+    def cast_dir(self, world: Slug, kind: CastKind) -> Path:
+        return self.worlds_dir / world / CAST[kind][0]
+
+    def card_path(self, world: Slug, kind: CastKind, slug: Slug) -> Path:
+        return self.cast_dir(world, kind) / slug / CAST[kind][1]
+
+    def cast(self, world: Slug, kind: CastKind) -> list[LibraryEntry]:
+        return self.entries(self.cast_dir(world, kind), CAST[kind][1])
+
+    def card(self, world: Slug, kind: CastKind, slug: Slug) -> str:
+        """The card text with each Markdown link reduced to its text: links connect the files, models need the names."""
+        return MARKDOWN_LINK.sub(r"\1", read_text(self.card_path(world, kind, slug)))
+
+    def npc_name(self, session: SessionSummary) -> str:
+        return self.display_name(self.card_path(session.world, "characters", session.character))
+
+    def create_cast_card(self, world: Slug, kind: CastKind, markdown: str) -> LibraryEntry:
+        self.world_card(world)
+        return self.create_card(self.cast_dir(world, kind), CAST[kind][1], markdown)
+
+    def location_dir(self, world: Slug) -> Path:
+        return self.worlds_dir / world / "luoghi"
+
+    def location_card(self, world: Slug, location: Slug) -> str:
+        return read_text(self.location_dir(world) / location / LOCATION_CARD)
+
+    def location_name(self, world: Slug, location: Slug) -> str:
+        return self.display_name(self.location_dir(world) / location / LOCATION_CARD)
+
+    def create_card(self, directory: Path, card: str, markdown: str, extra: dict[str, str] | None = None) -> LibraryEntry:
+        """Add a card in a new folder named after its first heading, with optional extra files."""
+        heading = FIRST_HEADING.search(markdown)
+        if not heading:
+            raise ProjectDataError("La scheda deve avere un titolo, per esempio «# Nome».")
+        name = heading[1].strip()
+        slug = slugify(name)
+        if not slug:
+            raise ProjectDataError("Il nome deve contenere almeno una lettera o una cifra.")
+        folder = directory / slug
+        if folder.exists():
+            raise FileExistsError(f"Esiste già una scheda chiamata {name}.")
+        write_atomically(self.root, folder / card, f"{markdown}\n".encode("utf-8"))
+        for filename, text in (extra or {}).items():
+            if text:
+                write_atomically(self.root, folder / filename, f"{text}\n".encode("utf-8"))
+        return LibraryEntry(id=slug, name=name)
+
+    def create_location(self, world: Slug, request: LocationRequest) -> LibraryEntry:
+        """Add a location to the world, with an optional opening for its scenes."""
+        self.world_card(world)
+        return self.create_card(self.location_dir(world), LOCATION_CARD, request.markdown, {"opening.md": request.opening})
+
+    def campaigns(self) -> list[Campaign]:
+        campaigns = []
+        for path in self.worlds_dir.glob(f"*/campagne/*/{CAMPAIGN_FILE}"):
+            try:
+                campaigns.append(self.campaign(path.parent.name))
+            except (OSError, ProjectDataError) as error:
+                logger.warning("Could not read campaign %s. %s", path.parent.name, error)
+        return sorted(campaigns, key=lambda campaign: campaign.created_at)
+
+    def campaign(self, campaign_id: Slug) -> Campaign:
+        paths = list(self.worlds_dir.glob(f"*/campagne/{campaign_id}/{CAMPAIGN_FILE}"))
+        if len(paths) != 1:
+            raise FileNotFoundError("Campagna non trovata.")
+        try:
+            campaign = Campaign.model_validate_json(read_text(paths[0]))
+        except ValidationError as error:
+            raise ProjectDataError(f"La campagna {campaign_id} non è leggibile.") from error
+        if campaign.id != campaign_id or campaign.world != paths[0].parents[2].name:
+            raise ProjectDataError(f"I dati della campagna {campaign_id} sono incoerenti.")
+        return campaign
+
+    def create_campaign(self, request: CampaignRequest) -> Campaign:
+        self.world_card(request.world)
+        self.card(request.world, "players", request.player)
+        campaign_id = uuid4().hex
+        campaign = Campaign(
+            **request.model_dump(), id=campaign_id, created_at=datetime.now(UTC),
+            date=StoryDate(season=request.start_season), weather_seed=campaign_id,
+        )
+        self.save_campaign(campaign)
+        return campaign
+
+    def campaign_dir(self, world: Slug, campaign: Slug) -> Path:
+        return self.worlds_dir / world / "campagne" / campaign
+
+    def save_campaign(self, campaign: Campaign) -> None:
+        path = self.campaign_dir(campaign.world, campaign.id) / CAMPAIGN_FILE
+        write_atomically(self.root, path, campaign.model_dump_json(indent=2).encode("utf-8") + b"\n")
+
+    def end_scene(
+        self, session_id: Slug, advance: TimeAdvance, before_closing: Callable[[], None] | None = None,
+    ) -> tuple[Session, Campaign]:
+        """Close the scene for good and move the campaign date forward.
+
+        before_closing runs once the time advance is valid, while scene and campaign are still unchanged.
+        """
+        session = self.read(session_id)
+        if session.closed:
+            raise SceneClosed("La scena è già chiusa.")
+        campaign = self.campaign(session.campaign)
+        campaign.date = advance.apply(campaign.date)
+        if before_closing:
+            before_closing()
+        session.closed = True
+        session.updated_at = datetime.now(UTC)
+        self.save(session)
+        self.save_campaign(campaign)
+        return session, campaign
+
+    def pass_time(self, session_id: Slug, skip: TimeSkip) -> tuple[Session, Campaign]:
+        """Move the campaign date forward in the middle of a scene and mark the jump in the transcript."""
+        session = self.read(session_id)
+        if session.closed:
+            raise SceneClosed("La scena è chiusa.")
+        if session.messages and session.messages[-1].role != "assistant":
+            raise ValueError("La scena aspetta la risposta del narratore.")
+        campaign = self.campaign(session.campaign)
+        campaign.date = skip.apply(campaign.date)
+        session.started_on = session.started_on or session.date
+        session.date = campaign.date
+        session.weather = campaign.weather(session.date)
+        marker = f"*— {campaign.date.label()} —*"
+        session.messages.append(Message(
+            role="assistant", content=f"{marker}\n\n*{skip.note}*" if skip.note else marker, story_date=campaign.date,
+        ))
+        session.updated_at = datetime.now(UTC)
+        self.save(session)
+        self.save_campaign(campaign)
+        return session, campaign
+
+    def npc_campaign_dir(self, session: SessionSummary) -> Path:
+        """Folder with what the session's NPC knows in the session's campaign."""
+        return self.campaign_dir(session.world, session.campaign) / CAST["characters"][0] / session.character
+
+    def character_notes(self, session: Session) -> CharacterNotes:
+        sheet = self.card(session.world, "characters", session.character)
+        try:
+            notes = read_text(self.npc_campaign_dir(session) / "appunti.md") or None
+        except FileNotFoundError:
+            notes = None
+        return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
+
+    def prompt(self, session: Session) -> str:
+        rules = read_text(self.config_dir / "prompts" / "roleplay.md")
+        world = self.world_card(session.world)
+        location = self.location_card(session.world, session.location)
+        character = self.card(session.world, "characters", session.character)
+        player = self.card(session.world, "players", session.player)
+        # The first heading is library metadata, which may identify an otherwise unknown player.
+        player = FIRST_HEADING.sub("", player, count=1).strip()
+        sections = [
+            rules,
+            f"# Lore del mondo\n{world}",
+            f"# Luogo della scena\n{location}",
+            f"# NPC principale\n{character}",
+            f"# Personaggio del giocatore: dettagli osservabili\n{player}",
+        ]
+        if session.date:
+            moment = f"# Momento della storia\n{session.date.label()}."
+            if session.time_note:
+                moment += f" Prima di questa scena: {session.time_note}"
+            if session.weather:
+                moment += f"\nCondizioni del giorno: {session.weather.label()}."
+            sections.append(moment)
+        return "\n\n".join(sections)
+
+    def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
+        campaign = self.campaign(selection.campaign)
+        self.location_card(campaign.world, selection.location)
+        self.card(campaign.world, "characters", selection.character)
+        player = selection.player or campaign.player
+        self.card(campaign.world, "players", player)
+        if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):
+            raise StoryDateTaken(
+                f"Esiste già una scena a questa data ({campaign.date.label()}). "
+                "Usa «Fine scena» per far avanzare la campagna e aprire la successiva."
+            )
+        opening_path = self.location_dir(campaign.world) / selection.location / "opening.md"
+        opening = read_text(opening_path) if opening_path.is_file() else ""
+        session = Session(
+            **selection.model_dump(exclude={"player"}),
+            world=campaign.world,
+            player=player,
+            date=campaign.date,
+            started_on=campaign.date,
+            weather=campaign.weather(campaign.date),
+            id=uuid4().hex,
+            updated_at=datetime.now(UTC),
+            messages=[],
+        )
+        if adapt_opening is not None:
+            opening = adapt_opening(session, opening)
+        if opening:
+            session.messages.append(Message(role="assistant", content=opening))
+        self.save(session)
+        if campaign.player != player:
+            campaign.player = player
+            self.save_campaign(campaign)
+        return session
+
+    def summaries(self) -> list[SessionSummary]:
+        sessions = []
+        for path in self.worlds_dir.glob("*/campagne/*/scene/*.json"):
+            try:
+                sessions.append(self.read(path.stem))
+            except (OSError, ProjectDataError) as error:
+                logger.warning("Could not read session %s. %s", path.name, error)
+        sessions.sort(key=lambda session: session.updated_at, reverse=True)
+        return [
+            SessionSummary.model_validate(session.model_dump(include=set(SessionSummary.model_fields)))
+            for session in sessions
+        ]
+
+    def scene_path(self, session: SessionSummary) -> Path:
+        return self.campaign_dir(session.world, session.campaign) / "scene" / f"{session.id}.json"
+
+    def read(self, session_id: Slug) -> Session:
+        paths = list(self.worlds_dir.glob(f"*/campagne/*/scene/{session_id}.json"))
+        if len(paths) != 1:
+            raise FileNotFoundError("Sessione non trovata.")
+        path = paths[0]
+        try:
+            session = Session.model_validate_json(read_text(path))
+        except ValidationError as error:
+            raise ProjectDataError(f"Il salvataggio {path.name} non è leggibile.") from error
+        if self.scene_path(session) != path:
+            raise ProjectDataError(f"I dati della scena in {path.name} sono incoerenti.")
+        if session.weather is None and session.date and session.started_on:
+            session.weather = self.campaign(session.campaign).weather(session.date)
+        return session
+
+    def save(self, session: Session) -> None:
+        write_atomically(self.root, self.scene_path(session), session.model_dump_json(indent=2).encode("utf-8") + b"\n")

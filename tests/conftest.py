@@ -1,0 +1,74 @@
+import asyncio
+import json
+from pathlib import Path
+from shutil import copy, copytree
+
+import pytest
+
+from app.provider import ChatResult
+from app.storage import CampaignRequest, Message, Project, SceneSelection
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+# The example world of the tests, kept apart from the worlds being played.
+FIXTURES = REPOSITORY / "tests" / "fixtures"
+
+
+def drain(response):
+    """The JSON events of a streamed reply."""
+    async def collect():
+        return [json.loads(line) async for line in response.body_iterator]
+    return asyncio.run(collect())
+
+
+NO_REPETITIONS = {"ripetizioni": []}
+
+
+class FakeProvider:
+    """Answers structured chats with replies chosen by the first new message number of each batch.
+
+    The unification at the end of an analysis gets the unify reply, by default no repetitions.
+    """
+
+    def __init__(self, reply, unify=NO_REPETITIONS):
+        self.reply = reply
+        self.unify = unify
+        self.batches = []
+        self.unify_requests = []
+
+    def structured_chat(self, messages, schema):
+        sources = json.loads(messages[1]["content"])
+        if "primo_nuovo" in sources:
+            self.unify_requests.append(sources)
+            return ChatResult(content=json.dumps(self.unify), done_reason="stop")
+        first_new = sources["nuovi_messaggi"][0]["message_number"]
+        self.batches.append(first_new)
+        return ChatResult(content=self.reply(first_new), done_reason="stop")
+
+
+@pytest.fixture
+def project(tmp_path):
+    copytree(FIXTURES / "mondi", tmp_path / "mondi")
+    copytree(REPOSITORY / "config" / "prompts", tmp_path / "config" / "prompts")
+    copy(REPOSITORY / "config" / "settings.example.json", tmp_path / "config" / "settings.json")
+    return Project(tmp_path)
+
+
+@pytest.fixture
+def campaign(project):
+    return project.create_campaign(CampaignRequest(name="Prova", world="mondo-senza-nome", player="viandante"))
+
+
+@pytest.fixture
+def make_scene(project, campaign):
+    def make(turns):
+        # Each test scene starts on a free story date, as the end of the previous scene would leave it.
+        current = project.campaign(campaign.id)
+        if any(scene.campaign == current.id and scene.date == current.date for scene in project.summaries()):
+            current.date = current.date.advance(1, current.date.moment)
+            project.save_campaign(current)
+        scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+        for player, narrator in turns:
+            scene.messages += [Message(role="user", content=player), Message(role="assistant", content=narrator)]
+        project.save(scene)
+        return scene
+    return make

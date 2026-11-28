@@ -1,0 +1,157 @@
+import json
+
+import pytest
+
+import app.world as world
+from app.memories import MemoryReview, memory_log_path
+from app.provider import ChatResult, Settings
+from app.storage import Message
+from tests.conftest import NO_REPETITIONS
+
+WAREHOUSE = ("Le mostro la mappa nel magazzino.", "*Nel magazzino Lia riceve una mappa.* «La custodirò!» *promette Lia.*")
+BRIDGE = ("Torno al ponte.", "*Al ponte il consiglio ha raddoppiato le guardie.*")
+FILLER = " Le lanterne del ponte oscillano nel vento della sera." * 120
+
+
+class WorldProvider:
+    def __init__(self, reply, unify=NO_REPETITIONS):
+        self.reply = reply
+        self.unify = unify
+        self.batches = []
+
+    def structured_chat(self, messages, schema):
+        sources = json.loads(messages[1]["content"])
+        if "primo_nuovo" in sources:
+            return ChatResult(content=json.dumps(self.unify), done_reason="stop")
+        self.batches.append(sources["nuovi_messaggi"][0]["message_number"])
+        return ChatResult(content=json.dumps(self.reply(sources)), done_reason="stop")
+
+
+def analysis(eventi=(), personaggi=(), luoghi=()):
+    return {"eventi": list(eventi), "personaggi": list(personaggi), "luoghi": list(luoghi)}
+
+
+def routes(project, provider):
+    settings = Settings.read(project.settings_path)
+    router = world.world_router(project, lambda: settings, lambda _profile: provider)
+    return {f"{next(iter(route.methods))} {route.path.split('/world', 1)[1]}": route.endpoint for route in router.routes}
+
+
+def test_proposals_are_checked_against_the_transcript(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(
+        eventi=[
+            {"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "segreto", "message_number": 3,
+             "citazione": "Nel magazzino Lia riceve una mappa."},
+            {"testo": "Lia ha presentato la mappa in consiglio", "noto_a": "pubblico", "message_number": 3,
+             "citazione": "Lia corre dal consiglio."},
+        ],
+        personaggi=[{"nome": "Lia", "testo": "Lia è nel magazzino e custodisce una mappa.", "message_number": 3,
+                     "citazione": "«La custodirò!» promette Lia."}],
+    )))
+    state = endpoints["POST /analyze"](scene.id)
+    assert [event.text for event in state.events] == ["Milo ha consegnato a Lia una mappa in segreto"]
+    assert state.events[0].evidence.quote == "Nel magazzino Lia riceve una mappa"
+    assert state.events[0].day == 1
+    assert [fact.subject for fact in state.facts] == ["Lia"]
+    assert state.analyzed_messages == 3 and state.rejected_proposals == 1
+    record = json.loads(memory_log_path(project).read_text().splitlines()[-1])
+    assert record["task"] == "world" and record["proposals"][1]["outcome"] == "rejected"
+
+
+def test_approved_state_reaches_markdown_and_context(project, make_scene):
+    scene = make_scene([WAREHOUSE, BRIDGE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(
+        eventi=[{"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "segreto", "message_number": 3,
+                 "citazione": "Nel magazzino Lia riceve"}],
+        luoghi=[{"nome": "Valdombra", "testo": "Il consiglio ha raddoppiato le guardie al ponte.",
+                 "message_number": 5, "citazione": "il consiglio ha raddoppiato le guardie"}],
+    )))
+    state = endpoints["POST /analyze"](scene.id)
+    endpoints["PUT /events/{event_id}"](scene.id, state.events[0].id, MemoryReview(status="approved"))
+    endpoints["PUT /facts/{fact_id}"](scene.id, state.facts[0].id, MemoryReview(status="approved"))
+    markdown = (world.campaign_dir(project, scene) / "stato.md").read_text()
+    assert "## Luoghi\n\n### Valdombra\n\nIl consiglio ha raddoppiato le guardie al ponte." in markdown
+    assert "- Anno 1, primavera, giorno 1: Milo ha consegnato a Lia una mappa in segreto (segreto)" in markdown
+    context = world.world_context(project, scene, 1024)
+    assert "# Stato del mondo" in context and "(segreto)" in context
+
+
+def test_manual_fact_and_undo(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis()))
+    first = world.ManualFact(kind="personaggio", subject="Lia", text="Lia è di guardia al ponte.")
+    second = world.ManualFact(kind="personaggio", subject="lia", text="Lia è a casa, in via del Forno.")
+    endpoints["POST /facts/manual"](scene.id, first)
+    state = endpoints["POST /facts/manual"](scene.id, second)
+    assert [fact.text for fact in world.facts_in_force(world.read_world(project, scene))] == [second.text]
+    endpoints["PUT /facts/{fact_id}"](scene.id, state.facts[-1].id, MemoryReview(status="pending"))
+    assert [fact.text for fact in world.facts_in_force(world.read_world(project, scene))] == [first.text]
+
+
+def test_long_scene_is_saved_batch_by_batch(project, make_scene):
+    scene = make_scene([(WAREHOUSE[0] + FILLER, WAREHOUSE[1] + FILLER), (BRIDGE[0] + FILLER, BRIDGE[1] + FILLER)])
+    provider = WorldProvider(lambda sources: analysis())
+    state = routes(project, provider)["POST /analyze"](scene.id)
+    assert provider.batches == [1, 4] and state.analyzed_messages == 5
+    assert routes(project, provider)["POST /analyze"](scene.id).analyzed_messages == 5
+    assert provider.batches == [1, 4]
+
+
+def test_dismissed_event_cannot_be_restored(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(eventi=[
+        {"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "presenti", "message_number": 3,
+         "citazione": "Nel magazzino Lia riceve"},
+    ])))
+    event = endpoints["POST /analyze"](scene.id).events[0]
+    endpoints["PUT /events/{event_id}"](scene.id, event.id, MemoryReview(status="dismissed"))
+    with pytest.raises(Exception):
+        endpoints["PUT /events/{event_id}"](scene.id, event.id, MemoryReview(status="approved"))
+
+
+def test_newer_proposal_supersedes_pending_one(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    replies = iter([
+        analysis(personaggi=[{"nome": "Lia", "testo": "Lia è nel magazzino con una mappa.", "message_number": 3,
+                              "citazione": "Nel magazzino Lia riceve"}]),
+        analysis(personaggi=[{"nome": "lia", "testo": "Lia è tornata al ponte con la mappa.", "message_number": 5,
+                              "citazione": "Al ponte il consiglio ha raddoppiato le guardie"}]),
+    ])
+    endpoints = routes(project, WorldProvider(lambda sources: next(replies)))
+    endpoints["POST /analyze"](scene.id)
+    scene.messages += [Message(role="user", content=BRIDGE[0]), Message(role="assistant", content=BRIDGE[1])]
+    project.save(scene)
+    state = endpoints["POST /analyze"](scene.id)
+    assert [(fact.text, fact.status) for fact in state.facts] == [
+        ("Lia è nel magazzino con una mappa.", "dismissed"), ("Lia è tornata al ponte con la mappa.", "pending"),
+    ]
+
+
+def test_markdown_endpoint_matches_the_file(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis()))
+    endpoints["POST /facts/manual"](scene.id, world.ManualFact(kind="luogo", subject="Valdombra", text="Il ponte è chiuso."))
+    text = endpoints["GET /markdown"](scene.id).markdown
+    assert text in (world.campaign_dir(project, scene) / "stato.md").read_text()
+    assert "### Valdombra" in text
+
+
+def test_new_event_repeating_an_earlier_one_is_dismissed(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    archive = world.read_world(project, scene)
+    archive.events.append(world.WorldEvent(
+        id="consegna", text="Milo ha consegnato a Lia una mappa in segreto", known_by="segreto", evidence=None, status="approved",
+    ))
+    world.save_world(project, scene, archive)
+    endpoints = routes(project, WorldProvider(
+        lambda sources: analysis(eventi=[{"testo": "Milo ha dato a Lia una mappa in privato", "noto_a": "segreto",
+                                          "message_number": 3, "citazione": "Nel magazzino Lia riceve"}]),
+        unify={"ripetizioni": [{"nuovo": 2, "precedente": 1}, {"nuovo": 1, "precedente": 2}]},
+    ))
+    state = endpoints["POST /analyze"](scene.id)
+    assert [event.status for event in state.events] == ["approved", "dismissed"]
+    assert state.rejected_proposals == 1
+    record = json.loads(memory_log_path(project).read_text().splitlines()[-1])
+    assert record["task"] == "world-unify"
+    assert [outcome["outcome"] for outcome in record["proposals"]] == ["accepted", "rejected"]

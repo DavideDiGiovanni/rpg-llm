@@ -1,0 +1,204 @@
+"use strict";
+
+// Building blocks shared by the side panels that review model proposals: memories, NPC profile and world state.
+
+/** The portrait gallery of an NPC ("characters") or of a player character ("players") of a world. */
+function galleryPath(world, kind, id) {
+  return `/api/worlds/${encodeURIComponent(world)}/${kind}/${encodeURIComponent(id)}/portraits`;
+}
+
+function decisionButtons(decisions) {
+  const actions = document.createElement("div");
+  actions.className = "memory-actions";
+  for (const [label, onClick] of decisions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = label === "Approva" ? "primary" : "secondary";
+    button.textContent = label;
+    button.addEventListener("click", onClick);
+    actions.append(button);
+  }
+  return actions;
+}
+
+function reviewItem({ title, text, note, previous, extra, decisions }) {
+  const item = document.createElement("li");
+  item.className = "memory-entry";
+  if (title) {
+    const heading = document.createElement("p");
+    heading.className = "profile-title";
+    heading.textContent = title;
+    item.append(heading);
+  }
+  const body = document.createElement("p");
+  body.className = "character-copy";
+  body.textContent = text;
+  item.append(body);
+  if (note) {
+    const detail = document.createElement("p");
+    detail.className = "memory-evidence";
+    detail.textContent = note;
+    item.append(detail);
+  }
+  if (previous) {
+    const details = document.createElement("details");
+    details.className = "memory-evidence memory-citations";
+    const summary = document.createElement("summary");
+    summary.textContent = "Testo in vigore";
+    const inForce = document.createElement("p");
+    inForce.textContent = previous;
+    details.append(summary, inForce);
+    item.append(details);
+  }
+  if (extra) item.append(extra);
+  item.append(decisionButtons(decisions));
+  return item;
+}
+
+/** A ⋯ menu with one button per action and, below them, details such as notes and citations. */
+function actionMenu(label, actions, details = []) {
+  const menu = document.createElement("details");
+  menu.className = "item-menu";
+  const summary = document.createElement("summary");
+  summary.textContent = "⋯";
+  summary.title = label;
+  summary.setAttribute("aria-label", label);
+  const list = document.createElement("div");
+  list.className = "item-menu-list";
+  for (const [text, onClick] of actions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.addEventListener("click", () => {
+      menu.open = false;
+      onClick();
+    });
+    list.append(button);
+  }
+  list.append(...details.filter(Boolean));
+  menu.append(summary, list);
+  return menu;
+}
+
+/** An entry in force in a side panel: its text, and a ⋯ menu with its actions, note and citations. */
+function panelItem({ title, text, note, extra, actions }) {
+  const item = document.createElement("li");
+  item.className = "panel-item";
+  const body = document.createElement("div");
+  if (title) {
+    const heading = document.createElement("p");
+    heading.className = "profile-title";
+    heading.textContent = title;
+    body.append(heading);
+  }
+  const paragraph = document.createElement("p");
+  paragraph.className = "character-copy";
+  putText(paragraph, text);
+  body.append(paragraph);
+  let detail = null;
+  if (note) {
+    detail = document.createElement("p");
+    detail.className = "memory-evidence";
+    detail.textContent = note;
+  }
+  item.append(body, actionMenu(`Azioni: ${title ?? text.slice(0, 40)}`, actions, [detail, extra]));
+  return item;
+}
+
+/** Fill a section of a side panel and hide it while it is empty. */
+function fillSection(section, items) {
+  section.querySelector("ul").replaceChildren(...items);
+  section.hidden = !items.length;
+}
+
+// Close the open ⋯ menus when the player clicks elsewhere.
+document.addEventListener("click", (event) => {
+  const chosen = event.target.closest(".item-menu-list button");
+  for (const menu of document.querySelectorAll(".item-menu[open]")) {
+    if (!menu.contains(event.target) || menu.contains(chosen)) menu.open = false;
+  }
+});
+
+function fillGroup(group, items) {
+  group.querySelector("ul").replaceChildren(...items);
+  const summary = group.querySelector("summary");
+  summary.textContent = `${summary.dataset.label} · ${items.length}`;
+  group.hidden = !items.length;
+}
+
+/** Render the small Markdown subset of the generated files: headings, paragraphs and lists. */
+function renderMarkdown(target, text) {
+  target.replaceChildren();
+  let list = null;
+  for (const line of text.split("\n").map((line) => line.trim())) {
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (!line || line.startsWith("<!--") || heading?.[1].length === 1) {
+      list = null;
+    } else if (heading) {
+      const element = document.createElement(heading[1].length === 2 ? "h3" : "h4");
+      element.textContent = heading[2];
+      target.append(element);
+      list = null;
+    } else if (line.startsWith("- ")) {
+      if (!list) target.append(list = document.createElement("ul"));
+      const item = document.createElement("li");
+      putText(item, line.slice(2));
+      list.append(item);
+    } else {
+      const paragraph = document.createElement("p");
+      putText(paragraph, line);
+      target.append(paragraph);
+      list = null;
+    }
+  }
+}
+
+/**
+ * Keeps one view per scene, runs one request at a time on it and keeps a request alive
+ * while the player switches scene, so that coming back shows its outcome.
+ */
+function reviewPanel({ path, render, updateStatus, fallbackError, onReload }) {
+  const requests = new Map();
+  let current = null;
+
+  async function perform(view, message, action) {
+    if (view !== current || view.busy) return;
+    view.busy = true;
+    view.message = message;
+    view.error = "";
+    requests.set(view.id, view);
+    updateStatus(view);
+    try {
+      await action();
+    } catch (failure) {
+      if (failure instanceof ApiError && [404, 409].includes(failure.status) && view.data) {
+        try {
+          view.data = await api(view.path);
+          onReload?.(view.id);
+        } catch {
+          // Keep the error that caused the update to fail.
+        }
+      }
+      view.message = "";
+      view.error = failure instanceof ApiError ? failure.message : fallbackError;
+    } finally {
+      requests.delete(view.id);
+      view.busy = false;
+      if (current === view) render(view);
+    }
+  }
+
+  function open(scene, loadingMessage) {
+    const pending = requests.get(scene.id);
+    const view = pending ?? { id: scene.id, path: path(scene), busy: false, message: "", error: "", data: null };
+    current = view;
+    render(view);
+    if (pending) return;
+    void perform(view, loadingMessage, async () => {
+      view.data = await api(view.path);
+      view.message = "";
+    });
+  }
+
+  return { perform, open, current: () => current };
+}

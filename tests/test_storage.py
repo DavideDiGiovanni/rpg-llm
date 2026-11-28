@@ -1,0 +1,59 @@
+import pytest
+
+from app.storage import LocationRequest, SceneSelection
+
+
+def test_worlds_list_their_locations_and_people(project):
+    assert [
+        (world.name, [entry.name for entry in world.locations + world.characters + world.players])
+        for world in project.worlds()
+    ] == [("Mondo senza nome", ["Valdombra", "Lia", "Viandante"])]
+
+
+def test_scenes_are_saved_in_their_campaign(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+    path = project.worlds_dir / "mondo-senza-nome" / "campagne" / campaign.id / "scene" / f"{scene.id}.json"
+    assert path.is_file()
+    assert project.read(scene.id) == scene
+    assert [summary.id for summary in project.summaries()] == [scene.id]
+
+
+def test_campaign_round_trip(project, campaign):
+    assert project.campaign(campaign.id) == campaign
+    assert project.campaigns() == [campaign]
+
+
+def test_scene_takes_world_and_player_from_campaign(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+    assert (scene.world, scene.player) == ("mondo-senza-nome", "viandante")
+    assert scene.messages[0].role == "assistant"
+    prompt = project.prompt(scene)
+    assert "# Lore del mondo\n# Mondo senza nome" in prompt
+    assert "# Luogo della scena\n# Valdombra" in prompt
+
+
+def test_unknown_campaign_is_not_found(project):
+    with pytest.raises(FileNotFoundError):
+        project.create(SceneSelection(campaign="missing", location="valdombra", character="lia"))
+
+
+def test_new_location_is_listed_and_opens_scenes(project, campaign):
+    entry = project.create_location("mondo-senza-nome", LocationRequest(
+        markdown="# Porto Fumo\n\nUn porto di contrabbandieri.", opening="*La nebbia copre il molo.*",
+    ))
+    assert entry.id == "porto-fumo"
+    assert [location.name for location in project.worlds()[0].locations] == ["Porto Fumo", "Valdombra"]
+    scene = project.create(SceneSelection(campaign=campaign.id, location="porto-fumo", character="lia"))
+    assert scene.messages[0].content == "*La nebbia copre il molo.*"
+    assert "# Luogo della scena\n# Porto Fumo\n\nUn porto di contrabbandieri." in project.prompt(scene)
+
+
+def test_location_without_opening_starts_empty(project, campaign):
+    project.create_location("mondo-senza-nome", LocationRequest(markdown="# Città già vista\n\nUna città."))
+    scene = project.create(SceneSelection(campaign=campaign.id, location="citta-gia-vista", character="lia"))
+    assert scene.messages == []
+
+
+def test_duplicate_location_is_refused(project):
+    with pytest.raises(FileExistsError):
+        project.create_location("mondo-senza-nome", LocationRequest(markdown="# Valdombra\n\nDoppione."))

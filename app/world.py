@@ -1,0 +1,545 @@
+import json
+from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
+from threading import Lock
+from typing import Annotated, Any, Callable, Literal
+
+from fastapi import APIRouter, HTTPException
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    StringConstraints,
+    ValidationError,
+)
+
+from app.context import cut_points, estimate_tokens
+from app.memories import (
+    ROLE_LABELS,
+    STORED_QUOTE_LENGTH,
+    UNIFY_LIMIT,
+    UNREADABLE_ANALYSIS,
+    MarkdownText,
+    MemoryReview,
+    Repetition,
+    append_memory_log,
+    check_repetitions,
+    locate_quote,
+    unification_messages,
+)
+from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
+from app.storage import Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
+
+KnownBy = Literal["pubblico", "presenti", "segreto"]
+FactKind = Literal["personaggio", "luogo"]
+Status = Literal["pending", "approved", "dismissed"]
+KNOWN_BY_LABELS = {"pubblico": "noto a tutti", "presenti": "noto solo ai presenti", "segreto": "segreto"}
+SECTIONS = {"personaggio": "Personaggi", "luogo": "Luoghi"}
+BATCH_TOKENS = 4_000
+CARRY_MESSAGES = 4
+RECENT_EVENTS = 10
+# Guards every read-modify-write of a world archive.
+WORLD_LOCK = Lock()
+# Scenes whose world update is running, from the button or before a compaction.
+RUNNING_ANALYSES: set[str] = set()
+GENERATED_NOTICE = "<!-- Generato dall'app dallo stato del mondo approvato. -->"
+
+
+class WorldEvidence(BaseModel):
+    session: Slug
+    message_number: Annotated[int, Field(gt=0)]
+    quote: Annotated[str, StringConstraints(max_length=STORED_QUOTE_LENGTH)]
+
+
+class WorldEvent(BaseModel):
+    id: Slug
+    text: str
+    known_by: KnownBy
+    # Off-screen events happened between scenes: they have no transcript evidence.
+    evidence: WorldEvidence | None
+    origin: Literal["scene", "offscreen"] = "scene"
+    status: Status = "pending"
+    # The ordinal day is kept for older archives and clients.
+    day: PositiveInt | None = None
+    story_date: StoryDate | None = None
+
+    def date_label(self) -> str:
+        date = self.story_date or (StoryDate(day=self.day) if self.day else None)
+        return date.label(include_moment=False) if date else ""
+
+
+class WorldFact(BaseModel):
+    """One version of what is true now about a character or a place."""
+
+    id: Slug
+    kind: FactKind
+    subject: str
+    text: str
+    evidence: WorldEvidence | None = None
+    origin: Literal["model", "manual", "offscreen"]
+    status: Status = "pending"
+    created_at: AwareDatetime
+
+
+class WorldArchive(BaseModel):
+    """The world state of a campaign. Fact versions keep their approval order: the last approved one is in force."""
+
+    analyzed: dict[Slug, NonNegativeInt] = Field(default_factory=dict)
+    events: list[WorldEvent] = Field(default_factory=list)
+    facts: list[WorldFact] = Field(default_factory=list)
+
+
+class WorldState(BaseModel):
+    """The campaign world state as seen from one scene."""
+
+    analyzed_messages: NonNegativeInt = 0
+    events: list[WorldEvent] = Field(default_factory=list)
+    facts: list[WorldFact] = Field(default_factory=list)
+    rejected_proposals: NonNegativeInt = 0
+
+
+class ManualFact(BaseModel):
+    kind: FactKind
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=600)]
+
+
+Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=220)]
+MessageNumber = Annotated[int, Field(strict=True, gt=0)]
+
+
+class EventProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=300)]
+    noto_a: KnownBy
+    message_number: MessageNumber
+    citazione: Quote
+
+
+class FactProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
+    message_number: MessageNumber
+    citazione: Quote
+
+
+class WorldAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    eventi: Annotated[list[EventProposal], Field(max_length=5)]
+    personaggi: Annotated[list[FactProposal], Field(max_length=4)]
+    luoghi: Annotated[list[FactProposal], Field(max_length=3)]
+
+
+class EventUnification(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ripetizioni: Annotated[list[Repetition], Field(max_length=10)]
+
+
+WORLD_SCHEMA = WorldAnalysis.model_json_schema()
+UNIFY_SCHEMA = EventUnification.model_json_schema()
+UNIFY_INSTRUCTIONS = """Uniforma gli eventi dello stato del mondo di una campagna, così lo stesso fatto non compare due volte.
+Ricevi gli eventi numerati in ordine: prima quelli già presenti, poi i nuovi, a partire dal numero
+primo_nuovo. Per ogni nuovo evento che racconta lo stesso fatto di un evento con un numero più basso,
+anche con parole o dettagli diversi, indica in nuovo il suo numero e in precedente il numero
+dell'evento che ripete. Eventi diversi restano separati, anche quando riguardano le stesse persone.
+Ogni evento compare al massimo in un'indicazione. Se nessun nuovo evento ripete un evento precedente,
+restituisci {"ripetizioni":[]}."""
+WORLD_INSTRUCTIONS = """Aggiorna lo stato del mondo di una campagna di gioco di ruolo a partire dai nuovi turni di una scena.
+Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun personaggio lo sa.
+- eventi: fatti nuovi e durevoli che contano per il seguito della campagna, come violenze, accordi,
+  scoperte, ferite, morti, spostamenti importanti e cambiamenti di potere. Ometti saluti, convenevoli
+  e dettagli di routine. In noto_a indica chi ne è a conoscenza: pubblico se lo sa o lo saprà la
+  comunità, presenti se lo sanno solo i testimoni, segreto se chi lo sa lo tiene nascosto.
+- personaggi: per ogni personaggio la cui posizione o condizione è cambiata, dove si trova ora e in
+  che condizioni: ferite, stato d'animo duraturo, oggetti importanti. In nome usa il nome del
+  personaggio; per il personaggio del giocatore usa il nome con cui si è presentato.
+- luoghi: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla.
+Ogni voce di personaggi e luoghi riscrive per intero la situazione in vigore: conserva ciò che resta vero.
+Scrivi in italiano, in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
+parole giocatore, narratore, user e assistant indicano chi scrive un messaggio e non sono nomi.
+Per ogni voce copia in citazione un breve frammento letterale di un messaggio del narratore che la
+prova e indica il suo message_number, scelto da numeri_validi.
+Usa lo stato in vigore e gli eventi recenti per evitare duplicati. Se nulla cambia, restituisci liste vuote."""
+
+
+def campaign_dir(project: Project, session: SessionSummary) -> Path:
+    path = project.campaign_dir(session.world, session.campaign).resolve()
+    if not path.is_relative_to(project.root):
+        raise ProjectDataError("Lo stato del mondo si trova fuori dal progetto.")
+    return path
+
+
+def read_world(project: Project, session: Session) -> WorldArchive:
+    path = campaign_dir(project, session) / "stato.json"
+    try:
+        archive = WorldArchive.model_validate_json(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return WorldArchive()
+    except (ValidationError, UnicodeError) as error:
+        raise ProjectDataError("Lo stato del mondo della campagna è illeggibile.") from error
+    if archive.analyzed.get(session.id, 0) > len(session.messages):
+        raise ProjectDataError("Lo stato del mondo supera la trascrizione della scena.")
+    return archive
+
+
+def facts_in_force(archive: WorldArchive) -> list[WorldFact]:
+    """The version in force for each character and place, characters first, by name."""
+    in_force: dict[tuple[str, str], WorldFact] = {}
+    for fact in archive.facts:
+        if fact.status == "approved":
+            in_force[fact.kind, fact.subject.casefold()] = fact
+    return sorted(in_force.values(), key=lambda fact: (fact.kind != "personaggio", fact.subject.casefold()))
+
+
+def world_markdown(facts: list[WorldFact], events: list[WorldEvent]) -> str:
+    lines = [
+        "# Stato del mondo",
+        "",
+        "Ciò che è davvero accaduto in questa campagna. I PNG conoscono soltanto ciò che hanno visto, "
+        "sentito o appreso: un fatto segreto o noto solo ai presenti resta ignoto agli altri.",
+    ]
+    for kind, title in SECTIONS.items():
+        section = [fact for fact in facts if fact.kind == kind]
+        if section:
+            lines += ["", f"## {title}"]
+            for fact in section:
+                lines += ["", f"### {fact.subject}", "", fact.text]
+    lines += ["", "## Eventi", ""]
+    for event in events:
+        label = event.date_label()
+        when = f"{label}: " if label else ""
+        lines.append(f"- {when}{event.text} ({KNOWN_BY_LABELS[event.known_by]})")
+    if not events:
+        lines.append("Nessun evento approvato.")
+    return "\n".join(lines)
+
+
+def save_world(project: Project, session: SessionSummary, archive: WorldArchive) -> None:
+    """Save the archive and regenerate stato.md from what is approved."""
+    folder = campaign_dir(project, session)
+    write_atomically(project.root, folder / "stato.json", (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
+    markdown = f"{GENERATED_NOTICE}\n\n{archive_markdown(archive)}\n"
+    write_atomically(project.root, folder / "stato.md", markdown.encode("utf-8"))
+
+
+def archive_markdown(archive: WorldArchive) -> str:
+    """The text of stato.md: the facts in force and every approved event."""
+    return world_markdown(facts_in_force(archive), [event for event in archive.events if event.status == "approved"])
+
+
+def world_view(archive: WorldArchive, session: SessionSummary, rejected: int = 0) -> WorldState:
+    return WorldState(
+        analyzed_messages=archive.analyzed.get(session.id, 0), events=archive.events, facts=archive.facts,
+        rejected_proposals=rejected,
+    )
+
+
+def world_context(project: Project, session: Session, budget: int) -> str:
+    """The world state as in stato.md: every fact in force, then the most recent approved events that fit."""
+    archive = read_world(project, session)
+    facts = facts_in_force(archive)
+    approved = [event for event in archive.events if event.status == "approved"]
+    chosen: list[WorldEvent] = []
+    for event in reversed(approved):
+        candidate = world_markdown(facts, [event, *chosen])
+        if estimate_tokens([{"role": "system", "content": candidate}]) <= budget:
+            chosen.insert(0, event)
+    return world_markdown(facts, chosen) if facts or chosen else ""
+
+
+def transcript(session: Session, start: int, end: int) -> list[dict[str, Any]]:
+    return [
+        {"message_number": index + 1, "ruolo": ROLE_LABELS[message.role], "content": message.content}
+        for index, message in enumerate(session.messages[start:end], start=start)
+    ]
+
+
+def batch_bounds(session: Session, start: int, stop: int) -> list[tuple[int, int]]:
+    """Split the unanalyzed turns at turn boundaries into batches of about BATCH_TOKENS each."""
+    bounds: list[tuple[int, int]] = []
+    batch_start = previous = start
+    for end in [*cut_points(session.messages, start, stop), stop]:
+        if end <= batch_start:
+            continue
+        size = estimate_tokens([{"role": "user", "content": m.content} for m in session.messages[batch_start:end]])
+        if size > BATCH_TOKENS and previous > batch_start:
+            bounds.append((batch_start, previous))
+            batch_start = previous
+        previous = end
+    if previous > batch_start:
+        bounds.append((batch_start, previous))
+    return bounds
+
+
+def world_messages(
+    project: Project, session: Session, archive: WorldArchive, start: int, end: int,
+) -> list[ChatMessage]:
+    facts = facts_in_force(archive)
+    carry = max(0, start - CARRY_MESSAGES)
+    sources = {
+        "luogo_della_scena": project.location_name(session.world, session.location),
+        "stato_in_vigore": {
+            title.casefold(): {fact.subject: fact.text for fact in facts if fact.kind == kind}
+            for kind, title in SECTIONS.items()
+        },
+        "eventi_recenti": [event.text for event in archive.events if event.status != "dismissed"][-RECENT_EVENTS:],
+        "numeri_validi": [index + 1 for index in range(start, end) if session.messages[index].role == "assistant"],
+        "raccordo": transcript(session, carry, start),
+        "nuovi_messaggi": transcript(session, start, end),
+    }
+    return [
+        {"role": "system", "content": WORLD_INSTRUCTIONS},
+        {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
+    ]
+
+
+def evidence_for(session: Session, start: int, end: int, number: int, quote: str) -> WorldEvidence:
+    index = number - 1
+    if not start <= index < end or session.messages[index].role != "assistant":
+        raise ValueError("La citazione non viene da un nuovo messaggio del narratore.")
+    passage = locate_quote(quote, session.messages[index].content)
+    if passage is None:
+        raise ValueError("La citazione non coincide con la trascrizione.")
+    return WorldEvidence(session=session.id, message_number=number, quote=passage[:STORED_QUOTE_LENGTH])
+
+
+def supersede_pending(facts: list[WorldFact], kind: str, subject: str) -> None:
+    """A newer version rewrites the whole section, so it supersedes the older pending ones."""
+    for older in facts:
+        if (older.status, older.kind, older.subject.casefold()) == ("pending", kind, subject.casefold()):
+            older.status = "dismissed"
+
+
+def identifier(*parts: str) -> str:
+    return sha256(json.dumps([" ".join(part.casefold().split()) for part in parts]).encode("utf-8")).hexdigest()
+
+
+def world_updates(
+    analysis: WorldAnalysis, session: Session, archive: WorldArchive, start: int, end: int,
+) -> tuple[list[WorldEvent], list[WorldFact], list[dict[str, Any]]]:
+    """Turn the model's proposals into pending events and facts, and describe the outcome of each."""
+    known = {item.id for item in [*archive.events, *archive.facts]}
+    in_force = {(fact.kind, fact.subject.casefold()): " ".join(fact.text.split()) for fact in facts_in_force(archive)}
+    now = datetime.now(UTC)
+    events: list[WorldEvent] = []
+    facts: list[WorldFact] = []
+    outcomes: list[dict[str, Any]] = []
+
+    def outcome(kind: str, subject: str, reason: str | None) -> None:
+        result = {"kind": kind, "subject": subject, "outcome": "rejected" if reason else "accepted"}
+        outcomes.append({**result, "reason": reason} if reason else result)
+
+    for proposal in analysis.eventi:
+        try:
+            evidence = evidence_for(session, start, end, proposal.message_number, proposal.citazione)
+        except ValueError as error:
+            outcome("evento", proposal.testo, str(error))
+            continue
+        event_id = identifier("evento", proposal.testo)
+        if event_id in known:
+            outcome("evento", proposal.testo, "L'evento è già nell'archivio.")
+            continue
+        date = session.date_at(evidence.message_number)
+        events.append(WorldEvent(
+            id=event_id, text=proposal.testo, known_by=proposal.noto_a, evidence=evidence,
+            day=date.ordinal if date else None, story_date=date,
+        ))
+        known.add(event_id)
+        outcome("evento", proposal.testo, None)
+
+    for kind, proposals in (("personaggio", analysis.personaggi), ("luogo", analysis.luoghi)):
+        for proposal in proposals:
+            try:
+                evidence = evidence_for(session, start, end, proposal.message_number, proposal.citazione)
+            except ValueError as error:
+                outcome(kind, proposal.nome, str(error))
+                continue
+            fact_id = identifier(kind, proposal.nome, proposal.testo)
+            if in_force.get((kind, proposal.nome.casefold())) == " ".join(proposal.testo.split()):
+                outcome(kind, proposal.nome, "Il testo coincide con quello in vigore.")
+            elif fact_id in known:
+                outcome(kind, proposal.nome, "La proposta è già nell'archivio.")
+            else:
+                supersede_pending([*archive.facts, *facts], kind, proposal.nome)
+                facts.append(WorldFact(
+                    id=fact_id, kind=kind, subject=proposal.nome, text=proposal.testo, evidence=evidence,
+                    origin="model", created_at=now,
+                ))
+                known.add(fact_id)
+                outcome(kind, proposal.nome, None)
+    return events, facts, outcomes
+
+
+def unify_events(
+    project: Project, session: Session, new_ids: set[str], profile: GameProfile,
+    provider_factory: Callable[[GameProfile], ChatProvider],
+) -> int:
+    """Discard the new events that repeat an earlier event, and return how many were discarded.
+
+    When the model fails, the events stay as the analysis produced them.
+    """
+    with WORLD_LOCK:
+        archive = read_world(project, session)
+    earlier = [
+        event for event in archive.events if event.id not in new_ids and event.status in ("pending", "approved")
+    ][-UNIFY_LIMIT:]
+    new = [event for event in archive.events if event.id in new_ids and event.status == "pending"]
+    if not new or len(earlier) + len(new) < 2:
+        return 0
+    items = earlier + new
+    messages = unification_messages(UNIFY_INSTRUCTIONS, {}, [event.text for event in items], len(earlier) + 1)
+    record: dict[str, Any] = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "world-unify",
+                              "session": session.id, "model": profile.model}
+    try:
+        result = generate_structured_chat(provider_factory(profile), messages, UNIFY_SCHEMA)
+        record |= {"done_reason": result.done_reason, "response": result.content}
+        unification = EventUnification.model_validate_json(result.content)
+    except (ProviderError, ValidationError) as error:
+        append_memory_log(project, {**record, "error": str(error)})
+        return 0
+    outcomes: list[dict[str, Any]] = []
+    with WORLD_LOCK:
+        latest = read_world(project, session)
+        by_id = {event.id: event for event in latest.events}
+        reasons = check_repetitions(unification.ripetizioni, len(items), len(earlier) + 1)
+        for repetition, reason in zip(unification.ripetizioni, reasons):
+            event = by_id.get(items[repetition.nuovo - 1].id)
+            if reason is None and (not event or event.status != "pending"):
+                reason = "L'evento è cambiato nel frattempo."
+            numbers = [repetition.nuovo, repetition.precedente]
+            if reason:
+                outcomes.append({"numbers": numbers, "outcome": "rejected", "reason": reason})
+                continue
+            event.status = "dismissed"
+            outcomes.append({"numbers": numbers, "kind": "duplicato", "outcome": "accepted"})
+        if any(outcome["outcome"] == "accepted" for outcome in outcomes):
+            save_world(project, session, latest)
+    append_memory_log(project, {**record, "proposals": outcomes})
+    return sum(outcome["outcome"] == "accepted" for outcome in outcomes)
+
+
+def analyze_scene_world(
+    project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
+) -> WorldState:
+    """Analyze the scene turns not yet reviewed for world changes, saving after each batch."""
+    with WORLD_LOCK:
+        if session_id in RUNNING_ANALYSES:
+            raise HTTPException(status_code=409, detail="Un aggiornamento del mondo è già in corso per questa scena.")
+        session = project.read(session_id)
+        archive = read_world(project, session)
+        stop = max((index + 1 for index, message in enumerate(session.messages) if message.role == "assistant"),
+                   default=0)
+        checkpoint = archive.analyzed.get(session_id, 0)
+        if stop <= checkpoint:
+            return world_view(archive, session)
+        RUNNING_ANALYSES.add(session_id)
+    try:
+        provider = provider_factory(profile)
+        rejected = 0
+        added: set[str] = set()
+        for start, end in batch_bounds(session, checkpoint, stop):
+            messages = world_messages(project, session, archive, start, end)
+            if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
+                raise HTTPException(status_code=422, detail="Il contesto di Memoria è troppo piccolo per un turno.")
+            result = generate_structured_chat(provider, messages, WORLD_SCHEMA)
+            record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "world",
+                      "session": session_id, "model": profile.model, "messages": [start + 1, end],
+                      "done_reason": result.done_reason, "response": result.content}
+            if result.done_reason == "length":
+                append_memory_log(project, record)
+                raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione.")
+            try:
+                analysis = WorldAnalysis.model_validate_json(result.content)
+            except ValidationError as error:
+                append_memory_log(project, record)
+                raise ProviderError(UNREADABLE_ANALYSIS) from error
+            with WORLD_LOCK:
+                latest = project.read(session_id)
+                archive = read_world(project, latest)
+                if latest.messages[:stop] != session.messages[:stop] or archive.analyzed.get(session_id, 0) != start:
+                    raise HTTPException(status_code=409, detail="La scena è cambiata. Avvia nuovamente l'aggiornamento.")
+                events, facts, outcomes = world_updates(analysis, session, archive, start, end)
+                append_memory_log(project, {**record, "proposals": outcomes})
+                archive.events.extend(events)
+                archive.facts.extend(facts)
+                archive.analyzed[session_id] = end
+                save_world(project, session, archive)
+            added.update(event.id for event in events)
+            rejected += sum(item["outcome"] == "rejected" for item in outcomes)
+        rejected += unify_events(project, session, added, profile, provider_factory)
+        with WORLD_LOCK:
+            archive = read_world(project, session)
+        return world_view(archive, session, rejected)
+    finally:
+        with WORLD_LOCK:
+            RUNNING_ANALYSES.discard(session_id)
+
+
+def world_router(
+    project: Project, read_settings: Callable[[], Settings],
+    provider_factory: Callable[[GameProfile], ChatProvider],
+) -> APIRouter:
+    router = APIRouter(prefix="/api/sessions/{session_id}/world")
+
+    @router.get("")
+    def get_world(session_id: Slug) -> WorldState:
+        session = project.read(session_id)
+        return world_view(read_world(project, session), session)
+
+    @router.get("/markdown")
+    def get_world_markdown(session_id: Slug) -> MarkdownText:
+        return MarkdownText(markdown=archive_markdown(read_world(project, project.read(session_id))))
+
+    @router.post("/analyze")
+    def analyze_world(session_id: Slug) -> WorldState:
+        return analyze_scene_world(project, session_id, read_settings().memory, provider_factory)
+
+    def review(session_id: Slug, items: Callable[[WorldArchive], list], item_id: Slug, status: Status) -> WorldState:
+        session = project.read(session_id)
+        with WORLD_LOCK:
+            archive = read_world(project, session)
+            collection = items(archive)
+            item = next((candidate for candidate in collection if candidate.id == item_id), None)
+            if item is None:
+                raise HTTPException(status_code=404, detail="Voce dello stato del mondo non trovata.")
+            if item.status == "dismissed" and status != "dismissed":
+                raise HTTPException(status_code=409, detail="Questa proposta è già stata scartata.")
+            if item.status != status:
+                item.status = status
+                if status == "approved":
+                    collection.remove(item)
+                    collection.append(item)
+                save_world(project, session, archive)
+            return world_view(archive, session)
+
+    @router.put("/events/{event_id}")
+    def review_event(session_id: Slug, event_id: Slug, decision: MemoryReview) -> WorldState:
+        return review(session_id, lambda archive: archive.events, event_id, decision.status)
+
+    @router.put("/facts/{fact_id}")
+    def review_fact(session_id: Slug, fact_id: Slug, decision: MemoryReview) -> WorldState:
+        return review(session_id, lambda archive: archive.facts, fact_id, decision.status)
+
+    @router.post("/facts/manual")
+    def edit_fact(session_id: Slug, edit: ManualFact) -> WorldState:
+        session = project.read(session_id)
+        with WORLD_LOCK:
+            archive = read_world(project, session)
+            now = datetime.now(UTC)
+            archive.facts.append(WorldFact(
+                id=identifier(edit.kind, edit.subject, edit.text, now.isoformat()), kind=edit.kind,
+                subject=edit.subject, text=edit.text, origin="manual", status="approved", created_at=now,
+            ))
+            save_world(project, session, archive)
+            return world_view(archive, session)
+
+    return router

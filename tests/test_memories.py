@@ -1,0 +1,217 @@
+import json
+
+import pytest
+from fastapi import HTTPException
+
+import app.memories as memories
+from app.provider import ProviderError, Settings
+from app.storage import Message, SceneSelection, Session, TimeAdvance
+from tests.conftest import FakeProvider
+
+TRANSCRIPT = "*Lia osserva il ponte.* «Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato.»"
+FILLER = " Le lanterne del ponte oscillano nel vento della sera." * 60
+LONG_SCENE = [
+    ("Chiedo a Lia un consiglio." + FILLER, "*Lia sorride.* «Vai alla Taverna del Falco,» *dice Lia.*" + FILLER),
+    ("Le salvo la sorella dal fiume." + FILLER, "*Lia vede il viandante salvare sua sorella dal fiume.*" + FILLER),
+]
+
+
+@pytest.mark.parametrize(("quote", "passage"), [
+    ("«Segna l'incrocio, Milo,» dice Lia, «poi svolta verso il mercato.」",
+     "Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato"),
+    ("Lia osserva il ponte...", "Lia osserva il ponte"),
+    ("segna l'incrocio, milo, dice lia", "Segna l'incrocio, Milo,» *dice Lia"),
+    ("Il suo nome è Lia.", None),
+    ("«...»", None),
+])
+def test_locate_quote(quote, passage):
+    assert memories.locate_quote(quote, TRANSCRIPT) == passage
+
+
+@pytest.fixture
+def dialogue():
+    return Session(
+        id="check", campaign="c", world="mondo-senza-nome", location="valdombra", character="lia",
+        player="viandante", updated_at="2026-01-01T00:00:00Z",
+        messages=[
+            Message(role="user", content="Chiedo un consiglio."),
+            Message(role="assistant", content=(
+                "*Lia ti guarda.*\n\n«Segui il sentiero lungo il canale,» *dice Lia.*\n\n"
+                "«Io prenderò il traghetto,» *aggiunge Berto.*"
+            )),
+        ],
+    )
+
+
+def proposal(quote, number=2):
+    return memories.MemoryProposal(
+        text="Lia ha dato un consiglio al viandante", source="detto da Lia",
+        evidence=[memories.MemoryEvidence(message_number=number, quote=quote)],
+    )
+
+
+def test_line_attributed_to_the_npc_is_evidence(dialogue):
+    entry = memories.validate_proposal(proposal("Segui il sentiero lungo il canale"), dialogue, "Lia", 0, 2)
+    assert entry.evidence[0].quote == "Segui il sentiero lungo il canale"
+    assert entry.session == "check"
+
+
+def test_line_of_another_npc_is_not_evidence(dialogue):
+    with pytest.raises(memories.UnsupportedMemory):
+        memories.validate_proposal(proposal("Io prenderò il traghetto"), dialogue, "Lia", 0, 2)
+
+
+def test_analysis_labels_roles_for_the_model(dialogue):
+    sources = json.loads(memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0)[1]["content"])
+    assert [message["ruolo"] for message in sources["nuovi_messaggi"]] == ["giocatore", "narratore"]
+
+
+def reply(*proposals):
+    return json.dumps({"proposals": [
+        {"text": text, "source": "vissuto in prima persona", "evidence": [{"message_number": number, "quote": quote}]}
+        for number, quote, text in proposals
+    ]})
+
+
+def first_batch_valid(first_new):
+    if first_new == 1:
+        return reply((3, "«Vai alla Taverna del Falco,» dice Lia.", "Lia ha consigliato la Taverna del Falco"),
+                     (3, "Il suo nome è Lia.", "Lia si è presentata"))
+    return reply((5, "Lia ringrazia il viandante.", "Lia è grata"))
+
+
+def endpoints(project, provider):
+    settings = Settings.read(project.settings_path)
+    router = memories.memories_router(project, lambda: settings, lambda _profile: provider)
+    routes = {route.path.rsplit("/", 1)[-1]: route.endpoint for route in router.routes}
+    return routes["analyze"], routes["{entry_id}"]
+
+
+def test_invalid_quotes_are_dropped_and_progress_is_saved(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    provider = FakeProvider(first_batch_valid)
+    analyze, _review = endpoints(project, provider)
+    result = analyze(scene.id)
+    assert provider.batches == [1, 4, 4]
+    assert [entry.text for entry in result.entries] == ["Lia ha consigliato la Taverna del Falco"]
+    assert result.analyzed_messages == 5 and result.rejected_proposals == 2
+    log = memories.memory_log_path(project).read_text().splitlines()
+    assert [json.loads(line)["attempt"] for line in log] == [1, 1, 2]
+
+
+def test_failed_batch_keeps_earlier_batches(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    provider = FakeProvider(lambda first_new: first_batch_valid(first_new) if first_new == 1 else "non è JSON")
+    analyze, _review = endpoints(project, provider)
+    with pytest.raises(ProviderError):
+        analyze(scene.id)
+    state = memories.read_memories(project, project.read(scene.id))
+    assert state.analyzed_messages == 3 and len(state.entries) == 1
+
+
+def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
+    scene = make_scene(LONG_SCENE)
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    entry = analyze(scene.id).entries[0]
+    review(scene.id, entry.id, memories.MemoryReview(status="approved"))
+    folder = memories.memory_dir(project, scene)
+    assert f"\n{entry.text}.\n" in (folder / "memorie.md").read_text()
+    (folder / "appunti.md").write_text("Lia ha una sorella al mulino.")
+
+    project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
+    other = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+    view = memories.read_memories(project, other)
+    assert view.analyzed_messages == 0 and [item.session for item in view.entries] == [scene.id]
+    context = memories.memory_context(project, other, 1024)
+    assert entry.text in context and "Lia ha una sorella al mulino." in context
+
+
+def test_dismissed_memory_cannot_be_restored(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    entry = analyze(scene.id).entries[0]
+    review(scene.id, entry.id, memories.MemoryReview(status="dismissed"))
+    with pytest.raises(HTTPException):
+        review(scene.id, entry.id, memories.MemoryReview(status="approved"))
+
+
+def test_memory_can_be_rewritten(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    entry = analyze(scene.id).entries[0]
+    review(scene.id, entry.id, memories.MemoryReview(status="approved"))
+    settings = Settings.read(project.settings_path)
+    router = memories.memories_router(project, lambda: settings, lambda _profile: None)
+    rewrite = next(route.endpoint for route in router.routes if route.path.endswith("/text"))
+    text = "Il viandante le ha chiesto un consiglio e lei lo ha mandato alla Taverna del Falco."
+    state = rewrite(scene.id, entry.id, memories.MemoryEdit(text=text, source="detto da Lia"))
+    assert (state.entries[0].text, state.entries[0].proposed_text) == (text, entry.text)
+    assert f"\n{text}\n" in (memories.memory_dir(project, scene) / "memorie.md").read_text()
+    review(scene.id, entry.id, memories.MemoryReview(status="dismissed"))
+    with pytest.raises(HTTPException):
+        rewrite(scene.id, entry.id, memories.MemoryEdit(text=text, source="detto da Lia"))
+
+
+INSULT = ("Insulto il re.", "*Lia vede il viandante alzare la voce contro il re.* «Che insolenza!» *esclama Lia.* "
+                            "*Lia chiude il cancello.*")
+
+
+def approved(entry_id, text, scene):
+    return memories.MemoryEntry(
+        id=entry_id, text=text, source="vissuto in prima persona", evidence=[], session=scene.id,
+        message_numbers=[], status="approved",
+    )
+
+
+def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
+    scene = make_scene([INSULT])
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        approved("insulto", "Il viandante ha insultato il re", scene),
+        approved("cancello", "Lia ha chiuso il cancello del ponte", scene),
+    ]))
+    provider = FakeProvider(
+        lambda _first_new: reply(
+            (3, "Lia vede il viandante alzare la voce contro il re", "Il viandante ha alzato la voce insultando il re"),
+            (3, "Lia vede il viandante alzare la voce contro il re", "Lia ha visto il viandante contestare il re"),
+            (3, "«Che insolenza!» esclama Lia", "Lia si è indignata per l'insolenza del viandante"),
+            (3, "Lia chiude il cancello", "Lia ha chiuso di nuovo il cancello"),
+        ),
+        unify={"ripetizioni": [
+            {"nuovo": 3, "precedente": 1, "esito": "integrazione",
+             "testo": "Il viandante ha alzato la voce insultando il re", "fonte": "vissuto in prima persona"},
+            {"nuovo": 5, "precedente": 4, "esito": "integrazione",
+             "testo": "Lia si è indignata vedendo il viandante contestare il re", "fonte": "vissuto in prima persona"},
+            {"nuovo": 4, "precedente": 2, "esito": "duplicato"},
+            {"nuovo": 6, "precedente": 2, "esito": "duplicato"},
+        ]},
+    )
+    analyze, review = endpoints(project, provider)
+    result = analyze(scene.id)
+    assert [item["numero"] for item in provider.unify_requests[0]["voci"]] == [1, 2, 3, 4, 5, 6]
+    assert provider.unify_requests[0]["primo_nuovo"] == 3
+    pending = [entry for entry in result.entries if entry.status == "pending"]
+    assert [(entry.text, entry.merged_from) for entry in pending] == [
+        ("Il viandante ha alzato la voce insultando il re", ["insulto"]),
+        ("Lia si è indignata vedendo il viandante contestare il re", []),
+    ]
+    assert pending[1].proposed_text == "Lia ha visto il viandante contestare il re"
+    assert len(pending[1].evidence) == 2
+    assert result.rejected_proposals == 2
+    state = review(scene.id, pending[0].id, memories.EntryReview(status="approved"))
+    assert next(entry for entry in state.entries if entry.id == "insulto").status == "archived"
+
+
+def test_failed_unification_keeps_the_proposals(project, make_scene):
+    scene = make_scene([INSULT])
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        approved("insulto", "Il viandante ha insultato il re", scene),
+    ]))
+    provider = FakeProvider(
+        lambda _first_new: reply((3, "Lia chiude il cancello", "Lia ha chiuso il cancello")),
+        unify={"ripetizioni": "nessuna"},
+    )
+    analyze, _review = endpoints(project, provider)
+    result = analyze(scene.id)
+    assert [entry.status for entry in result.entries] == ["approved", "pending"]
+    record = json.loads(memories.memory_log_path(project).read_text().splitlines()[-1])
+    assert record["task"] == "unify" and "error" in record

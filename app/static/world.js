@@ -1,0 +1,109 @@
+"use strict";
+
+function setupWorld(onChanged) {
+  const status = byId("world-status");
+  const error = byId("world-error");
+  const editor = byId("world-editor");
+  const editorKind = byId("world-kind");
+  const editorSubject = byId("world-subject");
+  const editorText = byId("world-text");
+  const panel = reviewPanel({
+    path: (scene) => `/api/sessions/${encodeURIComponent(scene.id)}/world`,
+    render,
+    updateStatus,
+    fallbackError: "Impossibile aggiornare lo stato del mondo. Riprova.",
+  });
+
+  function factsInForce(facts) {
+    const inForce = new Map();
+    for (const fact of facts) {
+      if (fact.status === "approved") inForce.set(`${fact.kind}|${fact.subject.toLowerCase()}`, fact);
+    }
+    return [...inForce.values()].sort((a, b) => (a.kind !== "personaggio") - (b.kind !== "personaggio")
+      || a.subject.localeCompare(b.subject, "it"));
+  }
+
+  function evidenceNote(view, evidence, fallback) {
+    if (!evidence) return fallback;
+    const scene = evidence.session === view.id ? "" : "Altra scena, ";
+    return `${scene}messaggio ${evidence.message_number} · «${evidence.quote}»`;
+  }
+
+  function factItem(view, fact) {
+    return panelItem({
+      title: fact.subject,
+      text: fact.text,
+      note: fact.origin === "offscreen" ? "Fuori scena" : evidenceNote(view, fact.evidence, "Scritto a mano"),
+      actions: [["Modifica", () => openEditor(fact)], ["Annulla", () => undo(view, "facts", fact)]],
+    });
+  }
+
+  function eventItem(view, event) {
+    return panelItem({
+      text: event.text,
+      note: [recordedDayLabel(event), KNOWN_BY[event.known_by], event.origin === "offscreen" ? "fuori scena" : evidenceNote(view, event.evidence)]
+        .filter(Boolean).join(" · "),
+      actions: [["Annulla", () => undo(view, "events", event)]],
+    });
+  }
+
+  function render(view) {
+    const facts = view.data?.facts ?? [];
+    const events = view.data?.events ?? [];
+    const inForce = factsInForce(facts);
+    const approvedEvents = events.filter(({ status }) => status === "approved");
+    fillSection(byId("world-characters"), inForce.filter(({ kind }) => kind === "personaggio")
+      .map((fact) => factItem(view, fact)));
+    fillSection(byId("world-places"), inForce.filter(({ kind }) => kind === "luogo").map((fact) => factItem(view, fact)));
+    fillSection(byId("world-events"), approvedEvents.map((event) => eventItem(view, event)));
+    byId("world-empty").hidden = !view.data || Boolean(inForce.length || approvedEvents.length);
+    updateStatus(view);
+  }
+
+  function updateStatus(view) {
+    byId("write-world").disabled = view.busy || !view.data;
+    status.textContent = view.message;
+    error.textContent = view.error;
+    error.hidden = !view.error;
+    for (const button of byId("world-panel").querySelectorAll(".character-details button")) button.disabled = view.busy;
+  }
+
+  function undo(view, collection, item) {
+    void panel.perform(view, "Salvataggio…", async () => {
+      view.data = await api(`${view.path}/${collection}/${encodeURIComponent(item.id)}`, { status: "pending" }, "PUT");
+      view.message = "Approvazione annullata: la proposta torna in Da rivedere.";
+      onChanged(view.id);
+    });
+  }
+
+  function openEditor(fact) {
+    editorKind.value = fact?.kind ?? "personaggio";
+    editorSubject.value = fact?.subject ?? "";
+    editorText.value = fact?.text ?? "";
+    editor.hidden = false;
+    editorText.focus();
+  }
+
+  byId("write-world").addEventListener("click", () => openEditor(null));
+  byId("cancel-world").addEventListener("click", () => {
+    editor.hidden = true;
+  });
+  editor.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const view = panel.current();
+    if (!view) return;
+    void panel.perform(view, "Salvataggio…", async () => {
+      view.data = await api(`${view.path}/facts/manual`, {
+        kind: editorKind.value, subject: editorSubject.value.trim(), text: editorText.value.trim(),
+      });
+      editor.hidden = true;
+      view.message = "Stato del mondo aggiornato.";
+      onChanged(view.id);
+    });
+  });
+
+  return (scene) => {
+    editor.hidden = true;
+    panel.open(scene, "Caricamento dello stato del mondo…");
+  };
+}

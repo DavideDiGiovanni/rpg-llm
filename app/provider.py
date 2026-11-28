@@ -1,0 +1,309 @@
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from http.client import HTTPException as HTTPResponseError
+from pathlib import Path
+from typing import Annotated, Literal, Protocol, TypedDict
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
+
+
+class ChatMessage(TypedDict):
+    role: str
+    content: str
+
+
+class ProviderError(Exception):
+    pass
+
+
+class ChatProvider(Protocol):
+    def chat(self, messages: list[ChatMessage]) -> str:
+        ...
+
+
+@dataclass(frozen=True)
+class ChatResult:
+    content: str
+    prompt_tokens: int | None = None
+    done_reason: str | None = None
+
+
+def generate_chat(provider: ChatProvider, messages: list[ChatMessage]) -> ChatResult:
+    with_usage = getattr(provider, "chat_with_usage", None)
+    if callable(with_usage):
+        return with_usage(messages)
+    return ChatResult(provider.chat(messages))
+
+
+def stream_chat(provider: ChatProvider, messages: list[ChatMessage]) -> Iterator[str | ChatResult]:
+    """Yield the reply piece by piece as text, then the complete result.
+
+    A provider without streaming yields its whole reply as a single piece.
+    """
+    stream = getattr(provider, "stream_chat", None)
+    if callable(stream):
+        yield from stream(messages)
+        return
+    result = generate_chat(provider, messages)
+    yield result.content
+    yield result
+
+
+def generate_structured_chat(
+    provider: ChatProvider, messages: list[ChatMessage], schema: dict,
+) -> ChatResult:
+    structured_chat = getattr(provider, "structured_chat", None)
+    if callable(structured_chat):
+        return structured_chat(messages, schema)
+    return generate_chat(provider, messages)
+
+
+class GenerationOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+    temperature: float = Field(ge=0)
+    top_p: float = Field(ge=0, le=1)
+    top_k: int = Field(ge=0)
+    min_p: float = Field(ge=0, le=1)
+    repeat_penalty: float = Field(gt=0)
+    num_ctx: int = Field(gt=0)
+    num_predict: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def check_response_budget(self):
+        if self.num_predict >= self.num_ctx:
+            raise ValueError("num_predict deve essere minore di num_ctx")
+        return self
+
+
+class GenerationParameters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    think: bool | str | None = None
+    options: GenerationOptions
+
+
+ProfileRole = Literal["game", "memory"]
+PresetMode = Literal["default", "custom"]
+
+
+class ModelPresets(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    default: GenerationParameters
+    custom: dict[ProfileRole, GenerationParameters] = Field(default_factory=dict)
+
+
+class GameProfile(GenerationParameters):
+    provider: str
+    base_url: HttpUrl
+    model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    preset: PresetMode = "default"
+
+
+def default_memory_profile() -> GameProfile:
+    return GameProfile(
+        provider="ollama",
+        base_url=HttpUrl("http://127.0.0.1:11434"),
+        model="gemma4-e2b-32k:latest",
+        think=False,
+        options=GenerationOptions(
+            temperature=0.1,
+            top_p=0.95,
+            top_k=40,
+            min_p=0.05,
+            repeat_penalty=1.05,
+            num_ctx=32768,
+            num_predict=1024,
+        ),
+    )
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    game: GameProfile
+    memory: GameProfile = Field(default_factory=default_memory_profile)
+    presets: dict[str, dict[str, ModelPresets]] = Field(default_factory=dict)
+    compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
+
+    @classmethod
+    def read(cls, path: Path):
+        return cls.from_file_contents(path.read_bytes())
+
+    @classmethod
+    def from_file_contents(cls, contents: bytes):
+        settings = cls.model_validate_json(contents)
+        return settings.with_profiles(settings.game, settings.memory, use_saved_custom=True)
+
+    def with_profiles(
+        self, game: GameProfile, memory: GameProfile, *, use_saved_custom: bool = False
+    ) -> "Settings":
+        updated = self.model_copy(deep=True)
+        profiles: dict[ProfileRole, GameProfile] = {"game": game, "memory": memory}
+        for role, profile in profiles.items():
+            by_model = updated.presets.setdefault(profile.provider, {})
+            original = self.presets.get(profile.provider, {}).get(profile.model)
+            saved = by_model.get(profile.model)
+            submitted = GenerationParameters(think=profile.think, options=profile.options)
+            mode = profile.preset
+
+            if saved is None:
+                saved = by_model[profile.model] = ModelPresets(default=submitted)
+                mode = "default"
+            elif original is None:
+                # A second profile can select the same new model with different settings.
+                mode = "default" if submitted == saved.default else "custom"
+
+            parameters = saved.default
+            if mode == "custom":
+                if use_saved_custom and original is not None:
+                    parameters = saved.custom.get(role, saved.default)
+                else:
+                    parameters = submitted
+                saved.custom[role] = parameters
+
+            profiles[role] = profile.model_copy(update={
+                "preset": mode,
+                "think": parameters.think,
+                "options": parameters.options,
+            })
+        updated.game = profiles["game"]
+        updated.memory = profiles["memory"]
+        return updated
+
+
+class Ollama:
+    def __init__(self, profile: GameProfile):
+        self.profile = profile
+
+    def chat(self, messages: list[ChatMessage]) -> str:
+        return self.chat_with_usage(messages).content
+
+    def structured_chat(self, messages: list[ChatMessage], schema: dict) -> ChatResult:
+        return self.chat_with_usage(messages, schema=schema)
+
+    def endpoint(self, path: str) -> str:
+        return str(self.profile.base_url).rstrip("/") + path
+
+    def unload_other_models(self) -> None:
+        """Unload every model the server holds except the profile's, so the GPU runs one model at a time."""
+        wanted = {self.profile.model, f"{self.profile.model}:latest"}
+        with urlopen(self.endpoint("/api/ps"), timeout=10) as response:
+            body = json.load(response)
+        loaded = body.get("models") if isinstance(body, dict) else None
+        for entry in loaded if isinstance(loaded, list) else []:
+            name = (entry.get("model") or entry.get("name")) if isinstance(entry, dict) else None
+            if not name or name in wanted:
+                continue
+            unload = Request(
+                self.endpoint("/api/generate"),
+                data=json.dumps({"model": name, "keep_alive": 0}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(unload, timeout=60):
+                pass
+
+    def request(self, messages: list[ChatMessage], *, stream: bool, schema: dict | None = None) -> Request:
+        payload = {
+            "model": self.profile.model,
+            "messages": messages,
+            "stream": stream,
+            "options": self.profile.options.model_dump(),
+        }
+        if self.profile.think is not None:
+            payload["think"] = self.profile.think
+        if schema is not None:
+            payload["format"] = schema
+        return Request(
+            self.endpoint("/api/chat"),
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+    def chat_with_usage(self, messages: list[ChatMessage], *, schema: dict | None = None) -> ChatResult:
+        with ollama_errors():
+            self.unload_other_models()
+            with urlopen(self.request(messages, stream=False, schema=schema), timeout=300) as response:
+                result = json.load(response)
+        return final_result(result, checked_text(result))
+
+    def stream_chat(self, messages: list[ChatMessage]) -> Iterator[str | ChatResult]:
+        """Yield the reply as Ollama writes it, then the complete result."""
+        pieces: list[str] = []
+        with ollama_errors():
+            self.unload_other_models()
+            with urlopen(self.request(messages, stream=True), timeout=300) as response:
+                for line in response:
+                    if not line.strip():
+                        continue
+                    part = json.loads(line)
+                    if not isinstance(part, dict):
+                        raise ProviderError("Ollama ha restituito una risposta inattesa.")
+                    if part.get("error"):
+                        raise ProviderError(f"Ollama ha restituito un errore. {part['error']}")
+                    message = part.get("message")
+                    piece = message.get("content") if isinstance(message, dict) else None
+                    if isinstance(piece, str) and piece:
+                        pieces.append(piece)
+                        yield piece
+                    if part.get("done"):
+                        content = "".join(pieces).strip()
+                        if not content:
+                            raise ProviderError("Ollama ha restituito una risposta senza testo.")
+                        yield final_result(part, content)
+                        return
+        raise ProviderError("La risposta di Ollama si è interrotta prima della fine.")
+
+
+@contextmanager
+def ollama_errors() -> Iterator[None]:
+    """Turn the failures of a request to Ollama into a ProviderError with a readable message."""
+    try:
+        yield
+    except HTTPError as error:
+        with error:
+            try:
+                body = json.loads(error.read(4096))
+                detail = body.get("error") if isinstance(body, dict) else None
+            except (UnicodeDecodeError, ValueError):
+                detail = None
+        raise ProviderError(f"Ollama ha risposto con HTTP {error.code}. {detail or error.reason}") from error
+    except (OSError, HTTPResponseError) as error:
+        raise ProviderError(f"Impossibile completare la richiesta a Ollama. {error}") from error
+    except (UnicodeDecodeError, ValueError) as error:
+        raise ProviderError("Ollama ha restituito una risposta illeggibile.") from error
+
+
+def checked_text(result: object) -> str:
+    if not isinstance(result, dict):
+        raise ProviderError("Ollama ha restituito una risposta inattesa.")
+    if result.get("error"):
+        raise ProviderError(f"Ollama ha restituito un errore. {result['error']}")
+    message = result.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str) or not content.strip():
+        raise ProviderError("Ollama ha restituito una risposta senza testo.")
+    return content.strip()
+
+
+def final_result(result: dict, content: str) -> ChatResult:
+    prompt_count = result.get("prompt_eval_count")
+    done_reason = result.get("done_reason")
+    return ChatResult(
+        content=content,
+        prompt_tokens=prompt_count if type(prompt_count) is int and prompt_count > 0 else None,
+        done_reason=done_reason if isinstance(done_reason, str) else None,
+    )
+
+
+def create_provider(profile: GameProfile) -> ChatProvider:
+    if profile.provider == "ollama":
+        return Ollama(profile)
+    raise ProviderError(f"Provider {profile.provider} non supportato.")
