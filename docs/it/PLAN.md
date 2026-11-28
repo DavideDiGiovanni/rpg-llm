@@ -178,6 +178,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 - L'app assegna a ogni giorno del calendario della campagna temperatura in °C e condizioni atmosferiche, tra soleggiato, nuvoloso, pioggia leggera e pioggia. Il sorteggio dipende dalla stagione. Le scene dello stesso giorno condividono le condizioni anche dopo aver riaperto la campagna o caricato un salvataggio.
 - Prima della prima azione, il profilo Gioco riceve il prompt della scena, con l'eventuale `opening.md` del luogo, il momento della giornata, la stagione, la temperatura e il meteo. Adatta la descrizione rispettando i fatti d'apertura e lasciando al giocatore la prima azione. Il testo adattato è il primo messaggio del narratore. Anche i turni successivi ricevono le condizioni correnti, aggiornate quando si passa a un altro giorno.
 - Dopo l'apertura e prima del primo turno, il pulsante **Introduci** seguito dal nome del PNG principale compare accanto a **Invia**. Il narratore presenta il PNG attraverso un dettaglio, un gesto o una battuta e prosegue la scena. Il pulsante scompare sia quando si richiede l'introduzione sia quando si invia il primo turno scritto.
+- La chat mostra l'introduzione del narratore subito dopo l'apertura. La richiesta viene conservata internamente per poter rigenerare l'introduzione.
 
 #### Azioni dei PNG fuori scena
 

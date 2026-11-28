@@ -178,6 +178,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - The app assigns each day of the campaign calendar a temperature in °C and a weather condition, among sunny, cloudy, light rain and rain. The draw depends on the season. Scenes on the same day share the conditions, even after reopening the campaign or loading a save.
 - Before the first action, the Game profile receives the scene prompt, with the location's `opening.md` if present, the time of day, the season, the temperature and the weather. It adapts the description while respecting the opening facts and leaving the first action to the player. The adapted text is the narrator's first message. Later turns also receive the current conditions, updated when the story moves to another day.
 - After the opening and before the first turn, the **Introduce** button followed by the main NPC's name appears next to **Send**. The narrator introduces the NPC through a detail, a gesture or a line and continues the scene. The button disappears both when the introduction is requested and when the first written turn is sent.
+- The chat shows the narrator's introduction directly after the opening. The request is stored internally so the introduction can be regenerated.
 
 #### Off-screen NPC actions
 
