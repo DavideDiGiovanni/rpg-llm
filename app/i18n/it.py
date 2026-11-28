@@ -57,8 +57,7 @@ MESSAGES = {
     "error.campaign.unreadable": "La campagna {campaign} non è leggibile.",
     "error.campaign.inconsistent": "I dati della campagna {campaign} sono incoerenti.",
     "error.campaign.busy": "È in corso un'altra operazione per questa campagna.",
-    "error.campaign.scene_busy": "Una scena della campagna ha un turno in corso: riprova quando finisce.",
-    "error.campaign.analysis_running": "È in corso un'analisi di una scena della campagna: riprova quando finisce.",
+    "error.campaign.operation_running": "È in corso un'operazione sulla campagna: riprova quando finisce.",
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "Nello stesso giorno il momento deve venire dopo: ora è {moment}.",
     "error.scene.not_found": "Sessione non trovata.",
@@ -91,8 +90,6 @@ MESSAGES = {
     # Saves: checkpoints.py.
     "error.checkpoint.not_found": "Salvataggio non trovato.",
     "error.checkpoint.auto_locked": "I salvataggi automatici non si rinominano e non si eliminano.",
-    "error.checkpoint.scene_busy": "La scena ha un turno in corso: riprova quando finisce.",
-    "error.checkpoint.analysis_running": "È in corso un'analisi della scena: riprova quando finisce.",
     # Export and import: transfer.py.
     "error.import.too_large": "L'archivio supera i 500 MB.",
     "error.import.symlink": "L'archivio contiene un link simbolico: {file}.",

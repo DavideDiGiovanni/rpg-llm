@@ -1,12 +1,12 @@
-import json
 from datetime import UTC, datetime
 
 import pytest
 
 import app.memories as memories
 from app.i18n import AppError
-from app.provider import ChatResult, Settings
+from app.provider import Settings
 from app.reorganize import reorganize_router
+from tests.conftest import JsonProvider
 
 
 def entry(identifier, text, scene, status="approved", **fields):
@@ -117,14 +117,6 @@ def test_merge_archives_its_sources_until_undone(project, scene, memory_routes):
     assert [item.status for item in state.entries] == ["approved", "approved", "pending"]
 
 
-class ReorganizeProvider:
-    def __init__(self, reply):
-        self.reply = reply
-        self.requests = []
-
-    def structured_chat(self, messages, schema):
-        self.requests.append(json.loads(messages[1]["content"]))
-        return ChatResult(content=json.dumps(self.reply), done_reason="stop")
 
 
 def test_reorganize_proposes_valid_merges_and_archives(project, scene):
@@ -134,7 +126,7 @@ def test_reorganize_proposes_valid_merges_and_archives(project, scene):
         entry("c", "Un mercante ha pagato il pedaggio", scene),
         entry("d", "Milo Ferri ha risarcito Lia", scene, pinned=True),
     ]))
-    provider = ReorganizeProvider({
+    provider = JsonProvider({
         "fusioni": [
             {"numeri": [1, 2], "testo": "Berto ha promesso due volte un carro a Lia", "fonte": "detto da Berto"},
             {"numeri": [2, 3], "testo": "Berto e un mercante sono passati dal ponte", "fonte": "vissuto in prima persona"},

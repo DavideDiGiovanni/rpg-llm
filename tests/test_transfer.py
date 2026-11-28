@@ -1,12 +1,11 @@
-from contextlib import nullcontext
 from zipfile import ZipFile
 
 import pytest
 
-import app.world as world
 from app.checkpoints import load_checkpoint, save_checkpoint
 from app.i18n import AppError
 from app.storage import CampaignRequest, Project, SceneSelection, StoryDate, TimeSkip
+from app.tasks import CLAIMS
 from app.transfer import TransferError, delete_campaign, export_archive, import_archive, transfer_router
 
 WORLD = "mondo-senza-nome"
@@ -137,17 +136,14 @@ def test_delete_moves_the_campaign_to_the_trash(project, campaign, make_scene):
     assert campaign.id not in {entry.id for entry in project.campaigns()}
 
 
-def test_delete_waits_for_running_analyses(project, campaign, make_scene):
-    scene = make_scene([])
+@pytest.mark.parametrize("key", [("world-analysis", "scena"), ("profile", "campagna", "lia")])
+def test_delete_waits_for_operations_on_the_campaign(project, campaign, key):
     delete = next(
-        route.endpoint for route in transfer_router(project, lambda _id, _busy: nullcontext(), lambda _id: nullcontext()).routes
+        route.endpoint for route in transfer_router(project).routes
         if route.path == "/api/campaigns/{campaign_id}" and "DELETE" in route.methods
     )
-    world.RUNNING_ANALYSES.add(scene.id)
-    try:
+    with CLAIMS.claim(key, campaign.id, "error.campaign.busy"):
         with pytest.raises(AppError) as error:
             delete(campaign.id)
-    finally:
-        world.RUNNING_ANALYSES.discard(scene.id)
     assert error.value.status_code == 409
     assert project.campaign(campaign.id)

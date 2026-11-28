@@ -28,6 +28,7 @@ from app.context import cut_points, estimate_tokens
 from app.i18n import AppError
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
 from app.storage import LOCATION_CARD, Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
+from app.tasks import CLAIMS
 
 
 MODEL_QUOTE_LENGTH = 220
@@ -174,8 +175,6 @@ class UnsupportedMemory(UnverifiedMemory):
 MemoryLog = Callable[[dict[str, Any]], None]
 # Guards every read-modify-write of a memory archive, from memory analysis and profile updates alike.
 ARCHIVE_LOCK = Lock()
-# Scenes whose memory analysis is running, from the button or before a compaction.
-RUNNING_ANALYSES: set[str] = set()
 GENERATED_NOTICE = "<!-- Generato dall'app dalle memorie approvate. Scrivi gli appunti in appunti.md. -->"
 
 logger = logging.getLogger(__name__)
@@ -360,6 +359,37 @@ def append_memory_log(project: Project, record: dict[str, Any]) -> None:
         path.chmod(0o600)
     except OSError as error:
         logger.warning("Could not write the memory analysis log. %s", error)
+
+
+def ask_structured[M: BaseModel](
+    project: Project, provider: ChatProvider, profile: GameProfile, messages: list[ChatMessage], schema: dict,
+    model: type[M], record: dict[str, Any], *, context_too_small: str = "error.memory_profile.context_too_small",
+    truncated: str = "error.memory_profile.truncated",
+) -> tuple[M, dict[str, Any]]:
+    """Ask the model for JSON matching the schema and read it as model.
+
+    Return the reply and its log record, which the caller completes with the outcome of each proposal and writes.
+    A failure is written to the log before it is raised.
+    """
+    if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
+        raise AppError(context_too_small, status_code=422)
+    record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "model": profile.model, **record}
+
+    def failure(error: ProviderError) -> ProviderError:
+        append_memory_log(project, {**record, "error": str(error)})
+        return error
+
+    try:
+        result = generate_structured_chat(provider, messages, schema)
+    except ProviderError as error:
+        raise failure(error)
+    record |= {"done_reason": result.done_reason, "response": result.content}
+    if result.done_reason == "length":
+        raise failure(ProviderError(truncated))
+    try:
+        return model.model_validate_json(result.content), record
+    except ValidationError as error:
+        raise failure(ProviderError(UNREADABLE_ANALYSIS)) from error
 
 
 def scene_names(session: Session, location: str, npc: str) -> set[str]:
@@ -652,6 +682,38 @@ def verified_entries(
         log({"attempt": attempt, "done_reason": result.done_reason, "response": result.content, "proposals": outcomes})
 
 
+@dataclass(frozen=True)
+class Unification[T, M]:
+    """The items numbered for the model, from 1, with the first new one, and the repetitions it found."""
+
+    items: list[T]
+    first_new: int
+    reply: M
+    record: dict[str, Any]
+
+
+def ask_repetitions[T, M: BaseModel](
+    project: Project, provider: ChatProvider, profile: GameProfile, collection: list[T], new_ids: set[str],
+    instructions: str, subject: dict[str, str], schema: dict, model: type[M], record: dict[str, Any],
+) -> Unification[T, M] | None:
+    """Ask which new pending items repeat an earlier one, pending or approved, among the most recent.
+
+    Return None when there is nothing to compare or the model fails: the items then stay as they are.
+    """
+    earlier = [item for item in collection if item.id not in new_ids and item.status in ("pending", "approved")]
+    new = [item for item in collection if item.id in new_ids and item.status == "pending"]
+    items = earlier[-UNIFY_LIMIT:] + new
+    if not new or len(items) < 2:
+        return None
+    first_new = len(items) - len(new) + 1
+    messages = unification_messages(instructions, subject, [item.text for item in items], first_new)
+    try:
+        reply, record = ask_structured(project, provider, profile, messages, schema, model, record)
+    except AppError:
+        return None
+    return Unification(items, first_new, reply, record)
+
+
 def unification_messages(instructions: str, subject: dict[str, str], items: list[str], first_new: int) -> list[ChatMessage]:
     sources = {
         **subject,
@@ -682,7 +744,7 @@ def check_repetitions(repetitions: list[Repetition], count: int, first_new: int)
 
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
+    provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
@@ -690,30 +752,20 @@ def unify_memories(
     """
     with ARCHIVE_LOCK:
         archive = read_archive(project, session)
-    earlier = [
-        entry for entry in archive.entries
-        if entry.id not in new_ids and entry.status in ("pending", "approved")
-    ][-UNIFY_LIMIT:]
-    new = [entry for entry in archive.entries if entry.id in new_ids and entry.status == "pending"]
-    if not new or len(earlier) + len(new) < 2:
+    unification = ask_repetitions(
+        project, provider_factory(profile), profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS, {"png": npc},
+        UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
+    )
+    if unification is None:
         return 0
-    items = earlier + new
-    messages = unification_messages(UNIFY_INSTRUCTIONS, {"png": npc}, [entry.text for entry in items], len(earlier) + 1)
-    record: dict[str, Any] = {"task": "unify"}
-    try:
-        result = generate_structured_chat(provider_factory(profile), messages, UNIFY_SCHEMA)
-        record |= {"done_reason": result.done_reason, "response": result.content}
-        unification = MemoryUnification.model_validate_json(result.content)
-    except (ProviderError, ValidationError) as error:
-        log({**record, "error": str(error)})
-        return 0
+    items = unification.items
     discarded = 0
     outcomes: list[dict[str, Any]] = []
     with ARCHIVE_LOCK:
         latest = read_archive(project, session)
         by_id = {entry.id: entry for entry in latest.entries}
-        reasons = check_repetitions(unification.ripetizioni, len(items), len(earlier) + 1)
-        for repetition, reason in zip(unification.ripetizioni, reasons):
+        reasons = check_repetitions(unification.reply.ripetizioni, len(items), unification.first_new)
+        for repetition, reason in zip(unification.reply.ripetizioni, reasons):
             if reason is None:
                 original, target = items[repetition.nuovo - 1], items[repetition.precedente - 1]
                 proposal, earlier_entry = by_id.get(original.id), by_id.get(target.id)
@@ -744,7 +796,7 @@ def unify_memories(
                              "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_archive(project, session, latest)
-    log({**record, "proposals": outcomes})
+    append_memory_log(project, {**unification.record, "proposals": outcomes})
     return discarded
 
 
@@ -752,11 +804,10 @@ def analyze_scene_memories(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> MemoryAnalysisResult:
     """Analyze the scene turns not yet reviewed for the NPC's memories, saving after each batch."""
-    with ARCHIVE_LOCK:
-        if session_id in RUNNING_ANALYSES:
-            raise AppError("error.memories.analysis_running", status_code=409)
-        session = project.read(session_id)
-        state = read_memories(project, session)
+    session = project.read(session_id)
+    with CLAIMS.claim(("memory-analysis", session_id), session.campaign, "error.memories.analysis_running"):
+        with ARCHIVE_LOCK:
+            state = read_memories(project, session)
         stop = next(
             (index for index in range(len(session.messages), 1, -1)
              if session.messages[index - 1].role == "assistant"),
@@ -764,8 +815,6 @@ def analyze_scene_memories(
         )
         if stop <= state.analyzed_messages:
             return MemoryAnalysisResult(**state.model_dump())
-        RUNNING_ANALYSES.add(session_id)
-    try:
         npc = project.npc_name(session)
 
         def log(record: dict[str, Any]) -> None:
@@ -793,13 +842,10 @@ def analyze_scene_memories(
                 current.analyzed[session_id] = checkpoint = batch.end
                 save_archive(project, latest, current)
             rejected += batch.rejected
-        rejected += unify_memories(project, latest, npc, added, profile, provider_factory, log)
+        rejected += unify_memories(project, latest, npc, added, profile, provider_factory)
         with ARCHIVE_LOCK:
             current = read_archive(project, latest)
         return MemoryAnalysisResult(**scene_view(current, latest).model_dump(), rejected_proposals=rejected)
-    finally:
-        with ARCHIVE_LOCK:
-            RUNNING_ANALYSES.discard(session_id)
 
 
 def find_entry(archive: MemoryArchive, entry_id: str) -> MemoryEntry:

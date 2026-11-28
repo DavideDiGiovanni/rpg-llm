@@ -4,25 +4,26 @@ from hashlib import sha256
 from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
-    UNREADABLE_ANALYSIS,
     MemoryAnalysisResult,
     MemoryArchive,
     MemoryReview,
     MemoryState,
     ProfileVersion,
     append_memory_log,
+    ask_structured,
     current_profile,
     read_archive,
     save_archive,
     scene_view,
 )
-from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
+from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import FIRST_HEADING, Project, Session, Slug
+from app.tasks import CLAIMS
 
 PROFILE_MEMORY_LIMIT = 40
 ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=700)]
@@ -133,7 +134,6 @@ def profiles_router(
     provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> APIRouter:
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/profile")
-    running: set[tuple[str, str]] = set()
 
     def npc_of(session: Session) -> tuple[str, str]:
         sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", session.character), count=1).strip()
@@ -142,30 +142,19 @@ def profiles_router(
     @router.post("/analyze")
     def analyze_profile(session_id: Slug) -> MemoryAnalysisResult:
         session = project.read(session_id)
-        key = (session.campaign, session.character)
-        with ARCHIVE_LOCK:
-            if key in running:
-                raise AppError("error.profile.update_running", status_code=409)
-            archive = read_archive(project, session)
+        key = ("profile", session.campaign, session.character)
+        with CLAIMS.claim(key, session.campaign, "error.profile.update_running"):
+            with ARCHIVE_LOCK:
+                archive = read_archive(project, session)
             if not any(entry.status == "approved" for entry in archive.entries):
                 raise AppError("error.profile.no_approved_memories", status_code=422)
-            running.add(key)
-        try:
             npc, sheet = npc_of(session)
             profile = read_settings().memory
             messages, memory_ids = profile_messages(npc, sheet, archive)
-            result = generate_structured_chat(provider_factory(profile), messages, PROFILE_SCHEMA)
-            record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "profile",
-                      "session": session_id, "npc": npc, "model": profile.model,
-                      "done_reason": result.done_reason, "response": result.content}
-            if result.done_reason == "length":
-                append_memory_log(project, record)
-                raise ProviderError("error.memory_profile.truncated")
-            try:
-                analysis = ProfileAnalysis.model_validate_json(result.content)
-            except ValidationError as error:
-                append_memory_log(project, record)
-                raise ProviderError(UNREADABLE_ANALYSIS) from error
+            analysis, record = ask_structured(
+                project, provider_factory(profile), profile, messages, PROFILE_SCHEMA, ProfileAnalysis,
+                {"task": "profile", "session": session_id, "npc": npc},
+            )
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session)
                 versions, outcomes = profile_versions(analysis, memory_ids, latest)
@@ -175,9 +164,6 @@ def profiles_router(
                     save_archive(project, session, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
-        finally:
-            with ARCHIVE_LOCK:
-                running.discard(key)
 
     @router.post("/manual")
     def edit_profile(session_id: Slug, edit: ManualProfile) -> MemoryState:

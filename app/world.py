@@ -23,19 +23,18 @@ from app.i18n import AppError
 from app.memories import (
     ROLE_LABELS,
     STORED_QUOTE_LENGTH,
-    UNIFY_LIMIT,
-    UNREADABLE_ANALYSIS,
     MarkdownText,
     MemoryReview,
     Repetition,
     append_memory_log,
+    ask_repetitions,
+    ask_structured,
     check_repetitions,
     fill_budget,
     locate_quote,
     scene_focus,
-    unification_messages,
 )
-from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
+from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import (
     LOCATION_CARD,
     Project,
@@ -46,6 +45,7 @@ from app.storage import (
     StoryDate,
     write_atomically,
 )
+from app.tasks import CLAIMS
 
 KnownBy = Literal["pubblico", "presenti", "segreto"]
 FactKind = Literal["personaggio", "luogo"]
@@ -57,8 +57,6 @@ CARRY_MESSAGES = 4
 RECENT_EVENTS = 10
 # Guards every read-modify-write of a world archive.
 WORLD_LOCK = Lock()
-# Scenes whose world update is running, from the button or before a compaction.
-RUNNING_ANALYSES: set[str] = set()
 GENERATED_NOTICE = "<!-- Generato dall'app dallo stato del mondo approvato. -->"
 
 
@@ -421,29 +419,19 @@ def unify_events(
     """
     with WORLD_LOCK:
         archive = read_world(project, session)
-    earlier = [
-        event for event in archive.events if event.id not in new_ids and event.status in ("pending", "approved")
-    ][-UNIFY_LIMIT:]
-    new = [event for event in archive.events if event.id in new_ids and event.status == "pending"]
-    if not new or len(earlier) + len(new) < 2:
+    unification = ask_repetitions(
+        project, provider_factory(profile), profile, archive.events, new_ids, UNIFY_INSTRUCTIONS, {},
+        UNIFY_SCHEMA, EventUnification, {"task": "world-unify", "session": session.id},
+    )
+    if unification is None:
         return 0
-    items = earlier + new
-    messages = unification_messages(UNIFY_INSTRUCTIONS, {}, [event.text for event in items], len(earlier) + 1)
-    record: dict[str, Any] = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "world-unify",
-                              "session": session.id, "model": profile.model}
-    try:
-        result = generate_structured_chat(provider_factory(profile), messages, UNIFY_SCHEMA)
-        record |= {"done_reason": result.done_reason, "response": result.content}
-        unification = EventUnification.model_validate_json(result.content)
-    except (ProviderError, ValidationError) as error:
-        append_memory_log(project, {**record, "error": str(error)})
-        return 0
+    items = unification.items
     outcomes: list[dict[str, Any]] = []
     with WORLD_LOCK:
         latest = read_world(project, session)
         by_id = {event.id: event for event in latest.events}
-        reasons = check_repetitions(unification.ripetizioni, len(items), len(earlier) + 1)
-        for repetition, reason in zip(unification.ripetizioni, reasons):
+        reasons = check_repetitions(unification.reply.ripetizioni, len(items), unification.first_new)
+        for repetition, reason in zip(unification.reply.ripetizioni, reasons):
             event = by_id.get(items[repetition.nuovo - 1].id)
             if reason is None and (not event or event.status != "pending"):
                 reason = "L'evento è cambiato nel frattempo."
@@ -455,7 +443,7 @@ def unify_events(
             outcomes.append({"numbers": numbers, "kind": "duplicato", "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_world(project, session, latest)
-    append_memory_log(project, {**record, "proposals": outcomes})
+    append_memory_log(project, {**unification.record, "proposals": outcomes})
     return sum(outcome["outcome"] == "accepted" for outcome in outcomes)
 
 
@@ -463,37 +451,24 @@ def analyze_scene_world(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> WorldState:
     """Analyze the scene turns not yet reviewed for world changes, saving after each batch."""
-    with WORLD_LOCK:
-        if session_id in RUNNING_ANALYSES:
-            raise AppError("error.world.update_running", status_code=409)
-        session = project.read(session_id)
-        archive = read_world(project, session)
+    session = project.read(session_id)
+    with CLAIMS.claim(("world-analysis", session_id), session.campaign, "error.world.update_running"):
+        with WORLD_LOCK:
+            archive = read_world(project, session)
         stop = max((index + 1 for index, message in enumerate(session.messages) if message.role == "assistant"),
                    default=0)
         checkpoint = archive.analyzed.get(session_id, 0)
         if stop <= checkpoint:
             return world_view(archive, session)
-        RUNNING_ANALYSES.add(session_id)
-    try:
         provider = provider_factory(profile)
         rejected = 0
         added: set[str] = set()
         for start, end in batch_bounds(session, checkpoint, stop):
             messages = world_messages(project, session, archive, start, end)
-            if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
-                raise AppError("error.memory_profile.context_too_small", status_code=422)
-            result = generate_structured_chat(provider, messages, WORLD_SCHEMA)
-            record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "world",
-                      "session": session_id, "model": profile.model, "messages": [start + 1, end],
-                      "done_reason": result.done_reason, "response": result.content}
-            if result.done_reason == "length":
-                append_memory_log(project, record)
-                raise ProviderError("error.memory_profile.truncated")
-            try:
-                analysis = WorldAnalysis.model_validate_json(result.content)
-            except ValidationError as error:
-                append_memory_log(project, record)
-                raise ProviderError(UNREADABLE_ANALYSIS) from error
+            analysis, record = ask_structured(
+                project, provider, profile, messages, WORLD_SCHEMA, WorldAnalysis,
+                {"task": "world", "session": session_id, "messages": [start + 1, end]},
+            )
             with WORLD_LOCK:
                 latest = project.read(session_id)
                 archive = read_world(project, latest)
@@ -511,9 +486,6 @@ def analyze_scene_world(
         with WORLD_LOCK:
             archive = read_world(project, session)
         return world_view(archive, session, rejected)
-    finally:
-        with WORLD_LOCK:
-            RUNNING_ANALYSES.discard(session_id)
 
 
 def world_router(

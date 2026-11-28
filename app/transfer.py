@@ -3,12 +3,11 @@
 import os
 import re
 import stat
-from contextlib import AbstractContextManager, ExitStack
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from shutil import move, rmtree
 from tempfile import NamedTemporaryFile
-from typing import IO, Callable
+from typing import IO
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
 from fastapi import APIRouter, Request, status
@@ -18,10 +17,9 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.aliases import ALIAS_LOCK
-from app.checkpoints import SceneClaim, numbered_name
+from app.checkpoints import numbered_name
 from app.i18n import AppError, translate
 from app.memories import ARCHIVE_LOCK
-from app.memories import RUNNING_ANALYSES as MEMORY_ANALYSES
 from app.settings_api import interface_language
 from app.storage import (
     CAMPAIGN_FILE,
@@ -34,7 +32,7 @@ from app.storage import (
     slugify,
     write_atomically,
 )
-from app.world import RUNNING_ANALYSES as WORLD_ANALYSES
+from app.tasks import whole_campaign
 from app.world import WORLD_LOCK
 
 ARCHIVE_ROOT = "mondi"
@@ -272,9 +270,7 @@ def delete_campaign(project: Project, campaign_id: Slug) -> Path:
     return target
 
 
-def transfer_router(
-    project: Project, scene_turn: SceneClaim, campaign_change: Callable[[Slug], AbstractContextManager[None]],
-) -> APIRouter:
+def transfer_router(project: Project) -> APIRouter:
     router = APIRouter()
 
     @router.get("/api/campaigns/{campaign_id}/export")
@@ -299,13 +295,8 @@ def transfer_router(
 
     @router.delete("/api/campaigns/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete(campaign_id: Slug) -> None:
-        with campaign_change(campaign_id), ExitStack() as claims:
-            campaign = project.campaign(campaign_id)
-            scenes = project.campaign_dir(campaign.world, campaign.id) / SCENES
-            for scene in scenes.glob("*.json"):
-                claims.enter_context(scene_turn(scene.stem, "error.campaign.scene_busy"))
-                if scene.stem in MEMORY_ANALYSES or scene.stem in WORLD_ANALYSES:
-                    raise AppError("error.campaign.analysis_running", status_code=409)
+        campaign = project.campaign(campaign_id)
+        with whole_campaign(campaign.id):
             delete_campaign(project, campaign.id)
 
     return router

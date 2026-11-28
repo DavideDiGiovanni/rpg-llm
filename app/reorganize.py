@@ -1,14 +1,12 @@
 import json
-from datetime import UTC, datetime
 from typing import Annotated, Any, Callable
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
-    UNREADABLE_ANALYSIS,
     WRITING_RULES,
     MemoryAnalysisResult,
     MemoryArchive,
@@ -18,14 +16,16 @@ from app.memories import (
     MemoryState,
     MemoryText,
     append_memory_log,
+    ask_structured,
     find_entry,
     memory_id,
     read_archive,
     save_archive,
     scene_view,
 )
-from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
+from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import Project, Slug
+from app.tasks import CLAIMS
 
 REORGANIZE_LIMIT = 40
 
@@ -142,38 +142,23 @@ def reorganize_router(
     provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> APIRouter:
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/reorganize")
-    running: set[tuple[str, str]] = set()
 
     @router.post("/analyze")
     def propose_reorganization(session_id: Slug) -> MemoryAnalysisResult:
         session = project.read(session_id)
-        key = (session.campaign, session.character)
-        with ARCHIVE_LOCK:
-            if key in running:
-                raise AppError("error.reorganize.running", status_code=409)
-            archive = read_archive(project, session)
-            running.add(key)
-        try:
+        key = ("reorganize", session.campaign, session.character)
+        with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
+            with ARCHIVE_LOCK:
+                archive = read_archive(project, session)
             candidates = reorganize_candidates(archive)
             if len(candidates) < 2:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             npc = project.npc_name(session)
             profile = read_settings().memory
-            result = generate_structured_chat(
-                provider_factory(profile), reorganize_messages(npc, candidates), REORGANIZE_SCHEMA,
+            analysis, record = ask_structured(
+                project, provider_factory(profile), profile, reorganize_messages(npc, candidates), REORGANIZE_SCHEMA,
+                ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc},
             )
-            record: dict[str, Any] = {
-                "time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "reorganize", "session": session_id,
-                "npc": npc, "model": profile.model, "done_reason": result.done_reason, "response": result.content,
-            }
-            if result.done_reason == "length":
-                append_memory_log(project, record)
-                raise ProviderError("error.memory_profile.truncated")
-            try:
-                analysis = ReorganizeAnalysis.model_validate_json(result.content)
-            except ValidationError as error:
-                append_memory_log(project, record)
-                raise ProviderError(UNREADABLE_ANALYSIS) from error
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session)
                 outcomes = apply_proposals(analysis, candidates, latest, session_id)
@@ -182,9 +167,6 @@ def reorganize_router(
                     save_archive(project, session, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
-        finally:
-            with ARCHIVE_LOCK:
-                running.discard(key)
 
     @router.put("/{entry_id}")
     def review_archiving(session_id: Slug, entry_id: Slug, review: MemoryReview) -> MemoryState:

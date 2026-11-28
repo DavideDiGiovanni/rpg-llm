@@ -23,6 +23,18 @@ def drain(response):
 NO_REPETITIONS = {"ripetizioni": []}
 
 
+class JsonProvider:
+    """Answers every structured chat with the same JSON reply and keeps the sources of each request."""
+
+    def __init__(self, reply):
+        self.reply = reply
+        self.requests = []
+
+    def structured_chat(self, messages, schema):
+        self.requests.append(json.loads(messages[1]["content"]))
+        return ChatResult(content=json.dumps(self.reply), done_reason="stop")
+
+
 class FakeProvider:
     """Answers structured chats with replies chosen by the first new message number of each batch.
 

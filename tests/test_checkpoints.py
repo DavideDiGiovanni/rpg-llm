@@ -1,5 +1,3 @@
-from contextlib import nullcontext
-
 import pytest
 
 import app.memories as memories
@@ -17,6 +15,7 @@ from app.checkpoints import (
 from app.i18n import AppError
 from app.main import create_app
 from app.storage import Campaign, Message, SceneSelection, Session, StoryDate, TimeAdvance, TimeSkip
+from app.tasks import CLAIMS
 
 TURNS = [
     ("Saluto Lia.", "*Lia osserva il ponte.* «Buongiorno, viandante» *dice Lia.*"),
@@ -159,16 +158,13 @@ def test_scene_flow_saves_automatic_checkpoints(project, campaign):
     assert Campaign.model_validate_json((folder / "campagna.json").read_text()).date == StoryDate(day=1, moment="sera")
 
 
-def test_busy_scene_refuses_checkpoints(project, make_scene):
+def test_busy_campaign_refuses_checkpoints(project, make_scene):
     scene = make_scene([])
-    memories.RUNNING_ANALYSES.add(scene.id)
-    try:
+    save_session = next(
+        route.endpoint for route in checkpoints_router(project).routes
+        if route.path == "/api/sessions/{session_id}/checkpoints"
+    )
+    with CLAIMS.claim(("memory-analysis", scene.id), scene.campaign, "error.memories.analysis_running"):
         with pytest.raises(AppError) as error:
-            save_session = next(
-                route.endpoint for route in checkpoints_router(project, lambda _id, _busy: nullcontext()).routes
-                if route.path == "/api/sessions/{session_id}/checkpoints"
-            )
             save_session(scene.id, CheckpointRequest(name="Ora"))
-    finally:
-        memories.RUNNING_ANALYSES.discard(scene.id)
     assert error.value.status_code == 409

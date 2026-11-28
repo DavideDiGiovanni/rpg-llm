@@ -2,12 +2,10 @@
 
 import logging
 import re
-from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from shutil import copy2, copytree, rmtree
-from typing import Annotated, Callable, Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, status
@@ -16,7 +14,6 @@ from pydantic import AwareDatetime, BaseModel, NonNegativeInt, StringConstraints
 from app.aliases import ALIAS_FILE, ALIAS_LOCK
 from app.i18n import AppError
 from app.memories import ARCHIVE_LOCK, MemoryArchive
-from app.memories import RUNNING_ANALYSES as MEMORY_ANALYSES
 from app.storage import (
     CAMPAIGN_FILE,
     CAST,
@@ -31,7 +28,7 @@ from app.storage import (
     read_text,
     write_atomically,
 )
-from app.world import RUNNING_ANALYSES as WORLD_ANALYSES
+from app.tasks import whole_campaign
 from app.world import WORLD_LOCK, WorldArchive
 
 CHECKPOINTS = "checkpoint"
@@ -226,18 +223,8 @@ def load_checkpoint(project: Project, origin: Campaign, checkpoint_id: Slug) -> 
         raise
     return LoadedCampaign(campaign=campaign, session=resumed)
 
-SceneClaim = Callable[[Slug, str], AbstractContextManager[None]]
-
-
-def checkpoints_router(project: Project, scene_turn: SceneClaim) -> APIRouter:
+def checkpoints_router(project: Project) -> APIRouter:
     router = APIRouter()
-
-    @contextmanager
-    def idle_scene(session_id: Slug) -> Iterator[None]:
-        with scene_turn(session_id, "error.checkpoint.scene_busy"):
-            if session_id in MEMORY_ANALYSES or session_id in WORLD_ANALYSES:
-                raise AppError("error.checkpoint.analysis_running", status_code=409)
-            yield
 
     @router.get("/api/campaigns/{campaign_id}/checkpoints")
     def get_checkpoints(campaign_id: Slug) -> list[Checkpoint]:
@@ -245,7 +232,7 @@ def checkpoints_router(project: Project, scene_turn: SceneClaim) -> APIRouter:
 
     @router.post("/api/sessions/{session_id}/checkpoints", status_code=status.HTTP_201_CREATED)
     def save_session(session_id: Slug, request: CheckpointRequest) -> Checkpoint:
-        with idle_scene(session_id):
+        with whole_campaign(project.read(session_id).campaign):
             return save_checkpoint(project, session_id, "manual", request.name)
 
     @router.put("/api/campaigns/{campaign_id}/checkpoints/{checkpoint_id}")
@@ -259,7 +246,7 @@ def checkpoints_router(project: Project, scene_turn: SceneClaim) -> APIRouter:
     @router.post("/api/campaigns/{campaign_id}/checkpoints/{checkpoint_id}/load", status_code=status.HTTP_201_CREATED)
     def load(campaign_id: Slug, checkpoint_id: Slug) -> LoadedCampaign:
         origin = project.campaign(campaign_id)
-        with idle_scene(find_checkpoint(project, origin, checkpoint_id).session):
+        with whole_campaign(origin.id):
             return load_checkpoint(project, origin, checkpoint_id)
 
     return router

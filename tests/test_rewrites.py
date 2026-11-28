@@ -1,21 +1,14 @@
-import json
-
 import pytest
 
 import app.memories as memories
 from app.i18n import AppError
-from app.provider import ChatResult, Settings
+from app.provider import Settings
 from app.rewrites import rewrites_router
+from tests.conftest import JsonProvider
 
 
-class RewriteProvider:
-    def __init__(self, rewrites):
-        self.rewrites = rewrites
-        self.requests = []
-
-    def structured_chat(self, messages, schema):
-        self.requests.append(json.loads(messages[1]["content"]))
-        return ChatResult(content=json.dumps({"riscritture": self.rewrites}), done_reason="stop")
+def rewrite_provider(rewrites):
+    return JsonProvider({"riscritture": rewrites})
 
 
 @pytest.fixture
@@ -48,7 +41,7 @@ CLEAR = "Milo Ferri ha dichiarato di essere un cartografo inviato dal consiglio"
 
 
 def test_rewrites_are_proposed_with_context(project, scene):
-    provider = RewriteProvider([
+    provider = rewrite_provider([
         {"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"},
         {"numero": 2, "testo": "Lia ha verificato l'incarico di Milo Ferri", "fonte": "vissuto in prima persona"},
         {"numero": 7, "testo": "Un ricordo che non esiste affatto", "fonte": "vissuto in prima persona"},
@@ -61,7 +54,7 @@ def test_rewrites_are_proposed_with_context(project, scene):
 
 
 def test_approved_rewrite_replaces_the_text(project, scene):
-    endpoints = routes(project, RewriteProvider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
+    endpoints = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
     endpoints["POST"](scene.id)
     state = endpoints["PUT"](scene.id, "m1", memories.MemoryReview(status="approved"))
     entry = state.entries[0]
@@ -71,7 +64,7 @@ def test_approved_rewrite_replaces_the_text(project, scene):
 
 
 def test_dismissed_rewrite_keeps_the_text(project, scene):
-    endpoints = routes(project, RewriteProvider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
+    endpoints = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
     endpoints["POST"](scene.id)
     state = endpoints["PUT"](scene.id, "m1", memories.MemoryReview(status="dismissed"))
     assert (state.entries[0].text, state.entries[0].rewrite) == (

@@ -57,8 +57,7 @@ MESSAGES = {
     "error.campaign.unreadable": "Campaign {campaign} cannot be read.",
     "error.campaign.inconsistent": "The data of campaign {campaign} is inconsistent.",
     "error.campaign.busy": "Another operation is in progress for this campaign.",
-    "error.campaign.scene_busy": "A scene of the campaign has a turn in progress: try again when it ends.",
-    "error.campaign.analysis_running": "A scene of the campaign is being analyzed: try again when it ends.",
+    "error.campaign.operation_running": "An operation on this campaign is in progress: try again when it ends.",
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "On the same day the moment must come later: it is now {moment}.",
     "error.scene.not_found": "Scene not found.",
@@ -91,8 +90,6 @@ MESSAGES = {
     # Saves: checkpoints.py.
     "error.checkpoint.not_found": "Save not found.",
     "error.checkpoint.auto_locked": "Autosaves cannot be renamed or deleted.",
-    "error.checkpoint.scene_busy": "The scene has a turn in progress: try again when it ends.",
-    "error.checkpoint.analysis_running": "The scene is being analyzed: try again when it ends.",
     # Export and import: transfer.py.
     "error.import.too_large": "The archive is larger than 500 MB.",
     "error.import.symlink": "The archive contains a symbolic link: {file}.",

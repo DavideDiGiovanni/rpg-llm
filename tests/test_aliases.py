@@ -1,4 +1,3 @@
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -8,19 +7,14 @@ from app.alias_links import LinkRequest, MergeRequest, NewAlias, aliases_router
 from app.aliases import alias_path, campaign_people, name_key, present_aliases, read_aliases
 from app.checkpoints import load_checkpoint, save_checkpoint
 from app.i18n import AppError
-from app.provider import ChatResult, Settings
+from app.provider import Settings
+from tests.conftest import JsonProvider
 
 NOW = datetime(2026, 11, 28, tzinfo=UTC)
 
 
-class LinkProvider:
-    def __init__(self, links):
-        self.links = links
-        self.requests = []
-
-    def structured_chat(self, messages, schema):
-        self.requests.append(json.loads(messages[1]["content"]))
-        return ChatResult(content=json.dumps({"collegamenti": self.links}), done_reason="stop")
+def link_provider(links):
+    return JsonProvider({"collegamenti": links})
 
 
 class NoModel:
@@ -79,7 +73,7 @@ def test_names_matching_an_alias_are_linked_without_the_model(project, campaign,
 
 
 def test_proposals_link_names_after_approval(project, campaign, scene):
-    provider = LinkProvider([
+    provider = link_provider([
         {"nomi": ["Milo Ferri"], "persona": 1, "ricordi": [1], "motivo": "Milo Ferri è il nome del viandante."},
     ])
     endpoints = routes(project, provider)
@@ -97,7 +91,7 @@ def test_proposals_link_names_after_approval(project, campaign, scene):
 
 
 def test_the_end_of_scene_asks_only_about_new_names(project, campaign, scene):
-    provider = LinkProvider([])
+    provider = link_provider([])
     endpoints = routes(project, provider)
     endpoints[("POST", "/link")](campaign.id, LinkRequest())
     routes(project, NoModel())[("POST", "/link")](campaign.id, LinkRequest())
@@ -107,7 +101,7 @@ def test_the_end_of_scene_asks_only_about_new_names(project, campaign, scene):
 
 def test_a_dismissed_name_proposed_again_can_be_reviewed(project, campaign, scene):
     link = {"nomi": ["Milo Ferri"], "persona": 1, "ricordi": [1], "motivo": "Milo Ferri è il nome del viandante."}
-    endpoints = routes(project, LinkProvider([link]))
+    endpoints = routes(project, link_provider([link]))
     proposal = endpoints[("POST", "/link")](campaign.id, LinkRequest()).people[0].names[0]
     endpoints[("PUT", "/names/{name_id}")](campaign.id, proposal.id, memories.MemoryReview(status="dismissed"))
     state = endpoints[("POST", "/link")](campaign.id, LinkRequest(all=True))
@@ -123,7 +117,7 @@ def test_a_dismissed_name_proposed_again_can_be_reviewed(project, campaign, scen
     {"nomi": ["Berto"], "persona": 1, "ricordi": [1], "motivo": "Un nome che non è da collegare."},
 ])
 def test_invalid_proposals_are_rejected(project, campaign, scene, link):
-    state = routes(project, LinkProvider([link]))[("POST", "/link")](campaign.id, LinkRequest())
+    state = routes(project, link_provider([link]))[("POST", "/link")](campaign.id, LinkRequest())
     assert state.rejected_proposals == 1
     assert all(not person.names for person in state.people)
 

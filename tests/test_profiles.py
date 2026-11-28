@@ -1,4 +1,3 @@
-import json
 from datetime import UTC, datetime
 
 import pytest
@@ -6,17 +5,12 @@ import pytest
 import app.memories as memories
 from app.i18n import AppError
 from app.profiles import ManualProfile, profiles_router
-from app.provider import ChatResult, Settings
+from app.provider import Settings
+from tests.conftest import JsonProvider
 
 
-class ProfileProvider:
-    def __init__(self, proposals):
-        self.proposals = proposals
-        self.requests = []
-
-    def structured_chat(self, messages, schema):
-        self.requests.append(json.loads(messages[1]["content"]))
-        return ChatResult(content=json.dumps({"proposte": self.proposals}), done_reason="stop")
+def profile_provider(proposals):
+    return JsonProvider({"proposte": proposals})
 
 
 def approved_memory(scene, number, text):
@@ -48,7 +42,7 @@ REGARD = "Lia stima Milo Ferri per la cura con cui riordina l'archivio."
 
 
 def test_proposals_are_validated(project, scene):
-    provider = ProfileProvider([
+    provider = profile_provider([
         {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]},
         {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [1, 2, 2]},
         {"sezione": "rapporto", "persona": "", "testo": "Lia non sa chi sia questa persona misteriosa.", "ricordi": [1]},
@@ -64,7 +58,7 @@ def test_proposals_are_validated(project, scene):
 
 
 def test_approved_profile_reaches_markdown_and_context(project, scene):
-    endpoints = routes(project, ProfileProvider([
+    endpoints = routes(project, profile_provider([
         {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]},
         {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [2]},
     ]))
@@ -78,7 +72,7 @@ def test_approved_profile_reaches_markdown_and_context(project, scene):
 
 
 def test_undoing_an_approval_restores_the_previous_version(project, scene):
-    endpoints = routes(project, ProfileProvider([]))
+    endpoints = routes(project, profile_provider([]))
     endpoints["POST manual"](scene.id, ManualProfile(text="Lia è una guardia scrupolosa e riservata."))
     endpoints["POST manual"](scene.id, ManualProfile(text=NOW))
     state = memories.read_memories(project, scene)
@@ -91,7 +85,7 @@ def test_undoing_an_approval_restores_the_previous_version(project, scene):
 def test_profile_needs_approved_memories(project, make_scene):
     empty = make_scene([])
     with pytest.raises(AppError) as error:
-        routes(project, ProfileProvider([]))["POST analyze"](empty.id)
+        routes(project, profile_provider([]))["POST analyze"](empty.id)
     assert error.value.status_code == 422
 
 
@@ -101,7 +95,7 @@ def test_unchanged_section_is_rejected(project, scene):
         id="v1", text=NOW, origin="manual", status="approved", created_at=datetime.now(UTC),
     ))
     memories.save_archive(project, scene, archive)
-    result = routes(project, ProfileProvider([
+    result = routes(project, profile_provider([
         {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]},
     ]))["POST analyze"](scene.id)
     assert result.rejected_proposals == 1 and len(result.profile) == 1

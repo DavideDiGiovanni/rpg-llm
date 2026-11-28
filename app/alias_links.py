@@ -7,7 +7,7 @@ from typing import Annotated, Any, Callable
 from uuid import uuid4
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
 from app.aliases import (
     ALIAS_LOCK,
@@ -26,9 +26,10 @@ from app.aliases import (
 )
 from app.cast import campaign_archive, intro, without_title
 from app.i18n import AppError
-from app.memories import UNREADABLE_ANALYSIS, MemoryReview, append_memory_log, current_profile
-from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
+from app.memories import MemoryReview, append_memory_log, ask_structured, current_profile
+from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import CAST, Campaign, Project, Slug
+from app.tasks import CLAIMS
 from app.world import facts_in_force, read_campaign_world
 
 MEMORIES_PER_NAME = 6
@@ -257,7 +258,6 @@ def aliases_router(
     provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> APIRouter:
     router = APIRouter(prefix="/api/campaigns/{campaign_id}/aliases")
-    running: set[str] = set()
 
     def state(campaign: Campaign, archive: AliasArchive, rejected: int = 0) -> AliasState:
         people = campaign_people(project, campaign.world, archive)
@@ -282,31 +282,20 @@ def aliases_router(
     @router.post("/link")
     def link(campaign_id: Slug, request: LinkRequest) -> AliasState:
         campaign = project.campaign(campaign_id)
-        with ALIAS_LOCK:
-            if campaign_id in running:
-                raise AppError("error.aliases.link_running", status_code=409)
-            archive = read_aliases(project, campaign.world, campaign.id)
-            people = campaign_people(project, campaign.world, archive)
-            names = campaign_names(project, campaign)
-            keys = unlinked_names(names, people, archive, only_new=not request.all)
+        with CLAIMS.claim(("aliases", campaign.id), campaign.id, "error.aliases.link_running"):
+            with ALIAS_LOCK:
+                archive = read_aliases(project, campaign.world, campaign.id)
+                people = campaign_people(project, campaign.world, archive)
+                names = campaign_names(project, campaign)
+                keys = unlinked_names(names, people, archive, only_new=not request.all)
             if not keys:
                 return state(campaign, archive)
-            running.add(campaign_id)
-        try:
             profile = read_settings().memory
             messages, memory_texts = link_messages(people, names, keys, project, campaign.world)
-            result = generate_structured_chat(provider_factory(profile), messages, LINK_SCHEMA)
-            record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "aliases",
-                      "campaign": campaign_id, "model": profile.model,
-                      "done_reason": result.done_reason, "response": result.content}
-            if result.done_reason == "length":
-                append_memory_log(project, record)
-                raise ProviderError("error.memory_profile.truncated")
-            try:
-                analysis = LinkAnalysis.model_validate_json(result.content)
-            except ValidationError as error:
-                append_memory_log(project, record)
-                raise ProviderError(UNREADABLE_ANALYSIS) from error
+            analysis, record = ask_structured(
+                project, provider_factory(profile), profile, messages, LINK_SCHEMA, LinkAnalysis,
+                {"task": "aliases", "campaign": campaign_id},
+            )
             with ALIAS_LOCK:
                 latest = read_aliases(project, campaign.world, campaign.id)
                 people = campaign_people(project, campaign.world, latest)
@@ -319,9 +308,6 @@ def aliases_router(
                 save_aliases(project, campaign.world, campaign.id, latest)
                 rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
                 return state(campaign, latest, rejected)
-        finally:
-            with ALIAS_LOCK:
-                running.discard(campaign_id)
 
     @router.put("/names/{name_id}")
     def review_name(campaign_id: Slug, name_id: Slug, review: MemoryReview) -> AliasState:

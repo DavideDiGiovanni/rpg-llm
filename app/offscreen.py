@@ -5,20 +5,19 @@ from datetime import UTC, datetime
 from typing import Annotated, Callable
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
-from app.context import estimate_tokens
 from app.memories import (
     ARCHIVE_LOCK,
     ROLE_LABELS,
-    UNREADABLE_ANALYSIS,
     MemoryEntry,
     append_memory_log,
+    ask_structured,
     current_profile,
     read_archive,
     save_archive,
 )
-from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
+from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import FIRST_HEADING, Campaign, Project, Session, Slug, StoryDate, TimeNote
 from app.world import (
     RECENT_EVENTS,
@@ -155,19 +154,12 @@ def propose_offscreen(
     if request.since.position >= until.position:
         return OffscreenPlan(azioni=[])
     messages = offscreen_messages(project, session, request.since, campaign, request.note)
-    if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
-        raise ProviderError("error.offscreen.context_too_small")
-    result = generate_structured_chat(provider_factory(profile), messages, OFFSCREEN_SCHEMA)
-    record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "offscreen", "session": session.id,
-              "model": profile.model, "since": request.since.label(), "until": until.label(),
-              "done_reason": result.done_reason, "response": result.content}
+    plan, record = ask_structured(
+        project, provider_factory(profile), profile, messages, OFFSCREEN_SCHEMA, OffscreenPlan,
+        {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
+        context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated",
+    )
     append_memory_log(project, record)
-    if result.done_reason == "length":
-        raise ProviderError("error.game_profile.truncated")
-    try:
-        plan = OffscreenPlan.model_validate_json(result.content)
-    except ValidationError as error:
-        raise ProviderError(UNREADABLE_ANALYSIS) from error
     plan.azioni = plan.azioni[:SAME_DAY_LIMIT if request.since.ordinal == until.ordinal else DAYS_LIMIT]
     return plan
 

@@ -1,10 +1,8 @@
 import json
 import logging
 from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Lock
 from typing import Annotated, Callable
 
 from fastapi import FastAPI, Request, status
@@ -65,6 +63,7 @@ from app.storage import (
     TimeSkip,
     WorldEntry,
 )
+from app.tasks import CLAIMS, Claim
 
 
 # The folder with the game files: config/ and mondi/.
@@ -163,34 +162,21 @@ def create_app(
     app.include_router(cast_router(project))
     app.include_router(people_router(project))
     app.include_router(cards_router(project))
-    turns_lock = Lock()
-    active_turns: set[str] = set()
     # Scenes whose reply the player asked to stop: the text written so far becomes the reply.
     stop_requests: set[str] = set()
 
-    def claim_turn(session_id: Slug, busy: str) -> None:
-        with turns_lock:
-            if session_id in active_turns:
-                raise AppError(busy, status_code=409)
-            active_turns.add(session_id)
-            stop_requests.discard(session_id)
+    def scene_turn(session_id: Slug) -> Claim:
+        """Let one change at a time touch the scene transcript."""
+        claim = CLAIMS.claim(("scene", session_id), project.read(session_id).campaign, "error.scene.busy")
+        stop_requests.discard(session_id)
+        return claim
 
-    def release_turn(session_id: Slug) -> None:
-        with turns_lock:
-            active_turns.discard(session_id)
-            stop_requests.discard(session_id)
+    def end_turn(claim: Claim, session_id: Slug) -> None:
+        claim.release()
+        stop_requests.discard(session_id)
 
-    @contextmanager
-    def scene_turn(session_id: Slug, busy: str) -> Iterator[None]:
-        """Let one change at a time touch the scene transcript; busy is the message key of the refusal."""
-        claim_turn(session_id, busy)
-        try:
-            yield
-        finally:
-            release_turn(session_id)
-
-    def campaign_change(campaign_id: Slug) -> AbstractContextManager[None]:
-        return scene_turn(f"campaign:{campaign_id}", "error.campaign.busy")
+    def campaign_change(campaign_id: Slug) -> Claim:
+        return CLAIMS.claim(("campaign", campaign_id), campaign_id, "error.campaign.busy")
 
     def read_settings() -> Settings:
         return load_settings(settings_bytes(project.settings_path))
@@ -246,8 +232,8 @@ def create_app(
     app.include_router(world_router(project, read_settings, provider_factory))
     app.include_router(memories_router(project, read_settings, provider_factory))
     app.include_router(offscreen_router(project, read_settings, provider_factory))
-    app.include_router(checkpoints_router(project, scene_turn))
-    app.include_router(transfer_router(project, scene_turn, campaign_change))
+    app.include_router(checkpoints_router(project))
+    app.include_router(transfer_router(project))
 
     @app.exception_handler(AppError)
     async def app_error(_request: Request, error: AppError) -> JSONResponse:
@@ -313,7 +299,7 @@ def create_app(
 
     def move_time(session_id: Slug, change: Callable[[], tuple[Session, Campaign]]) -> SceneTime:
         campaign_id = project.read(session_id).campaign
-        with campaign_change(campaign_id), scene_turn(session_id, "error.scene.busy"):
+        with campaign_change(campaign_id), scene_turn(session_id):
             session, campaign = change()
             return SceneTime(session=session, campaign=campaign)
 
@@ -377,7 +363,7 @@ def create_app(
             raise AppError(reason, status_code=409)
         return session
 
-    def narrate(session_id: Slug, session: Session, history: Session, turn: Message,
+    def narrate(claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,
                 finish: Callable[[Session, str], None]) -> StreamingResponse:
         """Stream the reply to the turn after history, then let finish write it into the scene and save it.
 
@@ -394,7 +380,7 @@ def create_app(
             prepared = prepare_turn(system, history, turn.content, settings, provider_factory, recorded)
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
         except BaseException:
-            release_turn(session_id)
+            end_turn(claim, session_id)
             raise
 
         def save(text: str, prompt_tokens: int | None) -> Session:
@@ -409,19 +395,19 @@ def create_app(
             try:
                 yield from reply_events(pieces, lambda: session_id in stop_requests, save, settings.language)
             finally:
-                release_turn(session_id)
+                end_turn(claim, session_id)
 
         return StreamingResponse(lines(), media_type="application/x-ndjson")
 
     @app.post("/api/sessions/{session_id}/turn")
     def play_turn(session_id: Slug, turn: PlayerTurn) -> StreamingResponse:
-        claim_turn(session_id, "error.scene.busy")
+        claim = scene_turn(session_id)
         try:
             session = open_session(session_id, turn.expected_message_count)
             if turn.pass_turn and not session.can_pass_opening():
                 raise AppError("error.turn.pass_after_opening", status_code=409)
         except BaseException:
-            release_turn(session_id)
+            claim.release()
             raise
 
         message = Message(role="user", content=turn.content or "Introduzione del PNG richiesta.", opening_pass=turn.pass_turn)
@@ -431,15 +417,15 @@ def create_app(
                 scene.messages[-1].variants = []
             scene.messages.extend((message, Message(role="assistant", content=text)))
 
-        return narrate(session_id, session, session, message, finish)
+        return narrate(claim, session_id, session, session, message, finish)
 
     @app.post("/api/sessions/{session_id}/regenerate")
     def regenerate(session_id: Slug, request: Regeneration) -> StreamingResponse:
-        claim_turn(session_id, "error.scene.busy")
+        claim = scene_turn(session_id)
         try:
             session = editable_session(session_id, request.expected_message_count)
         except BaseException:
-            release_turn(session_id)
+            claim.release()
             raise
         message = session.messages[-2]
         if request.content is not None:
@@ -455,13 +441,12 @@ def create_app(
                 add_variant(reply, text)
             scene.messages[-2] = message
 
-        return narrate(session_id, session, history, message, finish)
+        return narrate(claim, session_id, session, history, message, finish)
 
     @app.post("/api/sessions/{session_id}/stop", status_code=status.HTTP_204_NO_CONTENT)
     def stop_reply(session_id: Slug) -> None:
-        with turns_lock:
-            if session_id in active_turns:
-                stop_requests.add(session_id)
+        if CLAIMS.holds(("scene", session_id)):
+            stop_requests.add(session_id)
 
     @app.get("/api/sessions/{session_id}/last-turn")
     def last_turn(session_id: Slug) -> LastTurn:
@@ -470,7 +455,7 @@ def create_app(
 
     @app.put("/api/sessions/{session_id}/variant")
     def choose_variant(session_id: Slug, choice: VariantChoice) -> Session:
-        with scene_turn(session_id, "error.scene.busy"):
+        with scene_turn(session_id):
             session = editable_session(session_id, choice.expected_message_count)
             reply = session.messages[-1]
             if choice.index >= len(reply.variants):
@@ -481,7 +466,7 @@ def create_app(
 
     @app.put("/api/sessions/{session_id}/reply")
     def edit_reply(session_id: Slug, edit: ReplyEdit) -> Session:
-        with scene_turn(session_id, "error.scene.busy"):
+        with scene_turn(session_id):
             session = editable_session(session_id, edit.expected_message_count)
             reply = session.messages[-1]
             if reply.variants:

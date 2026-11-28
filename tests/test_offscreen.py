@@ -1,24 +1,17 @@
-import json
-
 import pytest
 
 from app.i18n import AppError
 from app.main import OffscreenSetting, create_app
 from app.memories import read_archive
 from app.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, apply_offscreen, propose_offscreen
-from app.provider import ChatResult, Settings
+from app.provider import Settings
 from app.storage import SceneClosed, StoryDate, TimeAdvance, TimeSkip
 from app.world import facts_in_force, read_world
+from tests.conftest import JsonProvider
 
 
-class PlanProvider:
-    def __init__(self, actions):
-        self.actions = actions
-        self.requests = []
-
-    def structured_chat(self, messages, schema):
-        self.requests.append(json.loads(messages[1]["content"]))
-        return ChatResult(content=json.dumps({"azioni": self.actions}), done_reason="stop")
+def plan_provider(actions):
+    return JsonProvider({"azioni": actions})
 
 
 def routes(project):
@@ -51,7 +44,7 @@ def test_passing_time_needs_an_open_scene_and_some_time(project, make_scene):
 def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_scene):
     scene = make_scene([])
     project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
-    provider = PlanProvider([action("Lia", f"Lia ha fatto la ronda numero {number}.") for number in range(4)])
+    provider = plan_provider([action("Lia", f"Lia ha fatto la ronda numero {number}.") for number in range(4)])
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(
         project, project.read(scene.id), OffscreenRequest(since=StoryDate(), note="Il viandante dorme."),
@@ -67,7 +60,7 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
 
 def test_no_proposal_when_no_time_passed(project, make_scene):
     scene = make_scene([])
-    provider = PlanProvider([action("Lia", "Lia ha fatto la ronda.")])
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
     plan = propose_offscreen(project, scene, OffscreenRequest(since=StoryDate()), None, lambda _profile: provider)
     assert plan.azioni == [] and provider.requests == []
 
@@ -79,7 +72,7 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
     campaign.date = since
     project.save_campaign(campaign)
     _, campaign = project.end_scene(scene.id, TimeAdvance(kind="giorni"))
-    provider = PlanProvider([action("Lia", "Lia ha fatto la ronda.")])
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(project, scene, OffscreenRequest(since=since), game, lambda _profile: provider)
     request, = provider.requests
