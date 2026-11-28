@@ -89,6 +89,7 @@ async function pendingProposals(scene, npc) {
       extra: quoteDetails(entry.evidence),
     })),
     ...memoryState.profile.filter(({ status }) => status === "pending").map((version) => ({
+      kind: "profile",
       path: item(`${memories}/profile`, version.id),
       title: t("review.profile", { person: version.person ?? t("common.who_now") }),
       text: version.text,

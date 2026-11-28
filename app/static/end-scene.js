@@ -90,43 +90,38 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     return worldEntry("characters", scene.character);
   }
 
-  async function loadReview() {
-    const proposals = await pendingProposals(scene, npc());
-    byId("end-review-list").replaceChildren(...proposalGroups(
+  /** Fill a step's list with the pending proposals that match, grouped by owner, and return them. */
+  async function loadProposals(list, empty, matches) {
+    const proposals = (await pendingProposals(scene, npc())).filter(matches);
+    const reload = () => loadProposals(list, empty, matches);
+    byId(list).replaceChildren(...proposalGroups(
       proposals,
       (proposal, decision) => run(t("common.saving"), async () => {
         await api(proposal.path, { status: decision }, "PUT");
-        await loadReview();
+        await reload();
       }),
       (group) => run(t("common.approving"), async () => {
         for (const { path } of group) await api(path, { status: "approved" }, "PUT");
-        await loadReview();
+        await reload();
       }),
     ));
-    byId("end-review-empty").hidden = Boolean(proposals.length);
+    byId(empty).hidden = Boolean(proposals.length);
+    return proposals;
+  }
+
+  const isProfile = (proposal) => proposal.kind === "profile";
+
+  /** Every pending proposal, except the profile ones when the window has a Profile step of their own. */
+  async function loadReview() {
+    const proposals = await loadProposals(
+      "end-review-list", "end-review-empty", (proposal) => !(mode.steps.includes("profile") && isProfile(proposal)),
+    );
     byId("end-approve-all").hidden = !proposals.length;
     return proposals;
   }
 
-  async function loadProfile() {
-    const memories = await api(memoriesPath());
-    const pending = memories.profile.filter(({ status }) => status === "pending");
-    const path = (version) => `${memoriesPath()}/profile/${encodeURIComponent(version.id)}`;
-    byId("end-profile-list").replaceChildren(...pending.map((version) => reviewItem({
-      title: version.person ?? t("common.who_now"),
-      text: version.text,
-      decisions: [
-        [t("common.approve"), () => run(t("common.saving"), async () => {
-          await api(path(version), { status: "approved" }, "PUT");
-          await loadProfile();
-        })],
-        [t("common.dismiss"), () => run(t("common.saving"), async () => {
-          await api(path(version), { status: "dismissed" }, "PUT");
-          await loadProfile();
-        })],
-      ],
-    })));
-    byId("end-profile-empty").hidden = Boolean(pending.length);
+  function loadProfile() {
+    return loadProposals("end-profile-list", "end-profile-empty", isProfile);
   }
 
   function afterReview() {
