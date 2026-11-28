@@ -188,3 +188,9 @@ tests/               test, con il mondo d'esempio in tests/fixtures/mondi/
 - `ordine.json` in `luoghi/`, `personaggi/` e `giocatori/` conserva l'ordine scelto nelle finestre di scelta.
 
 Usa un'intestazione Markdown di primo livello per indicare il nome mostrato nella libreria. Per un PNG usa il nome con cui lo chiama il narratore, per esempio «Lia»: rango e casata vanno nel testo della scheda. Le citazioni dei ricordi devono contenere questo nome. Lo stato del progetto e le prossime fasi sono in [PLAN.md](PLAN.md).
+
+## Licenza
+
+Il codice del progetto è open source. Puoi usarlo, modificarlo e ridistribuirlo, anche in versione modificata, purché nelle copie o nelle parti sostanziali conservi l'avviso di copyright di Dave e il testo della licenza. [Licenza MIT](../../LICENSE)
+
+La libreria Cytoscape.js inclusa nel progetto riporta i propri avvisi di copyright e licenza.

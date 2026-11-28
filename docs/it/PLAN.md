@@ -239,6 +239,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 
 ## Documentazione
 
+- Il codice originale del progetto è distribuito con [licenza MIT](../../LICENSE) e il copyright è attribuito a Dave.
 - La documentazione è in inglese: `README.md` per avvio e uso, `PLAN.md` per stato e decisioni. Le traduzioni stanno in `docs/<lingua>/` con gli stessi nomi di file, per ora `docs/it/`. Ogni documento collega le altre lingue sotto il titolo.
 - Il testo inglese è il riferimento: una modifica a un documento aggiorna le sue traduzioni nello stesso commit.
 

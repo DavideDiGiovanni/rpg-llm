@@ -239,6 +239,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 
 ## Documentation
 
+- The project's original code is released under the [MIT License](LICENSE), with copyright attributed to Dave.
 - The documentation is in English: `README.md` for setup and use, `PLAN.md` for status and decisions. The translations live in `docs/<language>/` with the same file names, currently `docs/it/`. Each document links to its other languages under the title.
 - The English text is the reference: a change to a document updates its translations in the same commit.
 

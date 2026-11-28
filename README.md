@@ -188,3 +188,9 @@ tests/               tests, with the sample world in tests/fixtures/mondi/
 - `ordine.json` in `luoghi/`, `personaggi/` and `giocatori/` keeps the order chosen in the selection windows.
 
 Use a top-level Markdown heading for the name shown in the library. For an NPC, use the name the narrator calls them by, for example «Lia»: rank and house go in the card's text. Memory quotes must contain this name. The project status and the next phases are in [PLAN.md](PLAN.md).
+
+## License
+
+The project code is open source. You may use, modify and redistribute it, including modified versions, as long as you keep Dave's copyright notice and the license text in copies or substantial portions. [MIT License](LICENSE)
+
+The bundled Cytoscape.js library carries its own copyright and license notices.
