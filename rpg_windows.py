@@ -1,0 +1,84 @@
+"""Prepare the Windows environment and run RPG LLM in the foreground."""
+
+import argparse
+import os
+import subprocess
+import sys
+import venv
+import webbrowser
+from pathlib import Path
+from threading import Thread
+
+
+ROOT = Path(__file__).resolve().parent
+ENVIRONMENT = ROOT / ".local" / "venv-windows"
+
+
+def prepare_environment() -> Path:
+    executable = ENVIRONMENT / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    requirements = ROOT / "requirements.txt"
+    installed = ENVIRONMENT / ".requirements"
+    if not executable.is_file():
+        print("Creating the RPG LLM Python environment...", flush=True)
+        venv.create(ENVIRONMENT, with_pip=True)
+        installed.unlink(missing_ok=True)
+    contents = requirements.read_bytes()
+    if not installed.is_file() or installed.read_bytes() != contents:
+        print("Installing RPG LLM dependencies...", flush=True)
+        subprocess.run([executable, "-m", "pip", "install", "-r", requirements], check=True)
+        installed.write_bytes(contents)
+
+    settings = ROOT / "config" / "settings.json"
+    if not settings.exists():
+        example = settings.with_name("settings.example.json").read_bytes()
+        try:
+            with settings.open("xb") as output:
+                output.write(example)
+        except FileExistsError:
+            pass
+    (ROOT / "mondi").mkdir(exist_ok=True)
+    return executable
+
+
+def run_server(host: str, port: int) -> int:
+    from uvicorn import Config, Server
+
+    url = f"http://127.0.0.1:{port}"
+
+    class BrowserServer(Server):
+        async def startup(self, sockets=None):
+            await super().startup(sockets=sockets)
+            if self.started:
+                print(f"Open {url} to play. Press Ctrl+C to stop.", flush=True)
+                Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+
+    server = BrowserServer(Config("app.main:app", host=host, port=port))
+    server.run()
+    return 0 if server.started else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lan", action="store_true", help="listen on all IPv4 interfaces")
+    parser.add_argument("--port", type=int, default=8000, help="listening port (default: 8000)")
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    if os.name == "nt" and not hasattr(os, "fchmod"):
+        parser.exit(1, "Install Python 3.14 or later to run RPG LLM on Windows.\n")
+
+    os.chdir(ROOT)
+    if Path(sys.prefix).resolve() == ENVIRONMENT.resolve():
+        return run_server("0.0.0.0" if args.lan else "127.0.0.1", args.port)
+
+    executable = prepare_environment()
+    return subprocess.run([executable, __file__, *sys.argv[1:]]).returncode
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(0)
+    except (OSError, subprocess.CalledProcessError) as error:
+        sys.exit(f"RPG LLM could not start: {error}")

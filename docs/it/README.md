@@ -6,6 +6,14 @@ App web locale per giocare una scena in italiano con Ollama. Il modello interpre
 
 ## Avvio
 
+### Windows
+
+Con Python 3.14 o successivo installato e Ollama in esecuzione, fai doppio clic su `rpg.cmd` nella cartella del progetto. Al primo avvio crea l'ambiente Python per Windows in `.local/venv-windows`, installa le dipendenze e crea `config/settings.json` se manca. Quando il server è pronto, apre il browser su `http://127.0.0.1:8000`. Premi **Ctrl+C** nella finestra del launcher per fermarlo.
+
+Se manca il modello predefinito in Ollama, esegui una volta `ollama pull gemma4:12b`. Per avviare il server in LAN su un'altra porta, esegui `.\rpg.cmd --lan --port 8010` in PowerShell e apri `http://<IP-LAN-del-server>:8010` sugli altri dispositivi.
+
+### Linux
+
 Dalla cartella del progetto, con Python 3.11 o successivo e Ollama in esecuzione:
 
 ```sh
@@ -23,6 +31,8 @@ Al primo avvio lo script crea l'ambiente Python in `.local/venv`, installa le di
 | `./rpg test` | esegue i test |
 
 Per impostazione predefinita il server ascolta su `127.0.0.1:8000`. Per cambiare porta imposta `PORT`. Per raggiungerlo da altri dispositivi in LAN, esegui `PORT=8010 ./rpg start --lan` e apri `http://<IP-LAN-del-server>:8010` su quei dispositivi. Se il server è già attivo, usa `PORT=8010 ./rpg restart --lan`. Usa `./rpg stop --lan` per fermare il server in ascolto sulla LAN. Il comando `./rpg stop` lo ferma in entrambe le modalità, mentre `./rpg restart` lo avvia in ascolto su localhost.
+
+### Prima scena
 
 Apri [RPG LLM](http://127.0.0.1:8000). La prima volta crea una campagna nel riquadro **Crea la tua prima campagna**: dai un nome e indica il mondo e il tuo personaggio, per esempio **Mondo senza nome** e Viandante. In seguito scegli la campagna dall'elenco in cima alla colonna, oppure premi **Nuova campagna** per crearne un'altra. Nella nuova scena il tuo personaggio parte dall'ultimo che hai usato nella campagna; **Scegli il tuo personaggio** apre una finestra con i tuoi personaggi, le scene giocate con ciascuno nella campagna e la loro scheda, e permette di cambiarlo o di crearne uno nuovo. Premi poi **Scegli luogo**: la finestra elenca i luoghi del mondo con una presentazione e quante scene vi hai giocato nella campagna. Un clic su un luogo apre la sua descrizione e il testo d'apertura; **Scegli** lo seleziona, per esempio Ponte di Valdombra. In fondo all'elenco, **Nuovo luogo** aggiunge un luogo al mondo della campagna e, se vuoi, il testo d'apertura delle sue scene. Premi infine **Scegli personaggio**: la finestra elenca i PNG con miniatura, presentazione e se li hai già incontrati nella campagna. Un clic su un PNG apre la sua scheda completa, con i ritratti e, se lo hai già incontrato, il suo profilo nella campagna; **Scegli** lo seleziona, per esempio Lia; **Nuovo personaggio** ne crea uno. Premi **Inizia scena**. In entrambe le finestre puoi riordinare l'elenco trascinando la maniglia ⠿ di una riga, oppure con le frecce su e giù quando la maniglia è selezionata; l'ordine resta salvato. Sotto il nome del mondo vedi su una riga il luogo, la data nella storia, il meteo del giorno quando disponibile, la campagna e il tuo personaggio. Nel modulo della campagna, **Nuovo mondo** e **Nuovo personaggio giocante** creano un mondo o un personaggio giocante.
 

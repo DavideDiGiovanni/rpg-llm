@@ -6,6 +6,14 @@ A local web app for playing a scene in Italian with Ollama. The model plays the 
 
 ## Getting started
 
+### Windows
+
+With Python 3.14 or later installed and Ollama running, double-click `rpg.cmd` in the project folder. On the first run it creates a Windows-specific Python environment in `.local/venv-windows`, installs the dependencies and creates `config/settings.json` if needed. Once the server is ready, it opens the browser at `http://127.0.0.1:8000`. Press **Ctrl+C** in the launcher window to stop it.
+
+If the default model is missing from Ollama, run `ollama pull gemma4:12b` once. To start in LAN mode on another port, run `.\rpg.cmd --lan --port 8010` in PowerShell and open `http://<server-LAN-IP>:8010` on the other devices.
+
+### Linux
+
 From the project folder, with Python 3.11 or later and Ollama running:
 
 ```sh
@@ -23,6 +31,8 @@ On the first run the script creates the Python environment in `.local/venv`, ins
 | `./rpg test` | runs the tests |
 
 By default the server listens on `127.0.0.1:8000`. Set `PORT` to use another port. To make the server reachable from other devices on your LAN, run `PORT=8010 ./rpg start --lan` and open `http://<server-LAN-IP>:8010` on those devices. If the server is already running, use `PORT=8010 ./rpg restart --lan`. Use `./rpg stop --lan` to stop a server listening on the LAN. Plain `./rpg stop` stops either mode, and plain `./rpg restart` starts it on localhost.
+
+### First scene
 
 Open [RPG LLM](http://127.0.0.1:8000). The first time, create a campaign in the **Create your first campaign** box: give it a name and pick the world and your character, for example **Unnamed world** and Viandante. Later, choose the campaign from the list at the top of the column, or press **New campaign** to create another one. In a new scene your character starts as the last one you used in the campaign. **Choose your character** opens a window with your characters, the scenes played with each of them in the campaign and their card; from there you can switch character or create a new one. Then press **Choose location**: the window lists the world's locations, each with an introduction and the number of scenes you played there in the campaign. Clicking a location opens its description and opening text; **Choose** selects it, for example Ponte di Valdombra. At the bottom of the list, **New location** adds a location to the campaign's world and, optionally, the opening text of its scenes. Finally press **Choose character**: the window lists the NPCs with a thumbnail, an introduction and whether you have already met them in the campaign. Clicking an NPC opens their full card, with the portraits and, if you have met them, their profile in the campaign; **Choose** selects them, for example Lia; **New character** creates one. Press **Start scene**. In both windows you can reorder the list by dragging a row's ⠿ handle, or with the up and down arrows while the handle is selected; the order is saved. Below the world name, a single line shows the location, the story date, the day's weather when available, the campaign and your character. In the campaign form, **New world** and **New player character** create a world or a player character.
 
