@@ -136,7 +136,6 @@ MESSAGES = {
     "error.memories.unpin_before_archive": "Unlock the memory before archiving it.",
     "error.memories.archived_restore_only": "An archived memory can only be restored.",
     "error.memories.merge_source_not_approved": "A memory to merge is no longer approved.",
-    "error.memories.merge_source_pinned": "A memory to merge is pinned. Unlock it first.",
     "error.memories.pin_only_approved": "Only approved memories can be pinned.",
     # NPC profile: profiles.py.
     "error.profile.update_running": "A profile update is already in progress for this NPC.",
@@ -148,8 +147,6 @@ MESSAGES = {
     "error.reorganize.not_found": "Archiving proposal not found.",
     # Memory rewrites: rewrites.py.
     "error.rewrites.running": "A memory review is already in progress for this NPC.",
-    "error.rewrites.pending_review": "A rewrite can only be approved or dismissed.",
-    "error.rewrites.not_found": "Rewrite not found.",
     # World state: world.py, alias_links.py.
     "error.world.outside_project": "The world state is outside the project.",
     "error.world.unreadable": "The campaign world state is unreadable.",
@@ -340,7 +337,6 @@ MESSAGES = {
     "review.memory_merge": "Merge of memories",
     "review.memory_rewrite": "Rewrite of a memory",
     "review.memory_archiving": "Archiving of a memory",
-    "review.source": "Source: {source}",
     "review.reason": "Reason: {reason}",
     "review.profile": "Profile · {person}",
     "review.event": "Event · {known_by}",

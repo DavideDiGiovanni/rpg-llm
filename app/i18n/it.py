@@ -136,7 +136,6 @@ MESSAGES = {
     "error.memories.unpin_before_archive": "Sblocca il ricordo prima di archiviarlo.",
     "error.memories.archived_restore_only": "Un ricordo archiviato si può soltanto ripristinare.",
     "error.memories.merge_source_not_approved": "Un ricordo da fondere non è più tra gli approvati.",
-    "error.memories.merge_source_pinned": "Un ricordo da fondere è fissato. Sbloccalo prima.",
     "error.memories.pin_only_approved": "Si fissano soltanto i ricordi approvati.",
     # NPC profile: profiles.py.
     "error.profile.update_running": "Un aggiornamento del profilo è già in corso per questo PNG.",
@@ -148,8 +147,6 @@ MESSAGES = {
     "error.reorganize.not_found": "Archiviazione non trovata.",
     # Memory rewrites: rewrites.py.
     "error.rewrites.running": "Una revisione dei ricordi è già in corso per questo PNG.",
-    "error.rewrites.pending_review": "Una riscrittura si approva o si scarta.",
-    "error.rewrites.not_found": "Riscrittura non trovata.",
     # World state: world.py, alias_links.py.
     "error.world.outside_project": "Lo stato del mondo si trova fuori dal progetto.",
     "error.world.unreadable": "Lo stato del mondo della campagna è illeggibile.",
@@ -340,7 +337,6 @@ MESSAGES = {
     "review.memory_merge": "Fusione di ricordi",
     "review.memory_rewrite": "Riscrittura di un ricordo",
     "review.memory_archiving": "Archiviazione di un ricordo",
-    "review.source": "Fonte: {source}",
     "review.reason": "Motivo: {reason}",
     "review.profile": "Profilo · {person}",
     "review.event": "Evento · {known_by}",

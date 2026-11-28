@@ -21,6 +21,7 @@ from pydantic import (
     PositiveInt,
     StringConstraints,
     ValidationError,
+    model_validator,
 )
 
 from app.aliases import alias_pattern, campaign_people, plain, present_aliases, read_aliases
@@ -107,8 +108,6 @@ class MemoryEntry(MemoryProposal):
     merged_from: list[Slug] = Field(default_factory=list)
     # The model's wording, kept when the player rewrites the memory.
     proposed_text: str | None = None
-    # A clearer wording proposed by the model, waiting for review.
-    rewrite: MemoryEdit | None = None
     # Why the model proposes to archive the memory, waiting for review.
     archive_reason: str | None = None
 
@@ -134,6 +133,24 @@ class MemoryArchive(BaseModel):
     analyzed: dict[Slug, NonNegativeInt] = Field(default_factory=dict)
     entries: list[MemoryEntry] = Field(default_factory=list)
     profile: list[ProfileVersion] = Field(default_factory=list)
+    # The memories already sent to the model for a clearer wording, so the next request reaches older ones.
+    rewrite_examined: list[Slug] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_legacy_rewrites(cls, value: Any) -> Any:
+        """Older archives kept a pending rewrite inside the memory: it becomes a merge of that memory alone."""
+        if not isinstance(value, dict) or not isinstance(value.get("entries"), list):
+            return value
+        entries: list[Any] = []
+        for raw in value["entries"]:
+            rewrite = raw.get("rewrite") if isinstance(raw, dict) else None
+            if isinstance(raw, dict):
+                raw = {key: field for key, field in raw.items() if key != "rewrite"}
+            entries.append(raw)
+            if isinstance(rewrite, dict):
+                entries.append(rewrite_entry(MemoryEntry.model_validate(raw), rewrite["text"], rewrite["source"]))
+        return {**value, "entries": entries}
 
 
 class MemoryState(BaseModel):
@@ -534,6 +551,15 @@ def paragraph_of(passage: str, content: str) -> str:
     return content[first:last if last >= 0 else len(content)]
 
 
+def rewrite_entry(memory: MemoryEntry, text: str, source: str) -> MemoryEntry:
+    """A clearer wording of an approved memory, proposed as a merge of that memory alone."""
+    return memory.model_copy(update={
+        "id": memory_id(f"{memory.id} {text} {source}"), "text": text, "source": source, "origin": "merge",
+        "merged_from": [memory.id], "status": "pending", "pinned": False, "proposed_text": None,
+        "archive_reason": None,
+    })
+
+
 def memory_id(text: str) -> str:
     """The same id for memories that differ only in case, spacing and punctuation."""
     key = " ".join(re.findall(r"\w+", normalize("NFKC", text).casefold()))
@@ -869,14 +895,15 @@ def change_status(archive: MemoryArchive, entry: MemoryEntry, status: EntryStatu
     if status == "approved" and entry.merged_from and entry.status == "pending":
         if len(sources) != len(entry.merged_from) or any(source.status != "approved" for source in sources):
             raise AppError("error.memories.merge_source_not_approved", status_code=409)
-        if any(source.pinned for source in sources):
-            raise AppError("error.memories.merge_source_pinned", status_code=409)
+        # The pin moves with the text: to the merge on approval, back to its sources on undo.
+        entry.pinned = any(source.pinned for source in sources)
         for source in sources:
-            source.status, source.archive_reason = "archived", None
+            source.status, source.archive_reason, source.pinned = "archived", None, False
     if entry.status == "approved" and status in ("pending", "dismissed"):
         for source in sources:
             if source.status == "archived":
                 source.status = "approved"
+                source.pinned = entry.pinned
     entry.status = status
     entry.archive_reason = None
     if status != "approved":

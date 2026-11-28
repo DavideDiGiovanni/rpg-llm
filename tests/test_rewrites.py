@@ -1,7 +1,8 @@
+import json
+
 import pytest
 
 import app.memories as memories
-from app.i18n import AppError
 from app.provider import Settings
 from app.rewrites import rewrites_router
 from tests.conftest import JsonProvider
@@ -32,46 +33,78 @@ def scene(project, make_scene):
 
 
 def routes(project, provider):
+    """The rewrite proposal, and the review of memories that approves or dismisses it."""
     settings = Settings.read(project.settings_path)
-    router = rewrites_router(project, lambda: settings, lambda _profile: provider)
-    return {next(iter(route.methods)): route.endpoint for route in router.routes}
+    propose = rewrites_router(project, lambda: settings, lambda _profile: provider).routes[0].endpoint
+    review = next(
+        route.endpoint for route in memories.memories_router(project, lambda: settings, lambda _profile: None).routes
+        if route.path.endswith("/{entry_id}") and "PUT" in route.methods
+    )
+    return propose, review
 
 
 CLEAR = "Milo Ferri ha dichiarato di essere un cartografo inviato dal consiglio"
+ORIGINAL = "Ha dichiarato di essere il cartografo mandato dal consiglio"
 
 
-def test_rewrites_are_proposed_with_context(project, scene):
+def proposed_rewrite(state):
+    return next(entry for entry in state.entries if entry.merged_from == ["m1"])
+
+
+def test_rewrites_are_proposed_as_merges_with_context(project, scene):
     provider = rewrite_provider([
         {"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"},
         {"numero": 2, "testo": "Lia ha verificato l'incarico di Milo Ferri", "fonte": "vissuto in prima persona"},
         {"numero": 7, "testo": "Un ricordo che non esiste affatto", "fonte": "vissuto in prima persona"},
     ])
-    state = routes(project, provider)["POST"](scene.id)
-    request = provider.requests[0]["ricordi"][0]
-    assert request["messaggio_del_giocatore"].startswith("«Sono Milo Ferri")
-    assert [entry.rewrite.text if entry.rewrite else None for entry in state.entries] == [CLEAR, None]
+    propose, _review = routes(project, provider)
+    state = propose(scene.id)
+    assert provider.requests[0]["ricordi"][0]["messaggio_del_giocatore"].startswith("«Sono Milo Ferri")
+    rewrite = proposed_rewrite(state)
+    assert (rewrite.text, rewrite.status, rewrite.origin) == (CLEAR, "pending", "merge")
+    assert rewrite.evidence == state.entries[0].evidence
     assert state.rejected_proposals == 2
 
 
-def test_approved_rewrite_replaces_the_text(project, scene):
-    endpoints = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
-    endpoints["POST"](scene.id)
-    state = endpoints["PUT"](scene.id, "m1", memories.MemoryReview(status="approved"))
-    entry = state.entries[0]
-    assert (entry.text, entry.source, entry.rewrite) == (CLEAR, "detto da Milo Ferri", None)
-    assert entry.proposed_text == "Ha dichiarato di essere il cartografo mandato dal consiglio"
-    assert f"\n{CLEAR}.\n" in (memories.memory_dir(project, scene) / "memorie.md").read_text()
+def test_approved_rewrite_archives_the_old_wording_until_undone(project, scene):
+    propose, review = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
+    rewrite = proposed_rewrite(propose(scene.id))
+    state = review(scene.id, rewrite.id, memories.EntryReview(status="approved"))
+    assert [(entry.id, entry.status) for entry in state.entries][:1] == [("m1", "archived")]
+    markdown = (memories.memory_dir(project, scene) / "memorie.md").read_text()
+    assert f"\n{CLEAR}.\n" in markdown and ORIGINAL not in markdown
+    state = review(scene.id, rewrite.id, memories.EntryReview(status="pending"))
+    assert state.entries[0].status == "approved"
 
 
-def test_dismissed_rewrite_keeps_the_text(project, scene):
-    endpoints = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
-    endpoints["POST"](scene.id)
-    state = endpoints["PUT"](scene.id, "m1", memories.MemoryReview(status="dismissed"))
-    assert (state.entries[0].text, state.entries[0].rewrite) == (
-        "Ha dichiarato di essere il cartografo mandato dal consiglio", None,
-    )
-    with pytest.raises(AppError):
-        endpoints["PUT"](scene.id, "m1", memories.MemoryReview(status="approved"))
+def test_a_rewrite_of_a_pinned_memory_stays_pinned(project, scene):
+    archive = memories.read_archive(project, scene)
+    archive.entries[0].pinned = True
+    memories.save_archive(project, scene, archive)
+    propose, review = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
+    rewrite = proposed_rewrite(propose(scene.id))
+    state = review(scene.id, rewrite.id, memories.EntryReview(status="approved"))
+    assert [entry.pinned for entry in state.entries if entry.id in ("m1", rewrite.id)] == [False, True]
+    state = review(scene.id, rewrite.id, memories.EntryReview(status="pending"))
+    assert [entry.pinned for entry in state.entries if entry.id in ("m1", rewrite.id)] == [True, False]
+
+
+def test_examined_memories_are_not_sent_again(project, scene):
+    provider = rewrite_provider([])
+    propose, _review = routes(project, provider)
+    propose(scene.id)
+    propose(scene.id)
+    assert [len(request["ricordi"]) for request in provider.requests] == [2]
+
+
+def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
+    path = memories.memory_dir(project, scene) / "memorie.json"
+    data = json.loads(path.read_text())
+    data["entries"][0]["rewrite"] = {"text": CLEAR, "source": "detto da Milo Ferri"}
+    path.write_text(json.dumps(data))
+    archive = memories.read_archive(project, scene)
+    assert [entry.merged_from for entry in archive.entries] == [[], ["m1"], []]
+    assert archive.entries[1].text == CLEAR
 
 
 def test_analysis_instructions_ask_for_explicit_subjects():

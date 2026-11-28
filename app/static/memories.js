@@ -195,7 +195,8 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("memories.rewriting"), async () => {
       view.data = await requestJson(`${view.path}/rewrites/analyze`, { method: "POST" });
-      const proposed = view.data.entries.filter((entry) => entry.rewrite).length;
+      const proposed = view.data.entries
+        .filter((entry) => entry.status === "pending" && mergeKind(entry) === "review.memory_rewrite").length;
       view.message = proposed === 1 ? t("memories.rewrites.one")
         : proposed ? t("memories.rewrites.other", { count: proposed }) : t("memories.already_clear");
       onChanged(view.id);

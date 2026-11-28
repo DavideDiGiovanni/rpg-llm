@@ -4,21 +4,18 @@ from typing import Annotated, Callable
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
     WRITING_RULES,
     MemoryAnalysisResult,
     MemoryArchive,
-    MemoryEdit,
     MemoryEntry,
-    MemoryReview,
     MemorySource,
-    MemoryState,
     MemoryText,
     append_memory_log,
     ask_structured,
     read_archive,
+    rewrite_entry,
     save_archive,
     scene_view,
 )
@@ -74,10 +71,12 @@ def rewrite_messages(
     project: Project, npc: str, archive: MemoryArchive,
 ) -> tuple[list[ChatMessage], list[MemoryEntry]]:
     """Build the request and return the memories in the order the model sees them, numbered from 1."""
+    examined = set(archive.rewrite_examined)
+    proposed = {source for entry in archive.entries if entry.status == "pending" for source in entry.merged_from}
     candidates = [
-        entry for entry in archive.entries if entry.status == "approved" and entry.rewrite is None and entry.evidence
-    ]
-    candidates = candidates[-REWRITE_LIMIT:]
+        entry for entry in archive.entries
+        if entry.status == "approved" and entry.evidence and entry.id not in examined | proposed
+    ][-REWRITE_LIMIT:]
     scenes: dict[str, Session | None] = {}
     sources = {
         "png": npc,
@@ -128,29 +127,16 @@ def rewrites_router(
                     elif (entry.text, entry.source) == (proposal.testo, proposal.fonte):
                         outcomes.append({"number": number, "outcome": "rejected", "reason": "Testo invariato."})
                     else:
-                        entry.rewrite = MemoryEdit(text=proposal.testo, source=proposal.fonte)
+                        rewrite = rewrite_entry(entry, proposal.testo, proposal.fonte)
+                        if rewrite.id not in by_id:
+                            latest.entries.append(rewrite)
                         outcomes.append({"number": number, "outcome": "accepted"})
+                latest.rewrite_examined = list(dict.fromkeys(
+                    [*latest.rewrite_examined, *(candidate.id for candidate in candidates)]
+                ))
                 append_memory_log(project, {**record, "proposals": outcomes})
-                if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-                    save_archive(project, session, latest)
+                save_archive(project, session, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
-
-    @router.put("/{entry_id}")
-    def review_rewrite(session_id: Slug, entry_id: Slug, review: MemoryReview) -> MemoryState:
-        if review.status == "pending":
-            raise AppError("error.rewrites.pending_review", status_code=422)
-        session = project.read(session_id)
-        with ARCHIVE_LOCK:
-            archive = read_archive(project, session)
-            entry = next((entry for entry in archive.entries if entry.id == entry_id), None)
-            if entry is None or entry.rewrite is None:
-                raise AppError("error.rewrites.not_found", status_code=404)
-            if review.status == "approved":
-                entry.proposed_text = entry.proposed_text or entry.text
-                entry.text, entry.source = entry.rewrite.text, entry.rewrite.source
-            entry.rewrite = None
-            save_archive(project, session, archive)
-            return scene_view(archive, session)
 
     return router

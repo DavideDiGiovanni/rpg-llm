@@ -54,6 +54,12 @@ function inForce(versions, key) {
   return current;
 }
 
+/** The title key of a memory proposal: a new memory, a clearer wording of one memory, or a merge of several. */
+function mergeKind(entry) {
+  if (!entry.merged_from.length) return "common.memory";
+  return entry.origin === "merge" && entry.merged_from.length === 1 ? "review.memory_rewrite" : "review.memory_merge";
+}
+
 /**
  * The pending proposals of a scene, each with the path that approves or dismisses it and the group of its owner:
  * the NPC for memories and profile, the world for events, characters and places, Characters for the aliases.
@@ -76,18 +82,11 @@ async function pendingProposals(scene, npc) {
   const memoryProposals = [
     ...memoryState.entries.filter(({ status }) => status === "pending").map((entry) => ({
       path: item(memories, entry.id),
-      title: t(entry.merged_from.length ? "review.memory_merge" : "common.memory"),
+      title: t(mergeKind(entry)),
       text: entry.text,
       note: entry.source,
       previous: entry.merged_from.map((id) => textOf.get(id)).filter(Boolean).join("\n") || undefined,
       extra: quoteDetails(entry.evidence),
-    })),
-    ...memoryState.entries.filter(({ rewrite }) => rewrite).map((entry) => ({
-      path: item(`${memories}/rewrites`, entry.id),
-      title: t("review.memory_rewrite"),
-      text: entry.rewrite.text,
-      note: t("review.source", { source: entry.rewrite.source }),
-      previous: entry.text,
     })),
     ...memoryState.entries.filter(({ archive_reason: reason }) => reason).map((entry) => ({
       path: item(`${memories}/reorganize`, entry.id),
