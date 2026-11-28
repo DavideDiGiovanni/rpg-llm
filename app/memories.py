@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from difflib import SequenceMatcher
 from collections.abc import Iterator
 from copy import deepcopy
 from dataclasses import dataclass
@@ -36,6 +37,9 @@ from app.tasks import CLAIMS
 MODEL_QUOTE_LENGTH = 220
 # The stored quote is the transcript passage, which keeps the Markdown and quote marks the model drops.
 STORED_QUOTE_LENGTH = 320
+# Long quotes may differ from the transcript by a few copying slips, such as one changed word.
+FUZZY_QUOTE_LENGTH = 40
+FUZZY_QUOTE_SIMILARITY = 0.9
 
 
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=320)]
@@ -576,13 +580,25 @@ def comparable(text: str) -> tuple[str, list[int]]:
 
 
 def locate_quote(quote: str, content: str) -> str | None:
-    """Return the passage of content that the quote reproduces, or None when it does not appear."""
+    """Return the passage of content that the quote reproduces, or None when it does not appear.
+
+    A long quote may also match a passage that is nearly identical, and the passage of the transcript is returned.
+    """
     core = re.sub(r"^\W+|\W+$", "", comparable(quote)[0])
     text, positions = comparable(content)
-    found = text.find(core)
-    if len(core) < 8 or found < 0:
+    if len(core) < 8:
         return None
-    return content[positions[found]:positions[found + len(core) - 1] + 1]
+    found = text.find(core)
+    length = len(core)
+    if found < 0 and length >= FUZZY_QUOTE_LENGTH:
+        block = SequenceMatcher(None, core, text, autojunk=False).find_longest_match(0, length, 0, len(text))
+        found = max(0, block.b - block.a)
+        length = min(length, len(text) - found)
+        if SequenceMatcher(None, core, text[found:found + length], autojunk=False).ratio() < FUZZY_QUOTE_SIMILARITY:
+            found = -1
+    if found < 0:
+        return None
+    return content[positions[found]:positions[found + length - 1] + 1]
 
 
 def paragraph_of(passage: str, content: str) -> str:
@@ -628,9 +644,15 @@ def validate_proposal(
     index = evidence.message_number - 1
     if not start <= index < end or session.messages[index].role != "assistant":
         raise UnverifiedMemory("Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore.")
-    content = session.messages[index].content
-    passage = locate_quote(evidence.quote, content)
-    if passage is None:
+    # The model sometimes gives the number of a nearby narrator message: look there too.
+    others = [number for number in range(start, end)
+              if number != index and session.messages[number].role == "assistant"]
+    for index in [index, *others]:
+        content = session.messages[index].content
+        passage = locate_quote(evidence.quote, content)
+        if passage is not None:
+            break
+    else:
         raise UnverifiedMemory("Il modello Memoria ha citato un passaggio che non coincide con la trascrizione.")
     names_npc = re.search(name, passage, re.IGNORECASE) or re.search(
         attribution, paragraph_of(passage, content), re.IGNORECASE,
@@ -640,10 +662,10 @@ def validate_proposal(
     return MemoryEntry(
         text=proposal.text,
         source=proposal.source,
-        evidence=[MemoryEvidence(message_number=evidence.message_number, quote=passage[:STORED_QUOTE_LENGTH])],
+        evidence=[MemoryEvidence(message_number=index + 1, quote=passage[:STORED_QUOTE_LENGTH])],
         id=memory_id(proposal.text),
         session=session.id,
-        message_numbers=[evidence.message_number],
+        message_numbers=[index + 1],
     )
 
 

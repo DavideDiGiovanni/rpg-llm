@@ -30,6 +30,12 @@ def test_locate_quote(quote, passage):
     assert memories.locate_quote(quote, TRANSCRIPT) == passage
 
 
+def test_locate_quote_tolerates_a_copying_slip_in_a_long_quote():
+    passage = memories.locate_quote("Lia osserva il ponte. Segna l'incrocio, Mila, dice Lia, poi svolta", TRANSCRIPT)
+    assert passage.startswith("Lia osserva il ponte") and "svolta" in passage
+    assert memories.locate_quote("Lia guarda il fiume e dice a Milo di girare verso la piazza", TRANSCRIPT) is None
+
+
 @pytest.fixture
 def dialogue():
     return Session(
@@ -50,6 +56,15 @@ def proposal(quote, number=2):
         text="Lia ha dato un consiglio al viandante", source="detto da Lia",
         evidence=[memories.MemoryEvidence(message_number=number, quote=quote)],
     )
+
+
+def test_quote_found_in_another_new_narrator_message_is_evidence(dialogue):
+    dialogue.messages += [
+        Message(role="user", content="Ringrazio."),
+        Message(role="assistant", content="*Lia annuisce in silenzio.*"),
+    ]
+    entry = memories.validate_proposal(proposal("Segui il sentiero lungo il canale", number=4), dialogue, "Lia", 0, 4)
+    assert entry.message_numbers == [2] and entry.evidence[0].message_number == 2
 
 
 def test_line_attributed_to_the_npc_is_evidence(dialogue):
