@@ -4,22 +4,24 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 PORT="${PORT:-8000}"
+HOST=127.0.0.1
 VENV=.local/venv
 PYTHON="$VENV/bin/python"
 LOG=.local/logs/uvicorn.log
-# The brackets keep pgrep and pkill from matching the shell that runs them.
-SERVER="[u]vicorn app.main:app"
+SERVER='^[^ ]+ -m uvicorn app\.main:app --host (127\.0\.0\.1|0\.0\.0\.0) --port ([0-9]+) --workers 1$'
 
 usage() {
   cat <<'TEXT'
 Usage: ./rpg <command>
 
-  start          starts the server in the background (port 8000, or PORT=8010 ./rpg start)
-  stop           stops the server
-  restart        restarts the server, after a change to the Python code
-  status         tells whether the server is running and on which port
+  start [--lan]   starts on 127.0.0.1, or on 0.0.0.0 with --lan
+  stop [--lan]    stops the server (with --lan, only if it is listening on 0.0.0.0)
+  restart [--lan] restarts the server with the same options as start
+  status          shows the running server's bind address and port
   logs [-f]      shows the last lines of the server log (-f follows it)
   test [args]    runs the tests, for example ./rpg test tests/test_world.py
+
+  The default port is 8000. To change it, use PORT=8010 ./rpg start --lan.
 TEXT
 }
 
@@ -34,35 +36,53 @@ setup() {
   mkdir -p .local/logs mondi
 }
 
-running() {
-  pgrep -f "$SERVER" >/dev/null
+find_server() {
+  local pid command
+  while read -r pid command; do
+    # Only manage a server started from this checkout.
+    if [[ /proc/$pid/cwd -ef . && $command =~ $SERVER ]]; then
+      server_pid=$pid
+      server_host=${BASH_REMATCH[1]}
+      server_port=${BASH_REMATCH[2]}
+      return 0
+    fi
+  done < <(pgrep -af -- "$SERVER")
+  return 1
 }
 
 start() {
   setup
-  if running; then
-    echo "The server is already running."
-    status
+  if find_server; then
+    echo "The server is already listening on http://$server_host:$server_port."
     return
   fi
-  nohup "$PYTHON" -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" --workers 1 >>"$LOG" 2>&1 </dev/null &
+  nohup "$PYTHON" -m uvicorn app.main:app --host "$HOST" --port "$PORT" --workers 1 >>"$LOG" 2>&1 </dev/null &
+  local pid=$!
   sleep 2
-  if ! running; then
+  if ! find_server || [[ $server_pid != "$pid" ]]; then
     echo "The server did not start. Last lines of the log:"
     tail -n 20 "$LOG"
     exit 1
   fi
-  echo "Server running on http://127.0.0.1:$PORT"
+  echo "Server listening on http://$server_host:$server_port"
 }
 
 stop() {
-  if ! running; then
+  if ! find_server; then
     echo "The server is not running."
     return
   fi
-  pkill -f "$SERVER"
+  if [[ ${1:-} == --lan && $server_host != 0.0.0.0 ]]; then
+    echo "The server is listening on localhost only."
+    return
+  fi
+  local pid=$server_pid
+  kill -TERM "$pid"
   for _ in {1..20}; do
-    running || { echo "Server stopped."; return; }
+    if ! find_server || [[ $server_pid != "$pid" ]]; then
+      echo "Server stopped."
+      return
+    fi
     sleep 0.25
   done
   echo "The server does not stop: check with ./rpg status."
@@ -70,16 +90,27 @@ stop() {
 }
 
 status() {
-  if running; then
-    pgrep -af "$SERVER" | grep -o -- "--port [0-9]*" | sed "s|--port |Running on http://127.0.0.1:|"
+  if find_server; then
+    echo "Server listening on http://$server_host:$server_port"
   else
     echo "The server is not running."
   fi
 }
 
 case "${1:-}" in
+  start|stop|restart)
+    if [[ $# == 2 && $2 == --lan ]]; then
+      HOST=0.0.0.0
+    elif [[ $# != 1 ]]; then
+      usage >&2
+      exit 2
+    fi
+    ;;
+esac
+
+case "${1:-}" in
   start) start ;;
-  stop) stop ;;
+  stop) stop "${2:-}" ;;
   restart) stop; start ;;
   status) status ;;
   logs) shift; tail -n 50 "$@" "$LOG" ;;
