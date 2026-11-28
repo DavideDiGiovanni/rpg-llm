@@ -5,7 +5,7 @@ import pytest
 import app.memories as memories
 from app.i18n import AppError
 from app.provider import Settings
-from app.reorganize import reorganize_router
+from app.reorganize import ReorganizeRequest, reorganize_router
 from tests.conftest import JsonProvider
 
 
@@ -154,3 +154,17 @@ def test_a_proposed_archiving_of_an_older_archive_applies_at_once(project, scene
         entry("a", "Un mercante ha pagato il pedaggio", scene, archive_reason="Pedaggio di routine."),
     ]))
     assert memories.read_archive(project, scene).entries[0].status == "archived"
+
+
+@pytest.mark.parametrize(("count", "requests"), [(30, 0), (31, 1)])
+def test_end_scene_reorganizes_only_past_the_threshold(project, scene, count, requests):
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        entry(f"r{index}", f"Un mercante ha pagato il pedaggio numero {index}", scene) for index in range(count)
+    ]))
+    provider = JsonProvider({"fusioni": [], "archiviazioni": []})
+    settings = Settings.read(project.settings_path)
+    endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
+    endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](
+        scene.id, ReorganizeRequest(automatic=True),
+    )
+    assert len(provider.requests) == requests

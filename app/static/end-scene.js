@@ -271,6 +271,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   byId("end-update").addEventListener("click", () => run(t("end_scene.processing_memories"), async () => {
     await updateScene(scene.id);
+    // At the end of a scene the server also reorganizes the NPC's memories once they are many.
+    if (mode.steps.includes("next")) await api(`${memoriesPath()}/reorganize/analyze`, { automatic: true });
     await loadReview();
     show("review");
   }));

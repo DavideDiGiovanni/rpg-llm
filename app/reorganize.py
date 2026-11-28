@@ -24,6 +24,15 @@ from app.storage import Project, Slug
 from app.tasks import CLAIMS
 
 REORGANIZE_LIMIT = 40
+# End scene reorganizes the memories on its own once the NPC has more approved, unpinned memories than this.
+AUTOMATIC_THRESHOLD = 30
+
+
+class ReorganizeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # From End scene: reorganize only past the automatic threshold.
+    automatic: bool = False
 
 
 class MergeProposal(BaseModel):
@@ -141,14 +150,15 @@ def reorganize_router(
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/reorganize")
 
     @router.post("/analyze")
-    def propose_reorganization(session_id: Slug) -> MemoryAnalysisResult:
+    def propose_reorganization(session_id: Slug, request: ReorganizeRequest | None = None) -> MemoryAnalysisResult:
         session = project.read(session_id)
         key = ("reorganize", session.campaign, session.character)
         with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
             with ARCHIVE_LOCK:
                 archive = read_archive(project, session)
             candidates = reorganize_candidates(archive)
-            if len(candidates) < 2:
+            unpinned = sum(entry.status == "approved" and not entry.pinned for entry in archive.entries)
+            if len(candidates) < 2 or (request and request.automatic and unpinned <= AUTOMATIC_THRESHOLD):
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             npc = project.npc_name(session)
             profile = read_settings().memory
