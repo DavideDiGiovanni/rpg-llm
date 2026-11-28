@@ -4,20 +4,16 @@ from typing import Annotated, Any, Callable
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
     WRITING_RULES,
     MemoryAnalysisResult,
     MemoryArchive,
     MemoryEntry,
-    MemoryReview,
     MemorySource,
-    MemoryState,
     MemoryText,
     append_memory_log,
     ask_structured,
-    find_entry,
     memory_id,
     read_archive,
     save_archive,
@@ -132,7 +128,8 @@ def apply_proposals(
             outcomes.append({"kind": "archive", "numbers": [proposal.numero], "outcome": "rejected", "reason": reason})
             continue
         used.add(proposal.numero)
-        by_id[candidates[proposal.numero - 1].id].archive_reason = proposal.motivo
+        archived = by_id[candidates[proposal.numero - 1].id]
+        archived.status, archived.archive_reason = "archived", proposal.motivo
         outcomes.append({"kind": "archive", "numbers": [proposal.numero], "outcome": "accepted"})
     return outcomes
 
@@ -166,22 +163,9 @@ def reorganize_router(
                 if any(outcome["outcome"] == "accepted" for outcome in outcomes):
                     save_archive(project, session, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
-            return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
-
-    @router.put("/{entry_id}")
-    def review_archiving(session_id: Slug, entry_id: Slug, review: MemoryReview) -> MemoryState:
-        if review.status == "pending":
-            raise AppError("error.reorganize.pending_review", status_code=422)
-        session = project.read(session_id)
-        with ARCHIVE_LOCK:
-            archive = read_archive(project, session)
-            entry = find_entry(archive, entry_id)
-            if entry.archive_reason is None:
-                raise AppError("error.reorganize.not_found", status_code=404)
-            if review.status == "approved":
-                entry.status = "archived"
-            entry.archive_reason = None
-            save_archive(project, session, archive)
-            return scene_view(archive, session)
+            archived = sum(outcome["kind"] == "archive" and outcome["outcome"] == "accepted" for outcome in outcomes)
+            return MemoryAnalysisResult(
+                **scene_view(latest, session).model_dump(), rejected_proposals=rejected, archived=archived,
+            )
 
     return router

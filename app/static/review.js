@@ -88,12 +88,6 @@ async function pendingProposals(scene, npc) {
       previous: entry.merged_from.map((id) => textOf.get(id)).filter(Boolean).join("\n") || undefined,
       extra: quoteDetails(entry.evidence),
     })),
-    ...memoryState.entries.filter(({ archive_reason: reason }) => reason).map((entry) => ({
-      path: item(`${memories}/reorganize`, entry.id),
-      title: t("review.memory_archiving"),
-      text: entry.text,
-      note: t("review.reason", { reason: entry.archive_reason }),
-    })),
     ...memoryState.profile.filter(({ status }) => status === "pending").map((version) => ({
       path: item(`${memories}/profile`, version.id),
       title: t("review.profile", { person: version.person ?? t("common.who_now") }),

@@ -180,7 +180,7 @@ function setupMemories(onChanged) {
       const known = new Set(view.data?.entries.map((entry) => entry.id));
       view.data = await requestJson(`${view.path}/reorganize/analyze`, { method: "POST" });
       const merges = view.data.entries.filter((entry) => entry.status === "pending" && !known.has(entry.id)).length;
-      const archives = view.data.entries.filter((entry) => entry.archive_reason).length;
+      const archives = view.data.archived ?? 0;
       const rejected = view.data.rejected_proposals ?? 0;
       view.message = merges || archives
         ? t("memories.reorganize_result", { merges, archives })

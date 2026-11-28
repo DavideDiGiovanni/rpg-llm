@@ -119,7 +119,7 @@ def test_merge_archives_its_sources_until_undone(project, scene, memory_routes):
 
 
 
-def test_reorganize_proposes_valid_merges_and_archives(project, scene):
+def test_reorganize_proposes_merges_and_archives_at_once(project, scene, memory_routes):
     memories.save_archive(project, scene, memories.MemoryArchive(entries=[
         entry("a", "Berto ha promesso un carro a Lia", scene),
         entry("b", "Berto ha ripetuto la promessa del carro", scene),
@@ -142,8 +142,15 @@ def test_reorganize_proposes_valid_merges_and_archives(project, scene):
     assert result.rejected_proposals == 2
     merge = result.entries[-1]
     assert (merge.origin, merge.status, merge.merged_from) == ("merge", "pending", ["a", "b"])
-    assert result.entries[2].archive_reason == "Pedaggio di routine."
-    state = endpoints[("PUT", "/api/sessions/{session_id}/memories/reorganize/{entry_id}")](
-        scene.id, "c", memories.MemoryReview(status="approved"),
-    )
-    assert (state.entries[2].status, state.entries[2].archive_reason) == ("archived", None)
+    assert (result.entries[2].status, result.entries[2].archive_reason) == ("archived", "Pedaggio di routine.")
+    assert result.archived == 1
+    review = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}")]
+    state = review(scene.id, "c", memories.EntryReview(status="approved"))
+    assert (state.entries[2].status, state.entries[2].archive_reason) == ("approved", None)
+
+
+def test_a_proposed_archiving_of_an_older_archive_applies_at_once(project, scene):
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        entry("a", "Un mercante ha pagato il pedaggio", scene, archive_reason="Pedaggio di routine."),
+    ]))
+    assert memories.read_archive(project, scene).entries[0].status == "archived"

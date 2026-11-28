@@ -108,7 +108,7 @@ class MemoryEntry(MemoryProposal):
     merged_from: list[Slug] = Field(default_factory=list)
     # The model's wording, kept when the player rewrites the memory.
     proposed_text: str | None = None
-    # Why the model proposes to archive the memory, waiting for review.
+    # Why Reorganize memories archived the memory; cleared when it is restored.
     archive_reason: str | None = None
 
 
@@ -152,6 +152,14 @@ class MemoryArchive(BaseModel):
                 entries.append(rewrite_entry(MemoryEntry.model_validate(raw), rewrite["text"], rewrite["source"]))
         return {**value, "entries": entries}
 
+    @model_validator(mode="after")
+    def apply_legacy_archivings(self) -> "MemoryArchive":
+        """Older archives kept proposed archivings waiting for review: they apply at once."""
+        for entry in self.entries:
+            if entry.archive_reason and entry.status == "approved":
+                entry.status = "archived"
+        return self
+
 
 class MemoryState(BaseModel):
     """The campaign memories as seen from one scene."""
@@ -163,6 +171,7 @@ class MemoryState(BaseModel):
 
 class MemoryAnalysisResult(MemoryState):
     rejected_proposals: NonNegativeInt = 0
+    archived: NonNegativeInt = 0
 
 
 class MarkdownText(BaseModel):
@@ -951,7 +960,6 @@ def memories_router(
                 raise AppError("error.memories.pin_only_approved", status_code=409)
             if entry.pinned != request.pinned:
                 entry.pinned = request.pinned
-                entry.archive_reason = None
                 save_archive(project, session, archive)
             return scene_view(archive, session)
 

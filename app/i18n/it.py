@@ -143,8 +143,6 @@ MESSAGES = {
     "error.profile.version_not_found": "Versione del profilo non trovata.",
     # Memory reorganization: reorganize.py.
     "error.reorganize.running": "Un riordino dei ricordi è già in corso per questo PNG.",
-    "error.reorganize.pending_review": "Un'archiviazione si approva o si scarta.",
-    "error.reorganize.not_found": "Archiviazione non trovata.",
     # Memory rewrites: rewrites.py.
     "error.rewrites.running": "Una revisione dei ricordi è già in corso per questo PNG.",
     # World state: world.py, alias_links.py.
@@ -336,7 +334,6 @@ MESSAGES = {
     "review.cited_memories": "Ricordi citati",
     "review.memory_merge": "Fusione di ricordi",
     "review.memory_rewrite": "Riscrittura di un ricordo",
-    "review.memory_archiving": "Archiviazione di un ricordo",
     "review.reason": "Motivo: {reason}",
     "review.profile": "Profilo · {person}",
     "review.event": "Evento · {known_by}",
@@ -371,7 +368,7 @@ MESSAGES = {
     "memories.pinned": "Ricordo fissato.",
     "memories.unpinned": "Ricordo sbloccato.",
     "memories.reorganizing": "Riordino dei ricordi in corso…",
-    "memories.reorganize_result": "In Da rivedere: {merges} fusioni e {archives} archiviazioni.",
+    "memories.reorganize_result": "{merges} fusioni in Da rivedere, {archives} ricordi archiviati.",
     "memories.already_in_order": "I ricordi sono già in ordine.",
     "memories.rewriting": "Revisione dei ricordi in corso…",
     "memories.rewrites.one": "1 riscrittura in Da rivedere.",

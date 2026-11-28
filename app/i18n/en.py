@@ -143,8 +143,6 @@ MESSAGES = {
     "error.profile.version_not_found": "Profile version not found.",
     # Memory reorganization: reorganize.py.
     "error.reorganize.running": "A memory reorganization is already in progress for this NPC.",
-    "error.reorganize.pending_review": "An archiving proposal can only be approved or dismissed.",
-    "error.reorganize.not_found": "Archiving proposal not found.",
     # Memory rewrites: rewrites.py.
     "error.rewrites.running": "A memory review is already in progress for this NPC.",
     # World state: world.py, alias_links.py.
@@ -336,7 +334,6 @@ MESSAGES = {
     "review.cited_memories": "Cited memories",
     "review.memory_merge": "Merge of memories",
     "review.memory_rewrite": "Rewrite of a memory",
-    "review.memory_archiving": "Archiving of a memory",
     "review.reason": "Reason: {reason}",
     "review.profile": "Profile · {person}",
     "review.event": "Event · {known_by}",
@@ -371,7 +368,7 @@ MESSAGES = {
     "memories.pinned": "Memory pinned.",
     "memories.unpinned": "Memory unlocked.",
     "memories.reorganizing": "Reorganizing the memories…",
-    "memories.reorganize_result": "In To review: {merges} merges and {archives} archivings.",
+    "memories.reorganize_result": "{merges} merges in To review, {archives} memories archived.",
     "memories.already_in_order": "The memories are already in order.",
     "memories.rewriting": "Reviewing the memories…",
     "memories.rewrites.one": "1 rewrite in To review.",
