@@ -57,11 +57,11 @@ Run a single instance per project folder. The app process keeps the operations i
 
 ## Options
 
-The ⚙ button in the chat header opens **Options**, with three tabs: **General**, with the interface language, **Models**, described in [Models](#models), and **Saves**, with the **Game**, **Export and import** and **Delete campaign** sections. The **Saves** sections apply to the selected campaign.
+The ⚙ button in the chat header opens **Options**, with three tabs: **General**, with the language for the interface and the narration and memory prompts, **Models**, described in [Models](#models), and **Saves**, with the **Game**, **Export and import** and **Delete campaign** sections. The **Saves** sections apply to the selected campaign.
 
 ### Language
 
-**Language**, in the **General** tab, sets the interface language, English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads in the new language. The narration keeps the language of the prompts and of the world's cards.
+**Language**, in the **General** tab, sets the language to English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads. The narrator and the analysis that proposes new memories use the corresponding prompts from `config/prompts/en/` or `config/prompts/it/`. World cards, saved transcripts and evidence quotes retain their original text.
 
 ### Game
 
@@ -161,7 +161,7 @@ rpg                  start and test script
 app/                 code; the interface is in app/static/
 config/
   settings.json      models and parameters, local (example in settings.example.json)
-  prompts/           shared narrative rules (roleplay.md)
+  prompts/{en,it}/   narration and memory prompts (roleplay.md and memory.md)
   templates/         templates for new cards
 mondi/<mondo>/
   lore.md            general rules of the world, with its name in the first heading

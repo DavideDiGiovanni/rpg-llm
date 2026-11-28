@@ -57,11 +57,11 @@ Avvia una sola istanza per cartella di progetto. Il processo dell'app tiene le o
 
 ## Opzioni
 
-Il pulsante ⚙ nell'intestazione della chat apre **Opzioni**, con tre schede: **Generale**, con la lingua dell'interfaccia, **Modelli**, descritta in [Modelli](#modelli), e **Salvataggi**, con le sezioni **Partita**, **Esporta e importa** ed **Elimina campagna**. Le sezioni di **Salvataggi** riguardano la campagna selezionata.
+Il pulsante ⚙ nell'intestazione della chat apre **Opzioni**, con tre schede: **Generale**, con la lingua dell'interfaccia e dei prompt di narrazione e memoria, **Modelli**, descritta in [Modelli](#modelli), e **Salvataggi**, con le sezioni **Partita**, **Esporta e importa** ed **Elimina campagna**. Le sezioni di **Salvataggi** riguardano la campagna selezionata.
 
 ### Lingua
 
-**Lingua**, nella scheda **Generale**, sceglie la lingua dell'interfaccia, inglese o italiano. La scelta è salvata come `language` in `config/settings.json` e la pagina si ricarica nella nuova lingua. La narrazione mantiene la lingua dei prompt e delle schede del mondo.
+**Lingua**, nella scheda **Generale**, imposta la lingua su inglese o italiano. La scelta viene salvata come `language` in `config/settings.json` e la pagina si ricarica. Il narratore e l'analisi che propone nuovi ricordi usano i prompt corrispondenti da `config/prompts/en/` o `config/prompts/it/`. Schede del mondo, trascrizioni salvate e citazioni conservano il testo originale.
 
 ### Partita
 
@@ -161,7 +161,7 @@ rpg                  script d'avvio e dei test
 app/                 codice; l'interfaccia è in app/static/
 config/
   settings.json      modelli e parametri, locale (esempio in settings.example.json)
-  prompts/           regole narrative condivise (roleplay.md)
+  prompts/{en,it}/   prompt di narrazione e memoria (roleplay.md e memory.md)
   templates/         template delle nuove schede
 mondi/<mondo>/
   lore.md            regole generali del mondo, con il nome nel primo titolo

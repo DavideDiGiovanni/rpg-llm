@@ -16,13 +16,13 @@ Narrative continuity over long campaigns and the quality of the updates are stil
 - The model plays the main NPC, the supporting characters and the world. It respects the immediate outcomes the player declares for their actions. It resolves attempts and determines the reactions and consequences left open, following the situation already established.
 - «Colpisco la guardia» ("I hit the guard") establishes that the blow lands. «Cerco di colpire la guardia» ("I try to hit the guard") leaves the outcome to the narrator. A statement in a dialogue establishes that someone said it. Whether it is reliable depends on the evidence and on what those present know.
 - NPCs have their own motivations, knowledge and relationships. They can be biased, lie or misunderstand. They learn through observation or testimony and react according to their experiences.
-- The shared narrative instructions are in `config/prompts/roleplay.md`. Immersive prose and dialogue in Italian. The world and the NPCs are narrated in the third person; the player's character is addressed in the second person, as in «Lia ti guarda» ("Lia looks at you"). The narrator describes what the NPCs perceive and how they react, and leaves the meaning and intent of the player's actions to the player. Italics for narration and actions, quotation marks for spoken lines. In simple exchanges one line or a few sentences can be enough. Significant consequences and changes of scene get more space. Replies end naturally, with no menu of choices or prompts about what to do next. Hidden state is shown only on explicit request.
+- The shared narrative instructions are in `config/prompts/<language>/roleplay.md`. Immersive prose and dialogue follow the selected language. The world and the NPCs are narrated in the third person; the player's character is addressed in the second person, as in «Lia ti guarda» ("Lia looks at you"). The narrator describes what the NPCs perceive and how they react, and leaves the meaning and intent of the player's actions to the player. Italics for narration and actions, quotation marks for spoken lines. In simple exchanges one line or a few sentences can be enough. Significant consequences and changes of scene get more space. Replies end naturally, with no menu of choices or prompts about what to do next. Hidden state is shown only on explicit request.
 - To evaluate: make it clearer who speaks or acts, also with a label such as `Lia:` when it resolves an ambiguity. With the label, the thumbnail of the speaking character, recognized through the aliases, could appear next to the line. Leave room for passages of narration only, action only or dialogue only. Check whether it improves the attribution of memories.
 - The narrative rules apply to every campaign. Lore, locations and characters define the setting the player chooses.
 
 ## Data and interface
 
-- **Project layout**: `app/` holds the code, with the interface in `app/static/`; `config/` holds the configuration, that is `settings.json`, the narrative rules in `prompts/` and the card templates in `templates/`; `mondi/` holds the game data; `tests/` the tests. The `./rpg` script sets up the environment, starts and stops the server and runs the tests.
+- **Project layout**: `app/` holds the code, with the interface in `app/static/`; `config/` holds the configuration, that is `settings.json`, the narration and memory prompts in `prompts/` and the card templates in `templates/`; `mondi/` holds the game data; `tests/` the tests. The `./rpg` script sets up the environment, starts and stops the server and runs the tests.
 - **All by world**: each world gathers in `mondi/<mondo>/` its lore, maps, locations, NPCs (`personaggi/`), player characters (`giocatori/`) and campaigns. NPCs and player characters belong to a world: a change to a card applies only there. To use a character in another world you copy its folder, and from then on the two versions evolve separately. Each campaign is a single folder, so it is exported and imported as a whole.
 - The Markdown links in the cards, such as those in the Rapporti section, link the files together: the models and the page receive the card text with just the name in place of each link.
 - `config/settings.json` holds the local model preferences and is outside version control; the repository contains `config/settings.example.json`, which `./rpg` copies on first start.
@@ -206,15 +206,15 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 ### Options
 
 - The ⚙ button in the chat header opens the **Options** window, reachable also with the scene column hidden and without an open scene. The window has three tabs:
-  - **General**: the interface language, described in [Interface language](#interface-language);
+  - **General**: the language for the interface and the narration and memory prompts, described in [Language](#language);
   - **Models**: the **Game** and **Memory** profiles and the compaction threshold;
   - **Saves**: the sections **Game**, described in [Saves](#saves), **Export and import** and **Delete campaign**, all referring to the selected campaign.
 - A **World** tab will be added when the world has content to manage from the page, such as the maps of step 15; at that point **Export world** can move there.
 
-#### Interface language
+#### Language
 
 - The interface is available in English and Italian, with English as the default. The **Language** field in the **General** tab saves the choice in `config/settings.json` (`"language": "en"` or `"it"`) and reloads the page.
-- The language covers the interface only: labels, messages and the errors the server shows. The narration follows the language of the prompts and of the world's cards, so an English interface can host a game in Italian and vice versa. Story dates, seasons, times of day and weather are shown in the interface language; the game data and the prompts keep their values.
+- The choice also selects `roleplay.md` and `memory.md` from `config/prompts/en/` or `config/prompts/it/`. The narration and new memory proposals follow the selected language. Cards, saved transcripts and evidence quotes keep their original text. Story dates, seasons, times of day and weather are shown in the interface language.
 - The texts live in `app/i18n/`, one Python dictionary per language (`en.py`, `it.py`) with dotted keys such as `common.save` and `{name}` placeholders. A key missing from a language falls back to English, and a test checks that every language has the same keys and placeholders.
 - The page loads `/i18n.js`, which holds the dictionary of the chosen language, before the other scripts. The HTML marks its texts with `data-i18n` attributes and the scripts use `t(key, params)`. The server raises `AppError` with a key, translated into the language of the settings when the response is built.
 

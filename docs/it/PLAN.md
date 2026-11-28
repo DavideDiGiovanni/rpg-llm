@@ -16,13 +16,13 @@ La continuità narrativa su campagne lunghe e la qualità degli aggiornamenti re
 - Il modello interpreta l'NPC principale, i comprimari e il mondo. Rispetta gli esiti immediati dichiarati dal giocatore per le sue azioni. Risolve i tentativi e determina le reazioni e le conseguenze lasciate aperte, seguendo la situazione già stabilita.
 - «Colpisco la guardia» stabilisce che il colpo va a segno. «Cerco di colpire la guardia» lascia l'esito al narratore. Una dichiarazione in un dialogo stabilisce che qualcuno l'ha pronunciata. La sua attendibilità dipende dalle prove e dalle conoscenze dei presenti.
 - Gli NPC hanno motivazioni, conoscenze e rapporti propri. Possono essere prevenuti, mentire o fraintendere. Apprendono tramite osservazione o testimonianza e reagiscono secondo le loro esperienze.
-- Le istruzioni narrative condivise sono in `config/prompts/roleplay.md`. Prosa immersiva e dialoghi in italiano. Il mondo e gli NPC sono narrati in terza persona; il personaggio del giocatore è indicato in seconda persona, come in «Lia ti guarda». Il narratore descrive ciò che gli NPC percepiscono e come reagiscono e lascia al giocatore il significato e le intenzioni delle sue azioni. Corsivo per narrazione e azioni, virgolette per le battute. Una battuta o poche frasi possono bastare negli scambi semplici. Usare più spazio per conseguenze significative e cambiamenti della scena. Chiudere naturalmente, senza menu di scelte o inviti su cosa fare dopo. Mostrare lo stato nascosto solo su richiesta esplicita.
+- Le istruzioni narrative condivise sono in `config/prompts/<lingua>/roleplay.md`. La prosa immersiva e i dialoghi seguono la lingua scelta. Il mondo e gli NPC sono narrati in terza persona; il personaggio del giocatore è indicato in seconda persona, come in «Lia ti guarda». Il narratore descrive ciò che gli NPC percepiscono e come reagiscono e lascia al giocatore il significato e le intenzioni delle sue azioni. Corsivo per narrazione e azioni, virgolette per le battute. Una battuta o poche frasi possono bastare negli scambi semplici. Usare più spazio per conseguenze significative e cambiamenti della scena. Chiudere naturalmente, senza menu di scelte o inviti su cosa fare dopo. Mostrare lo stato nascosto solo su richiesta esplicita.
 - Da valutare: rendere più esplicito chi parla o agisce, anche con un'etichetta come `Lia:` quando scioglie un'ambiguità. Con l'etichetta, accanto alla battuta potrebbe comparire la miniatura del personaggio che parla, riconosciuto con gli alias. Lasciare spazio a passaggi di sola narrazione, di sola azione o di solo dialogo. Verificare se migliora l'attribuzione dei ricordi.
 - Le regole narrative valgono per ogni campagna. Lore, luoghi e personaggi definiscono l’ambientazione scelta dal giocatore.
 
 ## Dati e interfaccia
 
-- **Organizzazione del progetto**: `app/` contiene il codice, con l'interfaccia in `app/static/`; `config/` la configurazione, cioè `settings.json`, le regole narrative in `prompts/` e i template delle schede in `templates/`; `mondi/` i dati di gioco; `tests/` i test. Lo script `./rpg` prepara l'ambiente, avvia e ferma il server ed esegue i test.
+- **Organizzazione del progetto**: `app/` contiene il codice, con l'interfaccia in `app/static/`; `config/` la configurazione, cioè `settings.json`, i prompt di narrazione e memoria in `prompts/` e i template delle schede in `templates/`; `mondi/` i dati di gioco; `tests/` i test. Lo script `./rpg` prepara l'ambiente, avvia e ferma il server ed esegue i test.
 - **Tutto per mondo**: ogni mondo raccoglie in `mondi/<mondo>/` lore, mappe, luoghi, PNG (`personaggi/`), personaggi giocanti (`giocatori/`) e campagne. PNG e personaggi giocanti appartengono a un mondo: una modifica alla scheda vale solo lì. Per usare un personaggio in un altro mondo se ne copia la cartella, e da quel momento le due versioni evolvono separate. Ogni campagna è una cartella sola, così si esporta e si importa per intero.
 - I link Markdown delle schede, come quelli dei Rapporti, servono a collegare i file: i modelli e la pagina ricevono il testo della scheda con il solo nome al posto di ogni link.
 - `config/settings.json` contiene le preferenze locali dei modelli ed è fuori dal controllo di versione; il repository contiene `config/settings.example.json`, che `./rpg` copia al primo avvio.
@@ -206,15 +206,15 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 ### Opzioni
 
 - Il pulsante ⚙ nell'intestazione della chat apre la finestra **Opzioni**, raggiungibile anche con la colonna delle scene nascosta e senza una scena aperta. La finestra ha tre schede:
-  - **Generale**: la lingua dell'interfaccia, descritta in [Lingua dell'interfaccia](#lingua-dellinterfaccia);
+  - **Generale**: la lingua dell'interfaccia e dei prompt di narrazione e memoria, descritta in [Lingua](#lingua);
   - **Modelli**: i profili **Gioco** e **Memoria** e la soglia di compattazione;
   - **Salvataggi**: le sezioni **Partita**, descritta in [Salvataggi](#salvataggi), **Esporta e importa** ed **Elimina campagna**, tutte riferite alla campagna selezionata.
 - Una scheda **Mondo** si aggiungerà quando il mondo avrà contenuti da gestire dalla pagina, come le mappe dello step 15; a quel punto **Esporta mondo** può passare lì.
 
-#### Lingua dell'interfaccia
+#### Lingua
 
 - L'interfaccia è disponibile in inglese e in italiano, con l'inglese come predefinito. Il campo **Lingua** nella scheda **Generale** salva la scelta in `config/settings.json` (`"language": "en"` o `"it"`) e ricarica la pagina.
-- La lingua riguarda solo l'interfaccia: etichette, messaggi e gli errori che mostra il server. La narrazione segue la lingua dei prompt e delle schede del mondo, quindi un'interfaccia inglese può ospitare una partita in italiano e viceversa. Date nella storia, stagioni, momenti della giornata e meteo compaiono nella lingua dell'interfaccia; i dati di gioco e i prompt mantengono i loro valori.
+- La scelta seleziona anche `roleplay.md` e `memory.md` da `config/prompts/en/` o `config/prompts/it/`. La narrazione e le nuove proposte di ricordi seguono la lingua scelta. Schede, trascrizioni salvate e citazioni conservano il testo originale. Date nella storia, stagioni, momenti della giornata e meteo compaiono nella lingua dell'interfaccia.
 - I testi stanno in `app/i18n/`, un dizionario Python per lingua (`en.py`, `it.py`) con chiavi puntate come `common.save` e segnaposto `{name}`. Una chiave assente in una lingua ricade sull'inglese, e un test controlla che ogni lingua abbia le stesse chiavi e gli stessi segnaposto.
 - La pagina carica `/i18n.js`, con il dizionario della lingua scelta, prima degli altri script. L'HTML segna i suoi testi con attributi `data-i18n` e gli script usano `t(key, params)`. Il server solleva `AppError` con una chiave, tradotta nella lingua delle impostazioni quando costruisce la risposta.
 
