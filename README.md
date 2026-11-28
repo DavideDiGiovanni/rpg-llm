@@ -40,7 +40,7 @@ Each scene starts from the campaign date. Use **End scene** to close it and move
 
 **End scene**, in the header, opens a step-by-step window:
 
-1. **Update**: the Memory profile analyses the turns not yet evaluated for memories and the world. You can skip it.
+1. **Update**: the Memory profile analyses the turns not yet evaluated for memories and the world. When the NPC has more than 30 approved, unpinned memories, it also reorganizes them as **Merge and archive memories** does: the merges appear in the review. You can skip it.
 2. **Review**: all pending memory and world proposals in a single list, to approve or discard one by one or with **Approve all**.
 3. **Profile**: **Propose profile** updates the NPC's profile from the approved memories. If relationships or the world state still contain names not linked to a person, the Memory profile proposes their aliases, which appear in **To review**.
 4. **Time**. Choose a later time on the same day or skip ahead one or more days. When skipping days, morning is preselected and you can choose another time. You can add a note on what happened meanwhile. **Close the scene** makes it read-only and advances the campaign date.
