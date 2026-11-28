@@ -53,7 +53,7 @@ Mentre un passo attende il modello, un velo scurisce la finestra e mostra un ind
 
 Chiudendo la finestra prima della fine, la scena resta aperta e le proposte restano nel riquadro **Da rivedere**. Per correggere la data di una campagna usa `PUT /api/campaigns/<id-campagna>/date` con `{"year": 1, "season": "primavera", "day": 3, "moment": "sera"}`.
 
-Avvia una sola istanza per cartella di progetto. I turni concorrenti della stessa scena vengono coordinati dal processo dell'app.
+Avvia una sola istanza per cartella di progetto. Il processo dell'app tiene le operazioni in corso in un unico registro (`app/tasks.py`): un'operazione già in corso sulla stessa scena, sullo stesso PNG o sulla stessa campagna viene rifiutata con un messaggio.
 
 ## Opzioni
 
@@ -79,7 +79,7 @@ La sezione **Partita** è il menu di salvataggio e caricamento. Con una scena ap
 
 **Elimina campagna** chiede conferma e sposta la campagna selezionata, con scene, memorie e salvataggi, in `.trash/<mondo>/campagne/<id-campagna>/`. Per recuperarla copia quella cartella in `mondi/<mondo>/campagne/`. Se la scena aperta appartiene alla campagna eliminata, la scena si chiude.
 
-**Salva**, **Carica** ed **Elimina campagna** non sono disponibili mentre il narratore risponde o un'analisi della scena è in corso.
+**Salva**, **Carica** ed **Elimina campagna** richiedono l'intera campagna: non sono disponibili mentre il narratore risponde o è in corso un aggiornamento della campagna, come un'analisi, una proposta di profilo o il collegamento dei nomi, e mentre sono in corso quelli aspettano.
 
 ## Test
 

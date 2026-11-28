@@ -200,7 +200,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - A save copies the state of the campaign at that point: `campagna.json`, `stato.json` with `stato.md`, the `personaggi/` folder with each NPC's memories and notes, and the scene file. It lives in `campagne/<campagna>/checkpoint/<id>/` with `checkpoint.json`: name, scene, message count, story date, time of the save, type (manual or automatic) and the campaign scenes that existed at that moment. The other scenes are not copied.
 - **Load** continues the game in a new campaign, a copy of the campaign at the time of the save, and opens the saved scene, reopened if it was closed. The original campaign stays as it was: loading loses nothing, and the memories, world and scenes after the save stay in the original campaign with no need to reconcile them. The app assigns the name: the name of the original campaign with the first free number, such as «Valdombra (2)».
 - The loaded campaign also contains the other scenes that existed at the time of the save, in their current state: the turns played in those scenes after the save remain to be analyzed with **Update**. The scenes get new ids, replaced everywhere in the copy: analyzed messages of memories and world, memory scenes and world evidence. The campaign records its source campaign and save, which the **Game** section shows at the top.
-- **Save** and **Load** are unavailable while the narrator is replying or a scene analysis is in progress.
+- **Save** and **Load** need the whole campaign: they are refused while any operation on the campaign is in progress (a narrator reply, an analysis, a profile proposal, a rewrite, a reorganization, name linking), and every other operation on the campaign is refused while they run.
 
 ### Options
 
@@ -234,7 +234,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 #### Delete campaign
 
 - **Delete campaign** asks for confirmation and moves the folder of the selected campaign, saves included, to `.trash/<mondo>/campagne/<id>/`, from which it can be recovered by copying it back. Every loaded save and every import adds a campaign: this keeps the list clean.
-- If the open scene belongs to the deleted campaign, the scene closes and the app selects another campaign. Like **Save** and **Load**, deletion is unavailable while the narrator is replying or a scene analysis is in progress.
+- If the open scene belongs to the deleted campaign, the scene closes and the app selects another campaign. Like **Save** and **Load**, deletion needs the whole campaign.
 
 ## Documentation
 

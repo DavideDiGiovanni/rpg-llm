@@ -200,7 +200,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 - Un salvataggio copia lo stato della campagna in quel punto: `campagna.json`, `stato.json` con `stato.md`, la cartella `personaggi/` con memorie e appunti di ogni PNG e il file della scena. Sta in `campagne/<campagna>/checkpoint/<id>/` con `checkpoint.json`: nome, scena, numero di messaggi, data nella storia, momento del salvataggio, tipo, manuale o automatico, e le scene della campagna esistenti in quel momento. Le altre scene non si copiano.
 - **Carica** continua il gioco in una nuova campagna, copia della campagna al momento del salvataggio, e apre la scena salvata, riaperta se era chiusa. La campagna d'origine resta com'era: un caricamento non perde nulla, e memorie, mondo e scene successive al salvataggio restano nella campagna d'origine senza bisogno di riconciliarli. Il nome lo assegna l'app: il nome della campagna d'origine con il primo numero libero, come «Valdombra (2)».
 - La campagna caricata contiene anche le altre scene esistenti al momento del salvataggio, nel loro stato attuale: i turni giocati in quelle scene dopo il salvataggio restano da analizzare con **Aggiorna**. Le scene ricevono nuovi id, sostituiti ovunque nella copia: messaggi analizzati di memorie e mondo, scena dei ricordi ed evidenze del mondo. La campagna registra la campagna e il salvataggio d'origine, che la sezione **Partita** mostra in alto.
-- **Salva** e **Carica** non sono disponibili mentre il narratore risponde o un'analisi della scena è in corso.
+- **Salva** e **Carica** richiedono l'intera campagna: sono rifiutati mentre è in corso un'operazione sulla campagna (una risposta del narratore, un'analisi, una proposta di profilo, una riscrittura, un riordino, il collegamento dei nomi), e ogni altra operazione sulla campagna è rifiutata mentre sono in corso.
 
 ### Opzioni
 
@@ -234,7 +234,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 #### Elimina campagna
 
 - **Elimina campagna** chiede conferma e sposta la cartella della campagna selezionata, salvataggi compresi, in `.trash/<mondo>/campagne/<id>/`, da cui si recupera copiandola indietro. Ogni caricamento di un salvataggio e ogni importazione aggiungono una campagna: così l'elenco resta pulito.
-- Se la scena aperta appartiene alla campagna eliminata, la scena si chiude e l'app seleziona un'altra campagna. Come **Salva** e **Carica**, l'eliminazione non è disponibile mentre il narratore risponde o un'analisi della scena è in corso.
+- Se la scena aperta appartiene alla campagna eliminata, la scena si chiude e l'app seleziona un'altra campagna. Come **Salva** e **Carica**, l'eliminazione richiede l'intera campagna.
 
 ## Documentazione
 

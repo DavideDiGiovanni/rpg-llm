@@ -53,7 +53,7 @@ While a step waits for the model, an overlay darkens the window and shows a load
 
 If you close the window before the end, the scene stays open and the proposals stay in the **To review** box. To correct a campaign's date, use `PUT /api/campaigns/<id-campagna>/date` with `{"year": 1, "season": "primavera", "day": 3, "moment": "sera"}`.
 
-Run a single instance per project folder. The app process coordinates concurrent turns of the same scene.
+Run a single instance per project folder. The app process keeps the operations in progress in one registry (`app/tasks.py`): an operation already running on the same scene, NPC or campaign is refused with a message.
 
 ## Options
 
@@ -79,7 +79,7 @@ The **Game** section is the save and load menu. With a scene open, **Save** save
 
 **Delete campaign** asks for confirmation and moves the selected campaign, with its scenes, memories and saves, to `.trash/<mondo>/campagne/<id-campagna>/`. To recover it, copy that folder into `mondi/<mondo>/campagne/`. If the open scene belongs to the deleted campaign, the scene closes.
 
-**Save**, **Load** and **Delete campaign** are unavailable while the narrator is replying or a scene analysis is running.
+**Save**, **Load** and **Delete campaign** need the whole campaign: they are unavailable while the narrator is replying or any update of the campaign is running, such as an analysis, a profile proposal or name linking, and while they run those wait.
 
 ## Tests
 
