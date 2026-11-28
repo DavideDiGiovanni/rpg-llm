@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.local/
+AGENTS.md
+/.agents/
+/.aws/
+/.codex/
+/mondi/
+/config/settings.json
+/.trash/
+*.zip

@@ -1,0 +1,125 @@
+{
+  "game": {
+    "think": false,
+    "options": {
+      "temperature": 0.85,
+      "top_p": 0.95,
+      "top_k": 40,
+      "min_p": 0.05,
+      "repeat_penalty": 1.05,
+      "num_ctx": 32768,
+      "num_predict": 1024
+    },
+    "provider": "ollama",
+    "base_url": "http://127.0.0.1:11434/",
+    "model": "gemma4:12b",
+    "preset": "default"
+  },
+  "memory": {
+    "think": false,
+    "options": {
+      "temperature": 0.1,
+      "top_p": 0.95,
+      "top_k": 40,
+      "min_p": 0.05,
+      "repeat_penalty": 1.05,
+      "num_ctx": 32768,
+      "num_predict": 1024
+    },
+    "provider": "ollama",
+    "base_url": "http://127.0.0.1:11434/",
+    "model": "gemma4:12b",
+    "preset": "custom"
+  },
+  "presets": {
+    "ollama": {
+      "gemma4-e4b-32k:latest": {
+        "default": {
+          "think": false,
+          "options": {
+            "temperature": 0.85,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.05,
+            "repeat_penalty": 1.05,
+            "num_ctx": 32768,
+            "num_predict": 1024
+          }
+        },
+        "custom": {
+          "memory": {
+            "think": false,
+            "options": {
+              "temperature": 0.1,
+              "top_p": 0.95,
+              "top_k": 40,
+              "min_p": 0.05,
+              "repeat_penalty": 1.05,
+              "num_ctx": 32768,
+              "num_predict": 1024
+            }
+          }
+        }
+      },
+      "gemma4-e2b-32k:latest": {
+        "default": {
+          "think": false,
+          "options": {
+            "temperature": 0.1,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.05,
+            "repeat_penalty": 1.05,
+            "num_ctx": 32768,
+            "num_predict": 1024
+          }
+        },
+        "custom": {}
+      },
+      "gemma4:e4b": {
+        "default": {
+          "think": false,
+          "options": {
+            "temperature": 0.85,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.05,
+            "repeat_penalty": 1.05,
+            "num_ctx": 32768,
+            "num_predict": 1024
+          }
+        },
+        "custom": {}
+      },
+      "gemma4:12b": {
+        "default": {
+          "think": false,
+          "options": {
+            "temperature": 0.85,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.05,
+            "repeat_penalty": 1.05,
+            "num_ctx": 32768,
+            "num_predict": 1024
+          }
+        },
+        "custom": {
+          "memory": {
+            "think": false,
+            "options": {
+              "temperature": 0.1,
+              "top_p": 0.95,
+              "top_k": 40,
+              "min_p": 0.05,
+              "repeat_penalty": 1.05,
+              "num_ctx": 32768,
+              "num_predict": 1024
+            }
+          }
+        }
+      }
+    }
+  },
+  "compaction_threshold": 0.8
+}
