@@ -20,7 +20,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.i18n import AppError, story_date_text, translate
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text, translate
 from app.story_time import MOMENTS, DailyWeather, Moment, Season, StoryDate, daily_weather
 
 
@@ -446,8 +446,11 @@ class Project:
             notes = None
         return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
 
-    def prompt(self, session: Session) -> str:
-        rules = read_text(self.config_dir / "prompts" / "roleplay.md")
+    def prompt_rules(self, name: Literal["roleplay", "memory"], language: Language) -> str:
+        return read_text(self.config_dir / "prompts" / language / f"{name}.md")
+
+    def prompt(self, session: Session, language: Language = DEFAULT_LANGUAGE) -> str:
+        rules = self.prompt_rules("roleplay", language)
         world = self.world_card(session.world)
         location = self.location_card(session.world, session.location)
         character = self.card(session.world, "characters", session.character)

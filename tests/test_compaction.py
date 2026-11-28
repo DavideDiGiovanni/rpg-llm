@@ -16,6 +16,7 @@ class GameProvider:
     def __init__(self):
         self.tasks = []
         self.summary_requests = []
+        self.memory_prompts = []
 
     def chat(self, messages):
         if messages[0]["content"].startswith("Aggiorna il riepilogo"):
@@ -30,6 +31,7 @@ class GameProvider:
             self.tasks.append("world")
             return ChatResult(content=json.dumps({"eventi": [], "personaggi": [], "luoghi": []}), done_reason="stop")
         self.tasks.append("memories")
+        self.memory_prompts.append(messages[0]["content"])
         return ChatResult(content=json.dumps({"proposals": []}), done_reason="stop")
 
 
@@ -37,6 +39,7 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
     settings = json.loads(project.settings_path.read_text())
     # The game preset keeps its 32k window: a low threshold triggers the compaction.
     settings["compaction_threshold"] = 0.15
+    settings["language"] = "it"
     project.settings_path.write_text(json.dumps(settings))
     scene = make_scene([(f"Parlo con Lia.{TURN}", f"*Lia risponde.*{TURN}") for _ in range(4)])
     archive = memories.MemoryArchive(entries=[memories.MemoryEntry(
@@ -52,6 +55,8 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
 
     phases = list(dict.fromkeys(provider.tasks))
     assert phases == ["memories", "world", "summary", "game"], provider.tasks
+    assert provider.memory_prompts
+    assert all(prompt == project.prompt_rules("memory", "it") for prompt in provider.memory_prompts)
     assert "Già registrato, da non ripetere" in provider.summary_requests[0]
     assert "Lia ha chiesto il pedaggio al viandante" in provider.summary_requests[0]
     assert updated.compaction is not None

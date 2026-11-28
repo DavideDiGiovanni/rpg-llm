@@ -2,6 +2,7 @@ import json
 import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Callable
 
@@ -71,7 +72,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "static"
 logger = logging.getLogger(__name__)
 
-OPENING_INSTRUCTIONS = """Scrivi soltanto una breve apertura della scena in italiano. Adatta il testo base, se presente,
+OPENING_INSTRUCTIONS = """Scrivi soltanto una breve apertura della scena. Adatta il testo base, se presente,
 alla data, al momento della giornata e alle condizioni del giorno indicate nel contesto. Per il meteo, l'ora e la
 stagione valgono i dati del giorno. Conserva gli altri fatti dell'apertura e quelli già stabiliti nella campagna.
 Nomina il momento della giornata nella prosa, per esempio «la luce del mattino». Rendi percepibili il meteo
@@ -195,12 +196,12 @@ def create_app(
                 logger.warning("Could not load %s for scene %s. %s", name, session.id, error)
         return "\n\n".join(section for section in sections if section)
 
-    def scene_prompt(session: Session, recorded: str) -> str:
-        return "\n\n".join(part for part in (project.prompt(session), recorded) if part)
+    def scene_prompt(session: Session, recorded: str, settings: Settings) -> str:
+        return "\n\n".join(part for part in (project.prompt(session, settings.language), recorded) if part)
 
     def adapt_opening(session: Session, opening: str) -> str:
         settings = read_settings()
-        system = scene_prompt(session, recorded_state(session, settings))
+        system = scene_prompt(session, recorded_state(session, settings), settings)
         messages: list[ChatMessage] = [
             {"role": "system", "content": f"{system}\n\n# Compito per l'apertura\n{OPENING_INSTRUCTIONS}"},
             {"role": "user", "content": f"# Testo base del luogo\n\n{opening}"},
@@ -219,7 +220,8 @@ def create_app(
 
         A failure leaves those turns to the summary, so the turn goes on.
         """
-        for name, analyze in (("memories", analyze_scene_memories), ("world state", analyze_scene_world)):
+        analyze_memories = partial(analyze_scene_memories, language=settings.language)
+        for name, analyze in (("memories", analyze_memories), ("world state", analyze_scene_world)):
             try:
                 analyze(project, session_id, settings.memory, provider_factory)
             except (AppError, OSError) as error:
@@ -346,7 +348,7 @@ def create_app(
     def session_context(session_id: Slug) -> ContextUsage:
         session = project.read(session_id)
         settings = read_settings()
-        return context_usage(scene_prompt(session, recorded_state(session, settings)), session, settings)
+        return context_usage(scene_prompt(session, recorded_state(session, settings), settings), session, settings)
 
     def open_session(session_id: Slug, expected: int | None) -> Session:
         session = project.read(session_id)
@@ -372,7 +374,7 @@ def create_app(
         try:
             settings = read_settings()
             recorded = recorded_state(history, settings)
-            system = scene_prompt(history, recorded)
+            system = scene_prompt(history, recorded, settings)
             if turn.opening_pass:
                 system += f"\n\n# Introduzione del PNG principale\n{OPENING_NPC_INSTRUCTIONS}"
             if needs_compaction(system, history, turn.content, settings):

@@ -493,7 +493,7 @@ MESSAGES = {
     "options.tab_models": "Models",
     "options.tab_saves": "Saves",
     "options.language": "Language",
-    "options.language_note": "The language of the interface. The narration follows the prompts and cards of the world.",
+    "options.language_note": "Sets the interface language and the prompts for narration and new memories.",
     # settings
     "settings.profile": "Profile",
     "settings.profile_game": "Game",

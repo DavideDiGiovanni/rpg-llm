@@ -61,8 +61,30 @@ def test_line_of_another_npc_is_not_evidence(dialogue):
         memories.validate_proposal(proposal("Io prenderò il traghetto"), dialogue, "Lia", 0, 2)
 
 
-def test_analysis_labels_roles_for_the_model(dialogue):
-    sources = json.loads(memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0)[1]["content"])
+@pytest.mark.parametrize("attribution", ["Lia says", "says Lia"])
+def test_english_dialogue_attribution_is_evidence(dialogue, attribution):
+    dialogue.messages[1].content = f'“Follow the path along the canal,” *{attribution}.*'
+    entry = memories.validate_proposal(proposal("Follow the path along the canal"), dialogue, "Lia", 0, 2)
+    assert entry.evidence[0].quote == "Follow the path along the canal"
+
+
+@pytest.mark.parametrize("negation", ["didn't hear", "hasn't heard"])
+def test_english_quote_that_excludes_the_npc_is_not_evidence(dialogue, negation):
+    dialogue.messages[1].content = f"Lia {negation} the traveler give his name."
+    with pytest.raises(memories.UnsupportedMemory):
+        memories.validate_proposal(proposal(dialogue.messages[1].content), dialogue, "Lia", 0, 2)
+
+
+def test_english_speech_addressed_to_the_npc_is_not_their_dialogue(dialogue):
+    quote = "Where did you hide the missing key?"
+    dialogue.messages[1].content = f'*Berto asks Lia,* “{quote}”'
+    with pytest.raises(memories.UnsupportedMemory):
+        memories.validate_proposal(proposal(quote), dialogue, "Lia", 0, 2)
+
+
+def test_analysis_labels_roles_for_the_model(project, dialogue):
+    instructions = project.prompt_rules("memory", "it")
+    sources = json.loads(memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions=instructions)[1]["content"])
     assert [message["ruolo"] for message in sources["nuovi_messaggi"]] == ["giocatore", "narratore"]
 
 

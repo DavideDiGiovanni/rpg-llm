@@ -1,6 +1,6 @@
 "use strict";
 
-/** Set up the General tab of the Options window: the interface language, which reloads the page once saved. */
+/** Set up the language preference and reload the page once saved. */
 function setupLanguage() {
   const select = byId("language");
   const error = byId("language-error");

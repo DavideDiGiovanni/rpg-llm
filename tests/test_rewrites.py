@@ -107,5 +107,6 @@ def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
     assert archive.entries[1].text == CLEAR
 
 
-def test_analysis_instructions_ask_for_explicit_subjects():
-    assert "soggetto esplicito" in memories.ANALYSIS_INSTRUCTIONS
+def test_analysis_instructions_ask_for_explicit_subjects(project):
+    assert "soggetto esplicito" in project.prompt_rules("memory", "it")
+    assert "explicit subject" in project.prompt_rules("memory", "en")
