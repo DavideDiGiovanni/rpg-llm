@@ -299,7 +299,7 @@ button:disabled, select:disabled {
   font-weight: 650;
 }
 
-#new-scene, .new-campaign, .campaign-form {
+#new-scene, .new-campaign, .campaign-form, .campaign-picker {
   display: grid;
   gap: 0.5rem;
 }
@@ -310,12 +310,8 @@ button:disabled, select:disabled {
   border-top: 1px solid var(--border);
 }
 
-.campaign-picker {
-  display: grid;
-}
-
-.campaign-picker .secondary {
-  margin-top: 0.2rem;
+.campaign-picker > select, .campaign-picker > .secondary {
+  margin: 0;
 }
 
 .chosen-character {
