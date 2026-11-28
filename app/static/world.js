@@ -105,8 +105,9 @@ function setupWorld(onChanged) {
     });
   });
 
-  return (scene) => {
-    editor.hidden = true;
+  /** Show the scene's panel; a refresh after a change elsewhere keeps the editor open. */
+  return (scene, { refresh = false } = {}) => {
+    if (!refresh) editor.hidden = true;
     panel.open(scene, t("world.loading"));
   };
 }

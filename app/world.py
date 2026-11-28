@@ -17,6 +17,7 @@ from pydantic import (
     ValidationError,
 )
 
+from app.aliases import name_key
 from app.context import cut_points, estimate_tokens
 from app.i18n import AppError
 from app.memories import (
@@ -29,11 +30,22 @@ from app.memories import (
     Repetition,
     append_memory_log,
     check_repetitions,
+    fill_budget,
     locate_quote,
+    scene_focus,
     unification_messages,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
-from app.storage import Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
+from app.storage import (
+    LOCATION_CARD,
+    Project,
+    ProjectDataError,
+    Session,
+    SessionSummary,
+    Slug,
+    StoryDate,
+    write_atomically,
+)
 
 KnownBy = Literal["pubblico", "presenti", "segreto"]
 FactKind = Literal["personaggio", "luogo"]
@@ -179,14 +191,19 @@ def campaign_dir(project: Project, session: SessionSummary) -> Path:
     return path
 
 
-def read_world(project: Project, session: Session) -> WorldArchive:
-    path = campaign_dir(project, session) / "stato.json"
+def read_campaign_world(project: Project, world: Slug, campaign: Slug) -> WorldArchive:
+    """The world state of a campaign, empty before the first analysis."""
+    path = project.campaign_dir(world, campaign) / "stato.json"
     try:
-        archive = WorldArchive.model_validate_json(path.read_text(encoding="utf-8"))
+        return WorldArchive.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return WorldArchive()
     except (ValidationError, UnicodeError) as error:
         raise ProjectDataError("error.world.unreadable") from error
+
+
+def read_world(project: Project, session: Session) -> WorldArchive:
+    archive = read_campaign_world(project, session.world, session.campaign)
     if archive.analyzed.get(session.id, 0) > len(session.messages):
         raise ProjectDataError("error.world.ahead_of_scene")
     return archive
@@ -245,16 +262,30 @@ def world_view(archive: WorldArchive, session: SessionSummary, rejected: int = 0
 
 
 def world_context(project: Project, session: Session, budget: int) -> str:
-    """The world state as in stato.md: every fact in force, then the most recent approved events that fit."""
+    """The world state as in stato.md, filling the budget in order of priority.
+
+    First the facts about the location, the NPC, the player character and the people in the scene,
+    then the approved events, recent first, then the other facts. The text keeps the order of stato.md.
+    """
     archive = read_world(project, session)
     facts = facts_in_force(archive)
-    approved = [event for event in archive.events if event.status == "approved"]
-    chosen: list[WorldEvent] = []
-    for event in reversed(approved):
-        candidate = world_markdown(facts, [event, *chosen])
-        if estimate_tokens([{"role": "system", "content": candidate}]) <= budget:
-            chosen.insert(0, event)
-    return world_markdown(facts, chosen) if facts or chosen else ""
+    events = [event for event in archive.events if event.status == "approved"]
+    npc = project.npc_name(session)
+    location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
+    focus = scene_focus(project, session, location, npc)
+    scene_subjects = {name_key(npc), name_key(location)}
+
+    def rank(item: WorldFact | WorldEvent) -> int:
+        if isinstance(item, WorldEvent):
+            return 2
+        return 1 if name_key(item.subject) in scene_subjects or focus.mentions(item.subject) else 3
+
+    def render(items: list[WorldFact | WorldEvent]) -> str:
+        ids = {item.id for item in items}
+        return world_markdown([fact for fact in facts if fact.id in ids], [event for event in events if event.id in ids])
+
+    chosen = fill_budget(sorted([*facts, *reversed(events)], key=rank), render, budget)
+    return render(chosen) if chosen else ""
 
 
 def transcript(session: Session, start: int, end: int) -> list[dict[str, Any]]:
@@ -516,7 +547,8 @@ def world_router(
                 raise AppError("error.proposal.dismissed", status_code=409)
             if item.status != status:
                 item.status = status
-                if status == "approved":
+                # The last approved version of a fact is in force; events keep their chronological order.
+                if status == "approved" and isinstance(item, WorldFact):
                     collection.remove(item)
                     collection.append(item)
                 save_world(project, session, archive)

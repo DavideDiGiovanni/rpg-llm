@@ -23,7 +23,7 @@ from app.cast import campaign_archive
 from app.memories import current_profile
 from app.portraits import Owner, gallery_folder, read_gallery, thumbnail_url
 from app.storage import CAST, MARKDOWN_LINK, SLUG_PATTERN, Campaign, Project, Slug
-from app.world import WorldArchive, facts_in_force
+from app.world import facts_in_force, read_campaign_world
 
 RELATIONS_HEADING = re.compile(r"^##\s+Rapporti\s*$", re.MULTILINE)
 NEXT_HEADING = re.compile(r"^#{1,2}\s", re.MULTILINE)
@@ -190,10 +190,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
 
 def world_situations(project: Project, campaign: Campaign, owners: dict[str, PersonView]) -> dict[str, str]:
     """Where each person is and in what condition, from the Personaggi section of the world state."""
-    path = project.campaign_dir(campaign.world, campaign.id) / "stato.json"
-    if not path.is_file():
-        return {}
-    world = WorldArchive.model_validate_json(path.read_text(encoding="utf-8"))
+    world = read_campaign_world(project, campaign.world, campaign.id)
     situations: dict[str, str] = {}
     for fact in facts_in_force(world):
         owner = owners.get(name_key(fact.subject))

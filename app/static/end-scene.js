@@ -11,6 +11,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   const veil = byId("end-busy");
   const error = byId("end-error");
   const close = dialog.querySelector(".modal-header button");
+  const content = dialog.querySelector(".modal-content");
   const days = byId("end-days");
   const moment = byId("end-moment");
   const modes = {
@@ -59,7 +60,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     busy = true;
     showVeil(message);
     error.hidden = true;
-    for (const button of dialog.querySelectorAll(".modal-content button")) button.disabled = true;
+    // Closing the window mid-request would lose the request's next step, so Close and Esc wait too.
+    content.inert = true;
+    close.disabled = true;
     try {
       await action();
     } catch (failure) {
@@ -67,7 +70,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     } finally {
       showVeil("");
       busy = false;
-      for (const button of dialog.querySelectorAll(".modal-content button")) button.disabled = false;
+      content.inert = false;
+      close.disabled = false;
     }
   }
 
@@ -339,20 +343,15 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     });
   });
   byId("end-open-next").addEventListener("click", () => run(t("scenes.preparing_opening"), async () => {
-    close.disabled = true;
-    try {
-      const next = await api("/api/sessions", {
-        campaign: scene.campaign,
-        player: nextPlayer,
-        location: nextLocation,
-        character: nextCharacter,
-        time_note: byId("end-note").value.trim(),
-      });
-      dialog.close();
-      onOpened(next);
-    } finally {
-      close.disabled = false;
-    }
+    const next = await api("/api/sessions", {
+      campaign: scene.campaign,
+      player: nextPlayer,
+      location: nextLocation,
+      character: nextCharacter,
+      time_note: byId("end-note").value.trim(),
+    });
+    dialog.close();
+    onOpened(next);
   }));
   byId("end-choose-player").addEventListener("click", () => choose("players", campaign(), setNextPlayer));
   byId("end-choose-location").addEventListener("click", () => choose("locations", campaign(), setNextLocation));

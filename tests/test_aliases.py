@@ -105,6 +105,17 @@ def test_the_end_of_scene_asks_only_about_new_names(project, campaign, scene):
     assert len(provider.requests) == 2
 
 
+def test_a_dismissed_name_proposed_again_can_be_reviewed(project, campaign, scene):
+    link = {"nomi": ["Milo Ferri"], "persona": 1, "ricordi": [1], "motivo": "Milo Ferri è il nome del viandante."}
+    endpoints = routes(project, LinkProvider([link]))
+    proposal = endpoints[("POST", "/link")](campaign.id, LinkRequest()).people[0].names[0]
+    endpoints[("PUT", "/names/{name_id}")](campaign.id, proposal.id, memories.MemoryReview(status="dismissed"))
+    state = endpoints[("POST", "/link")](campaign.id, LinkRequest(all=True))
+    assert [(alias.name, alias.status) for alias in state.people[0].names] == [("Milo Ferri", "pending")]
+    state = endpoints[("PUT", "/names/{name_id}")](campaign.id, proposal.id, memories.MemoryReview(status="approved"))
+    assert state.people[0].aliases == ["Viandante", "Milo Ferri"]
+
+
 @pytest.mark.parametrize("link", [
     {"nomi": ["Milo Ferri"], "persona": 0, "ricordi": [1], "motivo": "Una persona nuova con un nome solo."},
     {"nomi": ["Milo Ferri"], "persona": 9, "ricordi": [1], "motivo": "Una persona che non esiste."},

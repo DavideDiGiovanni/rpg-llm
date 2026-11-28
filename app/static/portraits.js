@@ -101,7 +101,7 @@ function setupPortraits() {
       target.onChange(updated);
       target.gallery = updated;
     } catch (error) {
-      target.error = error instanceof TypeError ? t("common.unreachable") : error.message;
+      target.error = error.message;
     } finally {
       target.busy = false;
       target.progress = "";

@@ -262,9 +262,12 @@ function setupMemories(onChanged) {
   });
 
 
-  return (scene) => {
-    editor.hidden = true;
-    memoryEditor.hidden = true;
+  /** Show the scene's panel; a refresh after a change elsewhere keeps the editors open. */
+  return (scene, { refresh = false } = {}) => {
+    if (!refresh) {
+      editor.hidden = true;
+      memoryEditor.hidden = true;
+    }
     panel.open(scene, t("memories.loading"));
   };
 }

@@ -375,41 +375,66 @@ def scene_names(session: Session, location: str, npc: str) -> set[str]:
     return names - set(re.findall(r"\w+", npc))
 
 
-def context_priority(entries: list[MemoryEntry], names: set[str], aliases: re.Pattern[str] | None) -> list[MemoryEntry]:
-    """Pinned memories first, then those naming someone or somewhere in the scene, then the rest; recent first.
+@dataclass(frozen=True)
+class SceneFocus:
+    """Who and what the scene is about: proper names of the last messages and aliases of the people present."""
 
-    A memory names someone in the scene with a proper name of the last messages or with an alias of a person present.
-    """
-    def rank(entry: MemoryEntry) -> int:
-        if entry.pinned:
-            return 0
-        pertinent = names & set(re.findall(r"\w+", entry.text)) or (aliases and aliases.search(plain(entry.text)))
-        return 1 if pertinent else 2
+    names: set[str]
+    aliases: re.Pattern[str] | None
 
-    return sorted(reversed(entries), key=rank)
+    def mentions(self, text: str) -> bool:
+        return bool(self.names & set(re.findall(r"\w+", text)) or (self.aliases and self.aliases.search(plain(text))))
+
+
+def scene_focus(project: Project, session: Session, location: str, npc: str) -> SceneFocus:
+    people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+    recent = [location, *(message.content for message in session.messages[-RELEVANCE_MESSAGES:])]
+    aliases = alias_pattern(present_aliases(people, recent, session.player, session.character))
+    return SceneFocus(scene_names(session, location, npc), aliases)
+
+
+def fill_budget[T](candidates: list[T], render: Callable[[list[T]], str], budget: int) -> list[T]:
+    """The candidates, taken in order of priority, that still fit the budget once rendered together."""
+    chosen: list[T] = []
+    for candidate in candidates:
+        if estimate_tokens([{"role": "system", "content": render([*chosen, candidate])}]) <= budget:
+            chosen.append(candidate)
+    return chosen
 
 
 def memory_context(project: Project, session: Session, budget: int) -> str:
     """The NPC's memories as in memorie.md, then appunti.md.
 
-    The profile is always included; approved memories fill the rest of the budget in order of priority
-    and keep their chronological order in the text.
+    Who the NPC is now is always included. The rest fills the budget in order of priority: pinned memories and
+    the relationships with people in the scene, then the memories about the scene, then the other relationships,
+    then the other memories, recent first. The text keeps the order of memorie.md.
     """
     npc = project.npc_name(session)
     location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
     archive = read_archive(project, session)
     profile = current_profile(archive)
     approved = [entry for entry in archive.entries if entry.status == "approved"]
-    position = {entry.id: index for index, entry in enumerate(approved)}
-    chosen: list[MemoryEntry] = []
-    people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
-    recent = [location, *(message.content for message in session.messages[-RELEVANCE_MESSAGES:])]
-    aliases = alias_pattern(present_aliases(people, recent, session.player, session.character))
-    for entry in context_priority(approved, scene_names(session, location, npc), aliases):
-        candidate = sorted([*chosen, entry], key=lambda chosen_entry: position[chosen_entry.id])
-        if estimate_tokens([{"role": "system", "content": memory_markdown(npc, profile, candidate)}]) <= budget:
-            chosen = candidate
-    sections = [memory_markdown(npc, profile, chosen)] if profile or chosen else []
+    focus = scene_focus(project, session, location, npc)
+
+    def rank(item: ProfileVersion | MemoryEntry) -> int:
+        if isinstance(item, ProfileVersion):
+            return 1 if focus.mentions(item.person or "") else 3
+        if item.pinned:
+            return 1
+        return 2 if focus.mentions(item.text) else 4
+
+    def render(items: list[ProfileVersion | MemoryEntry]) -> str:
+        ids = {item.id for item in items}
+        return memory_markdown(
+            npc,
+            [version for version in profile if version.person is None or version.id in ids],
+            [entry for entry in approved if entry.id in ids],
+        )
+
+    relationships = [version for version in profile if version.person is not None]
+    who_now = any(version.person is None for version in profile)
+    chosen = fill_budget(sorted([*relationships, *reversed(approved)], key=rank), render, budget)
+    sections = [render(chosen)] if chosen or who_now else []
     notes = project.character_notes(session).memories
     if notes:
         sections.append(f"# Appunti su {npc}\n\n{notes}")

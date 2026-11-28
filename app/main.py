@@ -260,8 +260,9 @@ def create_app(
         return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.exception_handler(FileNotFoundError)
-    async def missing_file(_request: Request, error: FileNotFoundError) -> JSONResponse:
-        return JSONResponse(status_code=404, content={"detail": str(error)})
+    async def missing_file(_request: Request, _error: FileNotFoundError) -> JSONResponse:
+        detail = translate(current_language(), "error.storage.file_not_found")
+        return JSONResponse(status_code=404, content={"detail": detail})
 
     @app.exception_handler(OSError)
     async def storage_failure(_request: Request, _error: OSError) -> JSONResponse:

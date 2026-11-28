@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from http.client import HTTPException as HTTPResponseError
 from pathlib import Path
+from threading import Lock
 from typing import Annotated, Literal, Protocol, TypedDict
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -180,6 +181,10 @@ class Settings(BaseModel):
         return updated
 
 
+# One model call at a time: each call unloads the other models, so concurrent calls would unload each other.
+MODEL_LOCK = Lock()
+
+
 class Ollama:
     def __init__(self, profile: GameProfile):
         self.profile = profile
@@ -231,7 +236,7 @@ class Ollama:
         )
 
     def chat_with_usage(self, messages: list[ChatMessage], *, schema: dict | None = None) -> ChatResult:
-        with ollama_errors():
+        with MODEL_LOCK, ollama_errors():
             self.unload_other_models()
             with urlopen(self.request(messages, stream=False, schema=schema), timeout=300) as response:
                 result = json.load(response)
@@ -240,7 +245,7 @@ class Ollama:
     def stream_chat(self, messages: list[ChatMessage]) -> Iterator[str | ChatResult]:
         """Yield the reply as Ollama writes it, then the complete result."""
         pieces: list[str] = []
-        with ollama_errors():
+        with MODEL_LOCK, ollama_errors():
             self.unload_other_models()
             with urlopen(self.request(messages, stream=True), timeout=300) as response:
                 for line in response:

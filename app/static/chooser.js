@@ -13,6 +13,20 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   let campaign = null;
   let shown = null;
   let onChoose = null;
+  // Only the latest request for the list and for the card may fill the window: a slower earlier one is ignored.
+  const latestRequests = { list: 0, sheet: 0 };
+
+  /** Read a path for a part of the window, resolving to null when a newer request for it has started. */
+  async function latest(part, requestPath) {
+    const request = ++latestRequests[part];
+    const data = await api(requestPath);
+    return request === latestRequests[part] ? data : null;
+  }
+
+  async function reloadList() {
+    const entries = await latest("list", path());
+    if (entries) renderList(entries);
+  }
 
   const plural = (count, key) => t(count === 1 ? `${key}.one` : `${key}.other`, { count });
   const kinds = {
@@ -157,7 +171,9 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
 
   function showSheet(id) {
     return load(async () => {
-      shown = await api(path(id));
+      const entry = await latest("sheet", path(id));
+      if (!entry) return;
+      shown = entry;
       byId("sheet-name").textContent = shown.name;
       byId("sheet-status").textContent = kinds[kind].status(shown);
       kinds[kind].fill(shown);
@@ -179,7 +195,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       try {
         onOrdered(orderedKind, orderedCampaign, await api(kinds[orderedKind].order(), { ids }, "PUT"));
       } catch (failure) {
-        renderList(await api(path()));
+        await reloadList();
         throw failure;
       }
     }, t("chooser.saving_order"));
@@ -192,7 +208,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     const entry = shown;
     openPortraits(campaign, entry, () => {
       if (shown?.id === entry.id) void showSheet(entry.id);
-      void load(async () => renderList(await api(path())), "");
+      void load(reloadList, "");
     });
   });
   byId("chooser-choose").addEventListener("click", () => {
@@ -215,6 +231,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     list.replaceChildren();
     showPart(list);
     dialog.showModal();
-    void load(async () => renderList(await api(path())), t("common.loading"));
+    latestRequests.sheet += 1;
+    void load(reloadList, t("common.loading"));
   };
 }

@@ -44,7 +44,7 @@ function setupSettings(onSave) {
   }
 
   function showError(error) {
-    errorNode.textContent = error instanceof TypeError ? t("common.unreachable") : error?.message ?? "";
+    errorNode.textContent = error?.message ?? "";
     errorNode.hidden = !error;
   }
 
@@ -95,7 +95,7 @@ function setupSettings(onSave) {
       request.models = models;
       request.status = models.length ? "" : t("settings.no_models");
     } catch (error) {
-      request.status = error instanceof TypeError ? t("common.unreachable") : error.message;
+      request.status = error.message;
     } finally {
       request.loading = false;
       if (catalog === request && draft && request.key === connectionKey()) renderModelOptions();

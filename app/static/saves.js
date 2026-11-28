@@ -67,7 +67,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     try {
       await action();
     } catch (failure) {
-      error.textContent = failure instanceof TypeError ? t("common.unreachable") : failure.message;
+      error.textContent = failure.message;
       error.hidden = false;
     } finally {
       working = false;
@@ -113,7 +113,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
   function remove(checkpoint) {
     if (!confirm(t("saves.delete_confirm", { name: checkpoint.name }))) return;
     work(t("saves.deleting"), async () => {
-      await ensureOk(await fetch(`${basePath()}/${encodeURIComponent(checkpoint.id)}`, { method: "DELETE" }));
+      await ensureOk(await fetchApp(`${basePath()}/${encodeURIComponent(checkpoint.id)}`, { method: "DELETE" }));
       await reload();
     });
   }
@@ -121,7 +121,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
   /** Download the archive the server builds, with the file name it gives. */
   function download(path) {
     work(t("saves.preparing_archive"), async () => {
-      const response = await fetch(path);
+      const response = await fetchApp(path);
       await ensureOk(response);
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const link = document.createElement("a");
@@ -170,7 +170,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     if (!campaign) return;
     if (!confirm(t("saves.delete_campaign_confirm", { name: campaign.name }))) return;
     work(t("saves.deleting_campaign"), async () => {
-      await ensureOk(await fetch(`/api/campaigns/${encodeURIComponent(campaign.id)}`, { method: "DELETE" }));
+      await ensureOk(await fetchApp(`/api/campaigns/${encodeURIComponent(campaign.id)}`, { method: "DELETE" }));
       await onDeleted(campaign);
       await reload();
     });

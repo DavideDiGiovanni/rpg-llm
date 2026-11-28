@@ -44,6 +44,7 @@ MESSAGES = {
     "error.ollama.unreadable": "Ollama ha restituito una risposta illeggibile.",
     # Project files and requests: storage.py, main.py.
     "error.storage.missing_file": "File richiesto {path} assente.",
+    "error.storage.file_not_found": "Manca un file del progetto.",
     "error.storage.not_utf8": "Il file {path} deve usare UTF-8.",
     "error.storage.access_failed": "Impossibile accedere ai file del progetto.",
     "error.request.invalid_field": "Dati non validi nel campo {field}.",
@@ -218,7 +219,6 @@ MESSAGES = {
     "common.no_proposals": "Nessuna proposta da rivedere.",
     "common.rejected_proposals": "Scartate: {count}, il motivo è nel log delle memorie.",
     "common.request_failed": "La richiesta è fallita (HTTP {status}).",
-    "common.unreachable": "Impossibile raggiungere l’app.",
     "common.failed_retry": "Operazione non riuscita. Riprova.",
     # calendar labels in lists
     "season_name.primavera": "Primavera",

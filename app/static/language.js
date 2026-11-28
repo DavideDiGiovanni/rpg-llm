@@ -16,7 +16,7 @@ function setupLanguage() {
       await api("/api/settings/language", { language: select.value }, "PUT");
       location.reload();
     } catch (failure) {
-      error.textContent = failure instanceof TypeError ? t("common.unreachable") : failure.message;
+      error.textContent = failure.message;
       error.hidden = false;
       select.value = current;
       select.disabled = false;

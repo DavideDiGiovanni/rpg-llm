@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -75,6 +76,42 @@ def test_approved_state_reaches_markdown_and_context(project, make_scene):
     assert "- Anno 1, primavera, giorno 1: Milo ha consegnato a Lia una mappa in segreto (segreto)" in markdown
     context = world.world_context(project, scene, 1024)
     assert "# Stato del mondo" in context and "(segreto)" in context
+
+
+def event(identifier, text, status="pending"):
+    return world.WorldEvent(
+        id=identifier, text=text, known_by="pubblico", evidence=None, origin="offscreen", status=status,
+    )
+
+
+def fact(identifier, subject, text):
+    return world.WorldFact(
+        id=identifier, kind="personaggio", subject=subject, text=text, origin="manual", status="approved",
+        created_at=datetime(2026, 11, 28, tzinfo=UTC),
+    )
+
+
+def test_approving_an_event_keeps_its_place(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    world.save_world(project, scene, world.WorldArchive(events=[event("e1", "Prima"), event("e2", "Poi")]))
+    endpoints = routes(project, WorldProvider(lambda sources: analysis()))
+    endpoints["PUT /events/{event_id}"](scene.id, "e2", MemoryReview(status="approved"))
+    state = endpoints["PUT /events/{event_id}"](scene.id, "e1", MemoryReview(status="approved"))
+    assert [item.id for item in state.events] == ["e1", "e2"]
+
+
+def test_context_prefers_the_facts_about_the_scene(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    distant = [fact(f"f{index}", f"Persona{index} Lontana", "Vive lontano dal ponte e non scrive da mesi. " * 6)
+               for index in range(8)]
+    world.save_world(project, scene, world.WorldArchive(
+        facts=[*distant, fact("lia", "Lia", "Lia custodisce la mappa.")],
+        events=[event("e1", "Il consiglio ha chiuso il mercato", "approved")],
+    ))
+    context = world.world_context(project, scene, 200)
+    assert "Lia custodisce la mappa." in context
+    assert "Il consiglio ha chiuso il mercato" in context
+    assert "Persona7 Lontana" not in context
 
 
 def test_manual_fact_and_undo(project, make_scene):

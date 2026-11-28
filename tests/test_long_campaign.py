@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 
 import pytest
 
@@ -58,6 +59,28 @@ def test_context_prefers_pinned_then_pertinent_memories(project, scene):
     assert "numero 29" in context
     assert "numero 0 " not in context
     assert context.index("## Ricordi importanti") < context.index("Berto ha promesso") < context.index("numero 29")
+
+
+def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
+    now = datetime(2026, 11, 28, tzinfo=UTC)
+
+    def version(identifier, person, text):
+        return memories.ProfileVersion(
+            id=identifier, person=person, text=text, origin="manual", status="approved", created_at=now,
+        )
+
+    absent = [version(f"r{index}", f"Persona{index} Lontana", "Lia ne parla con rispetto e un po' di nostalgia. " * 6)
+              for index in range(8)]
+    memories.save_archive(project, scene, memories.MemoryArchive(
+        entries=[entry("pinned", "Milo Ferri ha consegnato a Lia un astrolabio", scene, pinned=True)],
+        profile=[version("now", None, "Lia è la guardia del ponte."), version("berto", "Berto", "Lia si fida di Berto."),
+                 *absent],
+    ))
+    context = memories.memory_context(project, project.read(scene.id), 200)
+    assert "Lia è la guardia del ponte." in context
+    assert "astrolabio" in context
+    assert "Lia si fida di Berto." in context
+    assert "Persona7 Lontana" not in context
 
 
 def test_archive_and_restore(project, scene, memory_routes):

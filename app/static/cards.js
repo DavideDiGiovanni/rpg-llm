@@ -65,14 +65,19 @@ function setupCards() {
     world = chosenWorld;
     created = null;
     const settings = kinds[kind];
-    const [markdown, scene] = await Promise.all([
-      template(settings.template), settings.opening ? template(settings.opening) : "",
-    ]);
-    byId("card-title").textContent = settings.title;
-    text.value = markdown;
-    opening.value = scene;
-    byId("card-opening-field").hidden = !settings.opening;
     error.hidden = true;
+    try {
+      [text.value, opening.value] = await Promise.all([
+        template(settings.template), settings.opening ? template(settings.opening) : "",
+      ]);
+    } catch (failure) {
+      // The card can still be written from scratch.
+      [text.value, opening.value] = ["", ""];
+      error.textContent = failure.message;
+      error.hidden = false;
+    }
+    byId("card-title").textContent = settings.title;
+    byId("card-opening-field").hidden = !settings.opening;
     dialog.showModal();
     text.focus();
     text.setSelectionRange(0, 0);

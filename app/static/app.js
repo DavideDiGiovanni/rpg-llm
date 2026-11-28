@@ -59,8 +59,18 @@ function api(path, body, method = "POST") {
   return requestJson(path, options);
 }
 
+/** fetch, with a network failure turned into an ApiError that says the app cannot be reached. */
+async function fetchApp(path, options) {
+  try {
+    return await fetch(path, options);
+  } catch (failure) {
+    if (failure instanceof TypeError) throw new ApiError(0, t("app.unreachable"));
+    throw failure;
+  }
+}
+
 async function requestJson(path, options) {
-  const response = await fetch(path, options);
+  const response = await fetchApp(path, options);
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = typeof data?.detail === "string" ? data.detail : null;
@@ -107,9 +117,7 @@ function rememberScene(id) {
 
 function showError(error) {
   const target = byId("error");
-  target.textContent = error instanceof TypeError
-    ? t("app.unreachable")
-    : error?.message ?? "";
+  target.textContent = error?.message ?? "";
   target.hidden = !target.textContent;
 }
 
@@ -575,7 +583,8 @@ async function loadLastTurn(scene) {
     const result = await api(`/api/sessions/${encodeURIComponent(scene.id)}/last-turn`);
     if (state.scene?.id !== scene.id) return;
     state.lastTurn = { ...result, scene: scene.id, count: scene.messages.length };
-    renderScene();
+    // Redrawing the transcript would discard a reply being edited.
+    if (!byId("messages").querySelector(".message-editor")) renderScene();
   } catch {
     state.lastTurn = null;
   }
@@ -583,7 +592,7 @@ async function loadLastTurn(scene) {
 
 /** Read a reply that streams as lines of JSON: show each piece of text, then return the saved scene. */
 async function streamReply(path, body, onText) {
-  const response = await fetch(path, {
+  const response = await fetchApp(path, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   if (!response.ok) {
@@ -1037,8 +1046,8 @@ const showMemories = setupMemories(refreshContext);
 const showWorld = setupWorld(refreshContext);
 const review = setupReview((sceneId) => {
   if (state.scene?.id !== sceneId) return;
-  showMemories(state.scene);
-  showWorld(state.scene);
+  showMemories(state.scene, { refresh: true });
+  showWorld(state.scene, { refresh: true });
   loadContextUsage(state.scene);
   void loadLastTurn(state.scene);
 }, (scene) => ({ id: scene.character, name: entryLabel(scene.world, "characters", scene.character) }));

@@ -28,8 +28,8 @@ from app.cast import campaign_archive, intro, without_title
 from app.i18n import AppError
 from app.memories import UNREADABLE_ANALYSIS, MemoryReview, append_memory_log, current_profile
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
-from app.storage import CAST, Campaign, Project, ProjectDataError, Slug
-from app.world import WorldArchive, facts_in_force
+from app.storage import CAST, Campaign, Project, Slug
+from app.world import facts_in_force, read_campaign_world
 
 MEMORIES_PER_NAME = 6
 LINK_MEMORY_LIMIT = 40
@@ -127,15 +127,9 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
             if version.person:
                 cited = [memory_id for memory_id in version.memories if memory_id in texts]
                 mention(version.person, Mention(who=npc, text=version.text, memories=cited))
-    world_path = project.campaign_dir(campaign.world, campaign.id) / "stato.json"
-    if world_path.is_file():
-        try:
-            world = WorldArchive.model_validate_json(world_path.read_text(encoding="utf-8"))
-        except (ValidationError, UnicodeError) as error:
-            raise ProjectDataError("error.world.unreadable") from error
-        for fact in facts_in_force(world):
-            if fact.kind == "personaggio":
-                mention(fact.subject, Mention(who="stato del mondo", text=fact.text))
+    for fact in facts_in_force(read_campaign_world(project, campaign.world, campaign.id)):
+        if fact.kind == "personaggio":
+            mention(fact.subject, Mention(who="stato del mondo", text=fact.text))
     return names
 
 
@@ -230,9 +224,12 @@ def apply_links(
                 person = Person(id=uuid4().hex)
                 archive.people.append(person)
             for key in proposed:
+                # A name dismissed earlier for the same person makes way for the new proposal.
+                name_id = alias_id(person.id, names.spelling[key])
+                person.names = [alias for alias in person.names if alias.id != name_id]
                 person.names.append(AliasName(
-                    id=alias_id(person.id, names.spelling[key]), name=names.spelling[key], origin="model",
-                    reason=proposal.motivo, memories=cited, created_at=now,
+                    id=name_id, name=names.spelling[key], origin="model", reason=proposal.motivo, memories=cited,
+                    created_at=now,
                 ))
             waiting -= set(proposed)
             outcomes.append({"names": proposed, "outcome": "accepted"})
