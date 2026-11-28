@@ -509,7 +509,7 @@ function addTurnTools(list) {
   const [user, reply] = scene.messages.slice(-2);
   const known = state.lastTurn?.scene === scene.id && state.lastTurn.count === scene.messages.length;
   if (scene.closed || !known || user?.role !== "user" || reply?.role !== "assistant") return;
-  const [userItem, replyItem] = [...list.children].slice(-2);
+  const replyItem = list.lastElementChild;
   if (!state.lastTurn.editable) {
     const note = document.createElement("p");
     note.className = "turn-note";
@@ -543,9 +543,12 @@ function addTurnTools(list) {
     [t("turn.regenerate"), () => regenerate()],
     [t("common.edit"), () => editMessage(replyItem, reply.content, t("common.save"), (content) => saveReply(content))],
   ]));
-  userItem.append(tools([
-    [t("common.edit"), () => editMessage(userItem, user.content, t("turn.save_and_regenerate"), (content) => regenerate(content))],
-  ]));
+  if (!user.opening_pass) {
+    const userItem = replyItem.previousElementSibling;
+    userItem.append(tools([
+      [t("common.edit"), () => editMessage(userItem, user.content, t("turn.save_and_regenerate"), (content) => regenerate(content))],
+    ]));
+  }
 }
 
 /** Replace the text of a message with a field to correct it. */
@@ -712,14 +715,13 @@ function renderScene(visibleMessages = state.scene.messages) {
   const messages = byId("messages");
   messages.replaceChildren();
   for (const { role, content, opening_pass: openingPass } of visibleMessages) {
-    if (!["assistant", "user"].includes(role)) continue;
+    if (openingPass || !["assistant", "user"].includes(role)) continue;
     const item = document.createElement("li");
     item.className = "message";
     item.dataset.role = role;
     const speaker = document.createElement("p");
     speaker.className = "speaker";
-    if (openingPass) speaker.textContent = t("stage.out_of_game");
-    else if (role === "user") speaker.append(avatar(state.playerThumbnail, player), player);
+    if (role === "user") speaker.append(avatar(state.playerThumbnail, player), player);
     else speaker.textContent = t("stage.narrator");
     const body = document.createElement("p");
     body.className = "message-body";
@@ -1002,9 +1004,10 @@ function sendPlayerTurn(passTurn = false) {
   const scene = state.scene;
   const message = byId("message");
   const draft = message.value;
-  const content = passTurn ? t("turn.introduction_requested") : draft.trim();
-  if (!scene || !content) return;
+  const content = draft.trim();
+  if (!scene || (!passTurn && !content)) return;
   const turn = passTurn ? { pass_turn: true } : { content };
+  const pending = passTurn ? { role: "user", opening_pass: true } : { role: "user", content };
   const progress = state.nearThreshold
     ? t("turn.compacting")
     : t(passTurn ? "turn.introducing" : "turn.replying");
@@ -1014,7 +1017,7 @@ function sendPlayerTurn(passTurn = false) {
     let updated;
     try {
       updated = await narrate(`${path}/turn`, { ...turn, expected_message_count: scene.messages.length },
-        [...scene.messages, { role: "user", content, opening_pass: passTurn }]);
+        [...scene.messages, pending]);
     } catch (error) {
       state.drafts.set(scene.id, draft);
       message.value = draft;

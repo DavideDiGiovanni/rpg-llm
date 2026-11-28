@@ -280,7 +280,6 @@ MESSAGES = {
     "stage.send": "Send",
     "stage.stop": "Stop",
     "stage.introduce": "Introduce {name}",
-    "stage.out_of_game": "Out of game",
     "stage.narrator": "Narrator",
     # context
     "context.meter": "Estimated context usage",
@@ -304,7 +303,6 @@ MESSAGES = {
     "turn.changing_version": "Changing the version…",
     "turn.saving_reply": "Saving the reply…",
     "turn.reply_interrupted": "The narrator’s reply was interrupted.",
-    "turn.introduction_requested": "NPC introduction requested.",
     "turn.compacting": "Updating memories and world, compacting the scene and writing the narrator’s reply…",
     "turn.introducing": "The narrator is introducing the character…",
     "turn.replying": "The narrator is replying…",

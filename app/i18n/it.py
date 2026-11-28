@@ -280,7 +280,6 @@ MESSAGES = {
     "stage.send": "Invia",
     "stage.stop": "Ferma",
     "stage.introduce": "Introduci {name}",
-    "stage.out_of_game": "Fuori gioco",
     "stage.narrator": "Narratore",
     # context
     "context.meter": "Occupazione stimata del contesto",
@@ -304,7 +303,6 @@ MESSAGES = {
     "turn.changing_version": "Cambio della versione…",
     "turn.saving_reply": "Salvataggio della risposta…",
     "turn.reply_interrupted": "La risposta del narratore si è interrotta.",
-    "turn.introduction_requested": "Introduzione del PNG richiesta.",
     "turn.compacting": "Aggiornamento di memorie e mondo, compattazione della scena e risposta del narratore…",
     "turn.introducing": "Il narratore sta introducendo il personaggio…",
     "turn.replying": "Il narratore sta rispondendo…",
