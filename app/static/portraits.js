@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * The Ritratti window: the gallery of the scene's NPC, opened from the side panel, or of any other character.
+ * The Portraits window: the gallery of the scene's NPC, opened from the side panel, or of any other character.
  * Returns showScene(path, name) for the NPC of the open scene and open(path, name, onChange) for the others.
  */
 function setupPortraits() {
@@ -32,7 +32,7 @@ function setupPortraits() {
     const image = current.gallery?.images.find(({ name }) => name === current.selected);
     const isPrimary = image != null && image.name === current.gallery.primary;
     showImage(previewImage, image);
-    previewImage.alt = image ? `Immagine di ${current.characterName}` : "";
+    previewImage.alt = image ? t("portraits.image_of", { name: current.characterName }) : "";
     preview.hidden = !image;
     byId("portrait-preview-name").textContent = image?.name ?? "";
     byId("portrait-primary").hidden = !isPrimary;
@@ -48,7 +48,7 @@ function setupPortraits() {
   function renderGallery() {
     const { gallery, busy, error, characterName } = current;
     const images = gallery?.images ?? [];
-    byId("portraits-title").textContent = `Ritratti di ${characterName}`;
+    byId("portraits-title").textContent = t("common.portraits_of", { name: characterName });
     byId("portraits-progress").textContent = current.progress;
     byId("portraits-error").textContent = error;
     byId("portraits-error").hidden = !error;
@@ -101,7 +101,7 @@ function setupPortraits() {
       target.onChange(updated);
       target.gallery = updated;
     } catch (error) {
-      target.error = error instanceof TypeError ? "Impossibile raggiungere l’app." : error.message;
+      target.error = error instanceof TypeError ? t("common.unreachable") : error.message;
     } finally {
       target.busy = false;
       target.progress = "";
@@ -110,7 +110,7 @@ function setupPortraits() {
   }
 
   function loadGallery() {
-    return changeGallery("Caricamento dei ritratti…", (path) => api(path));
+    return changeGallery(t("portraits.loading"), (path) => api(path));
   }
 
   trigger.addEventListener("click", () => {
@@ -124,7 +124,7 @@ function setupPortraits() {
     const image = file.files[0];
     file.value = "";
     if (!image) return;
-    changeGallery("Caricamento dell’immagine…", (path) => requestJson(path, {
+    changeGallery(t("portraits.uploading"), (path) => requestJson(path, {
       method: "POST",
       headers: { "Content-Type": image.type || "application/octet-stream" },
       body: image,
@@ -132,11 +132,11 @@ function setupPortraits() {
   });
   setPrimary.addEventListener("click", () => {
     const name = current.selected;
-    changeGallery("Salvataggio del ritratto…", (path) => api(`${path}/primary`, { name }, "PUT"));
+    changeGallery(t("portraits.saving"), (path) => api(`${path}/primary`, { name }, "PUT"));
   });
   removePortrait.addEventListener("click", () => {
     const name = current.selected;
-    changeGallery("Rimozione del ritratto…", (path) => requestJson(`${path}/${encodeURIComponent(name)}`, { method: "DELETE" }));
+    changeGallery(t("portraits.removing"), (path) => requestJson(`${path}/${encodeURIComponent(name)}`, { method: "DELETE" }));
   });
 
   return {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up, start, stop and test the RPG LLM app. Run ./gdr without arguments for the list of commands.
+# Set up, start, stop and test the RPG LLM app. Run ./rpg without arguments for the list of commands.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -12,14 +12,14 @@ SERVER="[u]vicorn app.main:app"
 
 usage() {
   cat <<'TEXT'
-Uso: ./gdr <comando>
+Usage: ./rpg <command>
 
-  start          avvia il server in background (porta 8000, o PORT=8010 ./gdr start)
-  stop           ferma il server
-  restart        riavvia il server, dopo una modifica al codice Python
-  status         dice se il server è attivo e su che porta
-  logs [-f]      mostra le ultime righe del log del server (-f lo segue)
-  test [args]    esegue i test, per esempio ./gdr test tests/test_world.py
+  start          starts the server in the background (port 8000, or PORT=8010 ./rpg start)
+  stop           stops the server
+  restart        restarts the server, after a change to the Python code
+  status         tells whether the server is running and on which port
+  logs [-f]      shows the last lines of the server log (-f follows it)
+  test [args]    runs the tests, for example ./rpg test tests/test_world.py
 TEXT
 }
 
@@ -41,39 +41,39 @@ running() {
 start() {
   setup
   if running; then
-    echo "Il server è già attivo."
+    echo "The server is already running."
     status
     return
   fi
   nohup "$PYTHON" -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" --workers 1 >>"$LOG" 2>&1 </dev/null &
   sleep 2
   if ! running; then
-    echo "Il server non si è avviato. Ultime righe del log:"
+    echo "The server did not start. Last lines of the log:"
     tail -n 20 "$LOG"
     exit 1
   fi
-  echo "Server attivo su http://127.0.0.1:$PORT"
+  echo "Server running on http://127.0.0.1:$PORT"
 }
 
 stop() {
   if ! running; then
-    echo "Il server non è attivo."
+    echo "The server is not running."
     return
   fi
   pkill -f "$SERVER"
   for _ in {1..20}; do
-    running || { echo "Server fermato."; return; }
+    running || { echo "Server stopped."; return; }
     sleep 0.25
   done
-  echo "Il server non si ferma: controlla con ./gdr status."
+  echo "The server does not stop: check with ./rpg status."
   exit 1
 }
 
 status() {
   if running; then
-    pgrep -af "$SERVER" | grep -o -- "--port [0-9]*" | sed "s|--port |Attivo su http://127.0.0.1:|"
+    pgrep -af "$SERVER" | grep -o -- "--port [0-9]*" | sed "s|--port |Running on http://127.0.0.1:|"
   else
-    echo "Il server non è attivo."
+    echo "The server is not running."
   fi
 }
 

@@ -87,7 +87,7 @@ def read_aliases(project: Project, world: Slug, campaign: Slug) -> AliasArchive:
     except FileNotFoundError:
         return AliasArchive()
     except ValidationError as error:
-        raise ProjectDataError("Gli alias della campagna sono illeggibili.") from error
+        raise ProjectDataError("error.aliases.unreadable") from error
 
 
 def save_aliases(project: Project, world: Slug, campaign: Slug, archive: AliasArchive) -> None:

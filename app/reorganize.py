@@ -2,9 +2,10 @@ import json
 from datetime import UTC, datetime
 from typing import Annotated, Any, Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
     UNREADABLE_ANALYSIS,
@@ -149,7 +150,7 @@ def reorganize_router(
         key = (session.campaign, session.character)
         with ARCHIVE_LOCK:
             if key in running:
-                raise HTTPException(status_code=409, detail="Un riordino dei ricordi è già in corso per questo PNG.")
+                raise AppError("error.reorganize.running", status_code=409)
             archive = read_archive(project, session)
             running.add(key)
         try:
@@ -167,7 +168,7 @@ def reorganize_router(
             }
             if result.done_reason == "length":
                 append_memory_log(project, record)
-                raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione.")
+                raise ProviderError("error.memory_profile.truncated")
             try:
                 analysis = ReorganizeAnalysis.model_validate_json(result.content)
             except ValidationError as error:
@@ -188,13 +189,13 @@ def reorganize_router(
     @router.put("/{entry_id}")
     def review_archiving(session_id: Slug, entry_id: Slug, review: MemoryReview) -> MemoryState:
         if review.status == "pending":
-            raise HTTPException(status_code=422, detail="Un'archiviazione si approva o si scarta.")
+            raise AppError("error.reorganize.pending_review", status_code=422)
         session = project.read(session_id)
         with ARCHIVE_LOCK:
             archive = read_archive(project, session)
             entry = find_entry(archive, entry_id)
             if entry.archive_reason is None:
-                raise HTTPException(status_code=404, detail="Archiviazione non trovata.")
+                raise AppError("error.reorganize.not_found", status_code=404)
             if review.status == "approved":
                 entry.status = "archived"
             entry.archive_reason = None

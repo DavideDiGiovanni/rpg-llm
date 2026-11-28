@@ -1,6 +1,6 @@
 "use strict";
 
-/** Set up the Modelli tab of the Opzioni window; returns the function that reloads it when the window opens. */
+/** Set up the Models tab of the Options window; returns the function that reloads it when the window opens. */
 function setupSettings(onSave) {
   const dialog = byId("options-dialog");
   const form = byId("settings-form");
@@ -44,7 +44,7 @@ function setupSettings(onSave) {
   }
 
   function showError(error) {
-    errorNode.textContent = error instanceof TypeError ? "Impossibile raggiungere l’app." : error?.message ?? "";
+    errorNode.textContent = error instanceof TypeError ? t("common.unreachable") : error?.message ?? "";
     errorNode.hidden = !error;
   }
 
@@ -55,7 +55,7 @@ function setupSettings(onSave) {
   }
 
   function validateThreshold() {
-    threshold.setCustomValidity(threshold.valueAsNumber === 0 ? "La soglia deve essere maggiore di zero." : "");
+    threshold.setCustomValidity(threshold.valueAsNumber === 0 ? t("settings.threshold_positive") : "");
   }
 
   function renderModelOptions() {
@@ -75,9 +75,9 @@ function setupSettings(onSave) {
     select.disabled = !models.length;
     const supported = control("provider").value === "ollama";
     refreshModels.disabled = !supported || !!related?.loading;
-    modelStatus.textContent = !supported ? "Il catalogo è disponibile per Ollama."
-      : !related ? "Aggiorna l’elenco per questo indirizzo."
-      : related.status || (!currentAvailable && models.length ? "Il modello configurato non è nell’elenco." : "");
+    modelStatus.textContent = !supported ? t("settings.catalog_ollama_only")
+      : !related ? t("settings.catalog_refresh")
+      : related.status || (!currentAvailable && models.length ? t("settings.model_not_listed") : "");
     modelStatus.hidden = !modelStatus.textContent;
   }
 
@@ -87,15 +87,15 @@ function setupSettings(onSave) {
       renderModelOptions();
       return;
     }
-    const request = { key: connectionKey(), loading: true, status: "Lettura dei modelli di Ollama…" };
+    const request = { key: connectionKey(), loading: true, status: t("settings.reading_models") };
     catalog = request;
     renderModelOptions();
     try {
       const { models } = await api("/api/settings/models", { base_url: baseUrl.value.trim() });
       request.models = models;
-      request.status = models.length ? "" : "Nessun modello installato su questo server Ollama.";
+      request.status = models.length ? "" : t("settings.no_models");
     } catch (error) {
-      request.status = error instanceof TypeError ? "Impossibile raggiungere l’app." : error.message;
+      request.status = error instanceof TypeError ? t("common.unreachable") : error.message;
     } finally {
       request.loading = false;
       if (catalog === request && draft && request.key === connectionKey()) renderModelOptions();
@@ -109,8 +109,8 @@ function setupSettings(onSave) {
     preset.value = hasDefault ? current.preset : "initial";
     preset.disabled = !hasDefault;
     generationFields.disabled = hasDefault && current.preset === "default";
-    byId("preset-note").textContent = !hasDefault ? "Il primo salvataggio crea il default di questo modello."
-      : generationFields.disabled ? "Puoi modificare il default in settings.json." : "";
+    byId("preset-note").textContent = !hasDefault ? t("settings.first_save_note")
+      : generationFields.disabled ? t("settings.edit_default_note") : "";
     control("think_level").value = typeof current.think === "string" ? current.think : "";
     control("think_mode").value = typeof current.think === "string" ? "custom"
       : current.think === true ? "on" : current.think === false ? "off" : "auto";
@@ -179,7 +179,7 @@ function setupSettings(onSave) {
   }
 
   function loadSettings() {
-    return performSettings("Lettura delle impostazioni…", async () => {
+    return performSettings(t("settings.reading"), async () => {
       const updated = await api("/api/settings");
       draft = updated;
       threshold.value = Number(((updated.settings.compaction_threshold ?? 0.8) * 100).toPrecision(15));
@@ -232,7 +232,7 @@ function setupSettings(onSave) {
     if (!draft || busy || reloadAvailable) return;
     keepProfile();
     draft.settings.compaction_threshold = threshold.valueAsNumber / 100;
-    performSettings("Salvataggio…", async () => {
+    performSettings(t("common.saving"), async () => {
       const updated = await api("/api/settings", draft, "PUT");
       onSave(updated.settings.game);
       dialog.close();

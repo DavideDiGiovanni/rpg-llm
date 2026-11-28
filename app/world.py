@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from app.context import cut_points, estimate_tokens
+from app.i18n import AppError
 from app.memories import (
     ROLE_LABELS,
     STORED_QUOTE_LENGTH,
@@ -174,7 +175,7 @@ Usa lo stato in vigore e gli eventi recenti per evitare duplicati. Se nulla camb
 def campaign_dir(project: Project, session: SessionSummary) -> Path:
     path = project.campaign_dir(session.world, session.campaign).resolve()
     if not path.is_relative_to(project.root):
-        raise ProjectDataError("Lo stato del mondo si trova fuori dal progetto.")
+        raise ProjectDataError("error.world.outside_project")
     return path
 
 
@@ -185,9 +186,9 @@ def read_world(project: Project, session: Session) -> WorldArchive:
     except FileNotFoundError:
         return WorldArchive()
     except (ValidationError, UnicodeError) as error:
-        raise ProjectDataError("Lo stato del mondo della campagna è illeggibile.") from error
+        raise ProjectDataError("error.world.unreadable") from error
     if archive.analyzed.get(session.id, 0) > len(session.messages):
-        raise ProjectDataError("Lo stato del mondo supera la trascrizione della scena.")
+        raise ProjectDataError("error.world.ahead_of_scene")
     return archive
 
 
@@ -433,7 +434,7 @@ def analyze_scene_world(
     """Analyze the scene turns not yet reviewed for world changes, saving after each batch."""
     with WORLD_LOCK:
         if session_id in RUNNING_ANALYSES:
-            raise HTTPException(status_code=409, detail="Un aggiornamento del mondo è già in corso per questa scena.")
+            raise AppError("error.world.update_running", status_code=409)
         session = project.read(session_id)
         archive = read_world(project, session)
         stop = max((index + 1 for index, message in enumerate(session.messages) if message.role == "assistant"),
@@ -449,14 +450,14 @@ def analyze_scene_world(
         for start, end in batch_bounds(session, checkpoint, stop):
             messages = world_messages(project, session, archive, start, end)
             if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
-                raise HTTPException(status_code=422, detail="Il contesto di Memoria è troppo piccolo per un turno.")
+                raise AppError("error.memory_profile.context_too_small", status_code=422)
             result = generate_structured_chat(provider, messages, WORLD_SCHEMA)
             record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "world",
                       "session": session_id, "model": profile.model, "messages": [start + 1, end],
                       "done_reason": result.done_reason, "response": result.content}
             if result.done_reason == "length":
                 append_memory_log(project, record)
-                raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione.")
+                raise ProviderError("error.memory_profile.truncated")
             try:
                 analysis = WorldAnalysis.model_validate_json(result.content)
             except ValidationError as error:
@@ -466,7 +467,7 @@ def analyze_scene_world(
                 latest = project.read(session_id)
                 archive = read_world(project, latest)
                 if latest.messages[:stop] != session.messages[:stop] or archive.analyzed.get(session_id, 0) != start:
-                    raise HTTPException(status_code=409, detail="La scena è cambiata. Avvia nuovamente l'aggiornamento.")
+                    raise AppError("error.world.scene_changed", status_code=409)
                 events, facts, outcomes = world_updates(analysis, session, archive, start, end)
                 append_memory_log(project, {**record, "proposals": outcomes})
                 archive.events.extend(events)
@@ -510,9 +511,9 @@ def world_router(
             collection = items(archive)
             item = next((candidate for candidate in collection if candidate.id == item_id), None)
             if item is None:
-                raise HTTPException(status_code=404, detail="Voce dello stato del mondo non trovata.")
+                raise AppError("error.world.entry_not_found", status_code=404)
             if item.status == "dismissed" and status != "dismissed":
-                raise HTTPException(status_code=409, detail="Questa proposta è già stata scartata.")
+                raise AppError("error.proposal.dismissed", status_code=409)
             if item.status != status:
                 item.status = status
                 if status == "approved":

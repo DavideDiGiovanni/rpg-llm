@@ -4,9 +4,10 @@ import re
 from collections import Counter
 from collections.abc import Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ValidationError
 
+from app.i18n import AppError
 from app.memories import MemoryArchive, ProfileVersion, current_profile
 from app.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
 from app.storage import CAST, FIRST_HEADING, LOCATION_CARD, CastKind, LibraryEntry, Project, ProjectDataError, Slug, read_text
@@ -72,7 +73,7 @@ def campaign_archive(project: Project, world: str, campaign: str, character: str
     except FileNotFoundError:
         return MemoryArchive()
     except (ValidationError, UnicodeError) as error:
-        raise ProjectDataError(f"L'archivio delle memorie di {character} è illeggibile.") from error
+        raise ProjectDataError("error.memories.unreadable_npc", character=character) from error
 
 
 def cast_router(project: Project) -> APIRouter:
@@ -111,7 +112,7 @@ def cast_router(project: Project) -> APIRouter:
         try:
             return save(order.ids)
         except ProjectDataError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
+            raise AppError(error.key, status_code=422, **error.params) from error
 
     @router.get(campaign_route + "/characters")
     def list_cast(campaign_id: Slug) -> list[CastMember]:

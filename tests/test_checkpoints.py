@@ -1,7 +1,6 @@
 from contextlib import nullcontext
 
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
 import app.world as world
@@ -15,6 +14,7 @@ from app.checkpoints import (
     rename_checkpoint,
     save_checkpoint,
 )
+from app.i18n import AppError
 from app.main import create_app
 from app.storage import Campaign, Message, SceneSelection, Session, StoryDate, TimeAdvance, TimeSkip
 
@@ -163,7 +163,7 @@ def test_busy_scene_refuses_checkpoints(project, make_scene):
     scene = make_scene([])
     memories.RUNNING_ANALYSES.add(scene.id)
     try:
-        with pytest.raises(HTTPException) as error:
+        with pytest.raises(AppError) as error:
             save_session = next(
                 route.endpoint for route in checkpoints_router(project, lambda _id, _busy: nullcontext()).routes
                 if route.path == "/api/sessions/{session_id}/checkpoints"

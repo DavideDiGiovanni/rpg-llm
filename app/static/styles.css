@@ -1,3 +1,5 @@
+html:not(.translated) body { visibility: hidden; }
+
 :root {
   color-scheme: dark;
   --page: #191513;

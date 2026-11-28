@@ -2,12 +2,12 @@ import json
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
 from app.alias_links import LinkRequest, MergeRequest, NewAlias, aliases_router
 from app.aliases import alias_path, campaign_people, name_key, present_aliases, read_aliases
 from app.checkpoints import load_checkpoint, save_checkpoint
+from app.i18n import AppError
 from app.provider import ChatResult, Settings
 
 NOW = datetime(2026, 11, 28, tzinfo=UTC)
@@ -122,7 +122,7 @@ def test_names_by_hand_merges_and_conflicts(project, campaign, scene):
     add = endpoints[("POST", "/people/{person_id}/names")]
     state = add(campaign.id, "players-viandante", NewAlias(name="Faggio"))
     assert state.people[0].aliases == ["Viandante", "Faggio"]
-    with pytest.raises(HTTPException) as conflict:
+    with pytest.raises(AppError) as conflict:
         add(campaign.id, "characters-lia", NewAlias(name="il faggio"))
     assert conflict.value.status_code == 409
     archive = read_aliases(project, campaign.world, campaign.id)
@@ -136,7 +136,7 @@ def test_names_by_hand_merges_and_conflicts(project, campaign, scene):
     faggio = state.people[0].names[0]
     state = endpoints[("DELETE", "/people/{person_id}/names/{name_id}")](campaign.id, "players-viandante", faggio.id)
     assert state.people[0].aliases == ["Viandante", "Milo Ferri"]
-    with pytest.raises(HTTPException):
+    with pytest.raises(AppError):
         endpoints[("POST", "/people/{person_id}/merge")](campaign.id, "characters-lia", MergeRequest(into="players-viandante"))
 
 

@@ -1,6 +1,6 @@
 "use strict";
 
-// The Salvataggi tab of the Opzioni window: save the open scene with its campaign, load a save into a new campaign,
+// The Saves tab of the Options window: save the open scene with its campaign, load a save into a new campaign,
 // export and import campaigns and worlds, and move a campaign to the trash.
 
 /** Ask for a name in a small window: the trimmed name, or null when the player cancels. */
@@ -21,7 +21,7 @@ function askName({ title, label, value, confirm }) {
   });
 }
 
-const saveTime = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" });
+const saveTime = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "medium", timeStyle: "short" });
 // How many differing files the import outcome names before summing up the rest.
 const LISTED_FILES = 10;
 
@@ -29,7 +29,7 @@ const LISTED_FILES = 10;
 async function ensureOk(response) {
   if (response.ok) return;
   const data = await response.json().catch(() => null);
-  throw new ApiError(response.status, data?.detail ?? `La richiesta è fallita (HTTP ${response.status}).`);
+  throw new ApiError(response.status, data?.detail ?? t("common.request_failed", { status: response.status }));
 }
 
 /**
@@ -52,7 +52,9 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
 
   function defaultName(scene) {
     const count = scene.messages.length;
-    return scene.date ? `${storyDateLabel(scene.date)} · messaggio ${count}` : `Messaggio ${count}`;
+    return scene.date
+      ? t("saves.default_name", { date: storyDateLabel(scene.date), count })
+      : t("common.message", { number: count });
   }
 
   /** Run a request from the tab, one at a time, showing its progress and errors in the tab. */
@@ -65,7 +67,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     try {
       await action();
     } catch (failure) {
-      error.textContent = failure instanceof TypeError ? "Impossibile raggiungere l’app." : failure.message;
+      error.textContent = failure instanceof TypeError ? t("common.unreachable") : failure.message;
       error.hidden = false;
     } finally {
       working = false;
@@ -82,7 +84,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     const name = nameField.value.trim();
     const { scene } = current();
     if (!name || !scene) return;
-    work("Salvataggio…", async () => {
+    work(t("common.saving"), async () => {
       await api(`/api/sessions/${encodeURIComponent(scene.id)}/checkpoints`, { name });
       await reload();
       nameField.value = defaultName(scene);
@@ -90,7 +92,7 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
   }
 
   function load(checkpoint) {
-    work("Caricamento del salvataggio…", async () => {
+    work(t("saves.loading_save"), async () => {
       const loaded = await api(`${basePath()}/${encodeURIComponent(checkpoint.id)}/load`, {});
       dialog.close();
       onLoaded(loaded);
@@ -98,17 +100,19 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
   }
 
   async function rename(checkpoint) {
-    const name = await askName({ title: "Rinomina il salvataggio", label: "Nome", value: checkpoint.name, confirm: "Rinomina" });
+    const name = await askName({
+      title: t("saves.rename_title"), label: t("common.name"), value: checkpoint.name, confirm: t("common.rename"),
+    });
     if (!name) return;
-    work("Salvataggio del nome…", async () => {
+    work(t("saves.saving_name"), async () => {
       await api(`${basePath()}/${encodeURIComponent(checkpoint.id)}`, { name }, "PUT");
       await reload();
     });
   }
 
   function remove(checkpoint) {
-    if (!confirm(`Eliminare il salvataggio «${checkpoint.name}»? Non si potrà recuperare.`)) return;
-    work("Eliminazione del salvataggio…", async () => {
+    if (!confirm(t("saves.delete_confirm", { name: checkpoint.name }))) return;
+    work(t("saves.deleting"), async () => {
       await ensureOk(await fetch(`${basePath()}/${encodeURIComponent(checkpoint.id)}`, { method: "DELETE" }));
       await reload();
     });
@@ -116,12 +120,12 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
 
   /** Download the archive the server builds, with the file name it gives. */
   function download(path) {
-    work("Preparazione dell’archivio…", async () => {
+    work(t("saves.preparing_archive"), async () => {
       const response = await fetch(path);
       await ensureOk(response);
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const link = document.createElement("a");
-      link.download = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "esportazione.zip";
+      link.download = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? t("saves.export_file");
       link.href = URL.createObjectURL(await response.blob());
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href));
@@ -130,26 +134,28 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
 
   function showImportResult(result) {
     const lines = [];
-    if (result.world_created) lines.push(`Mondo aggiunto con ${result.added_files} file.`);
-    else if (result.added_files) lines.push(`File aggiunti al mondo: ${result.added_files}.`);
+    if (result.world_created) lines.push(t("saves.world_added", { count: result.added_files }));
+    else if (result.added_files) lines.push(t("saves.files_added", { count: result.added_files }));
     if (result.campaigns.length) {
-      lines.push(`Campagne importate: ${result.campaigns.map(({ name }) => `«${name}»`).join(", ")}.`);
+      const names = result.campaigns.map(({ name }) => t("saves.quoted", { name })).join(", ");
+      lines.push(t("saves.campaigns_imported", { names }));
     }
-    for (const { name, reason } of result.skipped) lines.push(`«${name}» non importata: ${reason}.`);
+    for (const { name, reason } of result.skipped) lines.push(t("saves.campaign_skipped", { name, reason }));
     const different = result.different_files;
     if (different.length) {
-      const listed = different.slice(0, LISTED_FILES).join(", ");
-      const others = different.length > LISTED_FILES ? ` e altri ${different.length - LISTED_FILES}` : "";
-      lines.push(`File diversi da quelli del progetto, lasciati com’erano: ${listed}${others}.`);
+      const files = different.slice(0, LISTED_FILES).join(", ");
+      const others = different.length - LISTED_FILES;
+      lines.push(others > 0 ? t("saves.different_files_more", { files, count: others })
+        : t("saves.different_files", { files }));
     }
-    if (!lines.length) lines.push("L’archivio non conteneva nulla di nuovo.");
+    if (!lines.length) lines.push(t("saves.nothing_new"));
     const box = byId("import-result");
     box.replaceChildren(...lines.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
     box.hidden = false;
   }
 
   function importArchive(file) {
-    work("Importazione dell’archivio…", async () => {
+    work(t("saves.importing"), async () => {
       const result = await requestJson("/api/import", {
         method: "POST", headers: { "Content-Type": "application/zip" }, body: file,
       });
@@ -162,9 +168,8 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
   function deleteCampaign() {
     const { campaign } = current();
     if (!campaign) return;
-    const question = `Spostare la campagna «${campaign.name}» nel cestino? Potrai recuperarla dalla cartella .trash/ del progetto.`;
-    if (!confirm(question)) return;
-    work("Eliminazione della campagna…", async () => {
+    if (!confirm(t("saves.delete_campaign_confirm", { name: campaign.name }))) return;
+    work(t("saves.deleting_campaign"), async () => {
       await ensureOk(await fetch(`/api/campaigns/${encodeURIComponent(campaign.id)}`, { method: "DELETE" }));
       await onDeleted(campaign);
       await reload();
@@ -186,13 +191,11 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
       saveTime.format(new Date(checkpoint.created_at)),
     ].filter(Boolean).join(" · ");
     text.append(title, meta);
-    const actions = decisionButtons([["Carica", () => load(checkpoint)]]);
-    actions.querySelector("button").className = "primary";
-    item.append(text, actions);
+    item.append(text, decisionButtons([[t("saves.load"), () => load(checkpoint)]]));
     if (checkpoint.kind === "manual") {
-      item.append(actionMenu("Azioni del salvataggio", [
-        ["Rinomina", () => rename(checkpoint)],
-        ["Elimina", () => remove(checkpoint)],
+      item.append(actionMenu(t("saves.actions"), [
+        [t("common.rename"), () => rename(checkpoint)],
+        [t("common.delete"), () => remove(checkpoint)],
       ]));
     }
     return item;
@@ -205,8 +208,8 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     if (!origin) return;
     const originName = campaignName(origin.campaign);
     node.textContent = originName
-      ? `Campagna caricata da «${origin.name}» di ${originName}.`
-      : `Campagna caricata dal salvataggio «${origin.name}».`;
+      ? t("saves.origin", { save: origin.name, campaign: originName })
+      : t("saves.origin_save", { save: origin.name });
   }
 
   function render() {
@@ -256,6 +259,6 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     byId("saves-auto-section").open = false;
     byId("import-result").hidden = true;
     error.hidden = true;
-    work("Caricamento dei salvataggi…", reload);
+    work(t("saves.loading"), reload);
   };
 }

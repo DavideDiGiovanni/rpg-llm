@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 from typing import IO, Callable
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ValidationError
 from starlette.background import BackgroundTask
@@ -19,8 +19,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.aliases import ALIAS_LOCK
 from app.checkpoints import SceneClaim, numbered_name
+from app.i18n import AppError, translate
 from app.memories import ARCHIVE_LOCK
 from app.memories import RUNNING_ANALYSES as MEMORY_ANALYSES
+from app.settings_api import interface_language
 from app.storage import (
     CAMPAIGN_FILE,
     SLUG_PATTERN,
@@ -40,14 +42,14 @@ CAMPAIGNS = "campagne"
 SCENES = "scene"
 MAX_IMPORT_BYTES = 500 * 1024 * 1024
 ARCHIVE_TYPES = ("application/zip", "application/x-zip-compressed", "application/octet-stream")
-TOO_LARGE = "L'archivio supera i 500 MB."
+TOO_LARGE = "error.import.too_large"
 
 # The files of an archive below its world folder, by path relative to it.
 ArchiveFiles = dict[PurePosixPath, ZipInfo]
 
 
-class TransferError(ValueError):
-    pass
+class TransferError(AppError):
+    status_code = 422
 
 
 class SkippedCampaign(BaseModel):
@@ -118,23 +120,23 @@ def archive_members(archive: ZipFile) -> tuple[Slug, ArchiveFiles]:
         if info.is_dir():
             continue
         if stat.S_ISLNK(info.external_attr >> 16):
-            raise TransferError(f"L'archivio contiene un link simbolico: {info.filename}.")
+            raise TransferError("error.import.symlink", file=info.filename)
         parts = info.filename.split("/")
         if "\\" in info.filename or len(parts) < 3 or parts[0] != ARCHIVE_ROOT \
                 or any(part in ("", ".", "..") for part in parts) or not re.fullmatch(SLUG_PATTERN, parts[1]):
-            raise TransferError(f"Percorso non ammesso nell'archivio: {info.filename}.")
+            raise TransferError("error.import.path_not_allowed", file=info.filename)
         if world is None:
             world = parts[1]
         elif world != parts[1]:
-            raise TransferError("L'archivio contiene più di un mondo.")
+            raise TransferError("error.import.several_worlds")
         total += info.file_size
         if total > MAX_IMPORT_BYTES:
             raise TransferError(TOO_LARGE)
         files[PurePosixPath(*parts[2:])] = info
     if world is None:
-        raise TransferError("L'archivio è vuoto.")
+        raise TransferError("error.import.empty")
     if PurePosixPath(WORLD_CARD) not in files:
-        raise TransferError(f"L'archivio non contiene {WORLD_CARD}, la lore del mondo.")
+        raise TransferError("error.import.missing_world_card", file=WORLD_CARD)
     return world, files
 
 
@@ -145,7 +147,7 @@ def campaign_groups(files: ArchiveFiles) -> dict[str, ArchiveFiles]:
         if relative.parts[0] != CAMPAIGNS:
             continue
         if len(relative.parts) < 3 or not re.fullmatch(SLUG_PATTERN, relative.parts[1]):
-            raise TransferError(f"Percorso non ammesso nell'archivio: {info.filename}.")
+            raise TransferError("error.import.path_not_allowed", file=info.filename)
         groups.setdefault(relative.parts[1], {})[PurePosixPath(*relative.parts[2:])] = info
     return groups
 
@@ -154,13 +156,13 @@ def read_campaign(archive: ZipFile, world: Slug, campaign_id: str, files: Archiv
     """The campaign of the archive and the ids of its scenes, once its data are valid."""
     info = files.get(PurePosixPath(CAMPAIGN_FILE))
     if info is None:
-        raise TransferError(f"La campagna {campaign_id} dell'archivio non ha {CAMPAIGN_FILE}.")
+        raise TransferError("error.import.missing_campaign_file", campaign=campaign_id, file=CAMPAIGN_FILE)
     try:
         campaign = Campaign.model_validate_json(archive.read(info))
     except ValidationError as error:
-        raise TransferError(f"Il file {CAMPAIGN_FILE} della campagna {campaign_id} non è valido.") from error
+        raise TransferError("error.import.invalid_campaign_file", campaign=campaign_id, file=CAMPAIGN_FILE) from error
     if campaign.id != campaign_id or campaign.world != world:
-        raise TransferError(f"I dati della campagna «{campaign.name}» sono incoerenti.")
+        raise TransferError("error.import.inconsistent_campaign", name=campaign.name)
     scenes = []
     for relative, info in files.items():
         if relative.parent != PurePosixPath(SCENES) or relative.suffix != ".json":
@@ -168,9 +170,9 @@ def read_campaign(archive: ZipFile, world: Slug, campaign_id: str, files: Archiv
         try:
             scene = Session.model_validate_json(archive.read(info))
         except ValidationError as error:
-            raise TransferError(f"La scena {relative.name} della campagna «{campaign.name}» non è valida.") from error
+            raise TransferError("error.import.invalid_scene", file=relative.name, name=campaign.name) from error
         if scene.id != relative.stem or scene.campaign != campaign.id or scene.world != world:
-            raise TransferError(f"I dati della scena {relative.name} della campagna «{campaign.name}» sono incoerenti.")
+            raise TransferError("error.import.inconsistent_scene", file=relative.name, name=campaign.name)
         scenes.append(scene.id)
     return campaign, scenes
 
@@ -197,15 +199,18 @@ def extract(project: Project, archive: ZipFile) -> ImportResult:
         write_atomically(project.root, target, data)
         result.added_files += 1
 
+    language = interface_language(project.settings_path)
     taken = {campaign.name for campaign in project.campaigns()}
     known_campaigns = {path.name for path in project.worlds_dir.glob(f"*/{CAMPAIGNS}/*")}
     known_scenes = {path.stem for path in project.worlds_dir.glob(f"*/{CAMPAIGNS}/*/{SCENES}/*.json")}
     for campaign, scenes, group in campaigns:
         if campaign.id in known_campaigns:
-            result.skipped.append(SkippedCampaign(name=campaign.name, reason="è già presente nel progetto"))
+            reason = translate(language, "server.import.campaign_exists")
+            result.skipped.append(SkippedCampaign(name=campaign.name, reason=reason))
             continue
         if known_scenes.intersection(scenes):
-            result.skipped.append(SkippedCampaign(name=campaign.name, reason="ha scene già presenti nel progetto"))
+            reason = translate(language, "server.import.scenes_exist")
+            result.skipped.append(SkippedCampaign(name=campaign.name, reason=reason))
             continue
         if campaign.name in taken:
             campaign.name = numbered_name(campaign.name, taken)
@@ -230,16 +235,16 @@ def import_archive(project: Project, path: Path) -> ImportResult:
         with ZipFile(path) as archive:
             return extract(project, archive)
     except BadZipFile as error:
-        raise TransferError("Il file non è un archivio zip valido.") from error
+        raise TransferError("error.import.not_zip") from error
 
 
 async def receive_archive(project: Project, request: Request) -> Path:
     content_type = request.headers.get("content-type", "").split(";", maxsplit=1)[0].strip().lower()
     if content_type not in ARCHIVE_TYPES:
-        raise HTTPException(status_code=415, detail="Scegli un archivio .zip esportato dall'app.")
+        raise AppError("error.import.wrong_type", status_code=415)
     content_length = request.headers.get("content-length", "")
     if content_length.isdigit() and int(content_length) > MAX_IMPORT_BYTES:
-        raise HTTPException(status_code=413, detail=TOO_LARGE)
+        raise AppError(TOO_LARGE, status_code=413)
     path, handle = temporary_archive(project)
     try:
         size = 0
@@ -247,7 +252,7 @@ async def receive_archive(project: Project, request: Request) -> Path:
             async for chunk in request.stream():
                 size += len(chunk)
                 if size > MAX_IMPORT_BYTES:
-                    raise HTTPException(status_code=413, detail=TOO_LARGE)
+                    raise AppError(TOO_LARGE, status_code=413)
                 handle.write(chunk)
     except BaseException:
         path.unlink(missing_ok=True)
@@ -298,9 +303,9 @@ def transfer_router(
             campaign = project.campaign(campaign_id)
             scenes = project.campaign_dir(campaign.world, campaign.id) / SCENES
             for scene in scenes.glob("*.json"):
-                claims.enter_context(scene_turn(scene.stem, "Una scena della campagna ha un turno in corso: riprova quando finisce."))
+                claims.enter_context(scene_turn(scene.stem, "error.campaign.scene_busy"))
                 if scene.stem in MEMORY_ANALYSES or scene.stem in WORLD_ANALYSES:
-                    raise HTTPException(status_code=409, detail="È in corso un'analisi di una scena della campagna: riprova quando finisce.")
+                    raise AppError("error.campaign.analysis_running", status_code=409)
             delete_campaign(project, campaign.id)
 
     return router

@@ -7,13 +7,14 @@ function galleryPath(world, kind, id) {
   return `/api/worlds/${encodeURIComponent(world)}/${kind}/${encodeURIComponent(id)}/portraits`;
 }
 
+/** One button per decision; the first decision is the main one. */
 function decisionButtons(decisions) {
   const actions = document.createElement("div");
   actions.className = "memory-actions";
-  for (const [label, onClick] of decisions) {
+  for (const [index, [label, onClick]] of decisions.entries()) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = label === "Approva" ? "primary" : "secondary";
+    button.className = index === 0 ? "primary" : "secondary";
     button.textContent = label;
     button.addEventListener("click", onClick);
     actions.append(button);
@@ -44,7 +45,7 @@ function reviewItem({ title, text, note, previous, extra, decisions }) {
     const details = document.createElement("details");
     details.className = "memory-evidence memory-citations";
     const summary = document.createElement("summary");
-    summary.textContent = "Testo in vigore";
+    summary.textContent = t("review.text_in_force");
     const inForce = document.createElement("p");
     inForce.textContent = previous;
     details.append(summary, inForce);
@@ -101,7 +102,7 @@ function panelItem({ title, text, note, extra, actions }) {
     detail.className = "memory-evidence";
     detail.textContent = note;
   }
-  item.append(body, actionMenu(`Azioni: ${title ?? text.slice(0, 40)}`, actions, [detail, extra]));
+  item.append(body, actionMenu(t("common.actions_of", { name: title ?? text.slice(0, 40) }), actions, [detail, extra]));
   return item;
 }
 
@@ -122,7 +123,7 @@ document.addEventListener("click", (event) => {
 function fillGroup(group, items) {
   group.querySelector("ul").replaceChildren(...items);
   const summary = group.querySelector("summary");
-  summary.textContent = `${summary.dataset.label} · ${items.length}`;
+  summary.textContent = `${t(summary.dataset.i18n)} · ${items.length}`;
   group.hidden = !items.length;
 }
 

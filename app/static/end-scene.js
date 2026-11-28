@@ -14,10 +14,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   const days = byId("end-days");
   const moment = byId("end-moment");
   const modes = {
-    end: { title: "Fine scena", steps: ["update", "review", "profile", "time", "offscreen", "next"],
-      question: "Quanto tempo passa prima della scena successiva?", action: "Chiudi la scena" },
-    skip: { title: "Passa il tempo", steps: ["update", "review", "time", "offscreen"],
-      question: "Quanto tempo passa?", action: "Fai passare il tempo" },
+    end: { title: t("scene.end_scene"), steps: ["update", "review", "profile", "time", "offscreen", "next"],
+      question: t("end_scene.question_end"), action: t("end_scene.close_scene") },
+    skip: { title: t("scene.pass_time"), steps: ["update", "review", "time", "offscreen"],
+      question: t("end_scene.question_skip"), action: t("end_scene.pass_time_action") },
   };
   let scene = null;
   let mode = modes.end;
@@ -63,7 +63,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     try {
       await action();
     } catch (failure) {
-      showError(failure instanceof ApiError ? failure.message : "Operazione non riuscita. Riprova o vai avanti.");
+      showError(failure instanceof ApiError ? failure.message : t("end_scene.failed"));
     } finally {
       showVeil("");
       busy = false;
@@ -90,11 +90,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const proposals = await pendingProposals(scene, npc());
     byId("end-review-list").replaceChildren(...proposalGroups(
       proposals,
-      (proposal, decision) => run("Salvataggio…", async () => {
+      (proposal, decision) => run(t("common.saving"), async () => {
         await api(proposal.path, { status: decision }, "PUT");
         await loadReview();
       }),
-      (group) => run("Approvazione in corso…", async () => {
+      (group) => run(t("common.approving"), async () => {
         for (const { path } of group) await api(path, { status: "approved" }, "PUT");
         await loadReview();
       }),
@@ -109,14 +109,14 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const pending = memories.profile.filter(({ status }) => status === "pending");
     const path = (version) => `${memoriesPath()}/profile/${encodeURIComponent(version.id)}`;
     byId("end-profile-list").replaceChildren(...pending.map((version) => reviewItem({
-      title: version.person ?? "Chi è ora",
+      title: version.person ?? t("common.who_now"),
       text: version.text,
       decisions: [
-        ["Approva", () => run("Salvataggio…", async () => {
+        [t("common.approve"), () => run(t("common.saving"), async () => {
           await api(path(version), { status: "approved" }, "PUT");
           await loadProfile();
         })],
-        ["Scarta", () => run("Salvataggio…", async () => {
+        [t("common.dismiss"), () => run(t("common.saving"), async () => {
           await api(path(version), { status: "dismissed" }, "PUT");
           await loadProfile();
         })],
@@ -127,7 +127,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function afterReview() {
     if (mode.steps.includes("profile")) {
-      void run("Caricamento del profilo…", async () => {
+      void run(t("end_scene.loading_profile"), async () => {
         await loadProfile();
         show("profile");
       });
@@ -138,7 +138,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function showTime() {
     const current = campaign();
-    byId("end-current-date").textContent = current?.date ? `Ora · ${storyDateLabel(current.date)}` : "";
+    byId("end-current-date").textContent = current?.date ? t("end_scene.now", { date: storyDateLabel(current.date) }) : "";
     byId("end-offscreen").checked = current?.offscreen ?? true;
     byId("end-time-question").textContent = mode.question;
     byId("end-close-scene").textContent = mode.action;
@@ -164,7 +164,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     preview.hidden = !current || (laterDay && !days.validity.valid);
     if (preview.hidden) return;
     const dayIndex = storyDayIndex(current) + (laterDay ? advance.days : 0);
-    preview.textContent = `Nuova data · ${storyDateLabel(storyDateAt(dayIndex, advance.moment))}`;
+    preview.textContent = t("end_scene.new_date", { date: storyDateLabel(storyDateAt(dayIndex, advance.moment)) });
   }
 
   function updateTimeFields() {
@@ -220,21 +220,21 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     ignore.type = "checkbox";
     ignore.className = "offscreen-ignore";
     ignore.addEventListener("change", () => item.classList.toggle("ignored", ignore.checked));
-    heading.append(chi, " · ", ignore, " Ignora");
+    heading.append(chi, " · ", ignore, ` ${t("end_scene.ignore")}`);
     const text = document.createElement("textarea");
     text.className = "offscreen-text";
     text.rows = 2;
     text.maxLength = 300;
     text.value = testo;
-    text.setAttribute("aria-label", `Cosa fa ${chi}`);
+    text.setAttribute("aria-label", t("end_scene.what_they_do", { name: chi }));
     const known = document.createElement("select");
     known.className = "offscreen-known";
-    known.setAttribute("aria-label", "Chi lo sa");
+    known.setAttribute("aria-label", t("end_scene.who_knows"));
     known.replaceChildren(...Object.entries(KNOWN_BY).map(([value, label]) => new Option(label, value)));
     known.value = noto_a;
     const situationLabel = document.createElement("label");
     situationLabel.className = "memory-evidence";
-    situationLabel.textContent = "Dove si trova ora e in che condizioni (vuoto se non cambia)";
+    situationLabel.textContent = t("end_scene.situation");
     const situation = document.createElement("textarea");
     situation.className = "offscreen-situation";
     situation.rows = 2;
@@ -247,12 +247,12 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function proposeOffscreen() {
-    void run("Il narratore immagina cosa è successo nel frattempo…", async () => {
+    void run(t("end_scene.imagining"), async () => {
       const plan = await api(`/api/sessions/${encodeURIComponent(scene.id)}/offscreen`, offscreenRequest);
       byId("end-offscreen-list").replaceChildren(...plan.azioni.map(offscreenItem));
       byId("end-offscreen-empty").hidden = Boolean(plan.azioni.length);
       byId("end-offscreen-confirm").hidden = !plan.azioni.length;
-      byId("end-offscreen-ignore").textContent = plan.azioni.length ? "Ignora tutto" : "Avanti";
+      byId("end-offscreen-ignore").textContent = t(plan.azioni.length ? "end_scene.dismiss_all" : "common.next");
     });
   }
 
@@ -265,26 +265,26 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     proposeOffscreen();
   }
 
-  byId("end-update").addEventListener("click", () => run("Elaborando le memorie…", async () => {
+  byId("end-update").addEventListener("click", () => run(t("end_scene.processing_memories"), async () => {
     await updateScene(scene.id);
     await loadReview();
     show("review");
   }));
-  byId("end-skip-update").addEventListener("click", () => run("Caricamento delle proposte…", async () => {
+  byId("end-skip-update").addEventListener("click", () => run(t("end_scene.loading_proposals"), async () => {
     await loadReview();
     show("review");
   }));
-  byId("end-approve-all").addEventListener("click", () => run("Approvazione in corso…", async () => {
+  byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
     for (const { path } of await loadReview()) await api(path, { status: "approved" }, "PUT");
     await loadReview();
   }));
   byId("end-to-profile").addEventListener("click", afterReview);
-  byId("end-propose-profile").addEventListener("click", () => run("Proposta del profilo in corso…", async () => {
+  byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {
     await requestJson(`${memoriesPath()}/profile/analyze`, { method: "POST" });
     await loadProfile();
   }));
-  // New names in the relations just approved are linked to their person; the proposals wait in Da rivedere.
-  byId("end-to-time").addEventListener("click", () => run("Collegando i nomi dei personaggi…", async () => {
+  // New names in the relations just approved are linked to their person; the proposals wait in To review.
+  byId("end-to-time").addEventListener("click", () => run(t("end_scene.linking_names"), async () => {
     try {
       await api(`${aliasesPath(scene.campaign)}/link`, { all: false });
     } finally {
@@ -296,14 +296,14 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   moment.addEventListener("change", updateTimePreview);
   byId("end-offscreen").addEventListener("change", (event) => {
     const enabled = event.currentTarget.checked;
-    void run("Salvataggio…", async () => {
+    void run(t("common.saving"), async () => {
       onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/offscreen`, { enabled }, "PUT"));
     });
   });
   byId("end-close-scene").addEventListener("click", () => {
     const advance = timeAdvance();
     if (advance.kind === "giorni" && !days.reportValidity()) return;
-    void run("Il tempo passa…", async () => {
+    void run(t("end_scene.time_passes"), async () => {
       const since = campaign()?.date;
       const note = byId("end-note").value.trim();
       const ended = mode.steps.includes("next")
@@ -330,15 +330,15 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       situazione: item.querySelector(".offscreen-situation").value.trim(),
     }));
     if (azioni.some(({ testo }) => testo.length < 8)) {
-      showError("Ogni azione da confermare deve avere almeno 8 caratteri. Scrivila o ignorala.");
+      showError(t("end_scene.action_too_short"));
       return;
     }
-    void run("Aggiornando mondo e memorie…", async () => {
+    void run(t("end_scene.applying_offscreen"), async () => {
       if (azioni.length) await api(`/api/sessions/${encodeURIComponent(scene.id)}/offscreen/apply`, { azioni });
       afterTime();
     });
   });
-  byId("end-open-next").addEventListener("click", () => run("Il narratore prepara l’apertura della scena…", async () => {
+  byId("end-open-next").addEventListener("click", () => run(t("scenes.preparing_opening"), async () => {
     close.disabled = true;
     try {
       const next = await api("/api/sessions", {

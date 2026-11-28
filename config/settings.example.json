@@ -121,5 +121,6 @@
       }
     }
   },
-  "compaction_threshold": 0.8
+  "compaction_threshold": 0.8,
+  "language": "en"
 }

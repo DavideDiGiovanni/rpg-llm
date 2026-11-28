@@ -1,9 +1,9 @@
 import json
 
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
+from app.i18n import AppError
 from app.provider import ChatResult, Settings
 from app.reorganize import reorganize_router
 
@@ -65,14 +65,14 @@ def test_archive_and_restore(project, scene, memory_routes):
     review = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}")]
     pin = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}/pin")]
     pin(scene.id, "a", memories.PinRequest(pinned=True))
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         review(scene.id, "a", memories.EntryReview(status="archived"))
     assert error.value.status_code == 409
     pin(scene.id, "a", memories.PinRequest(pinned=False))
     state = review(scene.id, "a", memories.EntryReview(status="archived"))
     assert state.entries[0].status == "archived"
     assert "Berto ha salutato" not in memories.memory_context(project, project.read(scene.id), 1024)
-    with pytest.raises(HTTPException):
+    with pytest.raises(AppError):
         review(scene.id, "a", memories.EntryReview(status="pending"))
     state = review(scene.id, "a", memories.EntryReview(status="approved"))
     assert state.entries[0].status == "approved"

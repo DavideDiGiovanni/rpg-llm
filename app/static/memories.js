@@ -14,7 +14,7 @@ function setupMemories(onChanged) {
     path: (scene) => `/api/sessions/${encodeURIComponent(scene.id)}/memories`,
     render,
     updateStatus,
-    fallbackError: "Impossibile aggiornare le memorie. Riprova.",
+    fallbackError: t("memories.update_failed"),
     onReload: onChanged,
   });
 
@@ -39,7 +39,7 @@ function setupMemories(onChanged) {
       if (version.status === "approved") inForce.set(version.person, version);
     }
     return [...inForce.values()].sort((a, b) => (a.person !== null) - (b.person !== null)
-      || (a.person ?? "").localeCompare(b.person ?? "", "it"));
+      || (a.person ?? "").localeCompare(b.person ?? "", locale));
   }
 
   function profileItem(view, version) {
@@ -47,9 +47,9 @@ function setupMemories(onChanged) {
     return panelItem({
       title: version.person,
       text: version.text,
-      note: version.origin === "manual" ? "Scritto a mano"
-        : memories.length ? `Motivato da: ${memories.join("; ")}` : "Proposto dal modello",
-      actions: [["Modifica", () => openEditor(version)], ["Annulla", () => undoProfile(view, version)]],
+      note: version.origin === "manual" ? t("common.written_by_hand")
+        : memories.length ? t("memories.motivated_by", { memories: memories.join("; ") }) : t("memories.proposed_by_model"),
+      actions: [[t("common.edit"), () => openEditor(version)], [t("common.undo"), () => undoProfile(view, version)]],
     });
   }
 
@@ -87,7 +87,7 @@ function setupMemories(onChanged) {
   }
 
   function citations(entry) {
-    return entry.evidence?.length ? collapsible("Citazioni", citationLines(entry.evidence)) : null;
+    return entry.evidence?.length ? collapsible(t("common.citations"), citationLines(entry.evidence)) : null;
   }
 
   function citationLines(evidence) {
@@ -95,14 +95,14 @@ function setupMemories(onChanged) {
       const reference = document.createElement("p");
       const citation = document.createElement("q");
       citation.textContent = quote;
-      reference.append(`Messaggio ${message_number} · `, citation);
+      reference.append(`${t("common.message", { number: message_number })} · `, citation);
       return reference;
     });
   }
 
   function mergedSources(view, entry) {
     const sources = view.data.entries.filter(({ id }) => entry.merged_from.includes(id));
-    return collapsible("Ricordi d'origine", sources.flatMap((source) => {
+    return collapsible(t("memories.original_memories"), sources.flatMap((source) => {
       const original = document.createElement("p");
       original.textContent = source.text;
       return [original, ...citationLines(source.evidence)];
@@ -111,26 +111,30 @@ function setupMemories(onChanged) {
 
   function memoryOrigin(view, entry) {
     if (entry.origin === "offscreen") {
-      return ["Fuori scena", recordedDayLabel(entry)].filter(Boolean).join(" · ");
+      return [t("common.offscreen"), recordedDayLabel(entry)].filter(Boolean).join(" · ");
     }
-    if (entry.origin === "merge") return `Fusione di ${entry.merged_from.length} ricordi`;
+    if (entry.origin === "merge") return t("memories.merge_of", { count: entry.merged_from.length });
     const references = entry.message_numbers;
-    const excerpt = references.length === 1 ? `Messaggio ${references[0]}` : `Messaggi ${references.join(", ")}`;
-    return entry.session === view.id ? excerpt : `Altra scena, ${excerpt.toLowerCase()}`;
+    const excerpt = references.length === 1
+      ? t("common.message", { number: references[0] })
+      : t("memories.messages", { numbers: references.join(", ") });
+    return entry.session === view.id ? excerpt : t("memories.other_scene", { excerpt: excerpt.toLowerCase() });
   }
 
   function memoryActions(view, entry) {
-    if (entry.status === "archived") return [["Ripristina", () => changeMemory(view, entry, "approved")]];
+    if (entry.status === "archived") return [[t("memories.restore"), () => changeMemory(view, entry, "approved")]];
     return [
-      entry.pinned ? ["Sblocca", () => pinMemory(view, entry, false)] : ["Fissa", () => pinMemory(view, entry, true)],
-      ["Modifica", () => openMemoryEditor(entry)],
-      ...(entry.pinned ? [] : [["Archivia", () => changeMemory(view, entry, "archived")]]),
-      ["Annulla", () => changeMemory(view, entry, "pending")],
+      entry.pinned
+        ? [t("memories.unpin"), () => pinMemory(view, entry, false)]
+        : [t("memories.pin"), () => pinMemory(view, entry, true)],
+      [t("common.edit"), () => openMemoryEditor(entry)],
+      ...(entry.pinned ? [] : [[t("memories.archive"), () => changeMemory(view, entry, "archived")]]),
+      [t("common.undo"), () => changeMemory(view, entry, "pending")],
     ];
   }
 
   function memoryItem(view, entry) {
-    const marks = `${entry.proposed_text ? " · modificato a mano" : ""}`;
+    const marks = entry.proposed_text ? ` · ${t("memories.edited_by_hand")}` : "";
     return panelItem({
       text: entry.text,
       note: `${entry.source} · ${memoryOrigin(view, entry)}${marks}`,
@@ -152,19 +156,19 @@ function setupMemories(onChanged) {
   }
 
   function changeMemory(view, entry, decision) {
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       const path = `${view.path}/${encodeURIComponent(entry.id)}`;
       view.data = await api(path, { status: decision }, "PUT");
-      view.message = decision === "archived" ? "Ricordo archiviato."
-        : decision === "approved" ? "Ricordo ripristinato." : "Approvazione annullata: il ricordo torna in Da rivedere.";
+      view.message = decision === "archived" ? t("memories.archived")
+        : decision === "approved" ? t("memories.restored") : t("memories.approval_undone");
       onChanged(view.id);
     });
   }
 
   function pinMemory(view, entry, pinned) {
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       view.data = await api(`${view.path}/${encodeURIComponent(entry.id)}/pin`, { pinned }, "PUT");
-      view.message = pinned ? "Ricordo fissato." : "Ricordo sbloccato.";
+      view.message = t(pinned ? "memories.pinned" : "memories.unpinned");
       onChanged(view.id);
     });
   }
@@ -172,16 +176,16 @@ function setupMemories(onChanged) {
   byId("reorganize-memories").addEventListener("click", () => {
     const view = panel.current();
     if (!view) return;
-    void panel.perform(view, "Riordino dei ricordi in corso…", async () => {
+    void panel.perform(view, t("memories.reorganizing"), async () => {
       const known = new Set(view.data?.entries.map((entry) => entry.id));
       view.data = await requestJson(`${view.path}/reorganize/analyze`, { method: "POST" });
       const merges = view.data.entries.filter((entry) => entry.status === "pending" && !known.has(entry.id)).length;
       const archives = view.data.entries.filter((entry) => entry.archive_reason).length;
       const rejected = view.data.rejected_proposals ?? 0;
       view.message = merges || archives
-        ? `In Da rivedere: ${merges} fusioni e ${archives} archiviazioni.`
-        : "I ricordi sono già in ordine.";
-      if (rejected) view.message += ` Scartate: ${rejected}, il motivo è nel log delle memorie.`;
+        ? t("memories.reorganize_result", { merges, archives })
+        : t("memories.already_in_order");
+      if (rejected) view.message += ` ${t("common.rejected_proposals", { count: rejected })}`;
       onChanged(view.id);
     });
   });
@@ -189,19 +193,19 @@ function setupMemories(onChanged) {
   byId("rewrite-memories").addEventListener("click", () => {
     const view = panel.current();
     if (!view) return;
-    void panel.perform(view, "Revisione dei ricordi in corso…", async () => {
+    void panel.perform(view, t("memories.rewriting"), async () => {
       view.data = await requestJson(`${view.path}/rewrites/analyze`, { method: "POST" });
       const proposed = view.data.entries.filter((entry) => entry.rewrite).length;
-      view.message = proposed === 1 ? "1 riscrittura in Da rivedere."
-        : proposed ? `${proposed} riscritture in Da rivedere.` : "I ricordi sono già chiari.";
+      view.message = proposed === 1 ? t("memories.rewrites.one")
+        : proposed ? t("memories.rewrites.other", { count: proposed }) : t("memories.already_clear");
       onChanged(view.id);
     });
   });
 
   function undoProfile(view, version) {
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       view.data = await api(`${view.path}/profile/${encodeURIComponent(version.id)}`, { status: "pending" }, "PUT");
-      view.message = "Approvazione annullata: torna in vigore la versione precedente.";
+      view.message = t("memories.profile_undone");
       onChanged(view.id);
     });
   }
@@ -209,14 +213,14 @@ function setupMemories(onChanged) {
   updateProfile.addEventListener("click", () => {
     const view = panel.current();
     if (!view) return;
-    void panel.perform(view, "Aggiornamento del profilo in corso…", async () => {
+    void panel.perform(view, t("memories.updating_profile"), async () => {
       const known = new Set(view.data?.profile.map((version) => version.id));
       view.data = await requestJson(`${view.path}/profile/analyze`, { method: "POST" });
       const added = view.data.profile.filter((version) => !known.has(version.id)).length;
       const rejected = view.data.rejected_proposals ?? 0;
-      view.message = added === 1 ? "1 proposta per il profilo in Da rivedere."
-        : added ? `${added} proposte per il profilo in Da rivedere.` : "Nessun cambiamento da proporre al profilo.";
-      if (rejected) view.message += ` Scartate: ${rejected}, il motivo è nel log delle memorie.`;
+      view.message = added === 1 ? t("memories.profile_proposals.one")
+        : added ? t("memories.profile_proposals.other", { count: added }) : t("memories.no_profile_change");
+      if (rejected) view.message += ` ${t("common.rejected_proposals", { count: rejected })}`;
       onChanged(view.id);
     });
   });
@@ -229,13 +233,13 @@ function setupMemories(onChanged) {
     const view = panel.current();
     const entry = editedMemory;
     if (!view || !entry) return;
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       const path = `${view.path}/${encodeURIComponent(entry.id)}/text`;
       view.data = await api(path, {
         text: byId("memory-text").value.trim(), source: byId("memory-source").value.trim(),
       }, "PUT");
       memoryEditor.hidden = true;
-      view.message = "Ricordo modificato.";
+      view.message = t("memories.edited");
       if (entry.status === "approved") onChanged(view.id);
     });
   });
@@ -248,11 +252,11 @@ function setupMemories(onChanged) {
     event.preventDefault();
     const view = panel.current();
     if (!view) return;
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       const person = editorPerson.value.trim() || null;
       view.data = await api(`${view.path}/profile/manual`, { person, text: editorText.value.trim() });
       editor.hidden = true;
-      view.message = "Profilo aggiornato.";
+      view.message = t("memories.profile_updated");
       onChanged(view.id);
     });
   });
@@ -261,6 +265,6 @@ function setupMemories(onChanged) {
   return (scene) => {
     editor.hidden = true;
     memoryEditor.hidden = true;
-    panel.open(scene, "Caricamento memorie…");
+    panel.open(scene, t("memories.loading"));
   };
 }

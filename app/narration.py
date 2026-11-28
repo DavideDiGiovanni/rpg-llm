@@ -10,20 +10,20 @@ from app.world import read_world
 
 
 def last_turn_lock(project: Project, session: Session) -> str | None:
-    """Why the last turn cannot be regenerated or edited, or None when it can."""
+    """The message key of why the last turn cannot be regenerated or edited, or None when it can."""
     messages = session.messages
     if session.closed:
-        return "La scena è chiusa."
+        return "error.scene.closed"
     if len(messages) < 2 or (messages[-2].role, messages[-1].role) != ("user", "assistant"):
-        return "L'ultimo messaggio non è una risposta del narratore a un tuo turno."
+        return "error.turn.not_a_reply"
     reply = len(messages) - 1
     compacted = session.compaction.compacted_messages if session.compaction else 0
     if compacted > reply - 1:
-        return "L'ultimo turno è già stato riassunto dalla compattazione."
+        return "error.turn.compacted"
     if read_archive(project, session).analyzed.get(session.id, 0) > reply:
-        return "Le memorie hanno già analizzato l'ultimo turno."
+        return "error.turn.memories_analyzed"
     if read_world(project, session).analyzed.get(session.id, 0) > reply:
-        return "Lo stato del mondo ha già analizzato l'ultimo turno."
+        return "error.turn.world_analyzed"
     return None
 
 
@@ -39,8 +39,9 @@ def event(**fields: object) -> str:
 
 def reply_events(
     pieces: Iterator[str | ChatResult], stopped: Callable[[], bool], finish: Callable[[str, int | None], Session],
+    language: str,
 ) -> Iterator[str]:
-    """Send each piece of the reply as a line of JSON, then the saved scene or the error.
+    """Send each piece of the reply as a line of JSON, then the saved scene or the error in the interface language.
 
     When the player stops the reply, the text written so far becomes the reply.
     """
@@ -57,11 +58,11 @@ def reply_events(
                 break
         text = result.content if result else "".join(written).strip()
         if not text:
-            raise ProviderError("Il narratore non ha scritto nulla.")
+            raise ProviderError("error.reply.empty")
         session = finish(text, result.prompt_tokens if result else None)
         yield event(session=session.model_dump(mode="json"))
     except ProviderError as error:
-        yield event(error=str(error))
+        yield event(error=error.message(language))
     finally:
         close = getattr(pieces, "close", None)
         if callable(close):

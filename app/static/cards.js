@@ -12,16 +12,16 @@ function setupCards() {
   const error = byId("card-error");
   const kinds = {
     character: {
-      title: "Nuovo personaggio", template: "personaggio",
+      title: t("common.new_character"), template: "personaggio",
       path: (world) => `/api/worlds/${encodeURIComponent(world)}/characters`,
     },
     location: {
-      title: "Nuovo luogo", template: "luogo", opening: "apertura",
+      title: t("common.new_location"), template: "luogo", opening: "apertura",
       path: (world) => `/api/worlds/${encodeURIComponent(world)}/locations`,
     },
-    world: { title: "Nuovo mondo", template: "mondo", path: () => "/api/worlds" },
+    world: { title: t("common.new_world"), template: "mondo", path: () => "/api/worlds" },
     player: {
-      title: "Nuovo personaggio giocante", template: "giocatore",
+      title: t("common.new_player"), template: "giocatore",
       path: (world) => `/api/worlds/${encodeURIComponent(world)}/players`,
     },
   };
@@ -41,14 +41,14 @@ function setupCards() {
     const values = { markdown: text.value.trim(), ...(kinds[kind].opening ? { opening: opening.value.trim() } : {}) };
     // Square brackets mark the hints left to fill; a Markdown link is not one.
     const hints = Object.values(values).some((value) => /\[[^\]\n]+\](?!\()/.test(value));
-    if (hints && !confirm("Nel testo restano indicazioni tra parentesi quadre. Salvare comunque?")) return;
+    if (hints && !confirm(t("cards.hints_left"))) return;
     setBusy(true);
     error.hidden = true;
     try {
       created = await api(kinds[kind].path(world), values);
       dialog.close();
     } catch (failure) {
-      error.textContent = failure instanceof ApiError ? failure.message : "Impossibile creare la scheda.";
+      error.textContent = failure instanceof ApiError ? failure.message : t("cards.create_failed");
       error.hidden = false;
     } finally {
       setBusy(false);

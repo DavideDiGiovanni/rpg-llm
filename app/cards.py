@@ -3,9 +3,10 @@
 from collections.abc import Callable
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from pydantic import BaseModel
 
+from app.i18n import AppError
 from app.storage import (
     WORLD_CARD,
     CardRequest,
@@ -31,10 +32,8 @@ def cards_router(project: Project) -> APIRouter:
     def created(create: Callable[[], LibraryEntry]) -> LibraryEntry:
         try:
             return create()
-        except FileExistsError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
         except ProjectDataError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
+            raise AppError(error.key, status_code=422, **error.params) from error
 
     @router.get("/api/templates/{kind}")
     def template(kind: TemplateKind) -> Template:

@@ -1,5 +1,6 @@
 import pytest
 
+from app.i18n import AppError
 from app.storage import LocationRequest, SceneSelection
 
 
@@ -55,5 +56,5 @@ def test_location_without_opening_starts_empty(project, campaign):
 
 
 def test_duplicate_location_is_refused(project):
-    with pytest.raises(FileExistsError):
+    with pytest.raises(AppError):
         project.create_location("mondo-senza-nome", LocationRequest(markdown="# Valdombra\n\nDoppione."))

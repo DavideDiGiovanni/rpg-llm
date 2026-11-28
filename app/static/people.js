@@ -1,10 +1,10 @@
 "use strict";
 
-// The Personaggi window of a campaign: the people who entered the story, their aliases and their relations,
+// The Characters window of a campaign: the people who entered the story, their aliases and their relations,
 // as a list and as a graph.
 
-const PERSON_STATUS = { met: "Incontrato", named: "Nominato", hidden: "Non ancora nella storia" };
-const RELATION_ORIGIN = { card: "Dalla scheda", campaign: "Nella campagna" };
+const PERSON_STATUS = { met: t("people.status_met"), named: t("people.status_named"), hidden: t("people.status_hidden") };
+const RELATION_ORIGIN = { card: t("people.from_card"), campaign: t("common.in_campaign") };
 const GRAPH_STYLE = [
   {
     selector: "node",
@@ -64,7 +64,7 @@ function setupPeople({ campaignId, onChanged }) {
     try {
       await action();
     } catch (failure) {
-      error.textContent = failure instanceof ApiError ? failure.message : "Operazione non riuscita. Riprova.";
+      error.textContent = failure instanceof ApiError ? failure.message : t("common.failed_retry");
       error.hidden = false;
     } finally {
       working = false;
@@ -92,11 +92,11 @@ function setupPeople({ campaignId, onChanged }) {
   }
 
   async function askPerson(title) {
-    const name = await askName({ title, label: "Nome o alias della persona", value: "", confirm: "Conferma" });
+    const name = await askName({ title, label: t("people.name_or_alias"), value: "", confirm: t("common.confirm") });
     if (!name) return null;
     const person = personNamed(name);
     if (!person) {
-      error.textContent = `Nessuna persona si chiama «${name}».`;
+      error.textContent = t("people.no_person_named", { name });
       error.hidden = false;
     }
     return person ?? null;
@@ -108,25 +108,27 @@ function setupPeople({ campaignId, onChanged }) {
 
   function personActions(person) {
     if (person.unlinked) {
-      return [["Collega a una persona…", async () => {
-        const target = await askPerson(`Di chi è «${person.name}»?`);
+      return [[t("people.link_to_person"), async () => {
+        const target = await askPerson(t("people.whose_name", { name: person.name }));
         if (target) {
-          changeAliases("Salvataggio…", () => api(`${personPath(target)}/names`, { name: person.name }));
+          changeAliases(t("common.saving"), () => api(`${personPath(target)}/names`, { name: person.name }));
         }
       }]];
     }
-    const actions = [["Aggiungi un nome", async () => {
-      const name = await askName({ title: `Nuovo nome di ${person.name}`, label: "Nome", value: "", confirm: "Aggiungi" });
-      if (name) changeAliases("Salvataggio…", () => api(`${personPath(person)}/names`, { name }));
+    const actions = [[t("people.add_name"), async () => {
+      const name = await askName({
+        title: t("people.new_name_of", { name: person.name }), label: t("common.name"), value: "", confirm: t("people.add"),
+      });
+      if (name) changeAliases(t("common.saving"), () => api(`${personPath(person)}/names`, { name }));
     }]];
     for (const alias of person.names.filter(({ status }) => status === "approved")) {
-      actions.push([`Togli «${alias.name}»`, () => changeAliases("Salvataggio…", () => requestJson(
+      actions.push([t("people.remove_name", { name: alias.name }), () => changeAliases(t("common.saving"), () => requestJson(
         `${personPath(person)}/names/${encodeURIComponent(alias.id)}`, { method: "DELETE" },
       ))]);
     }
-    actions.push(["Unisci a un'altra persona…", async () => {
-      const target = await askPerson(`Unisci ${person.name} a…`);
-      if (target) changeAliases("Unione in corso…", () => api(`${personPath(person)}/merge`, { into: target.id }));
+    actions.push([t("people.merge"), async () => {
+      const target = await askPerson(t("people.merge_into", { name: person.name }));
+      if (target) changeAliases(t("people.merging"), () => api(`${personPath(person)}/merge`, { into: target.id }));
     }]);
     return actions;
   }
@@ -170,15 +172,15 @@ function setupPeople({ campaignId, onChanged }) {
     name.textContent = person.name;
     const status = document.createElement("p");
     status.className = "memory-evidence";
-    status.textContent = person.id === data.player ? "Il tuo personaggio" : PERSON_STATUS[person.status];
+    status.textContent = person.id === data.player ? t("common.your_character") : PERSON_STATUS[person.status];
     title.append(name, status);
-    header.append(thumb, title, actionMenu(`Azioni: ${person.name}`, personActions(person)));
+    header.append(thumb, title, actionMenu(t("common.actions_of", { name: person.name }), personActions(person)));
     item.append(header);
     const others = person.aliases.filter((alias) => alias !== person.name);
     if (others.length) {
       const aliasLine = document.createElement("p");
       aliasLine.className = "character-copy";
-      aliasLine.textContent = `Altri nomi: ${others.join(", ")}`;
+      aliasLine.textContent = t("people.other_names", { names: others.join(", ") });
       item.append(aliasLine);
     }
     if (person.situation) {
@@ -195,10 +197,10 @@ function setupPeople({ campaignId, onChanged }) {
       return entry;
     });
     item.append(
-      ...relationSection("Cosa pensa degli altri", [
+      ...relationSection(t("people.thinks_of_others"), [
         ...outgoing.map((relation) => relationItem(relation, nameOf(relation.target))), ...otherLines,
       ]),
-      ...relationSection("Cosa pensano di lui", incoming.map((relation) => relationItem(relation, nameOf(relation.source)))),
+      ...relationSection(t("people.others_think"), incoming.map((relation) => relationItem(relation, nameOf(relation.source)))),
     );
     return item;
   }
@@ -212,8 +214,7 @@ function setupPeople({ campaignId, onChanged }) {
     const unlinked = data.people.filter(({ unlinked: free }) => free).length;
     const notice = byId("people-unlinked");
     notice.hidden = !unlinked;
-    notice.textContent = `${unlinked === 1 ? "Un nome dei rapporti non è collegato" : `${unlinked} nomi dei rapporti non sono collegati`}`
-      + " a una persona: usa Collega nomi nel menu ⋯ oppure il menu della voce.";
+    notice.textContent = t(unlinked === 1 ? "people.unlinked.one" : "people.unlinked.other", { count: unlinked });
   }
 
   function readPositions() {
@@ -349,7 +350,7 @@ function setupPeople({ campaignId, onChanged }) {
     if (data) renderGraph();
   });
   byId("people-link").addEventListener("click", () => changeAliases(
-    "Il profilo Memoria collega i nomi…",
+    t("people.linking_names"),
     () => api(`${aliases()}/link`, { all: true }),
   ));
   dialog.addEventListener("close", () => {
@@ -364,6 +365,6 @@ function setupPeople({ campaignId, onChanged }) {
     byId("people-list").replaceChildren();
     showTab("list");
     dialog.showModal();
-    void work("Caricamento dei personaggi…", reload);
+    void work(t("people.loading"), reload);
   };
 }

@@ -1,7 +1,7 @@
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
+from app.i18n import AppError
 from app.main import PlayerTurn, Regeneration, ReplyEdit, VariantChoice, create_app
 from app.provider import ChatResult, ProviderError
 from app.storage import Session
@@ -68,7 +68,7 @@ def test_pass_opening_continues_the_scene_and_can_be_regenerated(project, make_s
     assert "Metti al centro il personaggio indicato nella sezione «NPC principale»." in provider.requests[0][0]["content"]
     assert "Lascia al giocatore la descrizione, le azioni" in provider.requests[0][0]["content"]
     assert scene.messages[0].content in provider.requests[0][0]["content"]
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         turn(scene.id, PlayerTurn(pass_turn=True))
     assert error.value.status_code == 409
 
@@ -116,8 +116,8 @@ def test_analyzed_turn_cannot_be_redone(project, make_scene):
     memories.save_archive(project, scene, archive)
     routes = endpoints(project, Narrator("Altra risposta."))
     state = routes[("GET", "/api/sessions/{session_id}/last-turn")](scene.id)
-    assert (state.editable, state.reason) == (False, "Le memorie hanno già analizzato l'ultimo turno.")
-    with pytest.raises(HTTPException) as error:
+    assert (state.editable, state.reason) == (False, "The memory analysis already covers the last turn.")
+    with pytest.raises(AppError) as error:
         routes[("POST", "/api/sessions/{session_id}/regenerate")](
             scene.id, Regeneration(expected_message_count=len(scene.messages)),
         )
@@ -140,9 +140,9 @@ def test_failed_reply_leaves_the_scene_unchanged(project, make_scene):
     class Broken:
         def stream_chat(self, messages):
             yield "Lia "
-            raise ProviderError("Ollama si è fermato.")
+            raise ProviderError("error.ollama.interrupted")
 
     routes = endpoints(project, Broken())
     events = drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto Lia.")))
-    assert events[-1] == {"error": "Ollama si è fermato."}
+    assert events[-1] == {"error": "The Ollama reply stopped before the end."}
     assert project.read(scene.id).messages == scene.messages

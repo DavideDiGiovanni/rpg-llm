@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
@@ -6,15 +7,15 @@ from pathlib import Path
 from threading import Lock
 from typing import Annotated, Callable
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, HttpUrl, StringConstraints, ValidationError, model_validator
+from pydantic import BaseModel, Field, HttpUrl, StringConstraints, model_validator
 
 from app.alias_links import aliases_router
 from app.cards import cards_router
-from app.checkpoints import CheckpointError, checkpoints_router, save_checkpoint
+from app.checkpoints import checkpoints_router, save_checkpoint
 from app.cast import cast_router
 from app.context import (
     ContextError,
@@ -25,11 +26,12 @@ from app.context import (
     prepare_turn,
     record_prompt_usage,
 )
+from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
 from app.memories import analyze_scene_memories, memories_router, memory_context
 from app.narration import add_variant, last_turn_lock, reply_events
 from app.offscreen import offscreen_router
 from app.people import people_router
-from app.ollama_catalog import CatalogError, list_ollama_models
+from app.ollama_catalog import list_ollama_models
 from app.portraits import portraits_router
 from app.profiles import profiles_router
 from app.reorganize import reorganize_router
@@ -44,8 +46,8 @@ from app.provider import (
     generate_chat,
     stream_chat,
 )
-from app.settings_api import settings_router
-from app.transfer import TransferError, transfer_router
+from app.settings_api import interface_language, load_settings, settings_bytes, settings_router
+from app.transfer import transfer_router
 from app.world import analyze_scene_world, world_context, world_router
 from app.storage import (
     Campaign,
@@ -54,13 +56,11 @@ from app.storage import (
     Message,
     Project,
     ProjectDataError,
-    SceneClosed,
     SceneSelection,
     Session,
     SessionSummary,
     Slug,
     StoryDate,
-    StoryDateTaken,
     TimeAdvance,
     TimeSkip,
     WorldEntry,
@@ -171,7 +171,7 @@ def create_app(
     def claim_turn(session_id: Slug, busy: str) -> None:
         with turns_lock:
             if session_id in active_turns:
-                raise HTTPException(status_code=409, detail=busy)
+                raise AppError(busy, status_code=409)
             active_turns.add(session_id)
             stop_requests.discard(session_id)
 
@@ -182,7 +182,7 @@ def create_app(
 
     @contextmanager
     def scene_turn(session_id: Slug, busy: str) -> Iterator[None]:
-        """Let one change at a time touch the scene transcript."""
+        """Let one change at a time touch the scene transcript; busy is the message key of the refusal."""
         claim_turn(session_id, busy)
         try:
             yield
@@ -190,18 +190,13 @@ def create_app(
             release_turn(session_id)
 
     def campaign_change(campaign_id: Slug) -> AbstractContextManager[None]:
-        return scene_turn(f"campaign:{campaign_id}", "È in corso un'altra operazione per questa campagna.")
+        return scene_turn(f"campaign:{campaign_id}", "error.campaign.busy")
 
     def read_settings() -> Settings:
-        try:
-            return Settings.read(project.settings_path)
-        except FileNotFoundError as error:
-            raise HTTPException(status_code=500, detail="Il file settings.json è assente.") from error
-        except ValidationError as error:
-            issue = error.errors()[0]
-            field = ".".join(str(part) for part in issue["loc"]) or "JSON"
-            detail = f"Configurazione settings.json non valida in {field}. {issue['msg']}"
-            raise HTTPException(status_code=500, detail=detail) from error
+        return load_settings(settings_bytes(project.settings_path))
+
+    def current_language() -> str:
+        return interface_language(project.settings_path)
 
     def recorded_state(session: Session, settings: Settings) -> str:
         """What the narrator receives from the campaign: the world state and the NPC's memories."""
@@ -225,12 +220,12 @@ def create_app(
             {"role": "user", "content": f"# Testo base del luogo\n\n{opening}"},
         ]
         if estimate_tokens(messages) > settings.game.options.num_ctx - settings.game.options.num_predict:
-            raise ContextError("Il contesto di Gioco è troppo piccolo per preparare l'apertura della scena.")
+            raise ContextError("error.opening.context_too_small")
         result = generate_chat(provider_factory(settings.game), messages)
         if result.done_reason == "length":
-            raise ProviderError("L'apertura della scena è stata troncata. Aumenta il limite di generazione.")
+            raise ProviderError("error.opening.truncated")
         if not result.content.strip():
-            raise ProviderError("Il narratore ha restituito un'apertura vuota. Riprova a iniziare la scena.")
+            raise ProviderError("error.opening.empty")
         return result.content.strip()
 
     def consolidate_scene(session_id: Slug, settings: Settings) -> None:
@@ -241,9 +236,7 @@ def create_app(
         for name, analyze in (("memories", analyze_scene_memories), ("world state", analyze_scene_world)):
             try:
                 analyze(project, session_id, settings.memory, provider_factory)
-            except HTTPException as error:
-                logger.warning("Could not update %s before compacting scene %s. %s", name, session_id, error.detail)
-            except (ProviderError, ProjectDataError, OSError) as error:
+            except (AppError, OSError) as error:
                 logger.warning("Could not update %s before compacting scene %s. %s", name, session_id, error)
 
     app.include_router(profiles_router(project, read_settings, provider_factory))
@@ -256,46 +249,36 @@ def create_app(
     app.include_router(checkpoints_router(project, scene_turn))
     app.include_router(transfer_router(project, scene_turn, campaign_change))
 
+    @app.exception_handler(AppError)
+    async def app_error(_request: Request, error: AppError) -> JSONResponse:
+        return JSONResponse(status_code=error.status_code, content={"detail": error.message(current_language())})
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_request: Request, error: RequestValidationError) -> JSONResponse:
         field = ".".join(str(part) for part in error.errors()[0]["loc"])
-        return JSONResponse(status_code=422, content={"detail": f"Dati non validi nel campo {field}."})
+        detail = translate(current_language(), "error.request.invalid_field", field=field)
+        return JSONResponse(status_code=422, content={"detail": detail})
 
     @app.exception_handler(FileNotFoundError)
     async def missing_file(_request: Request, error: FileNotFoundError) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(error)})
 
-    @app.exception_handler(ProjectDataError)
-    async def invalid_project_data(_request: Request, error: ProjectDataError) -> JSONResponse:
-        return JSONResponse(status_code=500, content={"detail": str(error)})
-
     @app.exception_handler(OSError)
     async def storage_failure(_request: Request, _error: OSError) -> JSONResponse:
-        return JSONResponse(status_code=500, content={"detail": "Impossibile accedere ai file del progetto."})
-
-    @app.exception_handler(StoryDateTaken)
-    async def story_date_taken(_request: Request, error: StoryDateTaken) -> JSONResponse:
-        return JSONResponse(status_code=409, content={"detail": str(error)})
-
-    @app.exception_handler(CheckpointError)
-    async def checkpoint_failure(_request: Request, error: CheckpointError) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": str(error)})
-
-    @app.exception_handler(TransferError)
-    async def transfer_failure(_request: Request, error: TransferError) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": str(error)})
-
-    @app.exception_handler(ProviderError)
-    async def provider_failure(_request: Request, error: ProviderError) -> JSONResponse:
-        return JSONResponse(status_code=502, content={"detail": str(error)})
-
-    @app.exception_handler(ContextError)
-    async def context_failure(_request: Request, error: ContextError) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": str(error)})
+        detail = translate(current_language(), "error.storage.access_failed")
+        return JSONResponse(status_code=500, content={"detail": detail})
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
+
+    @app.get("/i18n.js", include_in_schema=False)
+    def interface_texts() -> Response:
+        language = current_language()
+        messages = {**CATALOGS[DEFAULT_LANGUAGE], **CATALOGS[language]}
+        texts = {"language": language, "languages": LANGUAGE_NAMES, "messages": messages}
+        script = f"window.I18N = {json.dumps(texts, ensure_ascii=False)};\n"
+        return Response(script, media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/library")
     def library() -> Library:
@@ -309,10 +292,7 @@ def create_app(
 
     @app.post("/api/settings/models")
     def installed_models(request: ModelCatalogRequest) -> ModelCatalog:
-        try:
-            return ModelCatalog(models=list_ollama_models(request.base_url))
-        except CatalogError as error:
-            raise HTTPException(status_code=502, detail=str(error)) from error
+        return ModelCatalog(models=list_ollama_models(request.base_url))
 
     @app.put("/api/campaigns/{campaign_id}/date")
     def set_campaign_date(campaign_id: Slug, date: StoryDate) -> Campaign:
@@ -332,13 +312,8 @@ def create_app(
 
     def move_time(session_id: Slug, change: Callable[[], tuple[Session, Campaign]]) -> SceneTime:
         campaign_id = project.read(session_id).campaign
-        with campaign_change(campaign_id), scene_turn(session_id, "Questa sessione ha un turno in corso."):
-            try:
-                session, campaign = change()
-            except SceneClosed as error:
-                raise HTTPException(status_code=409, detail=str(error)) from error
-            except ValueError as error:
-                raise HTTPException(status_code=422, detail=str(error)) from error
+        with campaign_change(campaign_id), scene_turn(session_id, "error.scene.busy"):
+            session, campaign = change()
             return SceneTime(session=session, campaign=campaign)
 
     @app.post("/api/sessions/{session_id}/end")
@@ -389,16 +364,16 @@ def create_app(
     def open_session(session_id: Slug, expected: int | None) -> Session:
         session = project.read(session_id)
         if session.closed:
-            raise HTTPException(status_code=409, detail="La scena è chiusa: aprine una nuova per continuare.")
+            raise AppError("error.scene.closed_open_new", status_code=409)
         if expected is not None and expected != len(session.messages):
-            raise HTTPException(status_code=409, detail="La sessione è cambiata. Riaprila e riprova.")
+            raise AppError("error.scene.changed", status_code=409)
         return session
 
     def editable_session(session_id: Slug, expected: int) -> Session:
         session = open_session(session_id, expected)
         reason = last_turn_lock(project, session)
         if reason:
-            raise HTTPException(status_code=409, detail=reason)
+            raise AppError(reason, status_code=409)
         return session
 
     def narrate(session_id: Slug, session: Session, history: Session, turn: Message,
@@ -431,7 +406,7 @@ def create_app(
 
         def lines() -> Iterator[str]:
             try:
-                yield from reply_events(pieces, lambda: session_id in stop_requests, save)
+                yield from reply_events(pieces, lambda: session_id in stop_requests, save, settings.language)
             finally:
                 release_turn(session_id)
 
@@ -439,11 +414,11 @@ def create_app(
 
     @app.post("/api/sessions/{session_id}/turn")
     def play_turn(session_id: Slug, turn: PlayerTurn) -> StreamingResponse:
-        claim_turn(session_id, "Questa sessione ha già un turno in corso.")
+        claim_turn(session_id, "error.scene.busy")
         try:
             session = open_session(session_id, turn.expected_message_count)
             if turn.pass_turn and not session.can_pass_opening():
-                raise HTTPException(status_code=409, detail="Puoi cedere il primo turno dopo l'apertura della scena.")
+                raise AppError("error.turn.pass_after_opening", status_code=409)
         except BaseException:
             release_turn(session_id)
             raise
@@ -459,7 +434,7 @@ def create_app(
 
     @app.post("/api/sessions/{session_id}/regenerate")
     def regenerate(session_id: Slug, request: Regeneration) -> StreamingResponse:
-        claim_turn(session_id, "Questa sessione ha già un turno in corso.")
+        claim_turn(session_id, "error.scene.busy")
         try:
             session = editable_session(session_id, request.expected_message_count)
         except BaseException:
@@ -490,22 +465,22 @@ def create_app(
     @app.get("/api/sessions/{session_id}/last-turn")
     def last_turn(session_id: Slug) -> LastTurn:
         reason = last_turn_lock(project, project.read(session_id))
-        return LastTurn(editable=reason is None, reason=reason)
+        return LastTurn(editable=reason is None, reason=translate(current_language(), reason) if reason else None)
 
     @app.put("/api/sessions/{session_id}/variant")
     def choose_variant(session_id: Slug, choice: VariantChoice) -> Session:
-        with scene_turn(session_id, "Questa sessione ha un turno in corso."):
+        with scene_turn(session_id, "error.scene.busy"):
             session = editable_session(session_id, choice.expected_message_count)
             reply = session.messages[-1]
             if choice.index >= len(reply.variants):
-                raise HTTPException(status_code=404, detail="Versione della risposta non trovata.")
+                raise AppError("error.reply.variant_not_found", status_code=404)
             reply.content = reply.variants[choice.index]
             project.save(session)
             return session
 
     @app.put("/api/sessions/{session_id}/reply")
     def edit_reply(session_id: Slug, edit: ReplyEdit) -> Session:
-        with scene_turn(session_id, "Questa sessione ha un turno in corso."):
+        with scene_turn(session_id, "error.scene.busy"):
             session = editable_session(session_id, edit.expected_message_count)
             reply = session.messages[-1]
             if reply.variants:

@@ -10,10 +10,11 @@ from shutil import copy2, copytree, rmtree
 from typing import Annotated, Callable, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, NonNegativeInt, StringConstraints, ValidationError
 
 from app.aliases import ALIAS_FILE, ALIAS_LOCK
+from app.i18n import AppError
 from app.memories import ARCHIVE_LOCK, MemoryArchive
 from app.memories import RUNNING_ANALYSES as MEMORY_ANALYSES
 from app.storage import (
@@ -21,6 +22,7 @@ from app.storage import (
     CAST,
     Campaign,
     CampaignOrigin,
+    MissingFile,
     Project,
     ProjectDataError,
     Session,
@@ -66,8 +68,8 @@ class LoadedCampaign(BaseModel):
     session: Session
 
 
-class CheckpointError(ValueError):
-    pass
+class CheckpointError(AppError):
+    status_code = 422
 
 
 def checkpoints_dir(project: Project, campaign: Campaign) -> Path:
@@ -117,13 +119,13 @@ def find_checkpoint(project: Project, campaign: Campaign, checkpoint_id: Slug) -
     for checkpoint in list_checkpoints(project, campaign):
         if checkpoint.id == checkpoint_id:
             return checkpoint
-    raise FileNotFoundError("Salvataggio non trovato.")
+    raise MissingFile("error.checkpoint.not_found")
 
 
 def manual_checkpoint(project: Project, campaign: Campaign, checkpoint_id: Slug) -> Checkpoint:
     checkpoint = find_checkpoint(project, campaign, checkpoint_id)
     if checkpoint.kind != "manual":
-        raise CheckpointError("I salvataggi automatici non si rinominano e non si eliminano.")
+        raise CheckpointError("error.checkpoint.auto_locked")
     return checkpoint
 
 
@@ -232,9 +234,9 @@ def checkpoints_router(project: Project, scene_turn: SceneClaim) -> APIRouter:
 
     @contextmanager
     def idle_scene(session_id: Slug) -> Iterator[None]:
-        with scene_turn(session_id, "La scena ha un turno in corso: riprova quando finisce."):
+        with scene_turn(session_id, "error.checkpoint.scene_busy"):
             if session_id in MEMORY_ANALYSES or session_id in WORLD_ANALYSES:
-                raise HTTPException(status_code=409, detail="È in corso un'analisi della scena: riprova quando finisce.")
+                raise AppError("error.checkpoint.analysis_running", status_code=409)
             yield
 
     @router.get("/api/campaigns/{campaign_id}/checkpoints")

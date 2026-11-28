@@ -3,9 +3,10 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Annotated, Any, Callable, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
     UNREADABLE_ANALYSIS,
@@ -144,10 +145,10 @@ def profiles_router(
         key = (session.campaign, session.character)
         with ARCHIVE_LOCK:
             if key in running:
-                raise HTTPException(status_code=409, detail="Un aggiornamento del profilo è già in corso per questo PNG.")
+                raise AppError("error.profile.update_running", status_code=409)
             archive = read_archive(project, session)
             if not any(entry.status == "approved" for entry in archive.entries):
-                raise HTTPException(status_code=422, detail="Approva almeno un ricordo prima di aggiornare il profilo.")
+                raise AppError("error.profile.no_approved_memories", status_code=422)
             running.add(key)
         try:
             npc, sheet = npc_of(session)
@@ -159,7 +160,7 @@ def profiles_router(
                       "done_reason": result.done_reason, "response": result.content}
             if result.done_reason == "length":
                 append_memory_log(project, record)
-                raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione del profilo.")
+                raise ProviderError("error.memory_profile.truncated")
             try:
                 analysis = ProfileAnalysis.model_validate_json(result.content)
             except ValidationError as error:
@@ -198,9 +199,9 @@ def profiles_router(
             archive = read_archive(project, session)
             version = next((version for version in archive.profile if version.id == version_id), None)
             if version is None:
-                raise HTTPException(status_code=404, detail="Versione del profilo non trovata.")
+                raise AppError("error.profile.version_not_found", status_code=404)
             if version.status == "dismissed" and review.status != "dismissed":
-                raise HTTPException(status_code=409, detail="Questa proposta è già stata scartata.")
+                raise AppError("error.proposal.dismissed", status_code=409)
             if version.status != review.status:
                 version.status = review.status
                 if review.status == "approved":

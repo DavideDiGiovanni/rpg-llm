@@ -10,12 +10,13 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from threading import Lock
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel
 
+from app.i18n import AppError
 from app.storage import CastKind, Project, Slug, write_atomically
 
 
@@ -65,7 +66,7 @@ def image_format(source: Path | BytesIO) -> str:
             if format_name not in FORMATS:
                 raise ValueError("Unsupported image format")
             if image.width * image.height > MAX_PIXELS:
-                raise HTTPException(status_code=413, detail="Il ritratto supera i 40 megapixel.")
+                raise AppError("error.portrait.too_many_pixels", status_code=413)
             if format_name == "PNG":
                 image.verify()
             else:
@@ -75,14 +76,14 @@ def image_format(source: Path | BytesIO) -> str:
                 image.load()
         return format_name
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
-        raise HTTPException(status_code=415, detail="Usa un'immagine JPEG, PNG o WebP valida.") from error
+        raise AppError("error.portrait.invalid_image", status_code=415) from error
 
 
 @lru_cache(maxsize=128)
 def matching_format(path: Path, _version: tuple[int, ...]) -> str | None:
     try:
         format_name = image_format(path)
-    except HTTPException:
+    except AppError:
         return None
     return format_name if format_name == FORMAT_BY_SUFFIX[path.suffix.lower()] else None
 
@@ -108,20 +109,20 @@ def is_image_name(name: str) -> bool:
 
 def image_path(folder: Path, name: str) -> Path:
     if not is_image_name(name):
-        raise HTTPException(status_code=404, detail="Ritratto non trovato.")
+        raise AppError("error.portrait.not_found", status_code=404)
     path = folder / name
     if path.is_symlink() or not path.is_file():
-        raise HTTPException(status_code=404, detail="Ritratto non trovato.")
+        raise AppError("error.portrait.not_found", status_code=404)
     return path
 
 
 def gallery_folder(project: Project, owner: Owner) -> Path:
     card = project.card_path(owner.world, owner.kind, owner.slug)
     if card.resolve() != card or not card.is_file():
-        raise HTTPException(status_code=404, detail="Personaggio non trovato.")
+        raise AppError("error.portrait.owner_not_found", status_code=404)
     folder = card.parent / "images"
     if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
-        raise HTTPException(status_code=409, detail="La cartella dei ritratti non è accessibile.")
+        raise AppError("error.portrait.folder_unavailable", status_code=409)
     return folder
 
 
@@ -156,7 +157,7 @@ def read_gallery(folder: Path, owner: Owner) -> Gallery:
 def write_file(root: Path, data: bytes) -> Path:
     directory = root / ".local" / "portrait-writes"
     if directory.resolve() != directory:
-        raise HTTPException(status_code=409, detail="La cartella temporanea dei ritratti non è accessibile.")
+        raise AppError("error.portrait.temporary_folder_unavailable", status_code=409)
     directory.mkdir(parents=True, exist_ok=True)
     handle = NamedTemporaryFile(dir=directory, delete=False)
     temporary = Path(handle.name)
@@ -205,7 +206,7 @@ def store_portrait(project: Project, owner: Owner, data: bytes) -> tuple[Gallery
         os.link(temporary, destination)
     except FileExistsError:
         if not same_portrait(destination, data):
-            raise HTTPException(status_code=409, detail="Il nome del ritratto è già occupato da un altro file.")
+            raise AppError("error.portrait.name_taken", status_code=409)
         created = False
     finally:
         temporary.unlink(missing_ok=True)
@@ -215,7 +216,7 @@ def store_portrait(project: Project, owner: Owner, data: bytes) -> tuple[Gallery
 def archive_portrait(root: Path, owner: Owner, source: Path) -> None:
     archive = owner.local_dir(root, "removed-portraits")
     if archive.resolve() != archive:
-        raise HTTPException(status_code=409, detail="La cartella di recupero dei ritratti non è accessibile.")
+        raise AppError("error.portrait.recovery_folder_unavailable", status_code=409)
     archive.mkdir(parents=True, exist_ok=True)
     destination = archive / source.name
     if destination.exists() or destination.is_symlink():
@@ -224,12 +225,12 @@ def archive_portrait(root: Path, owner: Owner, source: Path) -> None:
     try:
         source.rename(destination)
     except FileNotFoundError as error:
-        raise HTTPException(status_code=404, detail="Ritratto non trovato.") from error
+        raise AppError("error.portrait.not_found", status_code=404) from error
 
 
 def save_primary(root: Path, metadata: Path, name: str | None) -> None:
     if metadata.is_symlink():
-        raise HTTPException(status_code=409, detail="Il file del ritratto principale non è accessibile.")
+        raise AppError("error.portrait.primary_file_unavailable", status_code=409)
     temporary = write_file(root, (json.dumps({"primary": name}, ensure_ascii=False) + "\n").encode("utf-8"))
     try:
         temporary.replace(metadata)
@@ -240,14 +241,14 @@ def save_primary(root: Path, metadata: Path, name: str | None) -> None:
 async def upload_bytes(request: Request) -> bytes:
     content_type = request.headers.get("content-type", "").split(";", maxsplit=1)[0].strip().lower()
     if content_type not in (*MEDIA_TYPES.values(), "application/octet-stream"):
-        raise HTTPException(status_code=415, detail="Usa un'immagine JPEG, PNG o WebP valida.")
+        raise AppError("error.portrait.invalid_image", status_code=415)
     content_length = request.headers.get("content-length", "")
     if content_length.isdigit() and int(content_length) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Il ritratto supera i 10 MiB.")
+        raise AppError("error.portrait.too_large", status_code=413)
     buffer = bytearray()
     async for chunk in request.stream():
         if len(buffer) + len(chunk) > MAX_UPLOAD_BYTES:
-            raise HTTPException(status_code=413, detail="Il ritratto supera i 10 MiB.")
+            raise AppError("error.portrait.too_large", status_code=413)
         buffer.extend(chunk)
     return bytes(buffer)
 
@@ -301,7 +302,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
             folder = gallery_folder(project, owner)
             selected = image_path(folder, selection.name)
             if not file_format(selected):
-                raise HTTPException(status_code=415, detail="Usa un'immagine JPEG, PNG o WebP valida.")
+                raise AppError("error.portrait.invalid_image", status_code=415)
             save_primary(root, folder.parent / "portraits.json", selected.name)
             return read_gallery(folder, owner)
 
@@ -312,7 +313,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
             folder = gallery_folder(project, owner)
             source = image_path(folder, name)
             if not file_format(source):
-                raise HTTPException(status_code=404, detail="Ritratto non trovato.")
+                raise AppError("error.portrait.not_found", status_code=404)
             metadata = folder.parent / "portraits.json"
             was_primary = primary_name(metadata) == name
             archive_portrait(root, owner, source)
@@ -326,7 +327,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
         owner = Owner(world, kind, slug)
         source = image_path(gallery_folder(project, owner), name)
         if not file_format(source):
-            raise HTTPException(status_code=404, detail="Ritratto non trovato.")
+            raise AppError("error.portrait.not_found", status_code=404)
         path = thumbnail(root, owner, source)
         return FileResponse(path, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
 
@@ -335,7 +336,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
         path = image_path(gallery_folder(project, Owner(world, kind, slug)), name)
         format_name = file_format(path)
         if not format_name:
-            raise HTTPException(status_code=404, detail="Ritratto non trovato.")
+            raise AppError("error.portrait.not_found", status_code=404)
         return FileResponse(path, media_type=MEDIA_TYPES[format_name], headers={"X-Content-Type-Options": "nosniff"})
 
     return router

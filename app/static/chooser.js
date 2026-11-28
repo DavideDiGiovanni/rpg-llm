@@ -14,30 +14,30 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   let shown = null;
   let onChoose = null;
 
-  const plural = (count, one, many) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+  const plural = (count, key) => t(count === 1 ? `${key}.one` : `${key}.other`, { count });
   const kinds = {
     characters: {
-      title: "Scegli personaggio",
-      create: "Nuovo personaggio",
+      title: t("common.choose_character"),
+      create: t("common.new_character"),
       card: "character",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/characters/order`,
       status: ({ scenes, memories }) => (scenes
-        ? `Già incontrato · ${plural(scenes, "scena", "scene")} · ${plural(memories, "ricordo", "ricordi")}`
-        : "Mai incontrato"),
+        ? t("chooser.met", { scenes: plural(scenes, "chooser.scenes"), memories: plural(memories, "chooser.memories") })
+        : t("chooser.never_met")),
       fill(entry) {
         showPortraits(entry.gallery);
         renderMarkdown(byId("sheet-text"), entry.sheet);
-        showExtra("Nella campagna", entry.profile.map((version) => (version.person === null
-          ? `## Chi è ora\n\n${version.text}`
+        showExtra(t("common.in_campaign"), entry.profile.map((version) => (version.person === null
+          ? `## ${t("common.who_now")}\n\n${version.text}`
           : `### ${version.person}\n\n${version.text}`)).join("\n\n"));
       },
     },
     players: {
-      title: "Scegli il tuo personaggio",
-      create: "Nuovo personaggio giocante",
+      title: t("common.choose_your_character"),
+      create: t("common.new_player"),
       card: "player",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/players/order`,
-      status: ({ scenes }) => (scenes ? plural(scenes, "scena giocata", "scene giocate") : "Mai giocato"),
+      status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_played")),
       fill(entry) {
         showPortraits(entry.gallery);
         renderMarkdown(byId("sheet-text"), entry.sheet);
@@ -45,15 +45,15 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       },
     },
     locations: {
-      title: "Scegli luogo",
-      create: "Nuovo luogo",
+      title: t("common.choose_location"),
+      create: t("common.new_location"),
       card: "location",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/locations/order`,
-      status: ({ scenes }) => (scenes ? plural(scenes, "scena giocata", "scene giocate") : "Mai visitato"),
+      status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_visited")),
       fill(entry) {
         showPortraits(null);
         renderMarkdown(byId("sheet-text"), entry.description);
-        showExtra("Apertura delle scene", entry.opening);
+        showExtra(t("chooser.scene_opening"), entry.opening);
       },
     },
   };
@@ -70,7 +70,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       await action();
     } catch (failure) {
       const error = byId("chooser-error");
-      error.textContent = failure instanceof ApiError ? failure.message : "Impossibile completare la richiesta.";
+      error.textContent = failure instanceof ApiError ? failure.message : t("chooser.request_failed");
       error.hidden = false;
     } finally {
       byId("chooser-progress").textContent = "";
@@ -100,7 +100,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       handle.type = "button";
       handle.className = "drag-handle";
       handle.textContent = "⠿";
-      handle.setAttribute("aria-label", `Sposta ${entry.name}: trascina o usa le frecce su e giù`);
+      handle.setAttribute("aria-label", t("chooser.move", { name: entry.name }));
       const open = document.createElement("button");
       open.type = "button";
       open.className = "cast-open";
@@ -120,7 +120,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       const pick = document.createElement("button");
       pick.type = "button";
       pick.className = "primary";
-      pick.textContent = "Scegli";
+      pick.textContent = t("common.choose");
       pick.addEventListener("click", () => choose(entry));
       item.append(handle, open, pick);
       return item;
@@ -138,7 +138,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "portrait-trigger";
-      button.setAttribute("aria-label", `Mostra ${image.name}`);
+      button.setAttribute("aria-label", t("chooser.show_image", { name: image.name }));
       button.append(thumbnail(`${image.url}/thumbnail`));
       button.addEventListener("click", () => {
         portrait.src = image.url;
@@ -163,7 +163,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       kinds[kind].fill(shown);
       byId("chooser-portraits").hidden = kind !== "players";
       showPart(sheet);
-    }, "Caricamento della scheda…");
+    }, t("common.loading_card"));
   }
 
   function showPart(part) {
@@ -182,7 +182,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
         renderList(await api(path()));
         throw failure;
       }
-    }, "Salvataggio dell'ordine…");
+    }, t("chooser.saving_order"));
   }
 
   makeSortable(list, saveOrder);
@@ -215,6 +215,6 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     list.replaceChildren();
     showPart(list);
     dialog.showModal();
-    void load(async () => renderList(await api(path())), "Caricamento…");
+    void load(async () => renderList(await api(path())), t("common.loading"));
   };
 }

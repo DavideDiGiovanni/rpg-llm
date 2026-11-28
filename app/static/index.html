@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,8 @@
   <link rel="icon" type="image/png" href="/static/favicon.png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
   <script src="/static/panel.js" defer></script>
   <script src="/static/review.js" defer></script>
   <script src="/static/memories.js" defer></script>
@@ -18,6 +20,7 @@
   <script src="/static/people.js" defer></script>
   <script src="/static/portraits.js" defer></script>
   <script src="/static/settings.js" defer></script>
+  <script src="/static/language.js" defer></script>
   <script src="/static/options.js" defer></script>
   <script src="/static/columns.js" defer></script>
   <script src="/static/sortable.js" defer></script>
@@ -27,76 +30,76 @@
 </head>
 <body>
   <div class="layout">
-    <aside class="sidebar" aria-label="Gestione delle scene">
+    <aside class="sidebar" data-i18n-aria-label="scenes.sidebar_label">
       <details id="scene-tools" open>
-        <summary>Scene</summary>
+        <summary data-i18n="scenes.title"></summary>
         <div class="sidebar-content">
           <section aria-labelledby="campaign-heading">
-            <h2 id="campaign-heading">Campagna</h2>
+            <h2 id="campaign-heading" data-i18n="campaign.heading"></h2>
             <div class="campaign-picker" id="campaign-picker" hidden>
               <select id="campaign" aria-labelledby="campaign-heading" disabled></select>
-              <button class="secondary" type="button" id="open-people">Personaggi</button>
-              <button class="secondary" type="button" id="open-new-campaign">Nuova campagna</button>
+              <button class="secondary" type="button" id="open-people" data-i18n="common.characters"></button>
+              <button class="secondary" type="button" id="open-new-campaign" data-i18n="campaign.new"></button>
             </div>
             <div id="first-campaign" hidden>
-              <p class="notice">Crea la tua prima campagna.</p>
+              <p class="notice" data-i18n="campaign.first"></p>
             </div>
             <form id="campaign-form" class="campaign-form">
-              <label for="campaign-name">Nome della campagna</label>
+              <label for="campaign-name" data-i18n="campaign.name"></label>
               <input type="text" id="campaign-name" name="name" maxlength="80" autocomplete="off" required>
-              <label for="world">Mondo</label>
+              <label for="world" data-i18n="common.world"></label>
               <select id="world" name="world" required disabled></select>
-              <button class="secondary" type="button" id="new-world">Nuovo mondo</button>
-              <label for="player">Il tuo personaggio</label>
+              <button class="secondary" type="button" id="new-world" data-i18n="common.new_world"></button>
+              <label for="player" data-i18n="common.your_character"></label>
               <select id="player" name="player" required disabled></select>
-              <button class="secondary" type="button" id="new-player">Nuovo personaggio giocante</button>
-              <label for="campaign-season">Stagione iniziale</label>
+              <button class="secondary" type="button" id="new-player" data-i18n="common.new_player"></button>
+              <label for="campaign-season" data-i18n="campaign.starting_season"></label>
               <select id="campaign-season" name="start_season">
-                <option value="primavera">Primavera</option>
-                <option value="estate">Estate</option>
-                <option value="autunno">Autunno</option>
-                <option value="inverno">Inverno</option>
+                <option value="primavera" data-i18n="season_name.primavera"></option>
+                <option value="estate" data-i18n="season_name.estate"></option>
+                <option value="autunno" data-i18n="season_name.autunno"></option>
+                <option value="inverno" data-i18n="season_name.inverno"></option>
               </select>
-              <button class="primary" type="submit" id="create-campaign" disabled>Crea campagna</button>
+              <button class="primary" type="submit" id="create-campaign" disabled data-i18n="campaign.create"></button>
             </form>
           </section>
 
           <details class="sidebar-section" id="new-scene-section" open hidden>
-            <summary><h2 id="new-heading">Nuova scena</h2></summary>
+            <summary><h2 id="new-heading" data-i18n="scenes.new_scene"></h2></summary>
             <form id="new-scene">
-              <span class="field-label">Il tuo personaggio</span>
+              <span class="field-label" data-i18n="common.your_character"></span>
               <input type="hidden" id="chosen-player" name="player">
               <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
                 <span class="scene-choice-value" hidden>
                   <img class="character-thumb" alt="" hidden>
                   <span class="scene-choice-name"></span>
                 </span>
-                <span class="scene-choice-action">Scegli il tuo personaggio</span>
+                <span class="scene-choice-action" data-i18n="common.choose_your_character"></span>
               </button>
-              <span class="field-label">Luogo</span>
+              <span class="field-label" data-i18n="common.location"></span>
               <input type="hidden" id="location" name="location">
               <button class="secondary scene-choice" type="button" id="choose-location" aria-haspopup="dialog" disabled>
                 <span class="scene-choice-value" hidden><span class="scene-choice-name"></span></span>
-                <span class="scene-choice-action">Scegli luogo</span>
+                <span class="scene-choice-action" data-i18n="common.choose_location"></span>
               </button>
-              <span class="field-label">Personaggio da incontrare</span>
+              <span class="field-label" data-i18n="common.character_to_meet"></span>
               <input type="hidden" id="character" name="character">
               <button class="secondary scene-choice" type="button" id="choose-character" aria-haspopup="dialog" disabled>
                 <span class="scene-choice-value" hidden>
                   <img class="character-thumb" alt="" hidden>
                   <span class="scene-choice-name"></span>
                 </span>
-                <span class="scene-choice-action">Scegli personaggio</span>
+                <span class="scene-choice-action" data-i18n="common.choose_character"></span>
               </button>
-              <button class="primary" type="submit" id="start" disabled>Inizia scena</button>
+              <button class="primary" type="submit" id="start" disabled data-i18n="scenes.start"></button>
             </form>
           </details>
           <p class="notice" id="library-notice" hidden></p>
-          <button class="secondary" type="button" id="retry" hidden>Riprova</button>
+          <button class="secondary" type="button" id="retry" hidden data-i18n="common.retry"></button>
 
           <details class="sidebar-section saved" id="saved-section" open>
-            <summary><h2 id="saved-heading">Scene salvate</h2></summary>
-            <p class="notice" id="saved-notice">Caricamento…</p>
+            <summary><h2 id="saved-heading" data-i18n="scenes.saved"></h2></summary>
+            <p class="notice" id="saved-notice" data-i18n="common.loading"></p>
             <ul id="saved-scenes" class="saved-scenes"></ul>
           </details>
         </div>
@@ -104,37 +107,37 @@
       <footer class="app-tools">
         <div class="connection">
           <span class="connection-dot" id="connection-dot" aria-hidden="true"></span>
-          <span id="connection-label" role="status">Caricamento…</span>
+          <span id="connection-label" role="status" data-i18n="common.loading"></span>
         </div>
       </footer>
     </aside>
 
     <main class="stage" aria-labelledby="scene-title">
       <header class="scene-header">
-        <button class="menu-toggle" id="toggle-scenes" type="button" aria-pressed="true" aria-label="Colonna delle scene" title="Mostra o nascondi la colonna delle scene">☰</button>
+        <button class="menu-toggle" id="toggle-scenes" type="button" aria-pressed="true" data-i18n-aria-label="stage.scenes_column" data-i18n-title="stage.toggle_scenes">☰</button>
         <div class="scene-header-main">
           <div class="scene-heading">
-            <h1 id="scene-title">Nessuna scena aperta</h1>
+            <h1 id="scene-title" data-i18n="stage.no_scene"></h1>
             <p class="scene-meta" id="scene-meta" hidden></p>
           </div>
           <div class="scene-actions">
-            <button class="secondary" id="pass-time" type="button" hidden>Passa il tempo</button>
-            <button class="secondary" id="end-scene" type="button" hidden>Fine scena</button>
-            <button class="secondary options-button" id="open-options" type="button" aria-label="Opzioni" title="Opzioni">⚙</button>
+            <button class="secondary" id="pass-time" type="button" hidden data-i18n="scene.pass_time"></button>
+            <button class="secondary" id="end-scene" type="button" hidden data-i18n="scene.end_scene"></button>
+            <button class="secondary options-button" id="open-options" type="button" data-i18n-aria-label="options.title" data-i18n-title="options.title">⚙</button>
           </div>
         </div>
-        <button class="menu-toggle" id="toggle-character" type="button" aria-pressed="true" aria-label="Pannello" title="Mostra o nascondi il pannello">☰</button>
+        <button class="menu-toggle" id="toggle-character" type="button" aria-pressed="true" data-i18n-aria-label="stage.panel" data-i18n-title="stage.toggle_panel">☰</button>
       </header>
 
       <div class="transcript-pane">
-        <div class="transcript" id="transcript" tabindex="0" aria-label="Trascrizione della scena">
+        <div class="transcript" id="transcript" tabindex="0" data-i18n-aria-label="stage.transcript">
           <div class="empty-state" id="empty-state">
             <span class="empty-mark" aria-hidden="true">✦</span>
-            <p id="empty-message">Inizia una scena o riprendine una salvata.</p>
+            <p id="empty-message" data-i18n="stage.empty"></p>
           </div>
-          <ol class="messages" id="messages" aria-label="Turni della scena" hidden></ol>
+          <ol class="messages" id="messages" data-i18n-aria-label="stage.turns" hidden></ol>
         </div>
-        <button class="scroll-to-bottom" id="scroll-to-bottom" type="button" aria-label="Torna in fondo alla chat" title="Torna in fondo alla chat" hidden>
+        <button class="scroll-to-bottom" id="scroll-to-bottom" type="button" data-i18n-aria-label="stage.scroll_to_bottom" data-i18n-title="stage.scroll_to_bottom" hidden>
           <span aria-hidden="true">↓</span>
         </button>
       </div>
@@ -142,21 +145,21 @@
       <div class="composer">
         <p class="error" id="error" role="alert" hidden></p>
         <p class="progress" id="progress" role="status"></p>
-        <p class="notice" id="closed-notice" hidden>Questa scena è chiusa. Aprine una nuova dal menu delle scene.</p>
+        <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
         <form id="turn" hidden>
-          <label for="message">Il tuo turno</label>
+          <label for="message" data-i18n="stage.your_turn"></label>
           <div class="composer-input">
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
-            <textarea id="message" rows="2" required placeholder="Descrivi un’azione o scrivi una battuta…"></textarea>
+            <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
             <button class="secondary" id="pass-turn" type="button" hidden></button>
-            <button class="primary" id="send" type="submit">Invia</button>
-            <button class="secondary" id="stop" type="button" hidden>Ferma</button>
+            <button class="primary" id="send" type="submit" data-i18n="stage.send"></button>
+            <button class="secondary" id="stop" type="button" hidden data-i18n="stage.stop"></button>
           </div>
         </form>
         <details class="scene-context" id="scene-context" hidden>
           <summary>
             <span class="context-summary" id="context-summary" role="status"></span>
-            <span class="context-track" id="context-meter" role="meter" aria-label="Occupazione stimata del contesto" aria-describedby="context-details" aria-valuemin="0" aria-valuemax="100" hidden>
+            <span class="context-track" id="context-meter" role="meter" data-i18n-aria-label="context.meter" aria-describedby="context-details" aria-valuemin="0" aria-valuemax="100" hidden>
               <span class="context-used" aria-hidden="true"></span>
             </span>
           </summary>
@@ -165,78 +168,78 @@
       </div>
     </main>
 
-    <aside class="character-sidebar" id="character-sidebar" aria-label="Mondo e personaggio della scena" hidden>
+    <aside class="character-sidebar" id="character-sidebar" data-i18n-aria-label="panel.label" hidden>
       <section class="review-box" id="review-box" aria-labelledby="review-title">
         <div class="review-header">
-          <h2 id="review-title">Da rivedere</h2>
-          <button class="secondary" id="update-scene" type="button">Aggiorna</button>
+          <h2 id="review-title" data-i18n="review.title"></h2>
+          <button class="secondary" id="update-scene" type="button" data-i18n="review.update"></button>
         </div>
-        <p class="notice" id="review-empty">Nessuna proposta da rivedere.</p>
+        <p class="notice" id="review-empty" data-i18n="common.no_proposals"></p>
         <p class="notice" id="review-status" role="status"></p>
         <p class="error" id="review-error" role="alert" hidden></p>
         <ul class="memory-list" id="review-list"></ul>
-        <button class="primary" id="review-approve-all" type="button" hidden>Approva tutte</button>
+        <button class="primary" id="review-approve-all" type="button" hidden data-i18n="common.approve_all"></button>
       </section>
       <details class="side-panel" id="world-panel">
-        <summary>Mondo</summary>
+        <summary data-i18n="common.world"></summary>
         <details class="item-menu panel-tools">
-          <summary title="Strumenti del mondo" aria-label="Strumenti del mondo">⋯</summary>
+          <summary data-i18n-title="world.tools" data-i18n-aria-label="world.tools">⋯</summary>
           <div class="item-menu-list">
-            <button type="button" id="write-world" disabled>Aggiungi a mano</button>
+            <button type="button" id="write-world" disabled data-i18n="common.add_manually"></button>
           </div>
         </details>
         <div class="character-details">
           <p class="notice" id="world-status" role="status"></p>
           <p class="error" id="world-error" role="alert" hidden></p>
           <form class="profile-editor" id="world-editor" hidden>
-            <label for="world-kind">Voce</label>
+            <label for="world-kind" data-i18n="world.entry"></label>
             <select id="world-kind">
-              <option value="personaggio">Personaggio</option>
-              <option value="luogo">Luogo</option>
+              <option value="personaggio" data-i18n="common.character"></option>
+              <option value="luogo" data-i18n="common.location"></option>
             </select>
-            <label for="world-subject">Nome</label>
+            <label for="world-subject" data-i18n="common.name"></label>
             <input type="text" id="world-subject" maxlength="80" required autocomplete="off">
-            <label for="world-text">Situazione attuale</label>
+            <label for="world-text" data-i18n="world.situation"></label>
             <textarea id="world-text" rows="4" minlength="8" maxlength="600" required></textarea>
             <div class="memory-actions">
-              <button class="primary" type="submit">Salva</button>
-              <button class="secondary" type="button" id="cancel-world">Annulla</button>
+              <button class="primary" type="submit" data-i18n="common.save"></button>
+              <button class="secondary" type="button" id="cancel-world" data-i18n="common.cancel"></button>
             </div>
           </form>
           <section class="panel-section" id="world-characters" hidden>
-            <h3>Personaggi</h3>
+            <h3 data-i18n="common.characters"></h3>
             <ul class="memory-list"></ul>
           </section>
           <section class="panel-section" id="world-places" hidden>
-            <h3>Luoghi</h3>
+            <h3 data-i18n="world.locations"></h3>
             <ul class="memory-list"></ul>
           </section>
           <section class="panel-section" id="world-events" hidden>
-            <h3>Eventi</h3>
+            <h3 data-i18n="world.events"></h3>
             <ul class="memory-list"></ul>
           </section>
-          <p class="notice" id="world-empty">Nessuna voce approvata.</p>
+          <p class="notice" id="world-empty" data-i18n="world.empty"></p>
         </div>
       </details>
       <details class="side-panel" id="character-panel" open>
         <summary id="character-name"></summary>
         <details class="item-menu panel-tools">
-          <summary title="Strumenti del personaggio" aria-label="Strumenti del personaggio">⋯</summary>
+          <summary data-i18n-title="character.tools" data-i18n-aria-label="character.tools">⋯</summary>
           <div class="item-menu-list">
-            <button type="button" id="update-profile" disabled>Proponi profilo</button>
-            <button type="button" id="rewrite-memories" disabled>Riscrivi i ricordi poco chiari</button>
-            <button type="button" id="reorganize-memories" disabled>Fondi e archivia ricordi</button>
-            <button type="button" id="write-profile" disabled>Aggiungi a mano</button>
+            <button type="button" id="update-profile" disabled data-i18n="common.propose_profile"></button>
+            <button type="button" id="rewrite-memories" disabled data-i18n="character.rewrite_memories"></button>
+            <button type="button" id="reorganize-memories" disabled data-i18n="character.reorganize_memories"></button>
+            <button type="button" id="write-profile" disabled data-i18n="common.add_manually"></button>
           </div>
         </details>
         <div class="character-details">
           <button class="secondary portrait-trigger" id="open-portraits" type="button">
             <img id="scene-portrait" alt="" hidden>
-            Ritratti
+            <span data-i18n="common.portraits"></span>
           </button>
           <p class="character-copy" id="character-intro"></p>
           <details class="character-section" id="sheet-section">
-            <summary class="section-summary">Scheda completa</summary>
+            <summary class="section-summary" data-i18n="character.full_card"></summary>
             <p class="notice" id="character-load-status" role="status"></p>
             <div class="character-copy" id="character-sheet"></div>
             <div class="character-copy" id="character-memories" hidden></div>
@@ -244,58 +247,58 @@
           <p class="notice" id="memory-status" role="status"></p>
           <p class="error" id="memory-error" role="alert" hidden></p>
           <form class="profile-editor" id="profile-editor" hidden>
-            <label for="profile-person">Persona, vuoto per «Chi è ora»</label>
+            <label for="profile-person" data-i18n="character.profile_person"></label>
             <input type="text" id="profile-person" maxlength="80" autocomplete="off">
-            <label for="profile-text">Testo</label>
+            <label for="profile-text" data-i18n="character.profile_text"></label>
             <textarea id="profile-text" rows="5" minlength="20" maxlength="700" required></textarea>
             <div class="memory-actions">
-              <button class="primary" type="submit">Salva</button>
-              <button class="secondary" type="button" id="cancel-profile">Annulla</button>
+              <button class="primary" type="submit" data-i18n="common.save"></button>
+              <button class="secondary" type="button" id="cancel-profile" data-i18n="common.cancel"></button>
             </div>
           </form>
           <form class="profile-editor" id="memory-editor" hidden>
-            <label for="memory-text">Ricordo</label>
+            <label for="memory-text" data-i18n="common.memory"></label>
             <textarea id="memory-text" rows="3" minlength="8" maxlength="320" required></textarea>
-            <label for="memory-source">Fonte</label>
+            <label for="memory-source" data-i18n="character.memory_source"></label>
             <input type="text" id="memory-source" minlength="5" maxlength="180" required autocomplete="off">
             <div class="memory-actions">
-              <button class="primary" type="submit">Salva</button>
-              <button class="secondary" type="button" id="cancel-memory">Annulla</button>
+              <button class="primary" type="submit" data-i18n="common.save"></button>
+              <button class="secondary" type="button" id="cancel-memory" data-i18n="common.cancel"></button>
             </div>
           </form>
           <section class="panel-section" id="profile-now" hidden>
-            <h3>Chi è ora</h3>
+            <h3 data-i18n="common.who_now"></h3>
             <ul class="memory-list"></ul>
           </section>
           <section class="panel-section" id="profile-people" hidden>
-            <h3>Cosa pensa di…</h3>
+            <h3 data-i18n="character.what_they_think"></h3>
             <ul class="memory-list"></ul>
           </section>
           <section class="panel-section" id="pinned-memories" hidden>
-            <h3>Ricordi importanti</h3>
+            <h3 data-i18n="character.key_memories"></h3>
             <ul class="memory-list"></ul>
           </section>
           <section class="panel-section" id="approved-memories" hidden>
-            <h3>Ricordi</h3>
+            <h3 data-i18n="character.memories"></h3>
             <ul class="memory-list"></ul>
           </section>
-          <p class="notice" id="memory-empty">Nessun ricordo approvato.</p>
+          <p class="notice" id="memory-empty" data-i18n="character.no_memories"></p>
           <details class="memory-group" id="archived-memories" hidden>
-            <summary data-label="Ricordi archiviati">Ricordi archiviati</summary>
+            <summary data-i18n="character.archived_memories"></summary>
             <ul class="memory-list" id="archived-memory-list"></ul>
           </details>
         </div>
       </details>
     </aside>
-    <div class="column-resizer" id="resize-scenes" role="separator" aria-orientation="vertical" aria-label="Larghezza della colonna delle scene" tabindex="0"></div>
-    <div class="column-resizer" id="resize-character" role="separator" aria-orientation="vertical" aria-label="Larghezza del pannello" tabindex="0"></div>
+    <div class="column-resizer" id="resize-scenes" role="separator" aria-orientation="vertical" data-i18n-aria-label="stage.scenes_column_width" tabindex="0"></div>
+    <div class="column-resizer" id="resize-character" role="separator" aria-orientation="vertical" data-i18n-aria-label="stage.panel_width" tabindex="0"></div>
   </div>
 
   <dialog class="modal" id="campaign-dialog" aria-labelledby="campaign-dialog-title">
     <header class="modal-header">
-      <h2 id="campaign-dialog-title">Nuova campagna</h2>
+      <h2 id="campaign-dialog-title" data-i18n="campaign.new"></h2>
       <form method="dialog">
-        <button class="secondary" type="submit">Chiudi</button>
+        <button class="secondary" type="submit" data-i18n="common.close"></button>
       </form>
     </header>
     <div class="modal-content" id="campaign-dialog-content"></div>
@@ -303,21 +306,21 @@
 
   <dialog class="modal" id="card-dialog" aria-labelledby="card-title">
     <header class="modal-header">
-      <h2 id="card-title">Nuova scheda</h2>
+      <h2 id="card-title" data-i18n="cards.new_card"></h2>
     </header>
     <div class="modal-content">
       <form class="campaign-form" id="card-form">
-        <p class="notice">Segui le indicazioni tra parentesi quadre oppure cancella tutto e scrivi a modo tuo. Il primo titolo «# …» è il nome.</p>
-        <label for="card-text">Scheda</label>
+        <p class="notice" data-i18n="cards.hint"></p>
+        <label for="card-text" data-i18n="cards.card"></label>
         <textarea id="card-text" rows="18" maxlength="12000" required></textarea>
         <div class="campaign-form" id="card-opening-field" hidden>
-          <label for="card-opening">Apertura delle scene, facoltativa</label>
+          <label for="card-opening" data-i18n="cards.opening"></label>
           <textarea id="card-opening" rows="4" maxlength="4000"></textarea>
         </div>
         <p class="error" id="card-error" role="alert" hidden></p>
         <div class="modal-actions">
-          <button class="primary" type="submit">Crea</button>
-          <button class="secondary" type="button" id="card-cancel">Annulla</button>
+          <button class="primary" type="submit" data-i18n="cards.create"></button>
+          <button class="secondary" type="button" id="card-cancel" data-i18n="common.cancel"></button>
         </div>
       </form>
     </div>
@@ -325,16 +328,16 @@
 
   <dialog class="modal" id="chooser-dialog" aria-labelledby="chooser-title">
     <header class="modal-header">
-      <h2 id="chooser-title">Scegli</h2>
+      <h2 id="chooser-title" data-i18n="common.choose"></h2>
       <form method="dialog">
-        <button class="secondary" type="submit">Chiudi</button>
+        <button class="secondary" type="submit" data-i18n="common.close"></button>
       </form>
     </header>
     <div class="modal-content">
       <p class="progress" id="chooser-progress" role="status"></p>
       <p class="error" id="chooser-error" role="alert" hidden></p>
       <ul class="cast-list" id="chooser-list"></ul>
-      <button class="secondary" type="button" id="chooser-new">Nuovo</button>
+      <button class="secondary" type="button" id="chooser-new" data-i18n="chooser.new"></button>
       <article class="cast-sheet" id="chooser-sheet" hidden>
         <div class="cast-sheet-top">
           <img class="cast-portrait" id="sheet-portrait" alt="" hidden>
@@ -343,16 +346,16 @@
             <p class="notice cast-meetings" id="sheet-status"></p>
           </div>
         </div>
-        <ul class="cast-gallery" id="sheet-gallery" aria-label="Ritratti"></ul>
+        <ul class="cast-gallery" id="sheet-gallery" data-i18n-aria-label="common.portraits"></ul>
         <div class="markdown-view" id="sheet-text"></div>
         <section id="sheet-extra" hidden>
           <h3 id="sheet-extra-title"></h3>
           <div class="markdown-view" id="sheet-extra-text"></div>
         </section>
         <div class="modal-actions">
-          <button class="primary" type="button" id="chooser-choose">Scegli</button>
-          <button class="secondary" type="button" id="chooser-portraits" hidden>Ritratti</button>
-          <button class="secondary" type="button" id="chooser-back">Indietro</button>
+          <button class="primary" type="button" id="chooser-choose" data-i18n="common.choose"></button>
+          <button class="secondary" type="button" id="chooser-portraits" hidden data-i18n="common.portraits"></button>
+          <button class="secondary" type="button" id="chooser-back" data-i18n="common.back"></button>
         </div>
       </article>
     </div>
@@ -360,9 +363,9 @@
 
   <dialog class="modal" id="portraits-dialog" aria-labelledby="portraits-title">
     <header class="modal-header">
-      <h2 id="portraits-title">Ritratti</h2>
+      <h2 id="portraits-title" data-i18n="common.portraits"></h2>
       <form method="dialog">
-        <button class="secondary" type="submit" autofocus>Chiudi</button>
+        <button class="secondary" type="submit" autofocus data-i18n="common.close"></button>
       </form>
     </header>
     <div class="modal-content">
@@ -370,28 +373,28 @@
         <img id="portrait-preview-image" alt="">
         <div class="portrait-caption">
           <p id="portrait-preview-name"></p>
-          <p class="notice" id="portrait-primary" hidden>Ritratto principale</p>
-          <button class="secondary" id="set-primary" type="button" hidden>Usa come ritratto principale</button>
-          <button class="secondary" id="remove-portrait" type="button" hidden>Rimuovi ritratto</button>
+          <p class="notice" id="portrait-primary" hidden data-i18n="portraits.primary"></p>
+          <button class="secondary" id="set-primary" type="button" hidden data-i18n="portraits.set_primary"></button>
+          <button class="secondary" id="remove-portrait" type="button" hidden data-i18n="portraits.remove"></button>
         </div>
       </div>
-      <ul class="portrait-list" id="portrait-list" aria-label="Immagini del personaggio" hidden></ul>
-      <p class="notice" id="portraits-empty" hidden>Nessun ritratto per questo personaggio.</p>
+      <ul class="portrait-list" id="portrait-list" data-i18n-aria-label="portraits.images" hidden></ul>
+      <p class="notice" id="portraits-empty" hidden data-i18n="portraits.empty"></p>
       <p class="error" id="portraits-error" role="alert" hidden></p>
       <p class="progress" id="portraits-progress" role="status"></p>
       <div class="modal-actions">
         <input id="portrait-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-        <button class="primary" id="upload-portrait" type="button">Aggiungi immagine</button>
-        <button class="secondary" id="reload-portraits" type="button" hidden>Ricarica galleria</button>
+        <button class="primary" id="upload-portrait" type="button" data-i18n="portraits.add"></button>
+        <button class="secondary" id="reload-portraits" type="button" hidden data-i18n="portraits.reload"></button>
       </div>
     </div>
   </dialog>
 
   <dialog class="modal" id="end-scene-dialog" aria-labelledby="end-scene-title">
     <header class="modal-header">
-      <h2 id="end-scene-title">Fine scena</h2>
+      <h2 id="end-scene-title" data-i18n="scene.end_scene"></h2>
       <form method="dialog">
-        <button class="secondary" type="submit">Chiudi</button>
+        <button class="secondary" type="submit" data-i18n="common.close"></button>
       </form>
     </header>
     <div class="busy-veil" id="end-busy" hidden>
@@ -400,94 +403,94 @@
     </div>
     <div class="modal-content end-scene">
       <ol class="end-steps" id="end-steps">
-        <li data-step="update">Aggiornamento</li>
-        <li data-step="review">Revisione</li>
-        <li data-step="profile">Profilo</li>
-        <li data-step="time">Tempo</li>
-        <li data-step="offscreen">Nel frattempo</li>
-        <li data-step="next">Scena successiva</li>
+        <li data-step="update" data-i18n="end_scene.step_update"></li>
+        <li data-step="review" data-i18n="end_scene.step_review"></li>
+        <li data-step="profile" data-i18n="end_scene.step_profile"></li>
+        <li data-step="time" data-i18n="end_scene.step_time"></li>
+        <li data-step="offscreen" data-i18n="end_scene.step_offscreen"></li>
+        <li data-step="next" data-i18n="end_scene.step_next"></li>
       </ol>
       <p class="error" id="end-error" role="alert" hidden></p>
       <section data-step="update">
-        <p>Il profilo Memoria analizza i turni non ancora valutati e propone ricordi e cambiamenti del mondo.</p>
+        <p data-i18n="end_scene.update_intro"></p>
         <div class="memory-actions">
-          <button class="primary" id="end-update" type="button">Aggiorna memorie e mondo</button>
-          <button class="secondary" id="end-skip-update" type="button">Salta</button>
+          <button class="primary" id="end-update" type="button" data-i18n="end_scene.update"></button>
+          <button class="secondary" id="end-skip-update" type="button" data-i18n="end_scene.skip"></button>
         </div>
       </section>
       <section data-step="review" hidden>
-        <p class="notice" id="end-review-empty">Nessuna proposta da rivedere.</p>
+        <p class="notice" id="end-review-empty" data-i18n="common.no_proposals"></p>
         <ul class="memory-list" id="end-review-list"></ul>
         <div class="memory-actions">
-          <button class="secondary" id="end-approve-all" type="button">Approva tutte</button>
-          <button class="primary" id="end-to-profile" type="button">Avanti</button>
+          <button class="secondary" id="end-approve-all" type="button" data-i18n="common.approve_all"></button>
+          <button class="primary" id="end-to-profile" type="button" data-i18n="common.next"></button>
         </div>
       </section>
       <section data-step="profile" hidden>
-        <p>Il profilo descrive come il PNG è cambiato e cosa pensa delle persone che conosce, a partire dai ricordi approvati.</p>
-        <p class="notice" id="end-profile-empty">Nessuna proposta per il profilo.</p>
+        <p data-i18n="end_scene.profile_intro"></p>
+        <p class="notice" id="end-profile-empty" data-i18n="end_scene.no_profile"></p>
         <ul class="memory-list" id="end-profile-list"></ul>
         <div class="memory-actions">
-          <button class="secondary" id="end-propose-profile" type="button">Proponi profilo</button>
-          <button class="primary" id="end-to-time" type="button">Avanti</button>
+          <button class="secondary" id="end-propose-profile" type="button" data-i18n="common.propose_profile"></button>
+          <button class="primary" id="end-to-time" type="button" data-i18n="common.next"></button>
         </div>
       </section>
       <section data-step="time" hidden>
         <p id="end-current-date"></p>
         <fieldset class="end-time">
-          <legend id="end-time-question">Quanto tempo passa prima della scena successiva?</legend>
-          <label><input type="radio" name="end-time" value="stesso_giorno" checked> Più tardi, nello stesso giorno</label>
-          <label><input type="radio" name="end-time" value="giorni"> Qualche giorno</label>
+          <legend id="end-time-question" data-i18n="end_scene.question_end"></legend>
+          <label><input type="radio" name="end-time" value="stesso_giorno" checked> <span data-i18n="end_scene.same_day"></span></label>
+          <label><input type="radio" name="end-time" value="giorni"> <span data-i18n="end_scene.some_days"></span></label>
         </fieldset>
-        <label id="end-days-field" hidden>Giorni <input type="number" id="end-days" min="1" max="3650" value="1" required></label>
-        <label id="end-moment-field">Momento della giornata
+        <label id="end-days-field" hidden><span data-i18n="end_scene.days"></span> <input type="number" id="end-days" min="1" max="3650" value="1" required></label>
+        <label id="end-moment-field"><span data-i18n="end_scene.moment"></span>
           <select id="end-moment">
-                <option value="alba">Alba</option>
-                <option value="mattina">Mattina</option>
-                <option value="mezzogiorno">Mezzogiorno</option>
-                <option value="pomeriggio">Pomeriggio</option>
-                <option value="sera">Sera</option>
-                <option value="notte">Notte</option>
+                <option value="alba" data-i18n="moment_name.alba"></option>
+                <option value="mattina" data-i18n="moment_name.mattina"></option>
+                <option value="mezzogiorno" data-i18n="moment_name.mezzogiorno"></option>
+                <option value="pomeriggio" data-i18n="moment_name.pomeriggio"></option>
+                <option value="sera" data-i18n="moment_name.sera"></option>
+                <option value="notte" data-i18n="moment_name.notte"></option>
           </select>
         </label>
         <p class="notice" id="end-next-date"></p>
-        <label for="end-note">Cosa è successo nel frattempo, facoltativo</label>
+        <label for="end-note" data-i18n="end_scene.note"></label>
         <textarea id="end-note" rows="2" maxlength="300"></textarea>
-        <label class="end-option"><input type="checkbox" id="end-offscreen" checked> Proponi cosa fanno i PNG nel frattempo</label>
+        <label class="end-option"><input type="checkbox" id="end-offscreen" checked> <span data-i18n="end_scene.propose_offscreen"></span></label>
         <div class="memory-actions">
-          <button class="primary" id="end-close-scene" type="button">Chiudi la scena</button>
+          <button class="primary" id="end-close-scene" type="button" data-i18n="end_scene.close_scene"></button>
         </div>
       </section>
       <section data-step="offscreen" hidden>
-        <p>Cosa hanno fatto i personaggi nel frattempo. Correggi i testi o ignora le azioni che non vuoi: <strong>Conferma</strong> applica le altre al mondo e alle memorie dei PNG.</p>
-        <p class="notice" id="end-offscreen-empty" hidden>Nel frattempo non è successo nulla di rilevante.</p>
+        <p><span data-i18n="end_scene.offscreen_intro"></span> <strong data-i18n="common.confirm"></strong> <span data-i18n="end_scene.offscreen_intro_confirm"></span></p>
+        <p class="notice" id="end-offscreen-empty" hidden data-i18n="end_scene.offscreen_empty"></p>
         <ul class="memory-list" id="end-offscreen-list"></ul>
         <div class="memory-actions">
-          <button class="primary" id="end-offscreen-confirm" type="button" hidden>Conferma</button>
-          <button class="secondary" id="end-offscreen-ignore" type="button">Ignora tutto</button>
-          <button class="secondary" id="end-offscreen-retry" type="button">Proponi di nuovo</button>
+          <button class="primary" id="end-offscreen-confirm" type="button" hidden data-i18n="common.confirm"></button>
+          <button class="secondary" id="end-offscreen-ignore" type="button" data-i18n="end_scene.dismiss_all"></button>
+          <button class="secondary" id="end-offscreen-retry" type="button" data-i18n="end_scene.propose_again"></button>
         </div>
       </section>
       <section data-step="next" hidden>
-        <p>La scena è chiusa. Scegli dove continua la storia.</p>
-        <span class="field-label">Il tuo personaggio</span>
+        <p data-i18n="end_scene.next_intro"></p>
+        <span class="field-label" data-i18n="common.your_character"></span>
         <div class="chosen-character">
           <img class="character-thumb" id="end-player-thumb" alt="" hidden>
           <span id="end-player-name"></span>
         </div>
-        <button class="secondary" id="end-choose-player" type="button">Scegli il tuo personaggio</button>
-        <span class="field-label">Luogo</span>
+        <button class="secondary" id="end-choose-player" type="button" data-i18n="common.choose_your_character"></button>
+        <span class="field-label" data-i18n="common.location"></span>
         <p class="chosen-character" id="end-location-name"></p>
-        <button class="secondary" id="end-choose-location" type="button">Scegli luogo</button>
-        <span class="field-label">Personaggio da incontrare</span>
+        <button class="secondary" id="end-choose-location" type="button" data-i18n="common.choose_location"></button>
+        <span class="field-label" data-i18n="common.character_to_meet"></span>
         <div class="chosen-character">
           <img class="character-thumb" id="end-character-thumb" alt="" hidden>
           <span id="end-character-name"></span>
         </div>
-        <button class="secondary" id="end-choose-character" type="button">Scegli personaggio</button>
+        <button class="secondary" id="end-choose-character" type="button" data-i18n="common.choose_character"></button>
         <div class="memory-actions">
-          <button class="primary" id="end-open-next" type="button">Apri la scena successiva</button>
-          <button class="secondary" id="end-not-now" type="button">Non ora</button>
+          <button class="primary" id="end-open-next" type="button" data-i18n="end_scene.open_next"></button>
+          <button class="secondary" id="end-not-now" type="button" data-i18n="end_scene.not_now"></button>
         </div>
       </section>
     </div>
@@ -495,27 +498,36 @@
 
   <dialog class="modal options-dialog" id="options-dialog" aria-labelledby="options-title">
     <header class="modal-header">
-      <h2 id="options-title">Opzioni</h2>
+      <h2 id="options-title" data-i18n="options.title"></h2>
       <form method="dialog">
-        <button class="secondary" type="submit" autofocus>Chiudi</button>
+        <button class="secondary" type="submit" autofocus data-i18n="common.close"></button>
       </form>
     </header>
     <div class="modal-content options">
       <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="options-tab-models" aria-selected="true" aria-controls="options-models">Modelli</button>
-        <button type="button" role="tab" id="options-tab-saves" aria-selected="false" aria-controls="options-saves">Salvataggi</button>
+        <button type="button" role="tab" id="options-tab-general" aria-selected="true" aria-controls="options-general" data-i18n="options.tab_general"></button>
+        <button type="button" role="tab" id="options-tab-models" aria-selected="false" aria-controls="options-models" data-i18n="options.tab_models"></button>
+        <button type="button" role="tab" id="options-tab-saves" aria-selected="false" aria-controls="options-saves" data-i18n="options.tab_saves"></button>
       </div>
-      <section id="options-models" role="tabpanel" aria-labelledby="options-tab-models">
+      <section id="options-general" role="tabpanel" aria-labelledby="options-tab-general">
+        <label class="form-field">
+          <span data-i18n="options.language"></span>
+          <select id="language" aria-describedby="language-note"></select>
+        </label>
+        <p class="notice" id="language-note" data-i18n="options.language_note"></p>
+        <p class="error" id="language-error" role="alert" hidden></p>
+      </section>
+      <section id="options-models" role="tabpanel" aria-labelledby="options-tab-models" hidden>
         <form id="settings-form" hidden>
           <fieldset id="settings-fields" disabled>
             <label class="form-field">
-              Profilo
+              <span data-i18n="settings.profile"></span>
               <select id="settings-profile">
-                <option value="game">Gioco</option>
-                <option value="memory">Memoria</option>
+                <option value="game" data-i18n="settings.profile_game"></option>
+                <option value="memory" data-i18n="settings.profile_memory"></option>
               </select>
             </label>
-            <p class="notice profile-note" id="memory-note" hidden>Il profilo Memoria riassume i turni più vecchi quando la scena raggiunge la soglia di compattazione.</p>
+            <p class="notice profile-note" id="memory-note" hidden data-i18n="settings.memory_note"></p>
             <div class="form-grid">
               <label class="form-field">
                 Provider
@@ -524,16 +536,16 @@
                 </select>
               </label>
               <label class="form-field">
-                URL del provider
+                <span data-i18n="settings.provider_url"></span>
                 <input name="base_url" type="url" required autocomplete="off" spellcheck="false">
               </label>
               <div class="form-wide">
                 <div class="model-picker">
                   <label class="form-field">
-                    Modello
+                    <span data-i18n="settings.model"></span>
                     <select name="model" aria-describedby="model-catalog-status"></select>
                   </label>
-                  <button class="secondary" id="refresh-models" type="button">Aggiorna elenco</button>
+                  <button class="secondary" id="refresh-models" type="button" data-i18n="settings.refresh_models"></button>
                 </div>
                 <p class="notice" id="model-catalog-status" role="status" hidden></p>
               </div>
@@ -541,39 +553,39 @@
                 Preset
                 <select name="preset" aria-describedby="preset-note">
                   <option value="default">Default</option>
-                  <option value="custom">Personalizzato</option>
-                  <option value="initial" disabled>Prima configurazione</option>
+                  <option value="custom" data-i18n="settings.preset_custom"></option>
+                  <option value="initial" disabled data-i18n="settings.preset_initial"></option>
                 </select>
               </label>
               <p class="notice preset-note" id="preset-note"></p>
             </div>
-            <fieldset id="generation-fields" class="generation-fields" aria-label="Parametri di generazione">
+            <fieldset id="generation-fields" class="generation-fields" data-i18n-aria-label="settings.generation">
               <div class="form-grid">
                 <label class="form-field">
                   Thinking
                   <select name="think_mode">
-                    <option value="off">Spento</option>
-                    <option value="on">Acceso</option>
-                    <option value="auto">Predefinito del modello</option>
-                    <option value="custom">Valore specifico</option>
+                    <option value="off" data-i18n="settings.think_off"></option>
+                    <option value="on" data-i18n="settings.think_on"></option>
+                    <option value="auto" data-i18n="settings.think_auto"></option>
+                    <option value="custom" data-i18n="settings.think_custom"></option>
                   </select>
                 </label>
                 <label class="form-field" id="think-level-field" hidden>
-                  Valore thinking
+                  <span data-i18n="settings.think_level"></span>
                   <input name="think_level" type="text" autocomplete="off" spellcheck="false" disabled required>
                 </label>
               </div>
               <div class="form-grid model-options">
                 <label class="form-field">
-                  Contesto (token)
+                  <span data-i18n="settings.num_ctx"></span>
                   <input name="num_ctx" type="number" min="1" step="1" required>
                 </label>
                 <label class="form-field">
-                  Limite risposta (token)
+                  <span data-i18n="settings.num_predict"></span>
                   <input name="num_predict" type="number" min="1" step="1" required>
                 </label>
                 <label class="form-field">
-                  Temperatura
+                  <span data-i18n="settings.temperature"></span>
                   <input name="temperature" type="number" min="0" step="any" required>
                 </label>
                 <label class="form-field">
@@ -589,66 +601,66 @@
                   <input name="min_p" type="number" min="0" max="1" step="any" required>
                 </label>
                 <label class="form-field">
-                  Penalità ripetizioni
+                  <span data-i18n="settings.repeat_penalty"></span>
                   <input name="repeat_penalty" type="number" min="0" step="any" required>
                 </label>
               </div>
             </fieldset>
             <div class="form-grid compaction-settings">
               <label class="form-field">
-                Soglia di compattazione (%)
+                <span data-i18n="settings.compaction_threshold"></span>
                 <input name="compaction_threshold" type="number" min="0" max="100" step="any" aria-describedby="compaction-note" required>
               </label>
-              <p class="notice" id="compaction-note">Vale per tutte le scene e include la riserva per la risposta.</p>
+              <p class="notice" id="compaction-note" data-i18n="settings.compaction_note"></p>
             </div>
           </fieldset>
         </form>
         <p class="error" id="settings-error" role="alert" hidden></p>
         <p class="progress" id="settings-progress" role="status"></p>
         <div class="modal-actions">
-          <button class="primary" id="save-settings" type="submit" form="settings-form" hidden>Salva impostazioni</button>
-          <button class="secondary" id="reload-settings" type="button" hidden>Ricarica dal file</button>
+          <button class="primary" id="save-settings" type="submit" form="settings-form" hidden data-i18n="settings.save"></button>
+          <button class="secondary" id="reload-settings" type="button" hidden data-i18n="settings.reload"></button>
         </div>
       </section>
       <section class="saves" id="options-saves" role="tabpanel" aria-labelledby="options-tab-saves" hidden>
-        <p class="notice" id="saves-no-campaign" hidden>Crea o importa una campagna per salvarla ed esportarla.</p>
+        <p class="notice" id="saves-no-campaign" hidden data-i18n="saves.no_campaign"></p>
         <p class="progress" id="saves-progress" role="status"></p>
         <p class="error" id="saves-error" role="alert" hidden></p>
         <section class="options-section" id="saves-game" aria-labelledby="saves-game-heading">
-          <h3 id="saves-game-heading">Partita</h3>
+          <h3 id="saves-game-heading" data-i18n="saves.game"></h3>
           <p class="notice" id="saves-origin" hidden></p>
-          <p class="notice" id="saves-no-scene" hidden>Apri una scena per salvare.</p>
+          <p class="notice" id="saves-no-scene" hidden data-i18n="saves.no_scene"></p>
           <form class="campaign-form" id="save-form" hidden>
-            <label for="save-name">Nuovo salvataggio</label>
+            <label for="save-name" data-i18n="saves.new_save"></label>
             <div class="save-row">
               <input type="text" id="save-name" maxlength="80" autocomplete="off" required>
-              <button class="primary" id="save-now" type="submit">Salva</button>
+              <button class="primary" id="save-now" type="submit" data-i18n="common.save"></button>
             </div>
           </form>
-          <p class="notice">Carica continua il gioco in una nuova campagna; questa resta com’è.</p>
-          <p class="notice" id="saves-empty" hidden>Nessun salvataggio manuale.</p>
+          <p class="notice" data-i18n="saves.load_note"></p>
+          <p class="notice" id="saves-empty" hidden data-i18n="saves.empty"></p>
           <ul class="memory-list" id="saves-list"></ul>
           <details class="saves-auto" id="saves-auto-section" hidden>
-            <summary>Salvataggi automatici</summary>
+            <summary data-i18n="saves.autosaves"></summary>
             <ul class="memory-list" id="saves-auto"></ul>
           </details>
         </section>
         <section class="options-section" aria-labelledby="saves-transfer-heading">
-          <h3 id="saves-transfer-heading">Esporta e importa</h3>
-          <p class="notice">Il file contiene il mondo con lore, luoghi, mappe e personaggi. Esporta campagna aggiunge la campagna selezionata, Esporta mondo tutte le sue campagne. Importa aggiunge solo ciò che manca: i file che hai già restano come sono.</p>
+          <h3 id="saves-transfer-heading" data-i18n="saves.transfer"></h3>
+          <p class="notice" data-i18n="saves.transfer_note"></p>
           <div class="modal-actions">
-            <button class="secondary" id="export-campaign" type="button">Esporta campagna</button>
-            <button class="secondary" id="export-world" type="button">Esporta mondo</button>
-            <button class="secondary" id="import-archive" type="button">Importa</button>
+            <button class="secondary" id="export-campaign" type="button" data-i18n="saves.export_campaign"></button>
+            <button class="secondary" id="export-world" type="button" data-i18n="saves.export_world"></button>
+            <button class="secondary" id="import-archive" type="button" data-i18n="saves.import"></button>
             <input type="file" id="import-file" accept=".zip,application/zip" hidden>
           </div>
           <div class="notice import-result" id="import-result" role="status" hidden></div>
         </section>
         <section class="options-section" id="saves-delete" aria-labelledby="saves-delete-heading">
-          <h3 id="saves-delete-heading">Elimina campagna</h3>
-          <p class="notice">Sposta la campagna selezionata, con scene, memorie e salvataggi, nella cartella <code>.trash/</code> del progetto, da cui puoi recuperarla.</p>
+          <h3 id="saves-delete-heading" data-i18n="saves.delete_campaign"></h3>
+          <p class="notice"><span data-i18n="saves.delete_note"></span> <code>.trash/</code> <span data-i18n="saves.delete_note_end"></span></p>
           <div class="modal-actions">
-            <button class="secondary" id="delete-campaign" type="button">Elimina campagna</button>
+            <button class="secondary" id="delete-campaign" type="button" data-i18n="saves.delete_campaign"></button>
           </div>
         </section>
       </section>
@@ -657,23 +669,23 @@
 
   <dialog class="modal people-dialog" id="people-dialog" aria-labelledby="people-title">
     <header class="modal-header">
-      <h2 id="people-title">Personaggi</h2>
+      <h2 id="people-title" data-i18n="common.characters"></h2>
       <div class="people-tools">
         <details class="item-menu" id="people-menu">
-          <summary aria-label="Strumenti dei personaggi" title="Strumenti dei personaggi">⋯</summary>
+          <summary data-i18n-aria-label="people.tools" data-i18n-title="people.tools">⋯</summary>
           <div class="item-menu-list">
-            <button type="button" id="people-link">Collega nomi</button>
+            <button type="button" id="people-link" data-i18n="people.link_names"></button>
           </div>
         </details>
         <form method="dialog">
-          <button class="secondary" type="submit">Chiudi</button>
+          <button class="secondary" type="submit" data-i18n="common.close"></button>
         </form>
       </div>
     </header>
     <div class="modal-content people">
       <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="people-tab-list" aria-selected="true" aria-controls="people-list-panel">Elenco</button>
-        <button type="button" role="tab" id="people-tab-graph" aria-selected="false" aria-controls="people-graph-panel">Grafo</button>
+        <button type="button" role="tab" id="people-tab-list" aria-selected="true" aria-controls="people-list-panel" data-i18n="people.tab_list"></button>
+        <button type="button" role="tab" id="people-tab-graph" aria-selected="false" aria-controls="people-graph-panel" data-i18n="people.tab_graph"></button>
       </div>
       <p class="progress" id="people-progress" role="status"></p>
       <p class="error" id="people-error" role="alert" hidden></p>
@@ -683,10 +695,10 @@
       </section>
       <section id="people-graph-panel" role="tabpanel" aria-labelledby="people-tab-graph" hidden>
         <div class="people-graph-tools">
-          <label class="end-option"><input type="checkbox" id="people-show-all"> Mostra tutti</label>
-          <button class="secondary" type="button" id="people-arrange">Ridisponi</button>
+          <label class="end-option"><input type="checkbox" id="people-show-all"> <span data-i18n="people.show_all"></span></label>
+          <button class="secondary" type="button" id="people-arrange" data-i18n="people.arrange"></button>
         </div>
-        <p class="notice">Clicca un personaggio per vedere i suoi rapporti, una freccia per leggerne il testo. Trascina i nodi per sistemarli.</p>
+        <p class="notice" data-i18n="people.graph_hint"></p>
         <div class="people-graph" id="people-graph"></div>
         <div class="people-edge" id="people-edge" hidden></div>
       </section>
@@ -703,12 +715,12 @@
         <input type="text" id="name-field" maxlength="80" autocomplete="off" required>
         <div class="modal-actions">
           <button class="primary" id="name-confirm" type="submit" value="confirm"></button>
-          <button class="secondary" type="submit" value="cancel" formnovalidate>Annulla</button>
+          <button class="secondary" type="submit" value="cancel" formnovalidate data-i18n="common.cancel"></button>
         </div>
       </form>
     </div>
   </dialog>
 
-  <noscript>Attiva JavaScript per giocare dall’interfaccia web.</noscript>
+  <noscript>Enable JavaScript to play from the web interface.</noscript>
 </body>
 </html>

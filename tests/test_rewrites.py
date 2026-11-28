@@ -1,9 +1,9 @@
 import json
 
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
+from app.i18n import AppError
 from app.provider import ChatResult, Settings
 from app.rewrites import rewrites_router
 
@@ -77,7 +77,7 @@ def test_dismissed_rewrite_keeps_the_text(project, scene):
     assert (state.entries[0].text, state.entries[0].rewrite) == (
         "Ha dichiarato di essere il cartografo mandato dal consiglio", None,
     )
-    with pytest.raises(HTTPException):
+    with pytest.raises(AppError):
         endpoints["PUT"](scene.id, "m1", memories.MemoryReview(status="approved"))
 
 

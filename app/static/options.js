@@ -1,12 +1,14 @@
 "use strict";
 
-// The Opzioni window, opened by the ⚙ button: the Modelli and Salvataggi tabs.
+// The Options window, opened by the ⚙ button: the General, Models and Saves tabs.
 
 /** showModels() and showSaves() refresh their tab each time the window opens. */
 function setupOptions({ showModels, showSaves }) {
   const dialog = byId("options-dialog");
-  const tabs = { models: byId("options-tab-models"), saves: byId("options-tab-saves") };
-  const panels = { models: byId("options-models"), saves: byId("options-saves") };
+  const tabs = {
+    general: byId("options-tab-general"), models: byId("options-tab-models"), saves: byId("options-tab-saves"),
+  };
+  const panels = { general: byId("options-general"), models: byId("options-models"), saves: byId("options-saves") };
 
   function showTab(selected) {
     for (const [name, tab] of Object.entries(tabs)) {

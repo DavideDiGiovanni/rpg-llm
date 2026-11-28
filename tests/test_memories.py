@@ -1,9 +1,9 @@
 import json
 
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
+from app.i18n import AppError
 from app.provider import ProviderError, Settings
 from app.storage import Message, SceneSelection, Session, TimeAdvance
 from tests.conftest import FakeProvider
@@ -131,7 +131,7 @@ def test_dismissed_memory_cannot_be_restored(project, make_scene):
     analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.MemoryReview(status="dismissed"))
-    with pytest.raises(HTTPException):
+    with pytest.raises(AppError):
         review(scene.id, entry.id, memories.MemoryReview(status="approved"))
 
 
@@ -148,7 +148,7 @@ def test_memory_can_be_rewritten(project, make_scene):
     assert (state.entries[0].text, state.entries[0].proposed_text) == (text, entry.text)
     assert f"\n{text}\n" in (memories.memory_dir(project, scene) / "memorie.md").read_text()
     review(scene.id, entry.id, memories.MemoryReview(status="dismissed"))
-    with pytest.raises(HTTPException):
+    with pytest.raises(AppError):
         rewrite(scene.id, entry.id, memories.MemoryEdit(text=text, source="detto da Lia"))
 
 

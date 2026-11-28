@@ -19,14 +19,15 @@ const scrollToBottom = byId("scroll-to-bottom");
 let followTranscript = true;
 let characterNotesRequest;
 let contextRequest;
-const dateFormat = new Intl.DateTimeFormat("it-IT", {
+const locale = document.documentElement.lang;
+const dateFormat = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "medium",
 });
 const SEASONS = ["primavera", "estate", "autunno", "inverno"];
 const DAYS_PER_SEASON = 30;
 const MOMENTS = ["alba", "mattina", "mezzogiorno", "pomeriggio", "sera", "notte"];
-const numberFormat = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const state = {
   library: null,
   sessions: [],
@@ -63,10 +64,10 @@ async function requestJson(path, options) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = typeof data?.detail === "string" ? data.detail : null;
-    throw new ApiError(response.status, detail || `La richiesta è fallita (HTTP ${response.status}).`);
+    throw new ApiError(response.status, detail || t("common.request_failed", { status: response.status }));
   }
   if (data === null) {
-    throw new Error("L’app ha ricevuto una risposta illeggibile.");
+    throw new Error(t("app.unreadable_reply"));
   }
   return data;
 }
@@ -100,14 +101,14 @@ function rememberScene(id) {
   try {
     localStorage.setItem("gdr.lastScene", id);
   } catch {
-    // La riapertura manuale resta disponibile dalla lista delle scene.
+    // The scene can still be reopened by hand from the list of scenes.
   }
 }
 
 function showError(error) {
   const target = byId("error");
   target.textContent = error instanceof TypeError
-    ? "Impossibile raggiungere l’app. Verifica che sia in esecuzione e riprova."
+    ? t("app.unreachable")
     : error?.message ?? "";
   target.hidden = !target.textContent;
 }
@@ -160,7 +161,7 @@ async function perform(progress, action) {
 function fillField(field, entries) {
   const previous = field.value;
   const options = entries.map(({ id, name }) => new Option(name, id));
-  field.replaceChildren(...(options.length ? options : [new Option("Nessuna scheda", "")]));
+  field.replaceChildren(...(options.length ? options : [new Option(t("library.no_card"), "")]));
   if (entries.some(({ id }) => id === previous)) field.value = previous;
 }
 
@@ -187,9 +188,7 @@ function fillLibrary() {
   const library = state.library;
   const notice = byId("library-notice");
   const hasMissingEntries = Object.values(fields).some((field) => !field.value) || !worldList(fields.worlds.value, "characters").length;
-  notice.textContent = library
-    ? "Servono le schede del mondo, di almeno un NPC e del tuo personaggio."
-    : "Impossibile leggere la libreria.";
+  notice.textContent = library ? t("library.missing_cards") : t("library.unreadable");
   notice.hidden = !hasMissingEntries;
 }
 
@@ -204,17 +203,26 @@ function placeCampaignForm() {
 
 // What the new scene form shows for each choice made in the chooser window.
 const choices = {
-  players: { field: playerField, button: byId("choose-player"), label: "il tuo personaggio" },
-  locations: { field: locationField, button: byId("choose-location"), label: "luogo" },
-  characters: { field: characterField, button: byId("choose-character"), label: "personaggio" },
+  players: {
+    field: playerField, button: byId("choose-player"),
+    choose: "common.choose_your_character", change: "scenes.change_player",
+  },
+  locations: {
+    field: locationField, button: byId("choose-location"),
+    choose: "common.choose_location", change: "scenes.change_location",
+  },
+  characters: {
+    field: characterField, button: byId("choose-character"),
+    choose: "common.choose_character", change: "scenes.change_character",
+  },
 };
 
 function choose(kind, entry) {
-  const { field, button, label } = choices[kind];
+  const { field, button, choose: chooseKey, change: changeKey } = choices[kind];
   field.value = entry?.id ?? "";
   button.querySelector(".scene-choice-value").hidden = !entry;
   button.querySelector(".scene-choice-name").textContent = entry?.name ?? "";
-  button.querySelector(".scene-choice-action").textContent = `${entry ? "Cambia" : "Scegli"} ${label}`;
+  button.querySelector(".scene-choice-action").textContent = t(entry ? changeKey : chooseKey);
   const thumb = button.querySelector(".character-thumb");
   if (thumb) {
     thumb.hidden = !entry?.thumbnail;
@@ -250,8 +258,8 @@ function showComposerPortrait(scene) {
   const player = entryLabel(scene.world, "players", scene.player);
   const button = byId("composer-portrait");
   button.replaceChildren(avatar(state.playerThumbnail, player));
-  button.title = `Ritratti di ${player}`;
-  button.setAttribute("aria-label", `Ritratti di ${player}`);
+  button.title = t("common.portraits_of", { name: player });
+  button.setAttribute("aria-label", button.title);
 }
 
 /** Load the portrait of the scene's player character, then show it beside the composer and the messages. */
@@ -294,10 +302,10 @@ function renderConnection(profile) {
   byId("connection-dot").dataset.ready = Boolean(model);
   if (model) {
     connection.textContent = context
-      ? `${model} · ${context.toLocaleString("it-IT")} token configurati`
+      ? t("connection.model_tokens", { model, tokens: context.toLocaleString(locale) })
       : model;
   } else {
-    connection.textContent = library ? "Nessun modello configurato" : "Libreria non disponibile";
+    connection.textContent = library ? t("connection.no_model") : t("connection.no_library");
   }
 }
 
@@ -305,12 +313,16 @@ function renderConnection(profile) {
 function sceneLabel(sessionId) {
   const scene = state.sessions.find(({ id }) => id === sessionId);
   if (!scene) return "";
-  return `${entryLabel(scene.world, "characters", scene.character)} a ${entryLabel(scene.world, "locations", scene.location)}`;
+  return t("scenes.character_at_location", {
+    character: entryLabel(scene.world, "characters", scene.character),
+    location: entryLabel(scene.world, "locations", scene.location),
+  });
 }
 
 function storyDateLabel(date, { showMoment = true } = {}) {
-  const day = `Anno ${date.year}, ${date.season}, giorno ${date.day}`;
-  return showMoment ? `${day}, ${date.moment}` : day;
+  return t(showMoment ? "date.full" : "date.day", {
+    year: date.year, season: t(`season.${date.season}`), day: date.day, moment: t(`moment.${date.moment}`),
+  });
 }
 
 function storyDayIndex({ year, season, day }) {
@@ -345,7 +357,7 @@ function renderSavedScenes() {
   // Only the scenes of the selected campaign, so that events of different campaigns never mix.
   const scenes = state.sessions.filter(({ campaign }) => campaign === campaignField.value);
   notice.hidden = Boolean(scenes.length);
-  notice.textContent = "Nessuna scena in questa campagna.";
+  notice.textContent = t("scenes.none_in_campaign");
 
   for (const { id, world, location, character, player, closed, date: storyDate, updated_at: updatedAt }
     of scenes.toSorted(byStoryDate)) {
@@ -366,8 +378,8 @@ function renderSavedScenes() {
     const playedLabel = Number.isNaN(played.getTime()) ? "" : dateFormat.format(played);
     const when = storyDate ? storyDateLabel(storyDate) : playedLabel;
     meta.textContent = [entryLabel(world, "players", player), when].filter(Boolean).join(" · ");
-    const lastPlayed = storyDate && playedLabel ? `Ultima partita: ${playedLabel}` : "";
-    button.title = [closed ? "Scena chiusa" : "", lastPlayed].filter(Boolean).join(" · ");
+    const lastPlayed = storyDate && playedLabel ? t("scenes.last_played", { date: playedLabel }) : "";
+    button.title = [closed ? t("scenes.closed_scene") : "", lastPlayed].filter(Boolean).join(" · ");
 
     button.append(name, meta);
     item.append(button);
@@ -409,7 +421,7 @@ async function loadContextUsage(scene, { reset = false } = {}) {
   panel.hidden = false;
   if (reset) {
     panel.open = false;
-    summary.textContent = "Calcolo del contesto…";
+    summary.textContent = t("context.calculating");
     details.textContent = "";
     meter.hidden = true;
   }
@@ -422,18 +434,20 @@ async function loadContextUsage(scene, { reset = false } = {}) {
     const used = prompt + reserve;
     const percent = 100 * used / limit;
     if (!Number.isFinite(percent) || limit <= 0 || !Number.isFinite(threshold)) {
-      throw new Error("Stima del contesto illeggibile.");
+      throw new Error(t("context.unreadable"));
     }
     const count = (value) => numberFormat.format(value);
     const visiblePercent = Math.min(100, percent);
     const progress = `${count(percent)}%`;
-    summary.textContent = `Contesto stimato · ${progress}`;
+    summary.textContent = t("context.summary", { percent: progress });
     const notes = [
-      `${count(used)} / ${count(limit)} token`,
-      `${count(reserve)} token riservati alla risposta`,
-      `soglia ${count(threshold)}%`,
+      t("context.tokens", { used: count(used), limit: count(limit) }),
+      t("context.reserve", { count: count(reserve) }),
+      t("context.threshold", { percent: count(threshold) }),
     ];
-    if (compacted > 0) notes.push(compacted === 1 ? "1 messaggio riassunto" : `${count(compacted)} messaggi riassunti`);
+    if (compacted > 0) {
+      notes.push(t(compacted === 1 ? "context.compacted.one" : "context.compacted.other", { count: count(compacted) }));
+    }
     details.textContent = notes.join(" · ");
     meter.style.setProperty("--context-used", `${visiblePercent}%`);
     meter.style.setProperty("--context-threshold", `${threshold}%`);
@@ -444,7 +458,7 @@ async function loadContextUsage(scene, { reset = false } = {}) {
     meter.hidden = false;
   } catch {
     if (request.signal.aborted) return;
-    summary.textContent = "Stima del contesto non disponibile.";
+    summary.textContent = t("context.unavailable");
     details.textContent = "";
     meter.hidden = true;
   }
@@ -457,7 +471,7 @@ async function loadCharacterNotes(scene) {
   const status = byId("character-load-status");
   const sheet = byId("character-sheet");
   const memories = byId("character-memories");
-  status.textContent = "Caricamento della scheda…";
+  status.textContent = t("common.loading_card");
   byId("character-intro").textContent = "";
   byId("sheet-section").open = false;
   sheet.replaceChildren();
@@ -467,7 +481,7 @@ async function loadCharacterNotes(scene) {
     const path = `/api/sessions/${encodeURIComponent(scene.id)}/character`;
     const notes = await requestJson(path, { signal: request.signal });
     if (request.signal.aborted) return;
-    renderMarkdown(sheet, notes.sheet || "Scheda vuota.");
+    renderMarkdown(sheet, notes.sheet || t("character.empty_card"));
     const intro = notes.sheet.split(/\n\s*\n/).map((block) => block.trim()).find((block) => block && !block.startsWith("#"));
     putText(byId("character-intro"), intro ?? "");
     if (notes.memories) {
@@ -477,11 +491,11 @@ async function loadCharacterNotes(scene) {
     status.textContent = "";
   } catch (error) {
     if (request.signal.aborted) return;
-    status.textContent = error instanceof ApiError ? error.message : "Impossibile caricare la scheda e le memorie.";
+    status.textContent = error instanceof ApiError ? error.message : t("character.load_failed");
   }
 }
 
-/** The controls under the last turn: versions, Rigenera and Modifica, or why they are not available. */
+/** The controls under the last turn: versions, Regenerate and Edit, or why they are not available. */
 function addTurnTools(list) {
   const scene = state.scene;
   const [user, reply] = scene.messages.slice(-2);
@@ -491,7 +505,7 @@ function addTurnTools(list) {
   if (!state.lastTurn.editable) {
     const note = document.createElement("p");
     note.className = "turn-note";
-    note.textContent = `Rigenera e Modifica non sono disponibili. ${state.lastTurn.reason}`;
+    note.textContent = t("turn.tools_unavailable", { reason: state.lastTurn.reason });
     replyItem.append(note);
     return;
   }
@@ -514,15 +528,15 @@ function addTurnTools(list) {
   const current = reply.variants.indexOf(reply.content);
   replyItem.append(tools([
     ...(versions > 1 ? [
-      ["‹", () => chooseVariant((current - 1 + versions) % versions), "Versione precedente"],
-      [`${current + 1}/${versions}`, () => {}, "Versione mostrata"],
-      ["›", () => chooseVariant((current + 1) % versions), "Versione successiva"],
+      ["‹", () => chooseVariant((current - 1 + versions) % versions), t("turn.previous_version")],
+      [`${current + 1}/${versions}`, () => {}, t("turn.shown_version")],
+      ["›", () => chooseVariant((current + 1) % versions), t("turn.next_version")],
     ] : []),
-    ["Rigenera", () => regenerate()],
-    ["Modifica", () => editMessage(replyItem, reply.content, "Salva", (content) => saveReply(content))],
+    [t("turn.regenerate"), () => regenerate()],
+    [t("common.edit"), () => editMessage(replyItem, reply.content, t("common.save"), (content) => saveReply(content))],
   ]));
   userItem.append(tools([
-    ["Modifica", () => editMessage(userItem, user.content, "Salva e rigenera", (content) => regenerate(content))],
+    [t("common.edit"), () => editMessage(userItem, user.content, t("turn.save_and_regenerate"), (content) => regenerate(content))],
   ]));
 }
 
@@ -541,7 +555,7 @@ function editMessage(item, content, action, save) {
   const cancel = document.createElement("button");
   cancel.className = "secondary";
   cancel.type = "button";
-  cancel.textContent = "Annulla";
+  cancel.textContent = t("common.cancel");
   cancel.addEventListener("click", () => renderScene());
   const actions = document.createElement("div");
   actions.className = "turn-tools";
@@ -575,7 +589,7 @@ async function streamReply(path, body, onText) {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     const detail = typeof data?.detail === "string" ? data.detail : null;
-    throw new ApiError(response.status, detail || `La richiesta è fallita (HTTP ${response.status}).`);
+    throw new ApiError(response.status, detail || t("common.request_failed", { status: response.status }));
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
@@ -592,7 +606,7 @@ async function streamReply(path, body, onText) {
       else if (event.session) return event.session;
     }
   }
-  throw new Error("La risposta del narratore si è interrotta.");
+  throw new Error(t("turn.reply_interrupted"));
 }
 
 /** Show the reply while it is written, under the given messages, and return the saved scene. */
@@ -631,7 +645,7 @@ function regenerate(content = null) {
   const path = `/api/sessions/${encodeURIComponent(scene.id)}/regenerate`;
   const messages = scene.messages.slice(0, -1);
   if (content) messages[messages.length - 1] = { ...messages.at(-1), content, opening_pass: false };
-  perform("Il narratore sta riscrivendo la risposta…", async () => {
+  perform(t("turn.regenerating"), async () => {
     try {
       showReplyScene(await narrate(path, { expected_message_count: scene.messages.length, content }, messages), scene);
     } catch (error) {
@@ -653,11 +667,11 @@ function changeScene(path, body, progress) {
 }
 
 function chooseVariant(index) {
-  changeScene("variant", { index }, "Cambio della versione…");
+  changeScene("variant", { index }, t("turn.changing_version"));
 }
 
 function saveReply(content) {
-  changeScene("reply", { content }, "Salvataggio della risposta…");
+  changeScene("reply", { content }, t("turn.saving_reply"));
 }
 
 function renderScene(visibleMessages = state.scene.messages) {
@@ -669,18 +683,18 @@ function renderScene(visibleMessages = state.scene.messages) {
   meta.textContent = [
     entryLabel(scene.world, "locations", scene.location),
     scene.date ? storyDateLabel(scene.date) : "",
-    scene.weather?.condition,
+    scene.weather && t(`weather.${scene.weather.condition}`),
     labelFor("campaigns", scene.campaign),
     player,
   ].filter(Boolean).join(" · ");
   meta.hidden = false;
   byId("end-scene").hidden = scene.closed;
   byId("pass-time").hidden = scene.closed;
-  byId("empty-message").textContent = scene.closed ? "Questa scena è chiusa." : "La scena è pronta. Scrivi il tuo primo turno.";
+  byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed" : "stage.scene_ready");
   byId("turn").hidden = scene.closed;
   const opening = visibleMessages[0];
   const introduce = byId("pass-turn");
-  introduce.textContent = `Introduci ${entryLabel(scene.world, "characters", scene.character)}`;
+  introduce.textContent = t("stage.introduce", { name: entryLabel(scene.world, "characters", scene.character) });
   introduce.hidden = scene.closed || !byId("stop").hidden || !opening || Boolean(opening.story_date)
     || visibleMessages.some(({ role }) => role === "user");
   byId("closed-notice").hidden = !scene.closed;
@@ -695,9 +709,9 @@ function renderScene(visibleMessages = state.scene.messages) {
     item.dataset.role = role;
     const speaker = document.createElement("p");
     speaker.className = "speaker";
-    if (openingPass) speaker.textContent = "Fuori gioco";
+    if (openingPass) speaker.textContent = t("stage.out_of_game");
     else if (role === "user") speaker.append(avatar(state.playerThumbnail, player), player);
-    else speaker.textContent = "Narratore";
+    else speaker.textContent = t("stage.narrator");
     const body = document.createElement("p");
     body.className = "message-body";
     putText(body, content);
@@ -717,12 +731,12 @@ function closeScene() {
   state.scene = null;
   contextRequest?.abort();
   characterNotesRequest?.abort();
-  byId("scene-title").textContent = "Nessuna scena aperta";
+  byId("scene-title").textContent = t("stage.no_scene");
   for (const id of ["scene-meta", "pass-time", "end-scene", "messages", "turn", "closed-notice", "scene-context",
     "character-sidebar"]) {
     byId(id).hidden = true;
   }
-  byId("empty-message").textContent = "Inizia una scena o riprendine una salvata.";
+  byId("empty-message").textContent = t("stage.empty");
   byId("empty-state").hidden = false;
   renderSavedScenes();
 }
@@ -769,13 +783,13 @@ function openScene(id) {
     if (mobile.matches) byId("scene-tools").open = false;
     return;
   }
-  return perform("Apertura della scena…", async () => {
+  return perform(t("scenes.opening"), async () => {
     showScene(await api(`/api/sessions/${encodeURIComponent(id)}`));
   });
 }
 
 function load() {
-  return perform("Caricamento della libreria e delle scene…", async () => {
+  return perform(t("library.loading"), async () => {
     const [library, sessions] = await Promise.allSettled([
       api("/api/library"),
       api("/api/sessions"),
@@ -794,7 +808,7 @@ function load() {
       }
     } else {
       const notice = byId("saved-notice");
-      notice.textContent = "Impossibile leggere le scene salvate.";
+      notice.textContent = t("scenes.read_failed");
       notice.hidden = false;
     }
     if (library.status === "rejected") throw library.reason;
@@ -803,7 +817,7 @@ function load() {
 }
 
 function createCampaign() {
-  return perform("Creazione della campagna…", async () => {
+  return perform(t("campaign.creating"), async () => {
     const campaign = await api("/api/campaigns", {
       name: campaignName.value.trim(), world: fields.worlds.value, player: fields.players.value,
       start_season: campaignSeason.value,
@@ -819,11 +833,11 @@ function createCampaign() {
 }
 
 function startCampaignScene() {
-  return perform("Il narratore prepara l’apertura della scena…", async () => {
+  return perform(t("scenes.preparing_opening"), async () => {
     const campaign = selectedCampaign();
     const start = byId("start");
     const label = start.textContent;
-    start.textContent = "Preparazione della scena…";
+    start.textContent = t("scenes.preparing");
     try {
       const scene = await api("/api/sessions", {
         campaign: campaign.id, player: playerField.value, location: locationField.value, character: characterField.value,
@@ -938,7 +952,7 @@ const showSaves = setupSaves({
   current: () => ({ scene: state.scene, campaign: selectedCampaign() }),
   campaignName: (id) => state.library?.campaigns.find((campaign) => campaign.id === id)?.name ?? null,
   sceneLabel,
-  onLoaded: (loaded) => perform("Apertura della campagna caricata…", async () => {
+  onLoaded: (loaded) => perform(t("saves.opening_loaded"), async () => {
     state.library.campaigns.push(loaded.campaign);
     state.sessions = await api("/api/sessions");
     fillLibrary();
@@ -979,12 +993,12 @@ function sendPlayerTurn(passTurn = false) {
   const scene = state.scene;
   const message = byId("message");
   const draft = message.value;
-  const content = passTurn ? "Introduzione del PNG richiesta." : draft.trim();
+  const content = passTurn ? t("turn.introduction_requested") : draft.trim();
   if (!scene || !content) return;
   const turn = passTurn ? { pass_turn: true } : { content };
   const progress = state.nearThreshold
-    ? "Aggiornamento di memorie e mondo, compattazione della scena e risposta del narratore…"
-    : passTurn ? "Il narratore sta introducendo il personaggio…" : "Il narratore sta rispondendo…";
+    ? t("turn.compacting")
+    : t(passTurn ? "turn.introducing" : "turn.replying");
   perform(progress, async () => {
     if (!passTurn) message.value = "";
     const path = `/api/sessions/${encodeURIComponent(scene.id)}`;
@@ -997,9 +1011,9 @@ function sendPlayerTurn(passTurn = false) {
       message.value = draft;
       renderScene();
       if (!(error instanceof ApiError) || error.status !== 409) throw error;
-      byId("progress").textContent = "Aggiornamento della scena…";
+      byId("progress").textContent = t("turn.updating_scene");
       showScene(await api(path), { collapseTools: false });
-      throw new Error(`${error.message} Controlla gli ultimi turni prima di inviare di nuovo.`);
+      throw new Error(t("turn.check_last_turns", { message: error.message }));
     }
     if (!passTurn) state.drafts.delete(scene.id);
     showReplyScene(updated, scene);
@@ -1069,5 +1083,6 @@ const showModels = setupSettings((profile) => {
   if (state.scene) loadContextUsage(state.scene);
   if (!state.library) load();
 });
+setupLanguage();
 setupOptions({ showModels, showSaves });
 load();

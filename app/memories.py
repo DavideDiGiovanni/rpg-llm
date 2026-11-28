@@ -11,7 +11,7 @@ from threading import Lock
 from typing import Annotated, Any, Callable, Literal
 from unicodedata import normalize
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -25,6 +25,7 @@ from pydantic import (
 
 from app.aliases import alias_pattern, campaign_people, plain, present_aliases, read_aliases
 from app.context import cut_points, estimate_tokens
+from app.i18n import AppError
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
 from app.storage import LOCATION_CARD, Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
 
@@ -162,8 +163,8 @@ class PinRequest(BaseModel):
     pinned: bool
 
 
-class UnverifiedMemory(ProviderError):
-    pass
+class UnverifiedMemory(Exception):
+    """A rejected proposal; its message goes to the memory log and to the model's correction prompt."""
 
 
 class UnsupportedMemory(UnverifiedMemory):
@@ -178,7 +179,7 @@ RUNNING_ANALYSES: set[str] = set()
 GENERATED_NOTICE = "<!-- Generato dall'app dalle memorie approvate. Scrivi gli appunti in appunti.md. -->"
 
 logger = logging.getLogger(__name__)
-UNREADABLE_ANALYSIS = "Il modello Memoria non ha restituito proposte leggibili. Riprova l'analisi."
+UNREADABLE_ANALYSIS = "error.memory_profile.unreadable"
 QUOTE_MARKS = str.maketrans({"«": '"', "»": '"', "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'"})
 ROLE_LABELS = {"user": "giocatore", "assistant": "narratore"}
 SPEECH_VERBS = (
@@ -265,7 +266,7 @@ ricordo, restituisci {"ripetizioni":[]}.
 def memory_dir(project: Project, session: SessionSummary) -> Path:
     path = project.npc_campaign_dir(session).resolve()
     if not path.is_relative_to(project.root):
-        raise ProjectDataError("L'archivio delle memorie si trova fuori dal progetto.")
+        raise ProjectDataError("error.memories.outside_project")
     return path
 
 
@@ -276,9 +277,9 @@ def read_archive(project: Project, session: Session) -> MemoryArchive:
     except FileNotFoundError:
         return MemoryArchive()
     except (ValidationError, UnicodeError) as error:
-        raise ProjectDataError(f"L'archivio delle memorie in {path.parent.name}/{path.name} è illeggibile.") from error
+        raise ProjectDataError("error.memories.unreadable_file", path=f"{path.parent.name}/{path.name}") from error
     if archive.analyzed.get(session.id, 0) > len(session.messages):
-        raise ProjectDataError("L'archivio delle memorie supera la trascrizione della scena.")
+        raise ProjectDataError("error.memories.ahead_of_scene")
     return archive
 
 
@@ -555,7 +556,7 @@ def analyze(
             carry = start
             messages = analysis_messages(session, npc, known, start, end, carry)
         if estimate_tokens(messages) > max_prompt:
-            raise HTTPException(status_code=422, detail="Il contesto di Memoria è troppo piccolo per analizzare un turno.")
+            raise AppError("error.memory_profile.context_too_small", status_code=422)
         batch_end = end
     known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
     yield extract(provider, session, npc, known, start, batch_end, carry, known_ids, log)
@@ -605,13 +606,13 @@ def verified_entries(
     outcomes: list[dict[str, Any]] = []
     try:
         if result.done_reason == "length":
-            raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione del profilo.")
+            raise ProviderError("error.memory_profile.truncated")
         try:
             analysis = MemoryAnalysis.model_validate_json(result.content)
         except ValidationError as error:
             if attempt > 1:
                 raise ProviderError(UNREADABLE_ANALYSIS) from error
-            return [], [UnverifiedMemory(UNREADABLE_ANALYSIS)]
+            return [], [UnverifiedMemory("Il modello Memoria non ha restituito proposte leggibili.")]
         entries: list[MemoryEntry] = []
         rejections: list[UnverifiedMemory] = []
         for proposal in analysis.proposals:
@@ -728,7 +729,7 @@ def analyze_scene_memories(
     """Analyze the scene turns not yet reviewed for the NPC's memories, saving after each batch."""
     with ARCHIVE_LOCK:
         if session_id in RUNNING_ANALYSES:
-            raise HTTPException(status_code=409, detail="Un'analisi delle memorie è già in corso per questa scena.")
+            raise AppError("error.memories.analysis_running", status_code=409)
         session = project.read(session_id)
         state = read_memories(project, session)
         stop = next(
@@ -759,7 +760,7 @@ def analyze_scene_memories(
                     or latest.messages[:stop] != session.messages[:stop]
                     or current.analyzed.get(session_id, 0) != checkpoint
                 ):
-                    raise HTTPException(status_code=409, detail="La scena è cambiata. Avvia nuovamente l'analisi.")
+                    raise AppError("error.memories.scene_changed", status_code=409)
                 known_ids = {entry.id for entry in current.entries}
                 fresh = [entry for entry in batch.additions if entry.id not in known_ids]
                 current.entries.extend(fresh)
@@ -779,26 +780,26 @@ def analyze_scene_memories(
 def find_entry(archive: MemoryArchive, entry_id: str) -> MemoryEntry:
     entry = next((entry for entry in archive.entries if entry.id == entry_id), None)
     if entry is None:
-        raise HTTPException(status_code=404, detail="Memoria non trovata.")
+        raise AppError("error.memories.not_found", status_code=404)
     return entry
 
 
 def change_status(archive: MemoryArchive, entry: MemoryEntry, status: EntryStatus) -> None:
     """Move a memory to a new status; a merge archives its sources while approved and restores them otherwise."""
     if entry.status == "dismissed":
-        raise HTTPException(status_code=409, detail="Questa proposta è già stata scartata.")
+        raise AppError("error.proposal.dismissed", status_code=409)
     if status == "archived" and entry.status != "approved":
-        raise HTTPException(status_code=409, detail="Si archiviano soltanto i ricordi approvati.")
+        raise AppError("error.memories.archive_only_approved", status_code=409)
     if status == "archived" and entry.pinned:
-        raise HTTPException(status_code=409, detail="Sblocca il ricordo prima di archiviarlo.")
+        raise AppError("error.memories.unpin_before_archive", status_code=409)
     if entry.status == "archived" and status != "approved":
-        raise HTTPException(status_code=409, detail="Un ricordo archiviato si può soltanto ripristinare.")
+        raise AppError("error.memories.archived_restore_only", status_code=409)
     sources = [source for source in archive.entries if source.id in entry.merged_from]
     if status == "approved" and entry.merged_from and entry.status == "pending":
         if len(sources) != len(entry.merged_from) or any(source.status != "approved" for source in sources):
-            raise HTTPException(status_code=409, detail="Un ricordo da fondere non è più tra gli approvati.")
+            raise AppError("error.memories.merge_source_not_approved", status_code=409)
         if any(source.pinned for source in sources):
-            raise HTTPException(status_code=409, detail="Un ricordo da fondere è fissato. Sbloccalo prima.")
+            raise AppError("error.memories.merge_source_pinned", status_code=409)
         for source in sources:
             source.status, source.archive_reason = "archived", None
     if entry.status == "approved" and status in ("pending", "dismissed"):
@@ -849,7 +850,7 @@ def memories_router(
             archive = read_archive(project, session)
             entry = find_entry(archive, entry_id)
             if entry.status != "approved":
-                raise HTTPException(status_code=409, detail="Si fissano soltanto i ricordi approvati.")
+                raise AppError("error.memories.pin_only_approved", status_code=409)
             if entry.pinned != request.pinned:
                 entry.pinned = request.pinned
                 entry.archive_reason = None
@@ -863,7 +864,7 @@ def memories_router(
             archive = read_archive(project, session)
             entry = find_entry(archive, entry_id)
             if entry.status == "dismissed":
-                raise HTTPException(status_code=409, detail="Questa proposta è già stata scartata.")
+                raise AppError("error.proposal.dismissed", status_code=409)
             if (entry.text, entry.source) != (edit.text, edit.source):
                 entry.proposed_text = entry.proposed_text or entry.text
                 entry.text, entry.source = edit.text, edit.source

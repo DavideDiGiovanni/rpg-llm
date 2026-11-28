@@ -10,14 +10,16 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
 
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language
+
 
 class ChatMessage(TypedDict):
     role: str
     content: str
 
 
-class ProviderError(Exception):
-    pass
+class ProviderError(AppError):
+    status_code = 502
 
 
 class ChatProvider(Protocol):
@@ -76,7 +78,7 @@ class GenerationOptions(BaseModel):
     @model_validator(mode="after")
     def check_response_budget(self):
         if self.num_predict >= self.num_ctx:
-            raise ValueError("num_predict deve essere minore di num_ctx")
+            raise ValueError("num_predict must be less than num_ctx")
         return self
 
 
@@ -130,6 +132,7 @@ class Settings(BaseModel):
     memory: GameProfile = Field(default_factory=default_memory_profile)
     presets: dict[str, dict[str, ModelPresets]] = Field(default_factory=dict)
     compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
+    language: Language = DEFAULT_LANGUAGE
 
     @classmethod
     def read(cls, path: Path):
@@ -245,9 +248,9 @@ class Ollama:
                         continue
                     part = json.loads(line)
                     if not isinstance(part, dict):
-                        raise ProviderError("Ollama ha restituito una risposta inattesa.")
+                        raise ProviderError("error.ollama.unexpected")
                     if part.get("error"):
-                        raise ProviderError(f"Ollama ha restituito un errore. {part['error']}")
+                        raise ProviderError("error.ollama.error", detail=part["error"])
                     message = part.get("message")
                     piece = message.get("content") if isinstance(message, dict) else None
                     if isinstance(piece, str) and piece:
@@ -256,10 +259,10 @@ class Ollama:
                     if part.get("done"):
                         content = "".join(pieces).strip()
                         if not content:
-                            raise ProviderError("Ollama ha restituito una risposta senza testo.")
+                            raise ProviderError("error.ollama.empty")
                         yield final_result(part, content)
                         return
-        raise ProviderError("La risposta di Ollama si è interrotta prima della fine.")
+        raise ProviderError("error.ollama.interrupted")
 
 
 @contextmanager
@@ -274,22 +277,22 @@ def ollama_errors() -> Iterator[None]:
                 detail = body.get("error") if isinstance(body, dict) else None
             except (UnicodeDecodeError, ValueError):
                 detail = None
-        raise ProviderError(f"Ollama ha risposto con HTTP {error.code}. {detail or error.reason}") from error
+        raise ProviderError("error.ollama.http", code=error.code, detail=detail or error.reason) from error
     except (OSError, HTTPResponseError) as error:
-        raise ProviderError(f"Impossibile completare la richiesta a Ollama. {error}") from error
+        raise ProviderError("error.ollama.request_failed", reason=error) from error
     except (UnicodeDecodeError, ValueError) as error:
-        raise ProviderError("Ollama ha restituito una risposta illeggibile.") from error
+        raise ProviderError("error.ollama.unreadable") from error
 
 
 def checked_text(result: object) -> str:
     if not isinstance(result, dict):
-        raise ProviderError("Ollama ha restituito una risposta inattesa.")
+        raise ProviderError("error.ollama.unexpected")
     if result.get("error"):
-        raise ProviderError(f"Ollama ha restituito un errore. {result['error']}")
+        raise ProviderError("error.ollama.error", detail=result["error"])
     message = result.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
-        raise ProviderError("Ollama ha restituito una risposta senza testo.")
+        raise ProviderError("error.ollama.empty")
     return content.strip()
 
 
@@ -306,4 +309,4 @@ def final_result(result: dict, content: str) -> ChatResult:
 def create_provider(profile: GameProfile) -> ChatProvider:
     if profile.provider == "ollama":
         return Ollama(profile)
-    raise ProviderError(f"Provider {profile.provider} non supportato.")
+    raise ProviderError("error.provider.unsupported", provider=profile.provider)

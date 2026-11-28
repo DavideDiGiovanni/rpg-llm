@@ -1,10 +1,10 @@
 "use strict";
 
-// Every proposal of a scene that waits for review, shared by the Da rivedere box and by the end of scene.
+// Every proposal of a scene that waits for review, shared by the To review box and by the end of scene.
 
-const KNOWN_BY = { pubblico: "noto a tutti", presenti: "noto solo ai presenti", segreto: "segreto" };
-const WORLD_GROUP = { key: "world", name: "Mondo" };
-const PEOPLE_GROUP = { key: "people", name: "Personaggi" };
+const KNOWN_BY = Object.fromEntries(["pubblico", "presenti", "segreto"].map((code) => [code, t(`known_by.${code}`)]));
+const WORLD_GROUP = { key: "world", name: t("common.world") };
+const PEOPLE_GROUP = { key: "people", name: t("common.characters") };
 // The review groups the player has collapsed, kept while the lists are rebuilt.
 const collapsedGroups = new Set();
 
@@ -17,12 +17,12 @@ function quoteDetails(evidence) {
   const details = document.createElement("details");
   details.className = "memory-evidence memory-citations";
   const title = document.createElement("summary");
-  title.textContent = "Citazioni";
+  title.textContent = t("common.citations");
   details.append(title, ...evidence.map(({ message_number, quote }) => {
     const reference = document.createElement("p");
     const citation = document.createElement("q");
     citation.textContent = quote;
-    reference.append(`Messaggio ${message_number} · `, citation);
+    reference.append(`${t("common.message", { number: message_number })} · `, citation);
     return reference;
   }));
   return details;
@@ -37,7 +37,7 @@ function citedMemories(memories) {
   const details = document.createElement("details");
   details.className = "memory-evidence memory-citations";
   const title = document.createElement("summary");
-  title.textContent = "Ricordi citati";
+  title.textContent = t("review.cited_memories");
   details.append(title, ...memories.map((text) => {
     const memory = document.createElement("p");
     memory.textContent = text;
@@ -56,7 +56,7 @@ function inForce(versions, key) {
 
 /**
  * The pending proposals of a scene, each with the path that approves or dismisses it and the group of its owner:
- * the NPC for memories and profile, the world for events, characters and places, Personaggi for the aliases.
+ * the NPC for memories and profile, the world for events, characters and places, Characters for the aliases.
  */
 async function pendingProposals(scene, npc) {
   const memories = sceneApi(scene.id, "memories");
@@ -76,7 +76,7 @@ async function pendingProposals(scene, npc) {
   const memoryProposals = [
     ...memoryState.entries.filter(({ status }) => status === "pending").map((entry) => ({
       path: item(memories, entry.id),
-      title: entry.merged_from.length ? "Fusione di ricordi" : "Ricordo",
+      title: t(entry.merged_from.length ? "review.memory_merge" : "common.memory"),
       text: entry.text,
       note: entry.source,
       previous: entry.merged_from.map((id) => textOf.get(id)).filter(Boolean).join("\n") || undefined,
@@ -84,20 +84,20 @@ async function pendingProposals(scene, npc) {
     })),
     ...memoryState.entries.filter(({ rewrite }) => rewrite).map((entry) => ({
       path: item(`${memories}/rewrites`, entry.id),
-      title: "Riscrittura di un ricordo",
+      title: t("review.memory_rewrite"),
       text: entry.rewrite.text,
-      note: `Fonte: ${entry.rewrite.source}`,
+      note: t("review.source", { source: entry.rewrite.source }),
       previous: entry.text,
     })),
     ...memoryState.entries.filter(({ archive_reason: reason }) => reason).map((entry) => ({
       path: item(`${memories}/reorganize`, entry.id),
-      title: "Archiviazione di un ricordo",
+      title: t("review.memory_archiving"),
       text: entry.text,
-      note: `Motivo: ${entry.archive_reason}`,
+      note: t("review.reason", { reason: entry.archive_reason }),
     })),
     ...memoryState.profile.filter(({ status }) => status === "pending").map((version) => ({
       path: item(`${memories}/profile`, version.id),
-      title: `Profilo · ${version.person ?? "Chi è ora"}`,
+      title: t("review.profile", { person: version.person ?? t("common.who_now") }),
       text: version.text,
       previous: profileInForce.get(version.person)?.text,
     })),
@@ -105,13 +105,13 @@ async function pendingProposals(scene, npc) {
   const worldProposals = [
     ...worldState.events.filter(({ status }) => status === "pending").map((event) => ({
       path: item(`${world}/events`, event.id),
-      title: `Evento · ${KNOWN_BY[event.known_by]}`,
+      title: t("review.event", { known_by: KNOWN_BY[event.known_by] }),
       text: event.text,
       extra: quoteDetails(event.evidence ? [event.evidence] : []),
     })),
     ...worldState.facts.filter(({ status }) => status === "pending").map((fact) => ({
       path: item(`${world}/facts`, fact.id),
-      title: `${fact.kind === "luogo" ? "Luogo" : "Personaggio"} · ${fact.subject}`,
+      title: `${t(fact.kind === "luogo" ? "common.location" : "common.character")} · ${fact.subject}`,
       text: fact.text,
       previous: factsInForce.get(factKey(fact))?.text,
       extra: quoteDetails(fact.evidence ? [fact.evidence] : []),
@@ -121,9 +121,9 @@ async function pendingProposals(scene, npc) {
     .filter(({ status }) => status === "pending")
     .map((alias) => ({
       path: item(`${aliases}/names`, alias.id),
-      title: `Alias · ${person.card || person.aliases.length ? person.name : "persona nuova"}`,
+      title: t("review.alias", { name: person.card || person.aliases.length ? person.name : t("review.new_person") }),
       text: alias.name,
-      note: `Motivo: ${alias.reason}`,
+      note: t("review.reason", { reason: alias.reason }),
       extra: citedMemories(alias.memories),
     })));
   return [
@@ -144,13 +144,13 @@ function proposalItems(proposals, decide) {
   return proposals.map((proposal) => reviewItem({
     ...proposal,
     decisions: [
-      ["Approva", () => decide(proposal, "approved")],
-      ["Scarta", () => decide(proposal, "dismissed")],
+      [t("common.approve"), () => decide(proposal, "approved")],
+      [t("common.dismiss"), () => decide(proposal, "dismissed")],
     ],
   }));
 }
 
-/** One collapsible group per owner, with its proposals and an Approva tutte for the group alone. */
+/** One collapsible group per owner, with its proposals and an Approve all for the group alone. */
 function proposalGroups(proposals, decide, approveAll) {
   const groups = new Map();
   for (const proposal of proposals) {
@@ -186,7 +186,7 @@ function proposalGroups(proposals, decide, approveAll) {
     const approve = document.createElement("button");
     approve.type = "button";
     approve.className = "secondary";
-    approve.textContent = `Approva tutte · ${group.name}`;
+    approve.textContent = t("review.approve_group", { name: group.name });
     approve.addEventListener("click", () => approveAll(group.proposals));
     details.append(summary, list, approve);
     item.append(details);
@@ -194,7 +194,7 @@ function proposalGroups(proposals, decide, approveAll) {
   });
 }
 
-/** The Da rivedere box above the side panels, with Aggiorna and Approva tutte. */
+/** The To review box above the side panels, with Update and Approve all. */
 function setupReview(onChanged, npcOf) {
   const box = byId("review-box");
   const list = byId("review-list");
@@ -220,7 +220,7 @@ function setupReview(onChanged, npcOf) {
       if (scene?.id === sceneId) status.textContent = done ?? "";
     } catch (failure) {
       status.textContent = "";
-      error.textContent = failure instanceof ApiError ? failure.message : "Operazione non riuscita. Riprova.";
+      error.textContent = failure instanceof ApiError ? failure.message : t("common.failed_retry");
       error.hidden = false;
     } finally {
       setBusy(false);
@@ -238,29 +238,32 @@ function setupReview(onChanged, npcOf) {
     proposals = loaded;
     list.replaceChildren(...proposalGroups(
       proposals,
-      (proposal, decision) => perform("Salvataggio…", async () => {
+      (proposal, decision) => perform(t("common.saving"), async () => {
         await api(proposal.path, { status: decision }, "PUT");
       }),
-      (group) => perform("Approvazione in corso…", async () => {
+      (group) => perform(t("common.approving"), async () => {
         for (const { path } of group) await api(path, { status: "approved" }, "PUT");
       }),
     ));
-    byId("review-title").textContent = proposals.length ? `Da rivedere · ${proposals.length}` : "Da rivedere";
+    byId("review-title").textContent = proposals.length
+      ? t("review.title_count", { count: proposals.length })
+      : t("review.title");
     byId("review-empty").hidden = Boolean(proposals.length);
     byId("review-approve-all").hidden = !proposals.length;
     setBusy(busy);
   }
 
-  byId("update-scene").addEventListener("click", () => perform("Aggiornamento di memorie e mondo in corso…", async () => {
+  byId("update-scene").addEventListener("click", () => perform(t("review.updating"), async () => {
     const before = proposals.length;
     const rejected = await updateScene(scene.id);
     await load();
     const added = proposals.length - before;
-    let message = added === 1 ? "1 nuova proposta." : added > 0 ? `${added} nuove proposte.` : "Nessuna nuova proposta.";
-    if (rejected) message += ` Scartate: ${rejected}, il motivo è nel log delle memorie.`;
+    let message = added === 1 ? t("review.new_proposals.one")
+      : added > 0 ? t("review.new_proposals.other", { count: added }) : t("review.no_new_proposals");
+    if (rejected) message += ` ${t("common.rejected_proposals", { count: rejected })}`;
     return message;
   }));
-  byId("review-approve-all").addEventListener("click", () => perform("Approvazione in corso…", async () => {
+  byId("review-approve-all").addEventListener("click", () => perform(t("common.approving"), async () => {
     for (const { path } of proposals) await api(path, { status: "approved" }, "PUT");
   }));
 
@@ -273,7 +276,7 @@ function setupReview(onChanged, npcOf) {
       scene = current;
       box.hidden = false;
       void load().catch(() => {
-        error.textContent = "Impossibile caricare le proposte.";
+        error.textContent = t("review.load_failed");
         error.hidden = false;
       });
     },

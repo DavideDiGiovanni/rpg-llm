@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Annotated, Callable, Literal
@@ -19,6 +20,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.i18n import AppError, story_date_text, translate
 from app.story_time import MOMENTS, DailyWeather, Moment, Season, StoryDate, daily_weather
 
 
@@ -84,7 +86,10 @@ class TimeAdvance(BaseModel):
         if self.kind == "giorni":
             return date.advance(self.days, self.moment)
         if MOMENTS.index(self.moment) <= MOMENTS.index(date.moment):
-            raise ValueError(f"Nello stesso giorno il momento deve venire dopo: ora è {date.moment}.")
+            raise AppError(
+                "error.time.same_day_moment", status_code=422,
+                moment=lambda language: translate(language, f"moment.{date.moment}"),
+            )
         return date.advance(0, self.moment)
 
 
@@ -197,25 +202,29 @@ class CharacterNotes(BaseModel):
     memories: str | None
 
 
-class ProjectDataError(Exception):
-    pass
+class ProjectDataError(AppError):
+    status_code = 500
 
 
-class StoryDateTaken(Exception):
-    pass
+class MissingFile(AppError, FileNotFoundError):
+    status_code = 404
 
 
-class SceneClosed(Exception):
-    pass
+class StoryDateTaken(AppError):
+    status_code = 409
+
+
+class SceneClosed(AppError):
+    status_code = 409
 
 
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8").strip()
     except FileNotFoundError as error:
-        raise FileNotFoundError(f"File richiesto {path.parent.name}/{path.name} assente.") from error
+        raise MissingFile("error.storage.missing_file", path=f"{path.parent.name}/{path.name}") from error
     except UnicodeDecodeError as error:
-        raise ProjectDataError(f"Il file {path.parent.name}/{path.name} deve usare UTF-8.") from error
+        raise ProjectDataError("error.storage.not_utf8", path=f"{path.parent.name}/{path.name}") from error
 
 
 def slugify(name: str) -> str:
@@ -271,7 +280,7 @@ class Project:
         """Save a new order of all the entries of a folder."""
         known = {entry.id for entry in self.entries(directory, card)}
         if sorted(ids) != sorted(known):
-            raise ProjectDataError("L'ordine deve contenere ogni elemento una sola volta.")
+            raise ProjectDataError("error.order.invalid")
         write_atomically(self.root, directory / ORDER_FILE, ORDER_ADAPTER.dump_json(ids, indent=2) + b"\n")
         return self.entries(directory, card)
 
@@ -326,14 +335,14 @@ class Project:
         """Add a card in a new folder named after its first heading, with optional extra files."""
         heading = FIRST_HEADING.search(markdown)
         if not heading:
-            raise ProjectDataError("La scheda deve avere un titolo, per esempio «# Nome».")
+            raise ProjectDataError("error.card.missing_title")
         name = heading[1].strip()
         slug = slugify(name)
         if not slug:
-            raise ProjectDataError("Il nome deve contenere almeno una lettera o una cifra.")
+            raise ProjectDataError("error.card.invalid_name")
         folder = directory / slug
         if folder.exists():
-            raise FileExistsError(f"Esiste già una scheda chiamata {name}.")
+            raise AppError("error.card.exists", status_code=409, name=name)
         write_atomically(self.root, folder / card, f"{markdown}\n".encode("utf-8"))
         for filename, text in (extra or {}).items():
             if text:
@@ -357,13 +366,13 @@ class Project:
     def campaign(self, campaign_id: Slug) -> Campaign:
         paths = list(self.worlds_dir.glob(f"*/campagne/{campaign_id}/{CAMPAIGN_FILE}"))
         if len(paths) != 1:
-            raise FileNotFoundError("Campagna non trovata.")
+            raise MissingFile("error.campaign.not_found")
         try:
             campaign = Campaign.model_validate_json(read_text(paths[0]))
         except ValidationError as error:
-            raise ProjectDataError(f"La campagna {campaign_id} non è leggibile.") from error
+            raise ProjectDataError("error.campaign.unreadable", campaign=campaign_id) from error
         if campaign.id != campaign_id or campaign.world != paths[0].parents[2].name:
-            raise ProjectDataError(f"I dati della campagna {campaign_id} sono incoerenti.")
+            raise ProjectDataError("error.campaign.inconsistent", campaign=campaign_id)
         return campaign
 
     def create_campaign(self, request: CampaignRequest) -> Campaign:
@@ -393,7 +402,7 @@ class Project:
         """
         session = self.read(session_id)
         if session.closed:
-            raise SceneClosed("La scena è già chiusa.")
+            raise SceneClosed("error.scene.already_closed")
         campaign = self.campaign(session.campaign)
         campaign.date = advance.apply(campaign.date)
         if before_closing:
@@ -408,9 +417,9 @@ class Project:
         """Move the campaign date forward in the middle of a scene and mark the jump in the transcript."""
         session = self.read(session_id)
         if session.closed:
-            raise SceneClosed("La scena è chiusa.")
+            raise SceneClosed("error.scene.closed")
         if session.messages and session.messages[-1].role != "assistant":
-            raise ValueError("La scena aspetta la risposta del narratore.")
+            raise AppError("error.scene.awaiting_reply", status_code=422)
         campaign = self.campaign(session.campaign)
         campaign.date = skip.apply(campaign.date)
         session.started_on = session.started_on or session.date
@@ -468,10 +477,7 @@ class Project:
         player = selection.player or campaign.player
         self.card(campaign.world, "players", player)
         if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):
-            raise StoryDateTaken(
-                f"Esiste già una scena a questa data ({campaign.date.label()}). "
-                "Usa «Fine scena» per far avanzare la campagna e aprire la successiva."
-            )
+            raise StoryDateTaken("error.scene.date_taken", date=partial(story_date_text, date=campaign.date))
         opening_path = self.location_dir(campaign.world) / selection.location / "opening.md"
         opening = read_text(opening_path) if opening_path.is_file() else ""
         session = Session(
@@ -514,14 +520,14 @@ class Project:
     def read(self, session_id: Slug) -> Session:
         paths = list(self.worlds_dir.glob(f"*/campagne/*/scene/{session_id}.json"))
         if len(paths) != 1:
-            raise FileNotFoundError("Sessione non trovata.")
+            raise MissingFile("error.scene.not_found")
         path = paths[0]
         try:
             session = Session.model_validate_json(read_text(path))
         except ValidationError as error:
-            raise ProjectDataError(f"Il salvataggio {path.name} non è leggibile.") from error
+            raise ProjectDataError("error.scene.unreadable", file=path.name) from error
         if self.scene_path(session) != path:
-            raise ProjectDataError(f"I dati della scena in {path.name} sono incoerenti.")
+            raise ProjectDataError("error.scene.inconsistent", file=path.name)
         if session.weather is None and session.date and session.started_on:
             session.weather = self.campaign(session.campaign).weather(session.date)
         return session

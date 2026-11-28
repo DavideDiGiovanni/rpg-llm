@@ -2,9 +2,10 @@ import json
 from datetime import UTC, datetime
 from typing import Annotated, Any, Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.i18n import AppError
 from app.memories import (
     ARCHIVE_LOCK,
     UNREADABLE_ANALYSIS,
@@ -106,7 +107,7 @@ def rewrites_router(
         key = (session.campaign, session.character)
         with ARCHIVE_LOCK:
             if key in running:
-                raise HTTPException(status_code=409, detail="Una revisione dei ricordi è già in corso per questo PNG.")
+                raise AppError("error.rewrites.running", status_code=409)
             archive = read_archive(project, session)
             running.add(key)
         try:
@@ -122,7 +123,7 @@ def rewrites_router(
             }
             if result.done_reason == "length":
                 append_memory_log(project, record)
-                raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione.")
+                raise ProviderError("error.memory_profile.truncated")
             try:
                 analysis = RewriteAnalysis.model_validate_json(result.content)
             except ValidationError as error:
@@ -154,13 +155,13 @@ def rewrites_router(
     @router.put("/{entry_id}")
     def review_rewrite(session_id: Slug, entry_id: Slug, review: MemoryReview) -> MemoryState:
         if review.status == "pending":
-            raise HTTPException(status_code=422, detail="Una riscrittura si approva o si scarta.")
+            raise AppError("error.rewrites.pending_review", status_code=422)
         session = project.read(session_id)
         with ARCHIVE_LOCK:
             archive = read_archive(project, session)
             entry = next((entry for entry in archive.entries if entry.id == entry_id), None)
             if entry is None or entry.rewrite is None:
-                raise HTTPException(status_code=404, detail="Riscrittura non trovata.")
+                raise AppError("error.rewrites.not_found", status_code=404)
             if review.status == "approved":
                 entry.proposed_text = entry.proposed_text or entry.text
                 entry.text, entry.source = entry.rewrite.text, entry.rewrite.source

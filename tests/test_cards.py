@@ -1,9 +1,9 @@
 from shutil import copytree
 
 import pytest
-from fastapi import HTTPException
 
 from app.cards import cards_router
+from app.i18n import AppError
 from app.storage import CardRequest, LocationRequest
 from tests.conftest import REPOSITORY
 
@@ -43,7 +43,7 @@ def test_new_world_and_player(project, endpoints):
     ("# !!!\n\nNessuna lettera.", 422),
 ])
 def test_invalid_cards_are_refused(endpoints, markdown, status):
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         endpoints[("POST", "/api/worlds/{world}/characters")]("mondo-senza-nome", CardRequest(markdown=markdown))
     assert error.value.status_code == status
 
@@ -51,6 +51,6 @@ def test_invalid_cards_are_refused(endpoints, markdown, status):
 def test_location_route_reports_conflicts(endpoints):
     add = endpoints[("POST", "/api/worlds/{world}/locations")]
     assert add("mondo-senza-nome", LocationRequest(markdown="# Rocca Serra\n\nUna fortezza.")).id == "rocca-serra"
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         add("mondo-senza-nome", LocationRequest(markdown="# Rocca Serra\n\nUna fortezza."))
     assert error.value.status_code == 409

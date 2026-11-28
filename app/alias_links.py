@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Callable
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints, ValidationError
 
 from app.aliases import (
@@ -25,6 +25,7 @@ from app.aliases import (
     save_aliases,
 )
 from app.cast import campaign_archive, intro, without_title
+from app.i18n import AppError
 from app.memories import UNREADABLE_ANALYSIS, MemoryReview, append_memory_log, current_profile
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
 from app.storage import CAST, Campaign, Project, ProjectDataError, Slug
@@ -131,7 +132,7 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
         try:
             world = WorldArchive.model_validate_json(world_path.read_text(encoding="utf-8"))
         except (ValidationError, UnicodeError) as error:
-            raise ProjectDataError("Lo stato del mondo della campagna è illeggibile.") from error
+            raise ProjectDataError("error.world.unreadable") from error
         for fact in facts_in_force(world):
             if fact.kind == "personaggio":
                 mention(fact.subject, Mention(who="stato del mondo", text=fact.text))
@@ -245,13 +246,13 @@ def find_name(archive: AliasArchive, name_id: str) -> tuple[Person, AliasName]:
         for alias in person.names:
             if alias.id == name_id:
                 return person, alias
-    raise HTTPException(status_code=404, detail="Alias non trovato.")
+    raise AppError("error.aliases.not_found", status_code=404)
 
 
 def check_free(people: list[PersonView], name: str) -> None:
     owner = alias_owners(people).get(name_key(name))
     if owner is not None:
-        raise HTTPException(status_code=409, detail=f"«{name}» è già un alias di {owner.name}.")
+        raise AppError("error.aliases.taken", status_code=409, name=name, owner=owner.name)
 
 
 def aliases_router(
@@ -273,7 +274,7 @@ def aliases_router(
     def person_of(campaign: Campaign, archive: AliasArchive, person_id: str) -> PersonView:
         person = next((person for person in campaign_people(project, campaign.world, archive) if person.id == person_id), None)
         if person is None:
-            raise HTTPException(status_code=404, detail="Persona non trovata.")
+            raise AppError("error.aliases.person_not_found", status_code=404)
         return person
 
     @router.get("")
@@ -286,7 +287,7 @@ def aliases_router(
         campaign = project.campaign(campaign_id)
         with ALIAS_LOCK:
             if campaign_id in running:
-                raise HTTPException(status_code=409, detail="Il collegamento dei nomi è già in corso.")
+                raise AppError("error.aliases.link_running", status_code=409)
             archive = read_aliases(project, campaign.world, campaign.id)
             people = campaign_people(project, campaign.world, archive)
             names = campaign_names(project, campaign)
@@ -303,7 +304,7 @@ def aliases_router(
                       "done_reason": result.done_reason, "response": result.content}
             if result.done_reason == "length":
                 append_memory_log(project, record)
-                raise ProviderError("La risposta di Memoria è stata troncata. Aumenta il limite di generazione.")
+                raise ProviderError("error.memory_profile.truncated")
             try:
                 analysis = LinkAnalysis.model_validate_json(result.content)
             except ValidationError as error:
@@ -332,7 +333,7 @@ def aliases_router(
             archive = read_aliases(project, campaign.world, campaign.id)
             _person, alias = find_name(archive, name_id)
             if alias.status == "dismissed" and review.status != "dismissed":
-                raise HTTPException(status_code=409, detail="Questa proposta è già stata scartata.")
+                raise AppError("error.proposal.dismissed", status_code=409)
             if review.status == "approved" and alias.status != "approved":
                 check_free(campaign_people(project, campaign.world, archive), alias.name)
             alias.status = review.status
@@ -366,7 +367,7 @@ def aliases_router(
             archive = read_aliases(project, campaign.world, campaign.id)
             person, alias = find_name(archive, name_id)
             if person.id != person_id:
-                raise HTTPException(status_code=404, detail="Alias non trovato.")
+                raise AppError("error.aliases.not_found", status_code=404)
             alias.status = "dismissed"
             save_aliases(project, campaign.world, campaign.id, archive)
             return state(campaign, archive)
@@ -378,9 +379,9 @@ def aliases_router(
             archive = read_aliases(project, campaign.world, campaign.id)
             source, target = person_of(campaign, archive, person_id), person_of(campaign, archive, request.into)
             if source.id == target.id:
-                raise HTTPException(status_code=422, detail="Scegli un'altra persona.")
+                raise AppError("error.aliases.same_person", status_code=422)
             if source.card and target.card:
-                raise HTTPException(status_code=422, detail="Due schede indicano due persone diverse.")
+                raise AppError("error.aliases.two_cards", status_code=422)
             if source.card:
                 source, target = target, source
             moved = stored_person(archive, source)

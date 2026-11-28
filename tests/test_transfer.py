@@ -2,10 +2,10 @@ from contextlib import nullcontext
 from zipfile import ZipFile
 
 import pytest
-from fastapi import HTTPException
 
 import app.world as world
 from app.checkpoints import load_checkpoint, save_checkpoint
+from app.i18n import AppError
 from app.storage import CampaignRequest, Project, SceneSelection, StoryDate, TimeSkip
 from app.transfer import TransferError, delete_campaign, export_archive, import_archive, transfer_router
 
@@ -145,7 +145,7 @@ def test_delete_waits_for_running_analyses(project, campaign, make_scene):
     )
     world.RUNNING_ANALYSES.add(scene.id)
     try:
-        with pytest.raises(HTTPException) as error:
+        with pytest.raises(AppError) as error:
             delete(campaign.id)
     finally:
         world.RUNNING_ANALYSES.discard(scene.id)

@@ -5,10 +5,11 @@ from stat import S_IMODE
 from tempfile import NamedTemporaryFile
 from threading import Lock
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from app.ollama_catalog import CatalogError, list_ollama_models
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language
+from app.ollama_catalog import list_ollama_models
 from app.provider import Settings
 from app.storage import Project
 
@@ -20,13 +21,27 @@ class SettingsSnapshot(BaseModel):
     revision: str
 
 
+class LanguageChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: Language
+
+
 def settings_bytes(path: Path) -> bytes:
     try:
         return path.read_bytes()
     except FileNotFoundError as error:
-        raise HTTPException(status_code=500, detail="Il file settings.json è assente.") from error
+        raise AppError("error.settings.missing_file", status_code=500) from error
     except OSError as error:
-        raise HTTPException(status_code=500, detail="Impossibile leggere settings.json.") from error
+        raise AppError("error.settings.unreadable", status_code=500) from error
+
+
+def interface_language(path: Path) -> Language:
+    """The interface language from settings.json; English while the file is missing or invalid."""
+    try:
+        return Settings.read(path).language
+    except (OSError, ValidationError):
+        return DEFAULT_LANGUAGE
 
 
 def settings_revision(contents: bytes) -> str:
@@ -35,10 +50,7 @@ def settings_revision(contents: bytes) -> str:
 
 def require_revision(contents: bytes, expected_revision: str) -> None:
     if settings_revision(contents) != expected_revision:
-        raise HTTPException(
-            status_code=409,
-            detail="settings.json è cambiato. Ricarica le impostazioni prima di salvare.",
-        )
+        raise AppError("error.settings.changed", status_code=409)
 
 
 def save_settings(path: Path, temporary_dir: Path, contents: bytes, expected_revision: str) -> None:
@@ -63,8 +75,7 @@ def load_settings(contents: bytes) -> Settings:
     except ValidationError as error:
         issue = error.errors()[0]
         field = ".".join(str(part) for part in issue["loc"]) or "JSON"
-        detail = f"Configurazione settings.json non valida in {field}. {issue['msg']}"
-        raise HTTPException(status_code=500, detail=detail) from error
+        raise AppError("error.settings.invalid", status_code=500, field=field, issue=issue["msg"]) from error
 
 
 def validate_model_changes(current: Settings, submitted: Settings) -> None:
@@ -74,14 +85,11 @@ def validate_model_changes(current: Settings, submitted: Settings) -> None:
         if (before.provider, before.base_url, before.model) == (after.provider, after.base_url, after.model):
             continue
         if after.provider != "ollama":
-            raise HTTPException(status_code=422, detail=f"Provider {after.provider} non supportato.")
+            raise AppError("error.provider.unsupported", status_code=422, provider=after.provider)
         if address not in catalogs:
-            try:
-                catalogs[address] = list_ollama_models(address)
-            except CatalogError as error:
-                raise HTTPException(status_code=502, detail=str(error)) from error
+            catalogs[address] = list_ollama_models(address)
         if after.model not in catalogs[address]:
-            raise HTTPException(status_code=422, detail=f"Il modello {after.model} non è installato su Ollama.")
+            raise AppError("error.settings.model_not_installed", status_code=422, model=after.model)
 
 
 def settings_router(project: Project) -> APIRouter:
@@ -94,10 +102,26 @@ def settings_router(project: Project) -> APIRouter:
         contents = settings_bytes(path)
         return SettingsSnapshot(settings=load_settings(contents), revision=settings_revision(contents))
 
+    def write(updated: Settings, revision: str) -> SettingsSnapshot:
+        contents = (updated.model_dump_json(indent=2) + "\n").encode("utf-8")
+        try:
+            with write_lock:
+                save_settings(path, project.root / ".local" / "settings-writes", contents, revision)
+        except OSError as error:
+            raise AppError("error.settings.save_failed", status_code=500) from error
+        return SettingsSnapshot(settings=updated, revision=settings_revision(contents))
+
+    @router.put("/language")
+    def put_language(choice: LanguageChoice) -> SettingsSnapshot:
+        contents = settings_bytes(path)
+        updated = load_settings(contents)
+        updated.language = choice.language
+        return write(updated, settings_revision(contents))
+
     @router.put("")
     def put_settings(snapshot: SettingsSnapshot) -> SettingsSnapshot:
         if "memory" not in snapshot.settings.model_fields_set:
-            raise HTTPException(status_code=422, detail="Manca il profilo Memoria nelle impostazioni.")
+            raise AppError("error.settings.missing_memory_profile", status_code=422)
         current_contents = settings_bytes(path)
         require_revision(current_contents, snapshot.revision)
         current = load_settings(current_contents)
@@ -105,12 +129,6 @@ def settings_router(project: Project) -> APIRouter:
         updated = current.with_profiles(snapshot.settings.game, snapshot.settings.memory)
         if "compaction_threshold" in snapshot.settings.model_fields_set:
             updated.compaction_threshold = snapshot.settings.compaction_threshold
-        contents = (updated.model_dump_json(indent=2) + "\n").encode("utf-8")
-        try:
-            with write_lock:
-                save_settings(path, project.root / ".local" / "settings-writes", contents, snapshot.revision)
-        except OSError as error:
-            raise HTTPException(status_code=500, detail="Impossibile salvare settings.json.") from error
-        return SettingsSnapshot(settings=updated, revision=settings_revision(contents))
+        return write(updated, snapshot.revision)
 
     return router

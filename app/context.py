@@ -6,6 +6,7 @@ from typing import Callable
 
 from pydantic import BaseModel
 
+from app.i18n import AppError
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_chat
 from app.storage import Message, PromptCalibration, SceneCompaction, Session
 
@@ -35,8 +36,8 @@ non ripeterlo: il narratore lo riceve a parte. Concentrati sullo stato della sce
 non è registrato."""
 
 
-class ContextError(Exception):
-    pass
+class ContextError(AppError):
+    status_code = 422
 
 
 class ContextUsage(BaseModel):
@@ -152,18 +153,18 @@ def summarize(
     messages = memory_messages(previous, batch, max(8, budget // 4), recorded)
     output_limit = min(budget, profile.options.num_ctx - estimate_tokens(messages))
     if output_limit < min(MIN_SUMMARY_TOKENS, budget):
-        raise ContextError("Il contesto di Memoria è troppo piccolo per riassumere un turno intero.")
+        raise ContextError("error.compaction.context_too_small")
     options = profile.options.model_copy(update={"num_predict": output_limit})
     memory_profile = profile.model_copy(update={"options": options})
     try:
         result = generate_chat(provider_factory(memory_profile), messages)
     except ProviderError as error:
-        raise ProviderError(f"Impossibile compattare la scena con il profilo Memoria. {error}") from error
+        raise ProviderError("error.compaction.failed", reason=error.message) from error
     if result.done_reason == "length":
-        raise ContextError("Il profilo Memoria ha troncato il riepilogo al limite disponibile.")
+        raise ContextError("error.compaction.truncated")
     summary = result.content.strip()
     if not summary or (previous and no_changes(summary)):
-        raise ContextError("Il profilo Memoria ha restituito un riepilogo vuoto.")
+        raise ContextError("error.compaction.empty")
     return summary
 
 
@@ -311,11 +312,5 @@ def prepare_turn(
     if used <= context:
         return PreparedTurn(messages, previous)
     if memory_error is not None:
-        raise ContextError(
-            f"Il contesto di Gioco richiede una compattazione. {memory_error} "
-            "Rivedi i limiti di Gioco o Memoria."
-        ) from memory_error
-    raise ContextError(
-        "Il contesto di Gioco non basta per regole, riepilogo, ultimo turno e risposta. "
-        "Aumenta il contesto o riduci il limite della risposta."
-    )
+        raise ContextError("error.compaction.required", reason=memory_error.message) from memory_error
+    raise ContextError("error.compaction.context_insufficient")

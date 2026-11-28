@@ -11,7 +11,7 @@ function setupWorld(onChanged) {
     path: (scene) => `/api/sessions/${encodeURIComponent(scene.id)}/world`,
     render,
     updateStatus,
-    fallbackError: "Impossibile aggiornare lo stato del mondo. Riprova.",
+    fallbackError: t("world.update_failed"),
   });
 
   function factsInForce(facts) {
@@ -20,30 +20,33 @@ function setupWorld(onChanged) {
       if (fact.status === "approved") inForce.set(`${fact.kind}|${fact.subject.toLowerCase()}`, fact);
     }
     return [...inForce.values()].sort((a, b) => (a.kind !== "personaggio") - (b.kind !== "personaggio")
-      || a.subject.localeCompare(b.subject, "it"));
+      || a.subject.localeCompare(b.subject, locale));
   }
 
   function evidenceNote(view, evidence, fallback) {
     if (!evidence) return fallback;
-    const scene = evidence.session === view.id ? "" : "Altra scena, ";
-    return `${scene}messaggio ${evidence.message_number} · «${evidence.quote}»`;
+    const key = evidence.session === view.id ? "world.evidence" : "world.evidence_other_scene";
+    return t(key, { number: evidence.message_number, quote: evidence.quote });
   }
 
   function factItem(view, fact) {
     return panelItem({
       title: fact.subject,
       text: fact.text,
-      note: fact.origin === "offscreen" ? "Fuori scena" : evidenceNote(view, fact.evidence, "Scritto a mano"),
-      actions: [["Modifica", () => openEditor(fact)], ["Annulla", () => undo(view, "facts", fact)]],
+      note: fact.origin === "offscreen" ? t("common.offscreen") : evidenceNote(view, fact.evidence, t("common.written_by_hand")),
+      actions: [[t("common.edit"), () => openEditor(fact)], [t("common.undo"), () => undo(view, "facts", fact)]],
     });
   }
 
   function eventItem(view, event) {
     return panelItem({
       text: event.text,
-      note: [recordedDayLabel(event), KNOWN_BY[event.known_by], event.origin === "offscreen" ? "fuori scena" : evidenceNote(view, event.evidence)]
-        .filter(Boolean).join(" · "),
-      actions: [["Annulla", () => undo(view, "events", event)]],
+      note: [
+        recordedDayLabel(event),
+        KNOWN_BY[event.known_by],
+        event.origin === "offscreen" ? t("world.offscreen_note") : evidenceNote(view, event.evidence),
+      ].filter(Boolean).join(" · "),
+      actions: [[t("common.undo"), () => undo(view, "events", event)]],
     });
   }
 
@@ -69,9 +72,9 @@ function setupWorld(onChanged) {
   }
 
   function undo(view, collection, item) {
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       view.data = await api(`${view.path}/${collection}/${encodeURIComponent(item.id)}`, { status: "pending" }, "PUT");
-      view.message = "Approvazione annullata: la proposta torna in Da rivedere.";
+      view.message = t("world.approval_undone");
       onChanged(view.id);
     });
   }
@@ -92,18 +95,18 @@ function setupWorld(onChanged) {
     event.preventDefault();
     const view = panel.current();
     if (!view) return;
-    void panel.perform(view, "Salvataggio…", async () => {
+    void panel.perform(view, t("common.saving"), async () => {
       view.data = await api(`${view.path}/facts/manual`, {
         kind: editorKind.value, subject: editorSubject.value.trim(), text: editorText.value.trim(),
       });
       editor.hidden = true;
-      view.message = "Stato del mondo aggiornato.";
+      view.message = t("world.updated");
       onChanged(view.id);
     });
   });
 
   return (scene) => {
     editor.hidden = true;
-    panel.open(scene, "Caricamento dello stato del mondo…");
+    panel.open(scene, t("world.loading"));
   };
 }

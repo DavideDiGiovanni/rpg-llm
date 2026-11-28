@@ -156,14 +156,14 @@ def propose_offscreen(
         return OffscreenPlan(azioni=[])
     messages = offscreen_messages(project, session, request.since, campaign, request.note)
     if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
-        raise ProviderError("Il contesto di Gioco è troppo piccolo per proporre le azioni fuori scena.")
+        raise ProviderError("error.offscreen.context_too_small")
     result = generate_structured_chat(provider_factory(profile), messages, OFFSCREEN_SCHEMA)
     record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "task": "offscreen", "session": session.id,
               "model": profile.model, "since": request.since.label(), "until": until.label(),
               "done_reason": result.done_reason, "response": result.content}
     append_memory_log(project, record)
     if result.done_reason == "length":
-        raise ProviderError("La risposta di Gioco è stata troncata. Aumenta il limite di generazione.")
+        raise ProviderError("error.game_profile.truncated")
     try:
         plan = OffscreenPlan.model_validate_json(result.content)
     except ValidationError as error:

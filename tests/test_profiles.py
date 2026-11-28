@@ -2,9 +2,9 @@ import json
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import HTTPException
 
 import app.memories as memories
+from app.i18n import AppError
 from app.profiles import ManualProfile, profiles_router
 from app.provider import ChatResult, Settings
 
@@ -90,7 +90,7 @@ def test_undoing_an_approval_restores_the_previous_version(project, scene):
 
 def test_profile_needs_approved_memories(project, make_scene):
     empty = make_scene([])
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         routes(project, ProfileProvider([]))["POST analyze"](empty.id)
     assert error.value.status_code == 422
 

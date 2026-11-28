@@ -1,7 +1,7 @@
 import pytest
-from fastapi import HTTPException
 
 from app.checkpoints import list_checkpoints, load_checkpoint
+from app.i18n import AppError
 from app.main import PlayerTurn, create_app
 from app.provider import ProviderError
 from app.storage import Campaign, CampaignRequest, SceneClosed, SceneSelection, StoryDate, StoryDateTaken, TimeAdvance, TimeSkip
@@ -38,10 +38,10 @@ def test_ending_a_scene_closes_it_and_moves_the_date(project, make_scene, advanc
 def test_scenes_of_a_campaign_never_share_a_story_date(project, campaign):
     selection = SceneSelection(campaign=campaign.id, location="valdombra", character="lia")
     first = project.create(selection)
-    with pytest.raises(StoryDateTaken, match="Usa «Fine scena»"):
+    with pytest.raises(StoryDateTaken, match="Use “End scene”"):
         project.create(selection)
     project.pass_time(first.id, TimeSkip(kind="stesso_giorno", moment="pomeriggio"))
-    with pytest.raises(StoryDateTaken, match="giorno 1, pomeriggio"):
+    with pytest.raises(StoryDateTaken, match="day 1, afternoon"):
         project.create(selection)
     project.end_scene(first.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
     assert project.create(selection).date == StoryDate(day=1, moment="sera")
@@ -49,7 +49,7 @@ def test_scenes_of_a_campaign_never_share_a_story_date(project, campaign):
 
 def test_same_day_must_move_forward(project, campaign, make_scene):
     scene = make_scene([])
-    with pytest.raises(ValueError):
+    with pytest.raises(AppError):
         project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="alba"))
     assert not project.read(scene.id).closed
 
@@ -59,10 +59,10 @@ def test_closed_scene_refuses_turns(project, make_scene):
     endpoints = routes(project)
     ended = endpoints["/api/sessions/{session_id}/end"](scene.id, TimeAdvance(kind="giorni"))
     assert ended.session.closed
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         endpoints["/api/sessions/{session_id}/turn"](scene.id, PlayerTurn(content="Saluto Lia."))
     assert error.value.status_code == 409
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         endpoints["/api/sessions/{session_id}/end"](scene.id, TimeAdvance(kind="giorni"))
     assert error.value.status_code == 409
 
@@ -97,7 +97,7 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
         def chat(self, messages):
             self.requests.append(messages)
             if len(self.requests) == 1:
-                raise ProviderError("Ollama non raggiungibile.")
+                raise ProviderError("error.ollama.request_failed", reason="Connection refused")
             return "*Lia è di guardia sotto il portico.*"
 
     narrator = Narrator()

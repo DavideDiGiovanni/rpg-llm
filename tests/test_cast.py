@@ -1,9 +1,9 @@
 import pytest
-from fastapi import HTTPException
 from PIL import Image
 
 import app.memories as memories
 from app.cast import NewOrder, cast_router, intro
+from app.i18n import AppError
 from app.portraits import portraits_router
 from app.storage import LocationRequest, SceneSelection, TimeAdvance
 
@@ -103,7 +103,7 @@ def test_saved_order_comes_first_and_new_entries_follow_by_name(project):
 
 def test_order_must_list_every_entry_once(project):
     order = all_routes(project)[("PUT", "/api/worlds/{world}/characters/order")]
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         order("mondo-senza-nome", NewOrder(ids=["lia", "lia"]))
     assert error.value.status_code == 422
     assert [entry.id for entry in order("mondo-senza-nome", NewOrder(ids=["lia"]))] == ["lia"]

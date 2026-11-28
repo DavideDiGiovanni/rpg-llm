@@ -5,29 +5,31 @@ from urllib.request import urlopen
 
 from pydantic import HttpUrl
 
+from app.i18n import AppError
 
-class CatalogError(Exception):
-    pass
+
+class CatalogError(AppError):
+    status_code = 502
 
 
 def list_ollama_models(base_url: HttpUrl | str) -> list[str]:
     address = urlsplit(str(base_url))
     if address.scheme not in ("http", "https") or not address.netloc:
-        raise CatalogError("Indica un URL HTTP o HTTPS per Ollama.")
+        raise CatalogError("error.ollama_catalog.invalid_url")
     if address.username is not None or address.query or address.fragment:
-        raise CatalogError("L'URL di Ollama deve contenere solo l'indirizzo e l'eventuale percorso di base.")
+        raise CatalogError("error.ollama_catalog.url_extra_parts")
 
     try:
         with urlopen(str(base_url).rstrip("/") + "/api/tags", timeout=5) as response:
             payload = json.load(response)
     except (OSError, HTTPException) as error:
-        raise CatalogError("Impossibile leggere l'elenco dei modelli da Ollama. Controlla l'URL e riprova.") from error
+        raise CatalogError("error.ollama_catalog.unreachable") from error
     except (UnicodeDecodeError, ValueError) as error:
-        raise CatalogError("Ollama ha restituito un elenco dei modelli illeggibile.") from error
+        raise CatalogError("error.ollama_catalog.unreadable") from error
 
     models = payload.get("models") if isinstance(payload, dict) else None
     if not isinstance(models, list):
-        raise CatalogError("Ollama ha restituito un elenco dei modelli inatteso.")
+        raise CatalogError("error.ollama_catalog.unexpected")
     names = set()
     for model in models:
         if not isinstance(model, dict):

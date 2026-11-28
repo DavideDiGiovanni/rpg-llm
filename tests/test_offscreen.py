@@ -1,8 +1,8 @@
 import json
 
 import pytest
-from fastapi import HTTPException
 
+from app.i18n import AppError
 from app.main import OffscreenSetting, create_app
 from app.memories import read_archive
 from app.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, apply_offscreen, propose_offscreen
@@ -130,6 +130,6 @@ def test_time_route_refuses_a_closed_scene(project, make_scene):
     scene = make_scene([])
     project.end_scene(scene.id, TimeAdvance(kind="giorni"))
     endpoint = routes(project)
-    with pytest.raises(HTTPException) as error:
+    with pytest.raises(AppError) as error:
         endpoint["/api/sessions/{session_id}/time"](scene.id, TimeSkip(kind="giorni"))
     assert error.value.status_code == 409
