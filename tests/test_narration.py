@@ -68,8 +68,11 @@ def test_pass_turn_lets_the_scene_go_on_and_can_be_regenerated(project, make_sce
     assert "# Turno passato" in provider.requests[0][0]["content"]
     assert "non parla, non agisce" in provider.requests[0][0]["content"]
     assert scene.messages[0].content in provider.requests[0][0]["content"]
-    result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True))))
+    result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True, content="Il re e la regina discutono."))))
     assert len(result.messages) == len(scene.messages) + 4
+    assert result.messages[-2].direction == "Il re e la regina discutono."
+    direction = "Indicazione del giocatore per questo tratto: Il re e la regina discutono."
+    assert direction in provider.requests[1][0]["content"]
 
     regenerate = routes[("POST", "/api/sessions/{session_id}/regenerate")]
     count = len(result.messages)

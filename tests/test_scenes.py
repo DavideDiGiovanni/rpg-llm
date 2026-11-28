@@ -4,9 +4,9 @@ import pytest
 
 from app.checkpoints import list_checkpoints, load_checkpoint
 from app.i18n import AppError
-from app.main import PlayerTurn, Regeneration, SceneCharacters, create_app
-from app.memories import read_memories
-from app.provider import ChatResult, ProviderError
+from app.main import PlayerTurn, Regeneration, SceneCharacters, SceneExit, create_app
+from app.memories import memories_router, read_memories
+from app.provider import ChatResult, ProviderError, Settings
 from app.storage import (
     Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session, StoryDate,
     StoryDateTaken, TimeAdvance, TimeSkip,
@@ -88,7 +88,7 @@ def test_attaching_a_character_keeps_the_transcript_and_rejects_invalid_requests
 
 def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     scene = make_scene([])
-    for card in ("# Berto\n\nIl locandiere.", "# Mara\n\nLa regina.", "# Nilo\n\nIl re."):
+    for card in ("# Berto\n\nIl locandiere.", "# Ugo\n\nIl servo.", "# Mara\n\nLa regina.", "# Nilo\n\nIl re."):
         project.create_cast_card(scene.world, "characters", card)
 
     class Narrator:
@@ -101,20 +101,61 @@ def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     narrator = Narrator()
     endpoints = routes(project, narrator)
     add = endpoints["/api/sessions/{session_id}/characters"]
-    add(scene.id, SceneCharacters(characters=["berto"], start=0, expected_message_count=1))
+    present = add(scene.id, SceneCharacters(characters=["berto", "ugo"], start=0, expected_message_count=1))
+    assert present.character_starts == {"lia": 0, "berto": 0, "ugo": 0}
     drain(endpoints["/api/sessions/{session_id}/turn"](scene.id, PlayerTurn(content="Saluto tutti.")))
 
-    with pytest.raises(ValueError):
-        SceneCharacters(characters=["mara", "nilo"], start=0, expected_message_count=3)
     updated = Session.model_validate(drain(add(scene.id, SceneCharacters(
         characters=["mara", "nilo"], expected_message_count=3,
     )))[-1]["session"])
     assert updated.messages[-2].character_intros == ["mara", "nilo"]
     assert updated.messages[-2].content == "Richiesta fuori gioco: fai entrare in scena Mara e Nilo."
-    assert updated.character_starts == {"lia": 0, "berto": 0, "mara": 4, "nilo": 4}
+    assert updated.character_starts == {"lia": 0, "berto": 0, "ugo": 0, "mara": 4, "nilo": 4}
     system = narrator.requests[-1][0]["content"]
     assert "Fai entrare in scena adesso Mara e Nilo." in system and "Presentali insieme" in system
     assert "Mara: finora assente, deve entrare in scena nella prossima risposta." in system
+
+
+def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_scene):
+    scene = make_scene([("Saluto Lia.", "Lia annuisce ed esce dalla sala."), ("Resto solo.", "La sala è silenziosa.")])
+
+    class Memory:
+        requests = []
+
+        def structured_chat(self, messages, schema):
+            self.requests.append(messages)
+            return ChatResult(content=json.dumps({key: [] for key in schema["properties"]}), done_reason="stop")
+
+    memory = Memory()
+    endpoints = routes(project, memory)
+    leave = endpoints["/api/sessions/{session_id}/characters/{character}/exit"]
+    count = len(scene.messages)
+    with pytest.raises(AppError) as player_message:
+        leave(scene.id, "lia", SceneExit(message=1, expected_message_count=count))
+    assert player_message.value.status_code == 422
+
+    updated = leave(scene.id, "lia", SceneExit(message=2, expected_message_count=count))
+    assert updated.character_exits == {"lia": 3} and updated.present_characters() == []
+    prompt = project.prompt(updated)
+    assert "Lia: è uscito di scena al messaggio 3, «Lia annuisce ed esce dalla sala.»" in prompt
+    assert "# NPC principale" not in prompt
+    with pytest.raises(AppError) as again:
+        leave(scene.id, "lia", SceneExit(message=4, expected_message_count=count))
+    assert again.value.status_code == 409
+
+    add = endpoints["/api/sessions/{session_id}/characters"]
+    with pytest.raises(AppError) as pending:
+        add(scene.id, SceneCharacters(characters=["lia"], start=4, expected_message_count=count))
+    assert pending.value.status_code == 409
+
+    memories = memories_router(project, lambda: Settings.read(project.settings_path), lambda _profile: memory)
+    analyze = next(route.endpoint for route in memories.routes
+                   if route.path == "/api/sessions/{session_id}/memories/analyze")
+    analyze(scene.id, "lia")
+    assert read_memories(project, project.read(scene.id), "lia").analyzed_messages == 3
+    assert not any("Resto solo." in message["content"] for request in memory.requests for message in request)
+    back = add(scene.id, SceneCharacters(characters=["lia"], start=4, expected_message_count=count))
+    assert back.character_exits == {} and back.character_starts == {"lia": 4}
 
 
 def test_saved_single_entrances_still_load():

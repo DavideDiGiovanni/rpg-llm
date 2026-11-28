@@ -149,7 +149,10 @@
             <p class="notice" data-i18n="cast.no_characters"></p>
             <ul class="selected-cast" hidden></ul>
             <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
-            <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
+            <div class="entrance-actions">
+              <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
+              <button class="secondary" type="button" id="mark-present-characters" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
+            </div>
           </div>
           <label for="message" data-i18n="stage.your_turn"></label>
           <div class="composer-input">
@@ -230,7 +233,7 @@
         <h2 id="scene-cast-label" data-i18n="cast.in_scene"></h2>
         <p class="notice" id="scene-cast-empty" data-i18n="cast.no_characters"></p>
         <select id="scene-character" data-i18n-aria-label="cast.panel_character" hidden></select>
-        <button class="secondary" id="add-scene-character" type="button" aria-haspopup="dialog" data-i18n="cast.mark_present"></button>
+        <button class="secondary" id="exit-scene-character" type="button" aria-haspopup="dialog" data-i18n="cast.exit"></button>
       </section>
       <details class="side-panel" id="character-panel" open>
         <summary id="character-name"></summary>
@@ -380,7 +383,7 @@
       </form>
     </header>
     <form class="modal-content campaign-form" id="add-character-form">
-      <label for="character-start" id="character-start-label" data-i18n="cast.present_since"></label>
+      <label for="character-start" id="character-start-label"></label>
       <select id="character-start" required></select>
       <div class="modal-actions">
         <button class="primary" type="submit" data-i18n="common.confirm"></button>

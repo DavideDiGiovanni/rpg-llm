@@ -495,7 +495,7 @@ def memory_context(project: Project, session: Session, budget: int) -> str:
     location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
     people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
     contexts = []
-    for character in session.characters:
+    for character in session.present_characters():
         try:
             npc = project.npc_name(session, character)
             archive = read_archive(project, session, character)
@@ -510,7 +510,7 @@ def memory_context(project: Project, session: Session, budget: int) -> str:
 
     candidates = [sorted(context.candidates(), key=context.rank) for context in contexts]
     required: list[tuple[int, ContextItem]] = []
-    if contexts and len(session.characters) == 1:
+    if len(contexts) == 1:
         # The solo prompt has always included the current profile and handwritten notes in full.
         required = [(0, item) for item in candidates[0] if contexts[0].rank(item) == 0]
         candidates[0] = [item for item in candidates[0] if contexts[0].rank(item) != 0]
@@ -889,6 +889,7 @@ def analyze_scene_memories(
         with ARCHIVE_LOCK:
             state = read_memories(project, session, character)
         end = len(session.messages) if message_limit is None else min(message_limit, len(session.messages))
+        end = min(end, session.character_exits.get(character, end))
         stop = next((index for index in range(end, joined_at, -1)
                      if session.messages[index - 1].role == "assistant"), joined_at)
         if stop <= max(joined_at, state.analyzed_messages):
@@ -913,6 +914,7 @@ def analyze_scene_memories(
                     latest.campaign != session.campaign
                     or character not in latest.characters
                     or latest.character_starts.get(character, 0) != joined_at
+                    or latest.character_exits.get(character) != session.character_exits.get(character)
                     or latest.messages[:stop] != session.messages[:stop]
                 ):
                     raise AppError("error.memories.scene_changed", status_code=409)

@@ -26,7 +26,7 @@ from app.context import (
     record_prompt_usage,
 )
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
-from app.memories import analyze_scene_memories, memories_router, memory_context, scene_character
+from app.memories import analyze_scene_memories, memories_router, memory_context, read_memories, scene_character
 from app.narration import add_variant, last_turn_lock, reply_events
 from app.offscreen import offscreen_router
 from app.people import people_router
@@ -113,15 +113,22 @@ TurnText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)
 
 
 class PlayerTurn(BaseModel):
+    # The player's words, or the optional direction of a passed turn.
     content: TurnText | None = None
     expected_message_count: MessageCount | None = None
     pass_turn: bool = False
 
     @model_validator(mode="after")
     def check_turn(self) -> "PlayerTurn":
-        if self.pass_turn == (self.content is not None):
+        if not self.pass_turn and self.content is None:
             raise ValueError("Scrivi un turno oppure cedilo al narratore.")
         return self
+
+
+class SceneExit(BaseModel):
+    # The narrator message in which the NPC leaves, the last one they live.
+    message: MessageIndex
+    expected_message_count: MessageCount
 
 
 class Regeneration(BaseModel):
@@ -133,7 +140,7 @@ class Regeneration(BaseModel):
 class SceneCharacters(BaseModel):
     characters: Annotated[list[Slug], Field(min_length=1)]
     expected_message_count: MessageCount
-    # The message from which a single NPC was already present; without it the NPCs enter now.
+    # The message from which the NPCs were already present; without it they enter now.
     start: MessageIndex | None = None
     expected_start_content: str | None = None
 
@@ -141,8 +148,6 @@ class SceneCharacters(BaseModel):
     def check_characters(self) -> "SceneCharacters":
         if len(set(self.characters)) != len(self.characters):
             raise ValueError("Ogni PNG può comparire una sola volta.")
-        if self.start is not None and len(self.characters) != 1:
-            raise ValueError("Un punto di presenza vale per un solo PNG.")
         return self
 
 
@@ -417,6 +422,8 @@ def create_app(
                 system += f"\n\n# Ingresso dei PNG\n{group_text(CHARACTER_ENTRANCE_INSTRUCTIONS, names)}"
             elif turn.opening_pass:
                 system += f"\n\n# Turno passato\n{PASS_TURN_INSTRUCTIONS}"
+                if turn.direction:
+                    system += f"\nIndicazione del giocatore per questo tratto: {turn.direction}"
             if needs_compaction(system, history, turn.content, settings):
                 consolidate_scene(session_id, settings, len(history.messages))
             prepared = prepare_turn(system, history, turn.content, settings, provider_factory, recorded)
@@ -460,7 +467,10 @@ def create_app(
             claim.release()
             raise
 
-        message = Message(role="user", content=turn.content or "Il giocatore passa il turno.", opening_pass=turn.pass_turn)
+        if turn.pass_turn:
+            message = Message(role="user", content="Il giocatore passa il turno.", opening_pass=True, direction=turn.content)
+        else:
+            message = Message(role="user", content=turn.content)
         return narrate(claim, session_id, session, session, message)
 
     @app.post("/api/sessions/{session_id}/characters", response_model=None)
@@ -468,8 +478,11 @@ def create_app(
         claim = scene_turn(session_id)
         try:
             session = open_session(session_id, request.expected_message_count)
-            if set(request.characters) & set(session.characters):
+            if set(request.characters) & set(session.present_characters()):
                 raise AppError("error.scene.character_already_present", status_code=409)
+            for character in set(request.characters) & session.character_exits.keys():
+                if read_memories(project, session, character).analyzed_messages < session.character_exits[character]:
+                    raise AppError("error.scene.exit_memories_pending", status_code=409)
             for character in request.characters:
                 project.card(session.world, "characters", character)
             if request.start is not None:
@@ -478,7 +491,8 @@ def create_app(
                 if (request.expected_start_content is not None
                         and session.messages[request.start].content != request.expected_start_content):
                     raise AppError("error.scene.changed", status_code=409)
-                session.add_character(request.characters[0], request.start)
+                for character in request.characters:
+                    session.add_character(character, request.start)
                 session.updated_at = datetime.now(UTC)
                 project.save(session)
                 end_turn(claim, session_id)
@@ -498,6 +512,23 @@ def create_app(
             session.add_character(character, len(session.messages) + 1)
         return narrate(claim, session_id, session, session, message)
 
+    @app.post("/api/sessions/{session_id}/characters/{character}/exit")
+    def exit_scene_character(session_id: Slug, character: Slug, request: SceneExit) -> Session:
+        claim = scene_turn(session_id)
+        try:
+            session = open_session(session_id, request.expected_message_count)
+            if character not in session.present_characters():
+                raise AppError("error.scene.character_absent", status_code=409)
+            if (request.message >= len(session.messages) or session.messages[request.message].role != "assistant"
+                    or request.message < session.character_starts[character]):
+                raise AppError("error.scene.character_exit_invalid", status_code=422)
+            session.character_exits[character] = request.message + 1
+            session.updated_at = datetime.now(UTC)
+            project.save(session)
+            return session
+        finally:
+            end_turn(claim, session_id)
+
     @app.post("/api/sessions/{session_id}/regenerate")
     def regenerate(session_id: Slug, request: Regeneration) -> StreamingResponse:
         claim = scene_turn(session_id)
@@ -510,7 +541,7 @@ def create_app(
             claim.release()
             raise
         if request.content is not None:
-            message = message.model_copy(update={"content": request.content, "opening_pass": False})
+            message = message.model_copy(update={"content": request.content, "opening_pass": False, "direction": None})
         history = session.model_copy(update={"messages": session.messages[:-2]})
 
         def finish(scene: Session, text: str) -> None:

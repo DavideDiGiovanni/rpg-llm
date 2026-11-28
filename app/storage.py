@@ -157,6 +157,8 @@ class Message(BaseModel):
     opening_pass: bool = False
     # On a hidden user request that asks the narrator to bring specific NPCs into the scene together.
     character_intros: list[Slug] = Field(default_factory=list)
+    # The player's out-of-game direction for a passed turn.
+    direction: str | None = None
     # The versions of the last narrator reply, while the player can still choose among them.
     variants: list[str] = Field(default_factory=list)
     # Set on the transcript marker when time passes inside an open scene.
@@ -182,6 +184,8 @@ class SessionSummary(SceneSelection):
     closed: bool = False
     # The first transcript message where each NPC is present, indexed from zero.
     character_starts: dict[Slug, MessageIndex] = Field(default_factory=dict)
+    # The first transcript message where an NPC who left the scene is absent.
+    character_exits: dict[Slug, MessageIndex] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def normalize_character_starts(self) -> Self:
@@ -189,7 +193,15 @@ class SessionSummary(SceneSelection):
             self.character_starts = dict.fromkeys(self.characters, 0)
         if self.character_starts.keys() != set(self.characters):
             raise ValueError("Ogni PNG della scena deve avere un punto da cui è presente.")
+        starts = self.character_starts
+        if any(end <= starts.get(character, end) for character, end in self.character_exits.items()):
+            raise ValueError("Un PNG può uscire di scena solo dopo esservi entrato.")
+        if not self.character_exits.keys() <= set(self.characters):
+            raise ValueError("Può uscire di scena solo un PNG della scena.")
         return self
+
+    def present_characters(self) -> list[Slug]:
+        return [character for character in self.characters if character not in self.character_exits]
 
 
 class SceneCompaction(BaseModel):
@@ -212,7 +224,10 @@ class Session(SessionSummary):
     prompt_calibration: PromptCalibration | None = None
 
     def add_character(self, character: Slug, start: MessageIndex) -> None:
-        self.characters.append(character)
+        """Bring an NPC into the scene, or back into it after an exit."""
+        if character not in self.characters:
+            self.characters.append(character)
+        self.character_exits.pop(character, None)
         self.character_starts[character] = start
         self.character = self.characters[0]
 
@@ -227,12 +242,14 @@ class Session(SessionSummary):
         for start in self.character_starts.values():
             if start >= max(1, len(self.messages)) or (self.messages and self.messages[start].opening_pass):
                 raise ValueError("Il punto di presenza del PNG deve indicare un messaggio della scena.")
+        if any(end > len(self.messages) for end in self.character_exits.values()):
+            raise ValueError("L'uscita del PNG deve indicare un messaggio della scena.")
         for index, message in enumerate(self.messages):
             if not message.character_intros:
                 continue
             if (
                 message.role != "user" or not message.opening_pass
-                or any(self.character_starts.get(character) != index + 1 for character in message.character_intros)
+                or any(self.character_starts.get(character, -1) < index + 1 for character in message.character_intros)
                 or index + 1 >= len(self.messages) or self.messages[index + 1].role != "assistant"
             ):
                 raise ValueError("L'ingresso del PNG deve coincidere con la risposta del narratore.")
@@ -527,10 +544,18 @@ class Project:
         presence = []
         for character in session.characters:
             sheet = self.card(session.world, "characters", character)
-            heading = "NPC principale" if len(session.characters) == 1 else "PNG della scena"
-            sections.append(f"# {heading}\n{sheet}")
             name = FIRST_HEADING.search(sheet)
             name = name[1].strip() if name else character
+            exit_at = session.character_exits.get(character)
+            if exit_at is not None:
+                excerpt = " ".join(session.messages[exit_at - 1].content.split())[:240]
+                presence.append(
+                    f"- {name}: è uscito di scena al messaggio {exit_at}, «{excerpt}». "
+                    "Da allora è assente e non sa cosa succede."
+                )
+                continue
+            heading = "NPC principale" if len(session.present_characters()) == 1 else "PNG della scena"
+            sections.append(f"# {heading}\n{sheet}")
             start = session.character_starts[character]
             if start == 0:
                 presence.append(f"- {name}: è presente dall'inizio della scena.")
