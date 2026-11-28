@@ -679,7 +679,9 @@ function renderScene(visibleMessages = state.scene.messages) {
   byId("empty-message").textContent = scene.closed ? "Questa scena è chiusa." : "La scena è pronta. Scrivi il tuo primo turno.";
   byId("turn").hidden = scene.closed;
   const opening = visibleMessages[0];
-  byId("pass-turn").hidden = scene.closed || !opening || Boolean(opening.story_date)
+  const introduce = byId("pass-turn");
+  introduce.textContent = `Introduci ${player}`;
+  introduce.hidden = scene.closed || !byId("stop").hidden || !opening || Boolean(opening.story_date)
     || visibleMessages.some(({ role }) => role === "user");
   byId("closed-notice").hidden = !scene.closed;
   showComposerPortrait(scene);

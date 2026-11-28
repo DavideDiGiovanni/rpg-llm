@@ -1140,6 +1140,16 @@ select {
   margin-top: 0.42rem;
 }
 
+.composer-input textarea, #pass-turn {
+  min-inline-size: 0;
+}
+
+#pass-turn {
+  max-inline-size: 50%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 textarea {
   min-height: 2.6rem;
   max-height: 32vh;
