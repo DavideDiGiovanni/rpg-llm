@@ -70,8 +70,13 @@ MESSAGES = {
     "error.scene.date_taken": "A scene already exists on this date ({date}). Use “End scene” to move the campaign forward and open the next one.",
     "error.scene.busy": "This scene already has a turn in progress.",
     "error.scene.changed": "The scene has changed. Reopen it and try again.",
-    "error.turn.pass_after_opening": "You can hand over the first turn after the scene opening.",
+    "error.scene.character_already_present": "This character is already in the scene.",
+    "error.scene.character_not_present": "This character is outside the scene's cast.",
+    "error.scene.character_start_invalid": "Choose a message from the scene to mark when the character joined.",
+    "error.scene.no_character": "Choose a character for this action.",
+    "error.turn.pass_unavailable": "You can pass the turn after a narrator reply.",
     "error.turn.not_a_reply": "The last message is not a narrator reply to one of your turns.",
+    "error.turn.character_entrance_edit": "You can edit the narrator's entrance or regenerate it.",
     "error.turn.compacted": "Compaction has already summarized the last turn.",
     "error.turn.memories_analyzed": "The memory analysis already covers the last turn.",
     "error.turn.world_analyzed": "The world state analysis already covers the last turn.",
@@ -230,7 +235,7 @@ MESSAGES = {
     "connection.no_model": "No model configured",
     "connection.no_library": "Library unavailable",
     "library.loading": "Loading the library and the scenes…",
-    "library.missing_cards": "You need the cards of the world, of at least one NPC and of your character.",
+    "library.missing_cards": "You need a world card and a card for your character.",
     "library.unreadable": "Cannot read the library.",
     "library.no_card": "No card",
     # campaign
@@ -260,6 +265,21 @@ MESSAGES = {
     "scenes.preparing_opening": "The narrator prepares the opening of the scene…",
     "scene.pass_time": "Pass time",
     "scene.end_scene": "End scene",
+    "cast.in_scene": "Characters in the scene",
+    "cast.no_characters": "No characters selected",
+    "cast.selected": "In the scene",
+    "cast.add_character": "Add character",
+    "cast.remove_character": "Remove {name}",
+    "cast.panel_character": "Character to show",
+    "cast.add_title": "{name} was already in the scene",
+    "cast.mark_present": "Mark as already present",
+    "cast.entrance_toggle": "+ Characters",
+    "cast.entrance_list": "Entering the scene",
+    "cast.introduce": "Introduce",
+    "cast.present_since": "Present from this message",
+    "cast.entering": "Narrating the entrance…",
+    "cast.registering": "Adding the character…",
+    "cast.message_option": "{number} · {speaker}: {text}",
     # stage
     "stage.scenes_column": "Scenes column",
     "stage.toggle_scenes": "Show or hide the scenes column",
@@ -279,7 +299,7 @@ MESSAGES = {
     "stage.message_placeholder": "Describe an action or write a line…",
     "stage.send": "Send",
     "stage.stop": "Stop",
-    "stage.introduce": "Introduce {name}",
+    "stage.pass_turn": "Pass turn",
     "stage.narrator": "Narrator",
     # context
     "context.meter": "Estimated context usage",
@@ -304,7 +324,7 @@ MESSAGES = {
     "turn.saving_reply": "Saving the reply…",
     "turn.reply_interrupted": "The narrator’s reply was interrupted.",
     "turn.compacting": "Updating memories and world, compacting the scene and writing the narrator’s reply…",
-    "turn.introducing": "The narrator is introducing the character…",
+    "turn.passing": "The other characters are acting…",
     "turn.replying": "The narrator is replying…",
     "turn.updating_scene": "Updating the scene…",
     "turn.check_last_turns": "{message} Check the last turns before sending again.",
@@ -441,12 +461,12 @@ MESSAGES = {
     "end_scene.step_offscreen": "Meanwhile",
     "end_scene.step_next": "Next scene",
     "end_scene.update_intro": (
-        "The Memory profile analyzes the turns not yet reviewed and proposes memories and changes to the world."
+        "The Memory profile reviews new turns and proposes memories for each NPC in the scene and changes to the world."
     ),
     "end_scene.update": "Update memories and world",
     "end_scene.skip": "Skip",
     "end_scene.profile_intro": (
-        "The profile describes how the NPC has changed and what they think of the people they know, based on the approved memories."
+        "Profiles describe how each NPC has changed and what they think of the people they know, based on their approved memories."
     ),
     "end_scene.no_profile": "No profile proposals.",
     "end_scene.question_end": "How much time passes before the next scene?",

@@ -18,7 +18,7 @@ from app.memories import (
     save_archive,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
-from app.storage import FIRST_HEADING, Campaign, Project, Session, Slug, StoryDate, TimeNote
+from app.storage import CAST, FIRST_HEADING, Campaign, Project, Session, Slug, StoryDate, TimeNote
 from app.world import (
     RECENT_EVENTS,
     WORLD_LOCK,
@@ -98,8 +98,12 @@ OFFSCREEN_SCHEMA = OffscreenPlan.model_json_schema()
 
 def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
     """The NPCs with a sheet who already appeared in the campaign, by slug, with their display name."""
-    slugs = {session.character}
-    slugs.update(path.name for path in project.npc_campaign_dir(session).parent.glob("*/"))
+    slugs = set(session.characters)
+    for scene in project.summaries():
+        if scene.campaign == session.campaign:
+            slugs.update(scene.characters)
+    campaign_cast = project.campaign_dir(session.world, session.campaign) / CAST["characters"][0]
+    slugs.update(path.name for path in campaign_cast.glob("*/"))
     paths = {slug: project.card_path(session.world, "characters", slug) for slug in sorted(slugs)}
     return {slug: project.display_name(path) for slug, path in paths.items() if path.is_file()}
 
@@ -112,8 +116,8 @@ def offscreen_messages(
     facts = facts_in_force(world)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
-        npc_scene = session.model_copy(update={"character": slug})
-        profile = [version.text for version in current_profile(read_archive(project, npc_scene)) if version.person is None]
+        archive = read_archive(project, session, character=slug)
+        profile = [version.text for version in current_profile(archive) if version.person is None]
         sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", slug), count=1).strip()
         characters.append({"nome": name, "scheda": sheet, "chi_e_ora": profile[0] if profile else ""})
     listed = {character["nome"].casefold() for character in characters}
@@ -129,7 +133,7 @@ def offscreen_messages(
         "eventi_recenti": [event.text for event in world.events if event.status == "approved"][-RECENT_EVENTS:],
         "fine_della_scena": [
             {"ruolo": ROLE_LABELS[message.role], "content": message.content}
-            for message in session.messages[-SCENE_ENDING_MESSAGES:]
+            for message in session.messages[-SCENE_ENDING_MESSAGES:] if not message.opening_pass
         ],
         "personaggio_del_giocatore": FIRST_HEADING.sub("", project.card(session.world, "players", session.player), count=1).strip(),
         "dal": since.label(),
@@ -196,17 +200,16 @@ def apply_offscreen(project: Project, session: Session, plan: OffscreenPlan) -> 
         slug = by_name.get(action.chi.casefold())
         if slug is None:
             continue
-        npc_scene = session.model_copy(update={"character": slug})
         memory_id = identifier("fuori scena", slug, action.testo, str(day))
         with ARCHIVE_LOCK:
-            archive = read_archive(project, npc_scene)
+            archive = read_archive(project, session, character=slug)
             if any(entry.id == memory_id for entry in archive.entries):
                 continue
             archive.entries.append(MemoryEntry(
                 id=memory_id, text=action.testo, source="vissuto in prima persona", evidence=[], session=session.id,
                 message_numbers=[], status="approved", origin="offscreen", day=day, story_date=date,
             ))
-            save_archive(project, npc_scene, archive)
+            save_archive(project, session, archive, character=slug)
         remembered += 1
     return OffscreenResult(events=added, memories=remembered)
 

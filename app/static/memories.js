@@ -11,7 +11,8 @@ function setupMemories(onChanged) {
   const memoryEditor = byId("memory-editor");
   let editedMemory = null;
   const panel = reviewPanel({
-    path: (scene) => `/api/sessions/${encodeURIComponent(scene.id)}/memories`,
+    path: ({ id, character }, part) => sceneMemories(id, character, part),
+    key: ({ id, character }) => `${id}:${character}`,
     render,
     updateStatus,
     fallbackError: t("memories.update_failed"),
@@ -157,7 +158,7 @@ function setupMemories(onChanged) {
 
   function changeMemory(view, entry, decision) {
     void panel.perform(view, t("common.saving"), async () => {
-      const path = `${view.path}/${encodeURIComponent(entry.id)}`;
+      const path = view.path(encodeURIComponent(entry.id));
       view.data = await api(path, { status: decision }, "PUT");
       view.message = decision === "archived" ? t("memories.archived")
         : decision === "approved" ? t("memories.restored") : t("memories.approval_undone");
@@ -167,7 +168,7 @@ function setupMemories(onChanged) {
 
   function pinMemory(view, entry, pinned) {
     void panel.perform(view, t("common.saving"), async () => {
-      view.data = await api(`${view.path}/${encodeURIComponent(entry.id)}/pin`, { pinned }, "PUT");
+      view.data = await api(view.path(`${encodeURIComponent(entry.id)}/pin`), { pinned }, "PUT");
       view.message = t(pinned ? "memories.pinned" : "memories.unpinned");
       onChanged(view.id);
     });
@@ -178,7 +179,7 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("memories.reorganizing"), async () => {
       const known = new Set(view.data?.entries.map((entry) => entry.id));
-      view.data = await requestJson(`${view.path}/reorganize/analyze`, { method: "POST" });
+      view.data = await requestJson(view.path("reorganize/analyze"), { method: "POST" });
       const merges = view.data.entries.filter((entry) => entry.status === "pending" && !known.has(entry.id)).length;
       const archives = view.data.archived ?? 0;
       const rejected = view.data.rejected_proposals ?? 0;
@@ -194,7 +195,7 @@ function setupMemories(onChanged) {
     const view = panel.current();
     if (!view) return;
     void panel.perform(view, t("memories.rewriting"), async () => {
-      view.data = await requestJson(`${view.path}/rewrites/analyze`, { method: "POST" });
+      view.data = await requestJson(view.path("rewrites/analyze"), { method: "POST" });
       const proposed = view.data.entries
         .filter((entry) => entry.status === "pending" && mergeKind(entry) === "review.memory_rewrite").length;
       view.message = proposed === 1 ? t("memories.rewrites.one")
@@ -205,7 +206,7 @@ function setupMemories(onChanged) {
 
   function undoProfile(view, version) {
     void panel.perform(view, t("common.saving"), async () => {
-      view.data = await api(`${view.path}/profile/${encodeURIComponent(version.id)}`, { status: "pending" }, "PUT");
+      view.data = await api(view.path(`profile/${encodeURIComponent(version.id)}`), { status: "pending" }, "PUT");
       view.message = t("memories.profile_undone");
       onChanged(view.id);
     });
@@ -216,7 +217,7 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("memories.updating_profile"), async () => {
       const known = new Set(view.data?.profile.map((version) => version.id));
-      view.data = await requestJson(`${view.path}/profile/analyze`, { method: "POST" });
+      view.data = await requestJson(view.path("profile/analyze"), { method: "POST" });
       const added = view.data.profile.filter((version) => !known.has(version.id)).length;
       const rejected = view.data.rejected_proposals ?? 0;
       view.message = added === 1 ? t("memories.profile_proposals.one")
@@ -235,11 +236,11 @@ function setupMemories(onChanged) {
     const entry = editedMemory;
     if (!view || !entry) return;
     void panel.perform(view, t("common.saving"), async () => {
-      const path = `${view.path}/${encodeURIComponent(entry.id)}/text`;
+      const path = view.path(`${encodeURIComponent(entry.id)}/text`);
       view.data = await api(path, {
         text: byId("memory-text").value.trim(), source: byId("memory-source").value.trim(),
       }, "PUT");
-      memoryEditor.hidden = true;
+      if (panel.current() === view) memoryEditor.hidden = true;
       view.message = t("memories.edited");
       if (entry.status === "approved") onChanged(view.id);
     });
@@ -255,8 +256,8 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("common.saving"), async () => {
       const person = editorPerson.value.trim() || null;
-      view.data = await api(`${view.path}/profile/manual`, { person, text: editorText.value.trim() });
-      editor.hidden = true;
+      view.data = await api(view.path("profile/manual"), { person, text: editorText.value.trim() });
+      if (panel.current() === view) editor.hidden = true;
       view.message = t("memories.profile_updated");
       onChanged(view.id);
     });
@@ -264,11 +265,11 @@ function setupMemories(onChanged) {
 
 
   /** Show the scene's panel; a refresh after a change elsewhere keeps the editors open. */
-  return (scene, { refresh = false } = {}) => {
+  return (scene, character, { refresh = false } = {}) => {
     if (!refresh) {
       editor.hidden = true;
       memoryEditor.hidden = true;
     }
-    panel.open(scene, t("memories.loading"));
+    panel.open({ id: scene.id, character }, t("memories.loading"));
   };
 }

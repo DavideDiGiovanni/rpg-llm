@@ -4,7 +4,9 @@ import pytest
 
 import app.memories as memories
 from app.i18n import AppError
-from app.provider import ProviderError, Settings
+from app.main import create_app
+from app.narration import last_turn_lock
+from app.provider import ChatResult, ProviderError, Settings
 from app.storage import Message, SceneSelection, Session, TimeAdvance
 from tests.conftest import FakeProvider
 
@@ -146,6 +148,98 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     assert view.analyzed_messages == 0 and [item.session for item in view.entries] == [scene.id]
     context = memories.memory_context(project, other, 1024)
     assert entry.text in context and "Lia ha una sorella al mulino." in context
+
+
+def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
+    project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl custode del ponte.")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
+    scene.messages = [
+        Message(role="assistant", content="Lia trova una chiave nel fango."),
+        Message(role="user", content="Svelo il mio nome a Lia."),
+        Message(role="assistant", content="Lia ringrazia. Berto ascolta il viandante da lontano."),
+        Message(role="user", content="Richiesta di introduzione.", opening_pass=True, character_intros=["berto"]),
+        Message(role="assistant", content="Berto raggiunge il ponte e vede la lanterna del viandante."),
+    ]
+    scene.add_character("berto", 4)
+    project.save(scene)
+
+    class Provider:
+        requests = []
+
+        def structured_chat(self, messages, schema):
+            sources = json.loads(messages[1]["content"])
+            self.requests.append(sources)
+            if sources["png"] == "Lia":
+                content = reply((1, "Lia trova una chiave nel fango.", "Lia ha trovato una chiave"))
+            elif sources["numeri_validi_per_evidence"] == [5]:
+                content = reply(
+                    (3, "Berto ascolta il viandante da lontano.", "Berto ha appreso il nome del viandante"),
+                    (5, "Berto raggiunge il ponte e vede la lanterna del viandante.", "Berto ha visto la lanterna"),
+                )
+            else:
+                content = reply()
+            return ChatResult(content=content, done_reason="stop")
+
+    provider = Provider()
+    analyze, review = endpoints(project, provider)
+    berto = analyze(scene.id, character="berto")
+    assert berto.analyzed_messages == 5 and berto.rejected_proposals == 1
+    assert [entry.message_numbers for entry in berto.entries] == [[5]]
+    assert memories.read_memories(project, scene).analyzed_messages == 0
+    assert last_turn_lock(project, scene) == "error.turn.memories_analyzed"
+    assert provider.requests[0]["raccordo"] == []
+    assert [message["message_number"] for message in provider.requests[0]["nuovi_messaggi"]] == [5]
+
+    lia = analyze(scene.id)
+    assert [entry.message_numbers for entry in lia.entries] == [[1]]
+    assert [message["message_number"] for message in provider.requests[1]["nuovi_messaggi"]] == [1, 2, 3, 5]
+    review(scene.id, berto.entries[0].id, memories.EntryReview(status="approved"), character="berto")
+    assert memories.read_memories(project, scene).entries[0].status == "pending"
+
+    scene.messages.extend([Message(role="user", content="Tendo la lanterna."),
+                           Message(role="assistant", content="Berto prende la lanterna.")])
+    project.save(scene)
+    assert analyze(scene.id, character="berto").analyzed_messages == 7
+    assert memories.read_memories(project, scene).analyzed_messages == 5
+    assert [message["message_number"] for message in provider.requests[-1]["raccordo"]] == [5]
+    assert analyze(scene.id, character="berto").analyzed_messages == 7
+    assert len(provider.requests) == 3
+
+
+def test_memory_reads_and_analyses_do_nothing_without_a_cast(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=[]))
+    provider = FakeProvider(lambda _: pytest.fail("A scene with no cast asked for memory proposals."))
+    analyze, _review = endpoints(project, provider)
+    assert analyze(scene.id) == memories.MemoryAnalysisResult()
+    assert memories.read_memories(project, scene) == memories.MemoryState()
+    assert memories.memory_context(project, scene, 1024) == ""
+    with pytest.raises(AppError) as error:
+        analyze(scene.id, character="lia")
+    assert error.value.status_code == 404
+
+
+def test_initial_opening_is_evidence_for_a_cast_member(project, make_scene):
+    scene = make_scene([])
+    scene.messages[0].content = "Lia trova una chiave nel fango."
+    project.save(scene)
+    provider = FakeProvider(lambda _: reply((1, scene.messages[0].content, "Lia ha trovato una chiave")))
+    analyze, _review = endpoints(project, provider)
+    state = analyze(scene.id, character="lia")
+    assert state.analyzed_messages == 1
+    assert [entry.message_numbers for entry in state.entries] == [[1]]
+
+
+def test_optional_character_is_a_query_parameter_for_memory_routes(project):
+    routes = create_app(project.root).openapi()["paths"]
+    for path, method in [
+        ("", "get"), ("/markdown", "get"), ("/analyze", "post"), ("/{entry_id}", "put"),
+        ("/{entry_id}/pin", "put"), ("/{entry_id}/text", "put"), ("/profile/analyze", "post"),
+        ("/profile/manual", "post"), ("/profile/{version_id}", "put"), ("/rewrites/analyze", "post"),
+        ("/reorganize/analyze", "post"),
+    ]:
+        parameters = routes[f"/api/sessions/{{session_id}}/memories{path}"][method]["parameters"]
+        character = next(parameter for parameter in parameters if parameter["name"] == "character")
+        assert character["in"] == "query" and not character["required"]
 
 
 def test_dismissed_memory_cannot_be_restored(project, make_scene):

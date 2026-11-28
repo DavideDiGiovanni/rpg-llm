@@ -17,6 +17,7 @@ from app.memories import (
     memory_id,
     read_archive,
     save_archive,
+    scene_character,
     scene_view,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -150,28 +151,33 @@ def reorganize_router(
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/reorganize")
 
     @router.post("/analyze")
-    def propose_reorganization(session_id: Slug, request: ReorganizeRequest | None = None) -> MemoryAnalysisResult:
+    def propose_reorganization(
+        session_id: Slug, request: ReorganizeRequest | None = None, character: Slug | None = None,
+    ) -> MemoryAnalysisResult:
         session = project.read(session_id)
-        key = ("reorganize", session.campaign, session.character)
+        character = scene_character(session, character)
+        if character is None:
+            return MemoryAnalysisResult()
+        key = ("reorganize", session.campaign, character)
         with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
             with ARCHIVE_LOCK:
-                archive = read_archive(project, session)
+                archive = read_archive(project, session, character)
             candidates = reorganize_candidates(archive)
             unpinned = sum(entry.status == "approved" and not entry.pinned for entry in archive.entries)
             if len(candidates) < 2 or (request and request.automatic and unpinned <= AUTOMATIC_THRESHOLD):
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
-            npc = project.npc_name(session)
+            npc = project.npc_name(session, character)
             profile = read_settings().memory
             analysis, record = ask_structured(
                 project, provider_factory(profile), profile, reorganize_messages(npc, candidates), REORGANIZE_SCHEMA,
                 ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc},
             )
             with ARCHIVE_LOCK:
-                latest = read_archive(project, session)
+                latest = read_archive(project, session, character)
                 outcomes = apply_proposals(analysis, candidates, latest, session_id)
                 append_memory_log(project, {**record, "proposals": outcomes})
                 if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-                    save_archive(project, session, latest)
+                    save_archive(project, session, latest, character)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             archived = sum(outcome["kind"] == "archive" and outcome["outcome"] == "accepted" for outcome in outcomes)
             return MemoryAnalysisResult(

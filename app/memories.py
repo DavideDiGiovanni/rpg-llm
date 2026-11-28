@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
+from itertools import zip_longest
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Any, Callable, Literal
@@ -24,7 +25,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.aliases import alias_pattern, campaign_people, plain, present_aliases, read_aliases
+from app.aliases import PersonView, alias_pattern, campaign_people, name_key, plain, present_aliases, read_aliases
 from app.context import cut_points, estimate_tokens
 from app.i18n import AppError, Language
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
@@ -257,15 +258,24 @@ Per un'integrazione, scrivi testo e fonte nella lingua della nuova proposta.
 """ + MEMORY_STYLE
 
 
-def memory_dir(project: Project, session: SessionSummary) -> Path:
-    path = project.npc_campaign_dir(session).resolve()
+def scene_character(session: SessionSummary, character: Slug | None, *, required: bool = False) -> Slug | None:
+    if character is not None and character not in session.characters:
+        raise AppError("error.scene.character_not_present", status_code=404)
+    selected = character or session.character
+    if required and selected is None:
+        raise AppError("error.scene.no_character", status_code=422)
+    return selected
+
+
+def memory_dir(project: Project, session: SessionSummary, character: Slug | None = None) -> Path:
+    path = project.npc_campaign_dir(session, character).resolve()
     if not path.is_relative_to(project.root):
         raise ProjectDataError("error.memories.outside_project")
     return path
 
 
-def read_archive(project: Project, session: Session) -> MemoryArchive:
-    path = memory_dir(project, session) / "memorie.json"
+def read_archive(project: Project, session: Session, character: Slug | None = None) -> MemoryArchive:
+    path = memory_dir(project, session, character) / "memorie.json"
     try:
         archive = MemoryArchive.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -283,21 +293,27 @@ def scene_view(archive: MemoryArchive, session: SessionSummary) -> MemoryState:
     )
 
 
-def read_memories(project: Project, session: Session) -> MemoryState:
-    return scene_view(read_archive(project, session), session)
+def read_memories(project: Project, session: Session, character: Slug | None = None) -> MemoryState:
+    if character is None and session.character is None:
+        return MemoryState()
+    return scene_view(read_archive(project, session, character), session)
 
 
-def save_archive(project: Project, session: SessionSummary, archive: MemoryArchive) -> None:
+def save_archive(
+    project: Project, session: SessionSummary, archive: MemoryArchive, character: Slug | None = None,
+) -> None:
     """Save the archive and regenerate memorie.md from the approved entries."""
-    folder = memory_dir(project, session)
+    folder = memory_dir(project, session, character)
     write_atomically(project.root, folder / "memorie.json", (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
-    markdown = f"{GENERATED_NOTICE}\n\n{archive_markdown(project, session, archive)}\n"
+    markdown = f"{GENERATED_NOTICE}\n\n{archive_markdown(project, session, archive, character)}\n"
     write_atomically(project.root, folder / "memorie.md", markdown.encode("utf-8"))
 
 
-def archive_markdown(project: Project, session: SessionSummary, archive: MemoryArchive) -> str:
+def archive_markdown(
+    project: Project, session: SessionSummary, archive: MemoryArchive, character: Slug | None = None,
+) -> str:
     """The text of memorie.md: the profile in force and every approved memory."""
-    npc = project.npc_name(session)
+    npc = project.npc_name(session, character)
     approved = [entry for entry in archive.entries if entry.status == "approved"]
     return memory_markdown(npc, current_profile(archive), approved)
 
@@ -411,11 +427,19 @@ class SceneFocus:
         return bool(self.names & set(re.findall(r"\w+", text)) or (self.aliases and self.aliases.search(plain(text))))
 
 
-def scene_focus(project: Project, session: Session, location: str, npc: str) -> SceneFocus:
-    people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+def scene_focus(
+    project: Project, session: Session, location: str, npc: str = "", character: Slug | None = None,
+    *, people: list[PersonView] | None = None,
+) -> SceneFocus:
+    if people is None:
+        people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
     recent = [location, *(message.content for message in session.messages[-RELEVANCE_MESSAGES:])]
-    aliases = alias_pattern(present_aliases(people, recent, session.player, session.character))
-    return SceneFocus(scene_names(session, location, npc), aliases)
+    keys = present_aliases(people, recent, session.player, character)
+    other_cast = set(session.characters) - {character}
+    for person in people:
+        if person.card and person.card.kind == "characters" and person.card.id in other_cast:
+            keys.extend(name_key(alias) for alias in person.aliases)
+    return SceneFocus(scene_names(session, location, npc), alias_pattern(keys))
 
 
 def fill_budget[T](candidates: list[T], render: Callable[[list[T]], str], budget: int) -> list[T]:
@@ -427,43 +451,81 @@ def fill_budget[T](candidates: list[T], render: Callable[[list[T]], str], budget
     return chosen
 
 
-def memory_context(project: Project, session: Session, budget: int) -> str:
-    """The NPC's memories as in memorie.md, then appunti.md.
+ContextItem = ProfileVersion | MemoryEntry | str
 
-    Who the NPC is now is always included. The rest fills the budget in order of priority: pinned memories and
-    the relationships with people in the scene, then the memories about the scene, then the other relationships,
-    then the other memories, recent first. The text keeps the order of memorie.md.
-    """
-    npc = project.npc_name(session)
-    location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
-    archive = read_archive(project, session)
-    profile = current_profile(archive)
-    approved = [entry for entry in archive.entries if entry.status == "approved"]
-    focus = scene_focus(project, session, location, npc)
 
-    def rank(item: ProfileVersion | MemoryEntry) -> int:
+@dataclass(frozen=True)
+class CharacterContext:
+    name: str
+    profile: list[ProfileVersion]
+    memories: list[MemoryEntry]
+    notes: str | None
+    focus: SceneFocus
+
+    def rank(self, item: ContextItem) -> int:
+        if isinstance(item, str) or (isinstance(item, ProfileVersion) and item.person is None):
+            return 0
         if isinstance(item, ProfileVersion):
-            return 1 if focus.mentions(item.person or "") else 3
+            return 1 if self.focus.mentions(item.person) else 3
         if item.pinned:
             return 1
-        return 2 if focus.mentions(item.text) else 4
+        return 2 if self.focus.mentions(item.text) else 4
 
-    def render(items: list[ProfileVersion | MemoryEntry]) -> str:
-        ids = {item.id for item in items}
-        return memory_markdown(
-            npc,
-            [version for version in profile if version.person is None or version.id in ids],
-            [entry for entry in approved if entry.id in ids],
-        )
+    def candidates(self) -> list[ContextItem]:
+        items: list[ContextItem] = [*self.profile, *reversed(self.memories)]
+        return [*items, self.notes] if self.notes else items
 
-    relationships = [version for version in profile if version.person is not None]
-    who_now = any(version.person is None for version in profile)
-    chosen = fill_budget(sorted([*relationships, *reversed(approved)], key=rank), render, budget)
-    sections = [render(chosen)] if chosen or who_now else []
-    notes = project.character_notes(session).memories
-    if notes:
-        sections.append(f"# Appunti su {npc}\n\n{notes}")
-    return "\n\n".join(sections)
+    def render(self, items: list[ContextItem]) -> str:
+        ids = {item.id for item in items if not isinstance(item, str)}
+        sections = []
+        if ids:
+            sections.append(memory_markdown(
+                self.name, [version for version in self.profile if version.id in ids],
+                [entry for entry in self.memories if entry.id in ids],
+            ))
+        if self.notes and self.notes in items:
+            sections.append(f"# Appunti su {self.name}\n\n{self.notes}")
+        return "\n\n".join(sections)
+
+
+def memory_context(project: Project, session: Session, budget: int) -> str:
+    """Choose from all present NPCs' distinct archives under one context budget."""
+    if not session.characters:
+        return ""
+    location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
+    people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+    contexts = []
+    for character in session.characters:
+        try:
+            npc = project.npc_name(session, character)
+            archive = read_archive(project, session, character)
+            notes = project.character_notes(session, character).memories
+        except (OSError, ProjectDataError) as error:
+            logger.warning("Could not load memories for %s in scene %s. %s", character, session.id, error)
+            continue
+        contexts.append(CharacterContext(
+            npc, current_profile(archive), [entry for entry in archive.entries if entry.status == "approved"], notes,
+            scene_focus(project, session, location, npc, character, people=people),
+        ))
+
+    candidates = [sorted(context.candidates(), key=context.rank) for context in contexts]
+    required: list[tuple[int, ContextItem]] = []
+    if contexts and len(session.characters) == 1:
+        # The solo prompt has always included the current profile and handwritten notes in full.
+        required = [(0, item) for item in candidates[0] if contexts[0].rank(item) == 0]
+        candidates[0] = [item for item in candidates[0] if contexts[0].rank(item) != 0]
+
+    def render(items: list[tuple[int, ContextItem]]) -> str:
+        selected = [*required, *items]
+        sections = [context.render([item for owner, item in selected if owner == index])
+                    for index, context in enumerate(contexts)]
+        return "\n\n".join(section for section in sections if section)
+
+    # Interleave candidates of equal priority, so a long archive cannot take every slot in a priority tier.
+    interleaved = [(owner, item) for row in zip_longest(*candidates) for owner, item in enumerate(row)
+                   if item is not None]
+    interleaved.sort(key=lambda pair: contexts[pair[0]].rank(pair[1]))
+    return render(fill_budget(interleaved, render, budget))
 
 
 def analysis_messages(
@@ -472,14 +534,15 @@ def analysis_messages(
     transcript = [
         {"message_number": index + 1, "ruolo": ROLE_LABELS.get(message.role, message.role), "content": message.content}
         for index, message in enumerate(session.messages[carry:end], start=carry)
+        if not message.opening_pass
     ]
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
     sources = {
         "png": npc,
         "ricordi_noti": known_text,
         "numeri_validi_per_evidence": narrator_message_numbers(session, start, end),
-        "raccordo": transcript[:start - carry],
-        "nuovi_messaggi": transcript[start - carry:],
+        "raccordo": [message for message in transcript if message["message_number"] <= start],
+        "nuovi_messaggi": [message for message in transcript if message["message_number"] > start],
     }
     return [
         {"role": "system", "content": instructions},
@@ -593,15 +656,15 @@ class BatchResult:
 
 def analyze(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog, *, instructions: str,
+    provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog, *, instructions: str, joined_at: int = 0,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
-    start = state.analyzed_messages
+    start = max(joined_at, state.analyzed_messages)
     boundaries = [*cut_points(session.messages, start, stop), stop]
     additions: list[MemoryEntry] = []
     known_ids = {entry.id for entry in state.entries}
     max_prompt = profile.options.num_ctx - profile.options.num_predict - CORRECTION_RESERVE
-    carry = max(0, start - MEMORY_CARRY_MESSAGES)
+    carry = max(joined_at, start - MEMORY_CARRY_MESSAGES)
     provider = provider_factory(profile)
     batch_end = start
     for end in boundaries:
@@ -615,7 +678,7 @@ def analyze(
             )
             additions.extend(batch.additions)
             yield batch
-            carry, start = max(0, batch_end - MEMORY_CARRY_MESSAGES), batch_end
+            carry, start = max(joined_at, batch_end - MEMORY_CARRY_MESSAGES), batch_end
             known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
             messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions)
         if estimate_tokens(messages) > max_prompt and carry < start:
@@ -755,14 +818,14 @@ def check_repetitions(repetitions: list[Repetition], count: int, first_new: int)
 
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider],
+    provider_factory: Callable[[GameProfile], ChatProvider], character: Slug | None = None,
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
     When the model fails, the proposals stay as the analysis produced them.
     """
     with ARCHIVE_LOCK:
-        archive = read_archive(project, session)
+        archive = read_archive(project, session, character)
     unification = ask_repetitions(
         project, provider_factory(profile), profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS, {"png": npc},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
@@ -773,7 +836,7 @@ def unify_memories(
     discarded = 0
     outcomes: list[dict[str, Any]] = []
     with ARCHIVE_LOCK:
-        latest = read_archive(project, session)
+        latest = read_archive(project, session, character)
         by_id = {entry.id: entry for entry in latest.entries}
         reasons = check_repetitions(unification.reply.ripetizioni, len(items), unification.first_new)
         for repetition, reason in zip(unification.reply.ripetizioni, reasons):
@@ -806,28 +869,31 @@ def unify_memories(
             outcomes.append({"numbers": [repetition.nuovo, repetition.precedente], "kind": repetition.esito,
                              "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-            save_archive(project, session, latest)
+            save_archive(project, session, latest, character)
     append_memory_log(project, {**unification.record, "proposals": outcomes})
     return discarded
 
 
 def analyze_scene_memories(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
-    *, language: Language,
+    *, language: Language, character: Slug | None = None, message_limit: int | None = None,
 ) -> MemoryAnalysisResult:
     """Analyze the scene turns not yet reviewed for the NPC's memories, saving after each batch."""
     session = project.read(session_id)
-    with CLAIMS.claim(("memory-analysis", session_id), session.campaign, "error.memories.analysis_running"):
+    character = scene_character(session, character)
+    if character is None:
+        return MemoryAnalysisResult()
+    joined_at = session.character_starts.get(character, 0)
+    key = ("memory-analysis", session_id, character)
+    with CLAIMS.claim(key, session.campaign, "error.memories.analysis_running"):
         with ARCHIVE_LOCK:
-            state = read_memories(project, session)
-        stop = next(
-            (index for index in range(len(session.messages), 1, -1)
-             if session.messages[index - 1].role == "assistant"),
-            0,
-        )
-        if stop <= state.analyzed_messages:
+            state = read_memories(project, session, character)
+        end = len(session.messages) if message_limit is None else min(message_limit, len(session.messages))
+        stop = next((index for index in range(end, joined_at, -1)
+                     if session.messages[index - 1].role == "assistant"), joined_at)
+        if stop <= max(joined_at, state.analyzed_messages):
             return MemoryAnalysisResult(**state.model_dump())
-        npc = project.npc_name(session)
+        npc = project.npc_name(session, character)
         instructions = project.prompt_rules("memory", language)
 
         def log(record: dict[str, Any]) -> None:
@@ -838,26 +904,31 @@ def analyze_scene_memories(
         checkpoint = state.analyzed_messages
         rejected = 0
         added: set[str] = set()
-        for batch in analyze(session, npc, state, stop, profile, provider_factory, log, instructions=instructions):
+        for batch in analyze(
+            session, npc, state, stop, profile, provider_factory, log, instructions=instructions, joined_at=joined_at,
+        ):
             with ARCHIVE_LOCK:
                 latest = project.read(session_id)
-                current = read_archive(project, latest)
                 if (
-                    (latest.campaign, latest.character) != (session.campaign, session.character)
+                    latest.campaign != session.campaign
+                    or character not in latest.characters
+                    or latest.character_starts.get(character, 0) != joined_at
                     or latest.messages[:stop] != session.messages[:stop]
-                    or current.analyzed.get(session_id, 0) != checkpoint
                 ):
+                    raise AppError("error.memories.scene_changed", status_code=409)
+                current = read_archive(project, latest, character)
+                if current.analyzed.get(session_id, 0) != checkpoint:
                     raise AppError("error.memories.scene_changed", status_code=409)
                 known_ids = {entry.id for entry in current.entries}
                 fresh = [entry for entry in batch.additions if entry.id not in known_ids]
                 current.entries.extend(fresh)
                 added.update(entry.id for entry in fresh)
                 current.analyzed[session_id] = checkpoint = batch.end
-                save_archive(project, latest, current)
+                save_archive(project, latest, current, character)
             rejected += batch.rejected
-        rejected += unify_memories(project, latest, npc, added, profile, provider_factory)
+        rejected += unify_memories(project, latest, npc, added, profile, provider_factory, character)
         with ARCHIVE_LOCK:
-            current = read_archive(project, latest)
+            current = read_archive(project, latest, character)
         return MemoryAnalysisResult(**scene_view(current, latest).model_dump(), rejected_proposals=rejected)
 
 
@@ -905,55 +976,69 @@ def memories_router(
     lock = ARCHIVE_LOCK
 
     @router.get("")
-    def get_memories(session_id: Slug) -> MemoryState:
-        return read_memories(project, project.read(session_id))
+    def get_memories(session_id: Slug, character: Slug | None = None) -> MemoryState:
+        session = project.read(session_id)
+        return read_memories(project, session, scene_character(session, character))
 
     @router.get("/markdown")
-    def get_memory_markdown(session_id: Slug) -> MarkdownText:
+    def get_memory_markdown(session_id: Slug, character: Slug | None = None) -> MarkdownText:
         session = project.read(session_id)
-        return MarkdownText(markdown=archive_markdown(project, session, read_archive(project, session)))
+        character = scene_character(session, character)
+        if character is None:
+            return MarkdownText(markdown="")
+        archive = read_archive(project, session, character)
+        return MarkdownText(markdown=archive_markdown(project, session, archive, character))
 
     @router.post("/analyze")
-    def analyze_memories(session_id: Slug) -> MemoryAnalysisResult:
+    def analyze_memories(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:
         settings = read_settings()
-        return analyze_scene_memories(project, session_id, settings.memory, provider_factory, language=settings.language)
+        return analyze_scene_memories(
+            project, session_id, settings.memory, provider_factory, language=settings.language, character=character,
+        )
 
     @router.put("/{entry_id}")
-    def review_memory(session_id: Slug, entry_id: Slug, review: EntryReview) -> MemoryState:
+    def review_memory(
+        session_id: Slug, entry_id: Slug, review: EntryReview, character: Slug | None = None,
+    ) -> MemoryState:
         with lock:
             session = project.read(session_id)
-            archive = read_archive(project, session)
+            character = scene_character(session, character, required=True)
+            archive = read_archive(project, session, character)
             entry = find_entry(archive, entry_id)
             if entry.status != review.status:
                 change_status(archive, entry, review.status)
-                save_archive(project, session, archive)
+                save_archive(project, session, archive, character)
             return scene_view(archive, session)
 
     @router.put("/{entry_id}/pin")
-    def pin_memory(session_id: Slug, entry_id: Slug, request: PinRequest) -> MemoryState:
+    def pin_memory(
+        session_id: Slug, entry_id: Slug, request: PinRequest, character: Slug | None = None,
+    ) -> MemoryState:
         with lock:
             session = project.read(session_id)
-            archive = read_archive(project, session)
+            character = scene_character(session, character, required=True)
+            archive = read_archive(project, session, character)
             entry = find_entry(archive, entry_id)
             if entry.status != "approved":
                 raise AppError("error.memories.pin_only_approved", status_code=409)
             if entry.pinned != request.pinned:
                 entry.pinned = request.pinned
-                save_archive(project, session, archive)
+                save_archive(project, session, archive, character)
             return scene_view(archive, session)
 
     @router.put("/{entry_id}/text")
-    def edit_memory(session_id: Slug, entry_id: Slug, edit: MemoryEdit) -> MemoryState:
+    def edit_memory(session_id: Slug, entry_id: Slug, edit: MemoryEdit, character: Slug | None = None) -> MemoryState:
         with lock:
             session = project.read(session_id)
-            archive = read_archive(project, session)
+            character = scene_character(session, character, required=True)
+            archive = read_archive(project, session, character)
             entry = find_entry(archive, entry_id)
             if entry.status == "dismissed":
                 raise AppError("error.proposal.dismissed", status_code=409)
             if (entry.text, entry.source) != (edit.text, edit.source):
                 entry.proposed_text = entry.proposed_text or entry.text
                 entry.text, entry.source = edit.text, edit.source
-                save_archive(project, session, archive)
+                save_archive(project, session, archive, character)
             return scene_view(archive, session)
 
     return router

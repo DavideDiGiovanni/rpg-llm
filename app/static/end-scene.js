@@ -26,7 +26,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   let offscreenRequest = null;
   let nextPlayer = null;
   let nextLocation = null;
-  let nextCharacter = null;
+  let profileCandidates = [];
+  const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign);
 
   function show(step) {
     for (const section of dialog.querySelectorAll("section[data-step]")) section.hidden = section.dataset.step !== step;
@@ -35,10 +36,6 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       item.toggleAttribute("aria-current", item.dataset.step === step);
       item.classList.toggle("done", mode.steps.indexOf(item.dataset.step) < mode.steps.indexOf(step));
     }
-  }
-
-  function memoriesPath() {
-    return sceneApi(scene.id, "memories");
   }
 
   function campaign() {
@@ -86,13 +83,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     return entries.find((entry) => entry.id === id) ?? { id, name: id };
   }
 
-  function npc() {
-    return worldEntry("characters", scene.character);
-  }
-
   /** Fill a step's list with the pending proposals that match, grouped by owner, and return them. */
   async function loadProposals(list, empty, matches) {
-    const proposals = (await pendingProposals(scene, npc())).filter(matches);
+    const review = await pendingProposals(scene);
+    const proposals = review.proposals.filter(matches);
     const reload = () => loadProposals(list, empty, matches);
     byId(list).replaceChildren(...proposalGroups(
       proposals,
@@ -106,22 +100,24 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       }),
     ));
     byId(empty).hidden = Boolean(proposals.length);
-    return proposals;
+    return { proposals, profileCandidates: review.profileCandidates };
   }
 
   const isProfile = (proposal) => proposal.kind === "profile";
 
   /** Every pending proposal, except the profile ones when the window has a Profile step of their own. */
   async function loadReview() {
-    const proposals = await loadProposals(
+    const { proposals } = await loadProposals(
       "end-review-list", "end-review-empty", (proposal) => !(mode.steps.includes("profile") && isProfile(proposal)),
     );
     byId("end-approve-all").hidden = !proposals.length;
     return proposals;
   }
 
-  function loadProfile() {
-    return loadProposals("end-profile-list", "end-profile-empty", isProfile);
+  async function loadProfile() {
+    ({ profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile));
+    byId("end-propose-profile").hidden = !profileCandidates.length;
+    byId("end-profile-ineligible").hidden = !sceneCharacters(scene).length || Boolean(profileCandidates.length);
   }
 
   function afterReview() {
@@ -198,14 +194,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     showPick("end-player", hero);
   }
 
-  function setNextCharacter(member) {
-    nextCharacter = member.id;
-    showPick("end-character", member);
-  }
-
   function showNext() {
     setNextLocation(worldEntry("locations", scene.location));
-    setNextCharacter(npc());
+    nextCast.set(sceneCharacters(scene).map((character) => worldEntry("characters", character)));
     setNextPlayer(worldEntry("players", scene.player));
     show("next");
   }
@@ -265,9 +256,13 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   byId("end-update").addEventListener("click", () => run(t("end_scene.processing_memories"), async () => {
-    await updateScene(scene.id);
-    // At the end of a scene the server also reorganizes the NPC's memories once they are many.
-    if (mode.steps.includes("next")) await api(`${memoriesPath()}/reorganize/analyze`, { automatic: true });
+    await updateScene(scene);
+    // At the end of a scene the server also reorganizes large memory archives.
+    if (mode.steps.includes("next")) {
+      for (const character of sceneCharacters(scene)) {
+        await api(sceneMemories(scene.id, character, "reorganize/analyze"), { automatic: true });
+      }
+    }
     await loadReview();
     show("review");
   }));
@@ -281,8 +276,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }));
   byId("end-to-profile").addEventListener("click", afterReview);
   byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {
-    await requestJson(`${memoriesPath()}/profile/analyze`, { method: "POST" });
-    await loadProfile();
+    try {
+      await analyzeReviewPaths(profileCandidates.map((character) => sceneMemories(scene.id, character, "profile/analyze")));
+    } finally {
+      await loadProfile();
+    }
   }));
   // New names in the relations just approved are linked to their person; the proposals wait in To review.
   byId("end-to-time").addEventListener("click", () => run(t("end_scene.linking_names"), async () => {
@@ -344,7 +342,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       campaign: scene.campaign,
       player: nextPlayer,
       location: nextLocation,
-      character: nextCharacter,
+      characters: nextCast.ids(),
       time_note: byId("end-note").value.trim(),
     });
     dialog.close();
@@ -352,7 +350,6 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }));
   byId("end-choose-player").addEventListener("click", () => choose("players", campaign(), setNextPlayer));
   byId("end-choose-location").addEventListener("click", () => choose("locations", campaign(), setNextLocation));
-  byId("end-choose-character").addEventListener("click", () => choose("characters", campaign(), setNextCharacter));
   byId("end-not-now").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", (event) => {
     if (close.disabled) event.preventDefault();

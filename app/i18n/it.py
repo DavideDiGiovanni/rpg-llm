@@ -70,8 +70,13 @@ MESSAGES = {
     "error.scene.date_taken": "Esiste già una scena a questa data ({date}). Usa «Fine scena» per far avanzare la campagna e aprire la successiva.",
     "error.scene.busy": "Questa sessione ha già un turno in corso.",
     "error.scene.changed": "La sessione è cambiata. Riaprila e riprova.",
-    "error.turn.pass_after_opening": "Puoi cedere il primo turno dopo l'apertura della scena.",
+    "error.scene.character_already_present": "Questo personaggio è già in scena.",
+    "error.scene.character_not_present": "Questo personaggio è fuori dal cast della scena.",
+    "error.scene.character_start_invalid": "Scegli un messaggio della scena da cui il personaggio è presente.",
+    "error.scene.no_character": "Scegli un personaggio per questa azione.",
+    "error.turn.pass_unavailable": "Puoi passare il turno dopo una risposta del narratore.",
     "error.turn.not_a_reply": "L'ultimo messaggio non è una risposta del narratore a un tuo turno.",
+    "error.turn.character_entrance_edit": "Puoi modificare o rigenerare l'ingresso narrato.",
     "error.turn.compacted": "L'ultimo turno è già stato riassunto dalla compattazione.",
     "error.turn.memories_analyzed": "Le memorie hanno già analizzato l'ultimo turno.",
     "error.turn.world_analyzed": "Lo stato del mondo ha già analizzato l'ultimo turno.",
@@ -230,7 +235,7 @@ MESSAGES = {
     "connection.no_model": "Nessun modello configurato",
     "connection.no_library": "Libreria non disponibile",
     "library.loading": "Caricamento della libreria e delle scene…",
-    "library.missing_cards": "Servono le schede del mondo, di almeno un NPC e del tuo personaggio.",
+    "library.missing_cards": "Servono la scheda del mondo e quella del tuo personaggio.",
     "library.unreadable": "Impossibile leggere la libreria.",
     "library.no_card": "Nessuna scheda",
     # campaign
@@ -260,6 +265,21 @@ MESSAGES = {
     "scenes.preparing_opening": "Il narratore prepara l’apertura della scena…",
     "scene.pass_time": "Passa il tempo",
     "scene.end_scene": "Fine scena",
+    "cast.in_scene": "Personaggi in scena",
+    "cast.no_characters": "Nessun personaggio selezionato",
+    "cast.selected": "In scena",
+    "cast.add_character": "Aggiungi personaggio",
+    "cast.remove_character": "Rimuovi {name}",
+    "cast.panel_character": "Personaggio da mostrare",
+    "cast.add_title": "{name} era già in scena",
+    "cast.mark_present": "Segna come già presente",
+    "cast.entrance_toggle": "+ Personaggi",
+    "cast.entrance_list": "Entrano in scena",
+    "cast.introduce": "Introduci",
+    "cast.present_since": "Presente da questo messaggio",
+    "cast.entering": "Narrazione dell’ingresso…",
+    "cast.registering": "Aggiunta del personaggio…",
+    "cast.message_option": "{number} · {speaker}: {text}",
     # stage
     "stage.scenes_column": "Colonna delle scene",
     "stage.toggle_scenes": "Mostra o nascondi la colonna delle scene",
@@ -279,7 +299,7 @@ MESSAGES = {
     "stage.message_placeholder": "Descrivi un’azione o scrivi una battuta…",
     "stage.send": "Invia",
     "stage.stop": "Ferma",
-    "stage.introduce": "Introduci {name}",
+    "stage.pass_turn": "Passa il turno",
     "stage.narrator": "Narratore",
     # context
     "context.meter": "Occupazione stimata del contesto",
@@ -304,7 +324,7 @@ MESSAGES = {
     "turn.saving_reply": "Salvataggio della risposta…",
     "turn.reply_interrupted": "La risposta del narratore si è interrotta.",
     "turn.compacting": "Aggiornamento di memorie e mondo, compattazione della scena e risposta del narratore…",
-    "turn.introducing": "Il narratore sta introducendo il personaggio…",
+    "turn.passing": "Gli altri personaggi agiscono…",
     "turn.replying": "Il narratore sta rispondendo…",
     "turn.updating_scene": "Aggiornamento della scena…",
     "turn.check_last_turns": "{message} Controlla gli ultimi turni prima di inviare di nuovo.",
@@ -441,12 +461,12 @@ MESSAGES = {
     "end_scene.step_offscreen": "Nel frattempo",
     "end_scene.step_next": "Scena successiva",
     "end_scene.update_intro": (
-        "Il profilo Memoria analizza i turni non ancora valutati e propone ricordi e cambiamenti del mondo."
+        "Il profilo Memoria analizza i nuovi turni e propone ricordi per ciascun PNG in scena e cambiamenti del mondo."
     ),
     "end_scene.update": "Aggiorna memorie e mondo",
     "end_scene.skip": "Salta",
     "end_scene.profile_intro": (
-        "Il profilo descrive come il PNG è cambiato e cosa pensa delle persone che conosce, a partire dai ricordi approvati."
+        "I profili descrivono come ciascun PNG è cambiato e cosa pensa delle persone che conosce, a partire dai suoi ricordi approvati."
     ),
     "end_scene.no_profile": "Nessuna proposta per il profilo.",
     "end_scene.question_end": "Quanto tempo passa prima della scena successiva?",

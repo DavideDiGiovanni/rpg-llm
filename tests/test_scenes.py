@@ -1,10 +1,18 @@
+import json
+
 import pytest
 
 from app.checkpoints import list_checkpoints, load_checkpoint
 from app.i18n import AppError
-from app.main import PlayerTurn, create_app
-from app.provider import ProviderError
-from app.storage import Campaign, CampaignRequest, SceneClosed, SceneSelection, StoryDate, StoryDateTaken, TimeAdvance, TimeSkip
+from app.main import PlayerTurn, Regeneration, SceneCharacters, create_app
+from app.memories import read_memories
+from app.provider import ChatResult, ProviderError
+from app.storage import (
+    Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session, StoryDate,
+    StoryDateTaken, TimeAdvance, TimeSkip,
+)
+from app.world import read_world
+from tests.conftest import drain
 
 
 def routes(project, provider=None):
@@ -20,6 +28,157 @@ def test_scene_starts_at_the_campaign_date(project, campaign):
     assert "# Momento della storia\nAnno 1, primavera, giorno 1, mattina. Prima di questa scena: Sono passate tre settimane." in (
         project.prompt(scene)
     )
+
+
+@pytest.mark.parametrize("characters", [[], ["lia"], ["berto", "lia"]])
+def test_scene_opening_uses_the_selected_cast(project, campaign, characters):
+    project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl locandiere.")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=characters))
+    prompt = project.prompt(scene)
+    assert ("# Lia" in prompt) == ("lia" in characters)
+    assert ("# Berto" in prompt) == ("berto" in characters)
+    summary, = project.summaries()
+    assert summary.character == (characters[0] if characters else None)
+    assert summary.characters == characters
+    assert summary.character_starts == dict.fromkeys(characters, 0)
+
+
+def test_single_character_saves_still_load(project, make_scene):
+    scene = make_scene([])
+    project.scene_path(scene).write_text(scene.model_dump_json(exclude={"characters", "character_starts"}))
+    loaded = project.read(scene.id)
+    assert loaded.characters == ["lia"] and loaded.character_starts == {"lia": 0}
+
+
+def test_attaching_a_character_keeps_the_transcript_and_rejects_invalid_requests(project, make_scene):
+    scene = make_scene([("Saluto Lia.", "Berto ascolta da un tavolo vicino.")])
+    project.create_cast_card(scene.world, "characters", "# Berto\n\nIl locandiere.")
+    endpoints = routes(project)
+    add = endpoints["/api/sessions/{session_id}/characters"]
+    notes = endpoints["/api/sessions/{session_id}/character"]
+    count = len(scene.messages)
+    with pytest.raises(AppError) as stale:
+        add(scene.id, SceneCharacters(characters=["berto"], start=2, expected_message_count=count + 1))
+    assert stale.value.status_code == 409
+    with pytest.raises(AppError) as replaced:
+        add(scene.id, SceneCharacters(
+            characters=["berto"], start=2, expected_message_count=count, expected_start_content="Un'altra risposta.",
+        ))
+    assert replaced.value.status_code == 409 and project.read(scene.id) == scene
+    with pytest.raises(AppError) as outside:
+        add(scene.id, SceneCharacters(characters=["berto"], start=count, expected_message_count=count))
+    assert outside.value.status_code == 422
+    with pytest.raises(AppError) as absent:
+        notes(scene.id, "berto")
+    assert absent.value.status_code == 404
+
+    updated = add(scene.id, SceneCharacters(
+        characters=["berto"], start=2, expected_message_count=count, expected_start_content=scene.messages[-1].content,
+    ))
+    assert updated == project.read(scene.id)
+    assert updated.character_starts == {"lia": 0, "berto": 2}
+    assert updated.messages == scene.messages
+    history = updated.model_copy(update={"messages": updated.messages[:-2]})
+    assert "Berto: è presente a partire dalla prossima risposta del narratore." in project.prompt(history)
+    assert notes(scene.id, "berto").sheet == "Il locandiere."
+    with pytest.raises(AppError) as duplicate:
+        add(scene.id, SceneCharacters(characters=["berto"], expected_message_count=count))
+    assert duplicate.value.status_code == 409
+
+
+def test_group_entrance_brings_the_characters_in_together(project, make_scene):
+    scene = make_scene([])
+    for card in ("# Berto\n\nIl locandiere.", "# Mara\n\nLa regina.", "# Nilo\n\nIl re."):
+        project.create_cast_card(scene.world, "characters", card)
+
+    class Narrator:
+        requests = []
+
+        def chat_with_usage(self, messages):
+            self.requests.append(messages)
+            return ChatResult(content="Entrano insieme.", done_reason="stop")
+
+    narrator = Narrator()
+    endpoints = routes(project, narrator)
+    add = endpoints["/api/sessions/{session_id}/characters"]
+    add(scene.id, SceneCharacters(characters=["berto"], start=0, expected_message_count=1))
+    drain(endpoints["/api/sessions/{session_id}/turn"](scene.id, PlayerTurn(content="Saluto tutti.")))
+
+    with pytest.raises(ValueError):
+        SceneCharacters(characters=["mara", "nilo"], start=0, expected_message_count=3)
+    updated = Session.model_validate(drain(add(scene.id, SceneCharacters(
+        characters=["mara", "nilo"], expected_message_count=3,
+    )))[-1]["session"])
+    assert updated.messages[-2].character_intros == ["mara", "nilo"]
+    assert updated.messages[-2].content == "Richiesta fuori gioco: fai entrare in scena Mara e Nilo."
+    assert updated.character_starts == {"lia": 0, "berto": 0, "mara": 4, "nilo": 4}
+    system = narrator.requests[-1][0]["content"]
+    assert "Fai entrare in scena adesso Mara e Nilo." in system and "Presentali insieme" in system
+    assert "Mara: finora assente, deve entrare in scena nella prossima risposta." in system
+
+
+def test_saved_single_entrances_still_load():
+    message = Message.model_validate({"role": "user", "content": "x", "opening_pass": True, "character_intro": "berto"})
+    assert message.character_intros == ["berto"]
+
+
+def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(project, make_scene, monkeypatch):
+    scene = make_scene([("Parlo a Lia.", "Lia ascolta."), ("Mi guardo intorno.", "La sala è quasi vuota.")])
+    project.create_cast_card(scene.world, "characters", "# Berto\n\nIl locandiere.")
+
+    class Narrator:
+        requests = []
+
+        def chat_with_usage(self, messages):
+            self.requests.append(messages)
+            if len(self.requests) == 1:
+                raise ProviderError("error.reply.empty")
+            if len(self.requests) == 2:
+                return ChatResult(content="Berto compare", done_reason="length")
+            return ChatResult(content="Berto compare sulla soglia.", done_reason="stop")
+
+        def structured_chat(self, _messages, schema):
+            return ChatResult(content=json.dumps({key: [] for key in schema["properties"]}), done_reason="stop")
+
+    narrator = Narrator()
+    endpoints = routes(project, narrator)
+    add = endpoints["/api/sessions/{session_id}/characters"]
+    regenerate = endpoints["/api/sessions/{session_id}/regenerate"]
+    count = len(scene.messages)
+    request = SceneCharacters(characters=["berto"], expected_message_count=count)
+    assert "error" in drain(add(scene.id, request))[-1]
+    assert project.read(scene.id) == scene
+    assert "error" in drain(add(scene.id, request))[-1]
+    assert project.read(scene.id) == scene
+    canceled = add(scene.id, request)
+    endpoints["/api/sessions/{session_id}/stop"](scene.id)
+    assert all("session" not in event for event in drain(canceled))
+    assert project.read(scene.id) == scene
+
+    updated = Session.model_validate(drain(add(scene.id, request))[-1]["session"])
+    assert updated == project.read(scene.id)
+    assert updated.character_starts == {"lia": 0, "berto": count + 1}
+    assert updated.messages[-2].opening_pass and updated.messages[-2].character_intros == ["berto"]
+    assert updated.messages[-1].content == "Berto compare sulla soglia."
+    system = narrator.requests[-1][0]["content"]
+    assert "Fai entrare in scena adesso Berto." in system and "Lascia al giocatore le azioni" in system
+
+    with pytest.raises(AppError) as changed:
+        regenerate(scene.id, Regeneration(expected_message_count=count + 2, content="Faccio entrare Berto."))
+    assert changed.value.status_code == 409
+    monkeypatch.setattr("app.main.needs_compaction", lambda *_args: True)
+    updated = Session.model_validate(drain(regenerate(scene.id, Regeneration(expected_message_count=count + 2)))[-1]["session"])
+    assert "Fai entrare in scena adesso Berto." in narrator.requests[-1][0]["content"]
+    assert updated.messages[-2].character_intros == ["berto"]
+    assert read_memories(project, updated, "lia").analyzed_messages == count
+    assert read_memories(project, updated, "berto").analyzed_messages == 0
+    assert read_world(project, updated).analyzed[scene.id] == count
+
+    updated.compaction = SceneCompaction(summary="Berto è arrivato dopo una conversazione con Lia.", compacted_messages=count + 2)
+    project.save(updated)
+    compacted_prompt = project.prompt(project.read(scene.id))
+    assert f"Berto: è presente dal messaggio {count + 2}" in compacted_prompt
+    assert "Era assente prima" in compacted_prompt
 
 
 @pytest.mark.parametrize(("advance", "date"), [

@@ -3,9 +3,11 @@ from datetime import UTC, datetime
 import pytest
 
 import app.memories as memories
+from app.context import estimate_tokens
 from app.i18n import AppError
 from app.provider import Settings
 from app.reorganize import ReorganizeRequest, reorganize_router
+from app.storage import SceneSelection
 from tests.conftest import JsonProvider
 
 
@@ -81,6 +83,28 @@ def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
     assert "astrolabio" in context
     assert "Lia si fida di Berto." in context
     assert "Persona7 Lontana" not in context
+
+
+def test_multi_character_context_keeps_memories_distinct_under_one_budget(project, campaign):
+    project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl custode del ponte.")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia", "berto"]))
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        *[entry(f"f{index}", f"Il mercato ha aperto alle sei per il giorno {index}", scene) for index in range(40)],
+        entry("same-id", "Lia nasconde l'astrolabio", scene, pinned=True),
+    ]), "lia")
+    memories.save_archive(project, scene, memories.MemoryArchive(entries=[
+        entry("same-id", "Berto riconosce la lanterna", scene, pinned=True),
+        entry("pending", "Berto riceve una mappa segreta", scene, status="pending"),
+    ]), "berto")
+    budget = 250
+    context = memories.memory_context(project, scene, budget)
+    assert estimate_tokens([{"role": "system", "content": context}]) <= budget
+    lia, berto = context.split("# Memorie di Berto")
+    assert "# Memorie di Lia" in lia and "Lia nasconde l'astrolabio" in lia
+    assert "Berto riconosce la lanterna" in berto and "mappa segreta" not in context
+
+    (memories.memory_dir(project, scene, "lia") / "memorie.json").write_text("{")
+    assert "Berto riconosce la lanterna" in memories.memory_context(project, scene, budget)
 
 
 def test_archive_and_restore(project, scene, memory_routes):

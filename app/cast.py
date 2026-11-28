@@ -83,6 +83,11 @@ def cast_router(project: Project) -> APIRouter:
     def scene_counts(campaign: str, field: str) -> Counter[str]:
         return Counter(getattr(scene, field) for scene in project.summaries() if scene.campaign == campaign)
 
+    def npc_scene_counts(campaign: str) -> Counter[str]:
+        return Counter(
+            character for scene in project.summaries() if scene.campaign == campaign for character in scene.characters
+        )
+
     def hero_sheet(world: str, kind: CastKind, slug: str, name: str, scenes: Counter[str]) -> HeroSheet:
         body = without_title(project.card(world, kind, slug))
         owner = Owner(world, kind, slug)
@@ -118,7 +123,7 @@ def cast_router(project: Project) -> APIRouter:
     def list_cast(campaign_id: Slug) -> list[CastMember]:
         """The NPCs of the campaign's world; the response keeps only the fields of CastMember."""
         world = project.campaign(campaign_id).world
-        scenes = scene_counts(campaign_id, "character")
+        scenes = npc_scene_counts(campaign_id)
         return [
             cast_sheet(world, campaign_id, entry.id, entry.name, scenes) for entry in project.cast(world, "characters")
         ]
@@ -127,7 +132,7 @@ def cast_router(project: Project) -> APIRouter:
     def show_member(campaign_id: Slug, character: Slug) -> CastSheet:
         world = project.campaign(campaign_id).world
         name = project.display_name(project.card_path(world, "characters", character))
-        return cast_sheet(world, campaign_id, character, name, scene_counts(campaign_id, "character"))
+        return cast_sheet(world, campaign_id, character, name, npc_scene_counts(campaign_id))
 
     @router.get(campaign_route + "/players")
     def list_heroes(campaign_id: Slug) -> list[Hero]:

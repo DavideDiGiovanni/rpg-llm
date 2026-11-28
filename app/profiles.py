@@ -19,6 +19,7 @@ from app.memories import (
     current_profile,
     read_archive,
     save_archive,
+    scene_character,
     scene_view,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -135,20 +136,23 @@ def profiles_router(
 ) -> APIRouter:
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/profile")
 
-    def npc_of(session: Session) -> tuple[str, str]:
-        sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", session.character), count=1).strip()
-        return project.npc_name(session), sheet
+    def npc_of(session: Session, character: Slug) -> tuple[str, str]:
+        sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", character), count=1).strip()
+        return project.npc_name(session, character), sheet
 
     @router.post("/analyze")
-    def analyze_profile(session_id: Slug) -> MemoryAnalysisResult:
+    def analyze_profile(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:
         session = project.read(session_id)
-        key = ("profile", session.campaign, session.character)
+        character = scene_character(session, character)
+        if character is None:
+            return MemoryAnalysisResult()
+        key = ("profile", session.campaign, character)
         with CLAIMS.claim(key, session.campaign, "error.profile.update_running"):
             with ARCHIVE_LOCK:
-                archive = read_archive(project, session)
+                archive = read_archive(project, session, character)
             if not any(entry.status == "approved" for entry in archive.entries):
                 raise AppError("error.profile.no_approved_memories", status_code=422)
-            npc, sheet = npc_of(session)
+            npc, sheet = npc_of(session, character)
             profile = read_settings().memory
             messages, memory_ids = profile_messages(npc, sheet, archive)
             analysis, record = ask_structured(
@@ -156,33 +160,37 @@ def profiles_router(
                 {"task": "profile", "session": session_id, "npc": npc},
             )
             with ARCHIVE_LOCK:
-                latest = read_archive(project, session)
+                latest = read_archive(project, session, character)
                 versions, outcomes = profile_versions(analysis, memory_ids, latest)
                 append_memory_log(project, {**record, "proposals": outcomes})
                 if versions:
                     latest.profile.extend(versions)
-                    save_archive(project, session, latest)
+                    save_archive(project, session, latest, character)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
 
     @router.post("/manual")
-    def edit_profile(session_id: Slug, edit: ManualProfile) -> MemoryState:
+    def edit_profile(session_id: Slug, edit: ManualProfile, character: Slug | None = None) -> MemoryState:
         session = project.read(session_id)
+        character = scene_character(session, character, required=True)
         with ARCHIVE_LOCK:
-            archive = read_archive(project, session)
+            archive = read_archive(project, session, character)
             now = datetime.now(UTC)
             archive.profile.append(ProfileVersion(
                 id=profile_version_id(edit.person, edit.text, f"manual {now.isoformat()}"), person=edit.person,
                 text=edit.text, origin="manual", status="approved", created_at=now,
             ))
-            save_archive(project, session, archive)
+            save_archive(project, session, archive, character)
             return scene_view(archive, session)
 
     @router.put("/{version_id}")
-    def review_profile(session_id: Slug, version_id: Slug, review: MemoryReview) -> MemoryState:
+    def review_profile(
+        session_id: Slug, version_id: Slug, review: MemoryReview, character: Slug | None = None,
+    ) -> MemoryState:
         session = project.read(session_id)
+        character = scene_character(session, character, required=True)
         with ARCHIVE_LOCK:
-            archive = read_archive(project, session)
+            archive = read_archive(project, session, character)
             version = next((version for version in archive.profile if version.id == version_id), None)
             if version is None:
                 raise AppError("error.profile.version_not_found", status_code=404)
@@ -193,7 +201,7 @@ def profiles_router(
                 if review.status == "approved":
                     archive.profile.remove(version)
                     archive.profile.append(version)
-                save_archive(project, session, archive)
+                save_archive(project, session, archive, character)
             return scene_view(archive, session)
 
     return router

@@ -26,7 +26,7 @@ from app.context import (
     record_prompt_usage,
 )
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
-from app.memories import analyze_scene_memories, memories_router, memory_context
+from app.memories import analyze_scene_memories, memories_router, memory_context, scene_character
 from app.narration import add_variant, last_turn_lock, reply_events
 from app.offscreen import offscreen_router
 from app.people import people_router
@@ -53,6 +53,7 @@ from app.storage import (
     CampaignRequest,
     CharacterNotes,
     Message,
+    MessageIndex,
     Project,
     ProjectDataError,
     SceneSelection,
@@ -80,12 +81,24 @@ e la sensazione di caldo o freddo attraverso i dettagli della scena. Al chiuso u
 Se il testo base è vuoto, descrivi brevemente il luogo e la situazione iniziale a partire dal contesto.
 Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni."""
 
-OPENING_NPC_INSTRUCTIONS = """Il giocatore ha chiesto fuori gioco di introdurre il PNG principale della scena.
-Riparti dall'ultimo istante narrato e conserva l'ora, le condizioni atmosferiche e i fatti già stabiliti.
-Metti al centro il personaggio indicato nella sezione «NPC principale». Presentalo attraverso un dettaglio osservabile
-della sua scheda, un gesto o una battuta. Se è già presente, mostralo più da vicino con un dettaglio nuovo o una sua
-iniziativa coerente con la situazione, senza ripeterne l'ingresso. Lascia al giocatore la descrizione, le azioni,
-le battute, le intenzioni e le reazioni del proprio personaggio."""
+PASS_TURN_INSTRUCTIONS = """Il giocatore passa il turno fuori gioco: il suo personaggio resta in scena senza intervenire.
+Riparti dall'ultimo istante narrato e fai proseguire la scena per un breve tratto. I PNG presenti parlano, agiscono
+e reagiscono tra loro o verso il personaggio del giocatore secondo i loro obiettivi e ciò che sanno. Se non ci sono PNG,
+fai andare avanti il mondo con un evento o un cambiamento coerente con la situazione. Il personaggio del giocatore
+non parla, non agisce e non ha pensieri o reazioni narrate. Chiudi in un punto naturale in cui il giocatore può intervenire."""
+
+CHARACTER_ENTRANCE_INSTRUCTIONS = """Fai entrare in scena adesso {names}. Riparti dall'ultimo istante narrato
+e dai fatti già stabiliti. Mostra l'ingresso con un dettaglio osservabile, un gesto o una battuta adatta alla situazione.{together}
+Chi entra è stato assente fino a questo momento. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
+La richiesta è fuori gioco. Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
+
+GROUP_INSTRUCTIONS = """ Presentali insieme, nello stesso momento e nella stessa situazione, in modo coerente
+con i loro ruoli e rapporti, senza farli arrivare uno dopo l'altro."""
+
+
+def group_text(template: str, names: list[str]) -> str:
+    joined = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} e {names[-1]}"
+    return template.format(names=joined, together=GROUP_INSTRUCTIONS if len(names) > 1 else "")
 
 
 class Library(BaseModel):
@@ -95,7 +108,7 @@ class Library(BaseModel):
     num_ctx: int
 
 
-MessageCount = Annotated[int, Field(ge=0, strict=True)]
+MessageCount = MessageIndex
 TurnText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -115,6 +128,22 @@ class Regeneration(BaseModel):
     expected_message_count: MessageCount
     # A corrected text of the player's last message, when the player edits it before regenerating.
     content: TurnText | None = None
+
+
+class SceneCharacters(BaseModel):
+    characters: Annotated[list[Slug], Field(min_length=1)]
+    expected_message_count: MessageCount
+    # The message from which a single NPC was already present; without it the NPCs enter now.
+    start: MessageIndex | None = None
+    expected_start_content: str | None = None
+
+    @model_validator(mode="after")
+    def check_characters(self) -> "SceneCharacters":
+        if len(set(self.characters)) != len(self.characters):
+            raise ValueError("Ogni PNG può comparire una sola volta.")
+        if self.start is not None and len(self.characters) != 1:
+            raise ValueError("Un punto di presenza vale per un solo PNG.")
+        return self
 
 
 class VariantChoice(BaseModel):
@@ -173,8 +202,8 @@ def create_app(
         return claim
 
     def end_turn(claim: Claim, session_id: Slug) -> None:
-        claim.release()
         stop_requests.discard(session_id)
+        claim.release()
 
     def campaign_change(campaign_id: Slug) -> Claim:
         return CLAIMS.claim(("campaign", campaign_id), campaign_id, "error.campaign.busy")
@@ -186,7 +215,7 @@ def create_app(
         return interface_language(project.settings_path)
 
     def recorded_state(session: Session, settings: Settings) -> str:
-        """What the narrator receives from the campaign: the world state and the NPC's memories."""
+        """What the narrator receives from the campaign: the world state and the NPCs' memories."""
         sections = []
         budget = min(1024, settings.game.options.num_ctx // 10)
         for name, build in (("world state", world_context), ("memories", memory_context)):
@@ -196,8 +225,8 @@ def create_app(
                 logger.warning("Could not load %s for scene %s. %s", name, session.id, error)
         return "\n\n".join(section for section in sections if section)
 
-    def scene_prompt(session: Session, recorded: str, settings: Settings) -> str:
-        return "\n\n".join(part for part in (project.prompt(session, settings.language), recorded) if part)
+    def scene_prompt(session: Session, recorded: str, settings: Settings, *, entering: list[Slug] | None = None) -> str:
+        return "\n\n".join(part for part in (project.prompt(session, settings.language, entering=entering or ()), recorded) if part)
 
     def adapt_opening(session: Session, opening: str) -> str:
         settings = read_settings()
@@ -215,15 +244,20 @@ def create_app(
             raise ProviderError("error.opening.empty")
         return result.content.strip()
 
-    def consolidate_scene(session_id: Slug, settings: Settings) -> None:
+    def consolidate_scene(session_id: Slug, settings: Settings, message_limit: int) -> None:
         """Propose memories and world changes for the turns about to be summarized.
 
+        During regeneration, message_limit excludes the reply being replaced.
         A failure leaves those turns to the summary, so the turn goes on.
         """
-        analyze_memories = partial(analyze_scene_memories, language=settings.language)
-        for name, analyze in (("memories", analyze_memories), ("world state", analyze_scene_world)):
+        analysis = [
+            (f"memories of {character}", partial(analyze_scene_memories, language=settings.language, character=character))
+            for character in project.read(session_id).characters
+        ]
+        analysis.append(("world state", analyze_scene_world))
+        for name, analyze in analysis:
             try:
-                analyze(project, session_id, settings.memory, provider_factory)
+                analyze(project, session_id, settings.memory, provider_factory, message_limit=message_limit)
             except (AppError, OSError) as error:
                 logger.warning("Could not update %s before compacting scene %s. %s", name, session_id, error)
 
@@ -341,8 +375,9 @@ def create_app(
         return project.read(session_id)
 
     @app.get("/api/sessions/{session_id}/character")
-    def session_character_notes(session_id: Slug) -> CharacterNotes:
-        return project.character_notes(project.read(session_id))
+    def session_character_notes(session_id: Slug, character: Slug | None = None) -> CharacterNotes:
+        session = project.read(session_id)
+        return project.character_notes(session, scene_character(session, character))
 
     @app.get("/api/sessions/{session_id}/context")
     def session_context(session_id: Slug) -> ContextUsage:
@@ -365,20 +400,25 @@ def create_app(
             raise AppError(reason, status_code=409)
         return session
 
-    def narrate(claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,
-                finish: Callable[[Session, str], None]) -> StreamingResponse:
-        """Stream the reply to the turn after history, then let finish write it into the scene and save it.
+    def narrate(
+        claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,
+        finish: Callable[[Session, str], None] | None = None,
+    ) -> StreamingResponse:
+        """Stream the reply to the turn after history, then update and save the scene.
 
         The scene stays claimed until the reply ends; an error before the reply releases it at once.
         """
         try:
             settings = read_settings()
             recorded = recorded_state(history, settings)
-            system = scene_prompt(history, recorded, settings)
-            if turn.opening_pass:
-                system += f"\n\n# Introduzione del PNG principale\n{OPENING_NPC_INSTRUCTIONS}"
+            system = scene_prompt(history, recorded, settings, entering=turn.character_intros)
+            if turn.character_intros:
+                names = [project.npc_name(history, character) for character in turn.character_intros]
+                system += f"\n\n# Ingresso dei PNG\n{group_text(CHARACTER_ENTRANCE_INSTRUCTIONS, names)}"
+            elif turn.opening_pass:
+                system += f"\n\n# Turno passato\n{PASS_TURN_INSTRUCTIONS}"
             if needs_compaction(system, history, turn.content, settings):
-                consolidate_scene(session_id, settings)
+                consolidate_scene(session_id, settings, len(history.messages))
             prepared = prepare_turn(system, history, turn.content, settings, provider_factory, recorded)
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
         except BaseException:
@@ -386,7 +426,12 @@ def create_app(
             raise
 
         def save(text: str, prompt_tokens: int | None) -> Session:
-            finish(session, text)
+            if finish is None:
+                if session.messages:
+                    session.messages[-1].variants = []
+                session.messages.extend((turn, Message(role="assistant", content=text)))
+            else:
+                finish(session, text)
             session.compaction = prepared.compaction
             record_prompt_usage(session, prepared, settings, prompt_tokens)
             session.updated_at = datetime.now(UTC)
@@ -395,7 +440,10 @@ def create_app(
 
         def lines() -> Iterator[str]:
             try:
-                yield from reply_events(pieces, lambda: session_id in stop_requests, save, settings.language)
+                yield from reply_events(
+                    pieces, lambda: session_id in stop_requests, save, settings.language,
+                    require_complete=bool(turn.character_intros),
+                )
             finally:
                 end_turn(claim, session_id)
 
@@ -406,30 +454,61 @@ def create_app(
         claim = scene_turn(session_id)
         try:
             session = open_session(session_id, turn.expected_message_count)
-            if turn.pass_turn and not session.can_pass_opening():
-                raise AppError("error.turn.pass_after_opening", status_code=409)
+            if turn.pass_turn and (not session.messages or session.messages[-1].role != "assistant"):
+                raise AppError("error.turn.pass_unavailable", status_code=409)
         except BaseException:
             claim.release()
             raise
 
-        message = Message(role="user", content=turn.content or "Introduzione del PNG richiesta.", opening_pass=turn.pass_turn)
+        message = Message(role="user", content=turn.content or "Il giocatore passa il turno.", opening_pass=turn.pass_turn)
+        return narrate(claim, session_id, session, session, message)
 
-        def finish(scene: Session, text: str) -> None:
-            if scene.messages:
-                scene.messages[-1].variants = []
-            scene.messages.extend((message, Message(role="assistant", content=text)))
+    @app.post("/api/sessions/{session_id}/characters", response_model=None)
+    def add_scene_characters(session_id: Slug, request: SceneCharacters) -> Session | StreamingResponse:
+        claim = scene_turn(session_id)
+        try:
+            session = open_session(session_id, request.expected_message_count)
+            if set(request.characters) & set(session.characters):
+                raise AppError("error.scene.character_already_present", status_code=409)
+            for character in request.characters:
+                project.card(session.world, "characters", character)
+            if request.start is not None:
+                if request.start >= len(session.messages) or session.messages[request.start].opening_pass:
+                    raise AppError("error.scene.character_start_invalid", status_code=422)
+                if (request.expected_start_content is not None
+                        and session.messages[request.start].content != request.expected_start_content):
+                    raise AppError("error.scene.changed", status_code=409)
+                session.add_character(request.characters[0], request.start)
+                session.updated_at = datetime.now(UTC)
+                project.save(session)
+                end_turn(claim, session_id)
+                return session
+            if session.messages and session.messages[-1].role != "assistant":
+                raise AppError("error.scene.awaiting_reply", status_code=422)
+            names = [project.npc_name(session, character) for character in request.characters]
+        except BaseException:
+            end_turn(claim, session_id)
+            raise
 
-        return narrate(claim, session_id, session, session, message, finish)
+        message = Message(
+            role="user", content=group_text("Richiesta fuori gioco: fai entrare in scena {names}.", names),
+            opening_pass=True, character_intros=request.characters,
+        )
+        for character in request.characters:
+            session.add_character(character, len(session.messages) + 1)
+        return narrate(claim, session_id, session, session, message)
 
     @app.post("/api/sessions/{session_id}/regenerate")
     def regenerate(session_id: Slug, request: Regeneration) -> StreamingResponse:
         claim = scene_turn(session_id)
         try:
             session = editable_session(session_id, request.expected_message_count)
+            message = session.messages[-2]
+            if message.character_intros and request.content is not None:
+                raise AppError("error.turn.character_entrance_edit", status_code=409)
         except BaseException:
             claim.release()
             raise
-        message = session.messages[-2]
         if request.content is not None:
             message = message.model_copy(update={"content": request.content, "opening_pass": False})
         history = session.model_copy(update={"messages": session.messages[:-2]})

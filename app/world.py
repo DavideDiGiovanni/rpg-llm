@@ -262,21 +262,22 @@ def world_view(archive: WorldArchive, session: SessionSummary, rejected: int = 0
 def world_context(project: Project, session: Session, budget: int) -> str:
     """The world state as in stato.md, filling the budget in order of priority.
 
-    First the facts about the location, the NPC, the player character and the people in the scene,
+    First the facts about the location, the cast, the player character and the people in the scene,
     then the approved events, recent first, then the other facts. The text keeps the order of stato.md.
     """
     archive = read_world(project, session)
     facts = facts_in_force(archive)
     events = [event for event in archive.events if event.status == "approved"]
-    npc = project.npc_name(session)
     location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
-    focus = scene_focus(project, session, location, npc)
-    scene_subjects = {name_key(npc), name_key(location)}
+    focus = scene_focus(project, session, location)
+    scene_subjects = {name_key(location), *(name_key(project.npc_name(session, npc)) for npc in session.characters)}
 
     def rank(item: WorldFact | WorldEvent) -> int:
         if isinstance(item, WorldEvent):
             return 2
-        return 1 if name_key(item.subject) in scene_subjects or focus.mentions(item.subject) else 3
+        if name_key(item.subject) in scene_subjects:
+            return 0
+        return 1 if focus.mentions(item.subject) else 3
 
     def render(items: list[WorldFact | WorldEvent]) -> str:
         ids = {item.id for item in items}
@@ -290,6 +291,7 @@ def transcript(session: Session, start: int, end: int) -> list[dict[str, Any]]:
     return [
         {"message_number": index + 1, "ruolo": ROLE_LABELS[message.role], "content": message.content}
         for index, message in enumerate(session.messages[start:end], start=start)
+        if not message.opening_pass
     ]
 
 
@@ -449,14 +451,15 @@ def unify_events(
 
 def analyze_scene_world(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
+    *, message_limit: int | None = None,
 ) -> WorldState:
     """Analyze the scene turns not yet reviewed for world changes, saving after each batch."""
     session = project.read(session_id)
     with CLAIMS.claim(("world-analysis", session_id), session.campaign, "error.world.update_running"):
         with WORLD_LOCK:
             archive = read_world(project, session)
-        stop = max((index + 1 for index, message in enumerate(session.messages) if message.role == "assistant"),
-                   default=0)
+        messages = session.messages[:message_limit]
+        stop = max((index + 1 for index, message in enumerate(messages) if message.role == "assistant"), default=0)
         checkpoint = archive.analyzed.get(session_id, 0)
         if stop <= checkpoint:
             return world_view(archive, session)

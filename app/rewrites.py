@@ -17,6 +17,7 @@ from app.memories import (
     read_archive,
     rewrite_entry,
     save_archive,
+    scene_character,
     scene_view,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -53,7 +54,9 @@ numero, e ometti quelli già corretti. Se sono tutti corretti, restituisci {"ris
 """ + WRITING_RULES
 
 
-def player_context(scenes: dict[str, Session | None], project: Project, entry: MemoryEntry) -> str:
+def player_context(
+    scenes: dict[str, Session | None], project: Project, entry: MemoryEntry, character: Slug | None,
+) -> str:
     """The player's message before the cited narrator message, which often says who spoke."""
     if entry.session not in scenes:
         try:
@@ -62,13 +65,16 @@ def player_context(scenes: dict[str, Session | None], project: Project, entry: M
             scenes[entry.session] = None
     scene = scenes[entry.session]
     index = entry.evidence[0].message_number - 2
-    if scene is None or not 0 <= index < len(scene.messages) or scene.messages[index].role != "user":
+    if scene is None or not 0 <= index < len(scene.messages):
         return ""
-    return scene.messages[index].content[:CONTEXT_CHARACTERS]
+    if character is not None and index < scene.character_starts.get(character, 0):
+        return ""
+    message = scene.messages[index]
+    return message.content[:CONTEXT_CHARACTERS] if message.role == "user" and not message.opening_pass else ""
 
 
 def rewrite_messages(
-    project: Project, npc: str, archive: MemoryArchive,
+    project: Project, npc: str, archive: MemoryArchive, character: Slug | None = None,
 ) -> tuple[list[ChatMessage], list[MemoryEntry]]:
     """Build the request and return the memories in the order the model sees them, numbered from 1."""
     examined = set(archive.rewrite_examined)
@@ -82,7 +88,8 @@ def rewrite_messages(
         "png": npc,
         "ricordi": [
             {"numero": number, "testo": entry.text, "fonte": entry.source,
-             "citazione": entry.evidence[0].quote, "messaggio_del_giocatore": player_context(scenes, project, entry)}
+             "citazione": entry.evidence[0].quote,
+             "messaggio_del_giocatore": player_context(scenes, project, entry, character)}
             for number, entry in enumerate(candidates, start=1)
         ],
     }
@@ -100,15 +107,18 @@ def rewrites_router(
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/rewrites")
 
     @router.post("/analyze")
-    def propose_rewrites(session_id: Slug) -> MemoryAnalysisResult:
+    def propose_rewrites(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:
         session = project.read(session_id)
-        key = ("rewrites", session.campaign, session.character)
+        character = scene_character(session, character)
+        if character is None:
+            return MemoryAnalysisResult()
+        key = ("rewrites", session.campaign, character)
         with CLAIMS.claim(key, session.campaign, "error.rewrites.running"):
             with ARCHIVE_LOCK:
-                archive = read_archive(project, session)
-            npc = project.npc_name(session)
+                archive = read_archive(project, session, character)
+            npc = project.npc_name(session, character)
             profile = read_settings().memory
-            messages, candidates = rewrite_messages(project, npc, archive)
+            messages, candidates = rewrite_messages(project, npc, archive, character)
             if not candidates:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             analysis, record = ask_structured(
@@ -118,7 +128,7 @@ def rewrites_router(
             proposals = {proposal.numero: proposal for proposal in analysis.riscritture}
             outcomes = []
             with ARCHIVE_LOCK:
-                latest = read_archive(project, session)
+                latest = read_archive(project, session, character)
                 by_id = {entry.id: entry for entry in latest.entries}
                 for number, proposal in proposals.items():
                     entry = by_id.get(candidates[number - 1].id) if number <= len(candidates) else None
@@ -135,7 +145,7 @@ def rewrites_router(
                     [*latest.rewrite_examined, *(candidate.id for candidate in candidates)]
                 ))
                 append_memory_log(project, {**record, "proposals": outcomes})
-                save_archive(project, session, latest)
+                save_archive(project, session, latest, character)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
 

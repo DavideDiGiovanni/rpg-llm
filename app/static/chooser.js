@@ -13,6 +13,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   let campaign = null;
   let shown = null;
   let onChoose = null;
+  let selected = new Set();
   // Only the latest request for the list and for the card may fill the window: a slower earlier one is ignored.
   const latestRequests = { list: 0, sheet: 0 };
 
@@ -101,6 +102,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   }
 
   function choose(entry) {
+    if (selected.has(entry.id)) return;
     dialog.close();
     onChoose(entry);
   }
@@ -134,7 +136,8 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       const pick = document.createElement("button");
       pick.type = "button";
       pick.className = "primary";
-      pick.textContent = t("common.choose");
+      pick.disabled = selected.has(entry.id);
+      pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
       pick.addEventListener("click", () => choose(entry));
       item.append(handle, open, pick);
       return item;
@@ -176,6 +179,9 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       shown = entry;
       byId("sheet-name").textContent = shown.name;
       byId("sheet-status").textContent = kinds[kind].status(shown);
+      const pick = byId("chooser-choose");
+      pick.disabled = selected.has(shown.id);
+      pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
       kinds[kind].fill(shown);
       byId("chooser-portraits").hidden = kind !== "players";
       showPart(sheet);
@@ -221,10 +227,11 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     choose(created);
   }, ""));
 
-  return (chosenKind, chosenCampaign, chosen) => {
+  return (chosenKind, chosenCampaign, chosen, selectedIds = []) => {
     kind = chosenKind;
     campaign = chosenCampaign;
     onChoose = chosen;
+    selected = new Set(selectedIds);
     shown = null;
     byId("chooser-title").textContent = kinds[kind].title;
     create.textContent = kinds[kind].create;
@@ -233,5 +240,62 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     dialog.showModal();
     latestRequests.sheet += 1;
     void load(reloadList, t("common.loading"));
+  };
+}
+
+/** An ordered cast shared by New scene and the Next scene step. */
+function setupCastPicker(container, openChooser, campaign, { excluded = () => [], onChange = () => {} } = {}) {
+  const add = container.querySelector("button");
+  const empty = container.querySelector(".notice");
+  const list = container.querySelector("ul");
+  let members = [];
+  let disabled = false;
+
+  function render() {
+    empty.hidden = Boolean(members.length);
+    list.hidden = !members.length;
+    list.replaceChildren(...members.map((member, index) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = member.name;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary";
+      remove.textContent = "×";
+      remove.title = t("cast.remove_character", { name: member.name });
+      remove.setAttribute("aria-label", remove.title);
+      remove.disabled = disabled;
+      remove.addEventListener("click", () => {
+        members.splice(index, 1);
+        render();
+        (list.children[index]?.querySelector("button") ?? add).focus();
+      });
+      row.append(avatar(member.thumbnail, member.name), name, remove);
+      return row;
+    }));
+    onChange();
+  }
+
+  const ids = () => members.map(({ id }) => id);
+  add.addEventListener("click", () => {
+    const current = campaign();
+    if (!current) return;
+    openChooser("characters", current, (entry) => {
+      members.push(entry);
+      render();
+    }, [...excluded(), ...ids()]);
+  });
+
+  return {
+    ids,
+    set(entries) {
+      members = [...entries];
+      render();
+    },
+    setDisabled(value) {
+      disabled = value;
+      add.disabled = value;
+      for (const button of list.querySelectorAll("button")) button.disabled = value;
+    },
   };
 }

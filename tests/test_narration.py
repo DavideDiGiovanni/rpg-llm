@@ -47,7 +47,7 @@ def test_reply_is_streamed_and_saved(project, make_scene):
     assert [message.content for message in saved(events).messages[-2:]] == ["Saluto Lia.", "Lia alza la lanterna."]
 
 
-def test_pass_opening_continues_the_scene_and_can_be_regenerated(project, make_scene):
+def test_pass_turn_lets_the_scene_go_on_and_can_be_regenerated(project, make_scene):
     scene = make_scene([])
 
     class OpeningNarrator:
@@ -62,27 +62,26 @@ def test_pass_opening_continues_the_scene_and_can_be_regenerated(project, make_s
     turn = routes[("POST", "/api/sessions/{session_id}/turn")]
     result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True))))
     assert result.messages[-2].opening_pass
-    assert result.messages[-2].content == "Introduzione del PNG richiesta."
+    assert result.messages[-2].content == "Il giocatore passa il turno."
     assert result.messages[-1].content.startswith("*Lia solleva")
     assert "# NPC principale\n# Lia" in provider.requests[0][0]["content"]
-    assert "Metti al centro il personaggio indicato nella sezione «NPC principale»." in provider.requests[0][0]["content"]
-    assert "Lascia al giocatore la descrizione, le azioni" in provider.requests[0][0]["content"]
+    assert "# Turno passato" in provider.requests[0][0]["content"]
+    assert "non parla, non agisce" in provider.requests[0][0]["content"]
     assert scene.messages[0].content in provider.requests[0][0]["content"]
-    with pytest.raises(AppError) as error:
-        turn(scene.id, PlayerTurn(pass_turn=True))
-    assert error.value.status_code == 409
+    result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True))))
+    assert len(result.messages) == len(scene.messages) + 4
 
     regenerate = routes[("POST", "/api/sessions/{session_id}/regenerate")]
     count = len(result.messages)
     result = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count))))
     assert result.messages[-2].opening_pass
-    assert "# Introduzione del PNG principale" in provider.requests[1][0]["content"]
+    assert "# Turno passato" in provider.requests[2][0]["content"]
     assert len(result.messages[-1].variants) == 2
     edited = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, content="Saluto Lia."))))
     assert not edited.messages[-2].opening_pass
     assert edited.messages[-1].variants == []
-    assert "# Introduzione del PNG principale" not in provider.requests[2][0]["content"]
-    assert provider.requests[2][-1]["content"] == "Saluto Lia."
+    assert "# Turno passato" not in provider.requests[3][0]["content"]
+    assert provider.requests[3][-1]["content"] == "Saluto Lia."
 
 
 def test_regenerate_keeps_the_versions_until_the_next_turn(project, make_scene):

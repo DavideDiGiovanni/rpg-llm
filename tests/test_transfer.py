@@ -86,6 +86,23 @@ def test_campaign_archive_preserves_calendar_and_weather(project, tmp_path):
     assert resumed.campaign.weather(imported.date) == imported.weather(imported.date)
 
 
+def test_campaign_archive_and_checkpoint_preserve_cast_entry_points(project, campaign, make_scene, tmp_path):
+    project.create_cast_card(WORLD, "characters", "# Berto\n\nCustode del ponte.")
+    scene = make_scene([("Aspetto Berto.", "*Berto si avvicina a Lia.*")])
+    scene.add_character("berto", 2)
+    project.save(scene)
+    checkpoint = save_checkpoint(project, scene.id, "manual", "Arrivo di Berto")
+
+    target = other_project(tmp_path)
+    import_archive(target, export_archive(project, WORLD, [campaign.id]))
+    imported = target.read(scene.id)
+    resumed = load_checkpoint(target, target.campaign(campaign.id), checkpoint.id).session
+    for restored in (imported, resumed):
+        assert restored.character == "lia" and restored.characters == ["lia", "berto"]
+        assert restored.character_starts == {"lia": 0, "berto": 2}
+        assert restored.messages[restored.character_starts["berto"]].content == "*Berto si avvicina a Lia.*"
+
+
 def test_import_keeps_existing_files_and_campaigns(project, campaign, tmp_path):
     archive = export_archive(project, WORLD, [campaign.id])
     lore = project.worlds_dir / WORLD / "lore.md"

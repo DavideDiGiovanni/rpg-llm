@@ -1,11 +1,12 @@
 import logging
 import os
 import re
+from collections.abc import Collection
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Annotated, Callable, Literal
+from typing import Annotated, Any, Callable, Literal, Self
 from unicodedata import normalize
 from uuid import uuid4
 
@@ -26,6 +27,7 @@ from app.story_time import MOMENTS, DailyWeather, Moment, Season, StoryDate, dai
 
 SLUG_PATTERN = r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
+MessageIndex = Annotated[int, Field(ge=0, strict=True)]
 FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
 WORLD_CARD = "lore.md"
@@ -128,21 +130,47 @@ class Campaign(CampaignRequest):
 class SceneSelection(BaseModel):
     campaign: Slug
     location: Slug
-    character: Slug
+    character: Slug | None = None
+    characters: list[Slug] = Field(default_factory=list)
     # The player character of the scene; without one, the last one used in the campaign.
     player: Slug | None = None
     # What happened in the story time before this scene, written by the player when the previous one ended.
     time_note: TimeNote = ""
 
+    @model_validator(mode="after")
+    def normalize_cast(self) -> Self:
+        if "characters" not in self.model_fields_set and self.character is not None:
+            self.characters = [self.character]
+        if len(set(self.characters)) != len(self.characters):
+            raise ValueError("Lo stesso PNG compare più volte nella scena.")
+        first = self.characters[0] if self.characters else None
+        if self.character is not None and self.character != first:
+            raise ValueError("Il PNG della scena deve corrispondere al primo nell'elenco.")
+        self.character = first
+        return self
+
 
 class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
+    # On a hidden user request to the narrator: a passed turn or a character entrance.
     opening_pass: bool = False
+    # On a hidden user request that asks the narrator to bring specific NPCs into the scene together.
+    character_intros: list[Slug] = Field(default_factory=list)
     # The versions of the last narrator reply, while the player can still choose among them.
     variants: list[str] = Field(default_factory=list)
     # Set on the transcript marker when time passes inside an open scene.
     story_date: StoryDate | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_single_intro(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "character_intro" in data:
+            data = dict(data)
+            intro = data.pop("character_intro")
+            if intro is not None:
+                data.setdefault("character_intros", [intro])
+        return data
 
 
 class SessionSummary(SceneSelection):
@@ -152,6 +180,16 @@ class SessionSummary(SceneSelection):
     updated_at: AwareDatetime
     date: StoryDate | None = None
     closed: bool = False
+    # The first transcript message where each NPC is present, indexed from zero.
+    character_starts: dict[Slug, MessageIndex] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def normalize_character_starts(self) -> Self:
+        if "character_starts" not in self.model_fields_set:
+            self.character_starts = dict.fromkeys(self.characters, 0)
+        if self.character_starts.keys() != set(self.characters):
+            raise ValueError("Ogni PNG della scena deve avere un punto da cui è presente.")
+        return self
 
 
 class SceneCompaction(BaseModel):
@@ -173,16 +211,32 @@ class Session(SessionSummary):
     compaction: SceneCompaction | None = None
     prompt_calibration: PromptCalibration | None = None
 
-    def can_pass_opening(self) -> bool:
-        return bool(self.messages) and self.messages[0].story_date is None and all(
-            message.role == "assistant" for message in self.messages
-        )
+    def add_character(self, character: Slug, start: MessageIndex) -> None:
+        self.characters.append(character)
+        self.character_starts[character] = start
+        self.character = self.characters[0]
 
     def date_at(self, message_number: int) -> StoryDate | None:
         for message in reversed(self.messages[:message_number]):
             if message.story_date is not None:
                 return message.story_date
         return self.started_on or self.date
+
+    @model_validator(mode="after")
+    def check_character_presence(self) -> Self:
+        for start in self.character_starts.values():
+            if start >= max(1, len(self.messages)) or (self.messages and self.messages[start].opening_pass):
+                raise ValueError("Il punto di presenza del PNG deve indicare un messaggio della scena.")
+        for index, message in enumerate(self.messages):
+            if not message.character_intros:
+                continue
+            if (
+                message.role != "user" or not message.opening_pass
+                or any(self.character_starts.get(character) != index + 1 for character in message.character_intros)
+                or index + 1 >= len(self.messages) or self.messages[index + 1].role != "assistant"
+            ):
+                raise ValueError("L'ingresso del PNG deve coincidere con la risposta del narratore.")
+        return self
 
     @model_validator(mode="after")
     def check_compaction_boundary(self):
@@ -315,8 +369,11 @@ class Project:
         """The card text with each Markdown link reduced to its text: links connect the files, models need the names."""
         return MARKDOWN_LINK.sub(r"\1", read_text(self.card_path(world, kind, slug)))
 
-    def npc_name(self, session: SessionSummary) -> str:
-        return self.display_name(self.card_path(session.world, "characters", session.character))
+    def npc_name(self, session: SessionSummary, character: Slug | None = None) -> str:
+        character = character or session.character
+        if character is None:
+            raise AppError("error.scene.no_character", status_code=404)
+        return self.display_name(self.card_path(session.world, "characters", character))
 
     def create_cast_card(self, world: Slug, kind: CastKind, markdown: str) -> LibraryEntry:
         self.world_card(world)
@@ -434,14 +491,18 @@ class Project:
         self.save_campaign(campaign)
         return session, campaign
 
-    def npc_campaign_dir(self, session: SessionSummary) -> Path:
-        """Folder with what the session's NPC knows in the session's campaign."""
-        return self.campaign_dir(session.world, session.campaign) / CAST["characters"][0] / session.character
+    def npc_campaign_dir(self, session: SessionSummary, character: Slug | None = None) -> Path:
+        """Folder with what the NPC knows in the session's campaign."""
+        character = character or session.character
+        if character is None:
+            raise AppError("error.scene.no_character", status_code=404)
+        return self.campaign_dir(session.world, session.campaign) / CAST["characters"][0] / character
 
-    def character_notes(self, session: Session) -> CharacterNotes:
-        sheet = self.card(session.world, "characters", session.character)
+    def character_notes(self, session: Session, character: Slug | None = None) -> CharacterNotes:
+        folder = self.npc_campaign_dir(session, character)
+        sheet = self.card(session.world, "characters", folder.name)
         try:
-            notes = read_text(self.npc_campaign_dir(session) / "appunti.md") or None
+            notes = read_text(folder / "appunti.md") or None
         except FileNotFoundError:
             notes = None
         return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
@@ -449,11 +510,12 @@ class Project:
     def prompt_rules(self, name: Literal["roleplay", "memory"], language: Language) -> str:
         return read_text(self.config_dir / "prompts" / language / f"{name}.md")
 
-    def prompt(self, session: Session, language: Language = DEFAULT_LANGUAGE) -> str:
+    def prompt(
+        self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),
+    ) -> str:
         rules = self.prompt_rules("roleplay", language)
         world = self.world_card(session.world)
         location = self.location_card(session.world, session.location)
-        character = self.card(session.world, "characters", session.character)
         player = self.card(session.world, "players", session.player)
         # The first heading is library metadata, which may identify an otherwise unknown player.
         player = FIRST_HEADING.sub("", player, count=1).strip()
@@ -461,9 +523,40 @@ class Project:
             rules,
             f"# Lore del mondo\n{world}",
             f"# Luogo della scena\n{location}",
-            f"# NPC principale\n{character}",
-            f"# Personaggio del giocatore: dettagli osservabili\n{player}",
         ]
+        presence = []
+        for character in session.characters:
+            sheet = self.card(session.world, "characters", character)
+            heading = "NPC principale" if len(session.characters) == 1 else "PNG della scena"
+            sections.append(f"# {heading}\n{sheet}")
+            name = FIRST_HEADING.search(sheet)
+            name = name[1].strip() if name else character
+            start = session.character_starts[character]
+            if start == 0:
+                presence.append(f"- {name}: è presente dall'inizio della scena.")
+            elif start < len(session.messages):
+                excerpt = " ".join(session.messages[start].content.split())[:240]
+                presence.append(f"- {name}: è presente dal messaggio {start + 1}, «{excerpt}». Era assente prima.")
+            elif character in entering:
+                presence.append(f"- {name}: finora assente, deve entrare in scena nella prossima risposta.")
+            elif start == len(session.messages):
+                presence.append(f"- {name}: è già presente nel turno che stai per narrare.")
+            else:
+                presence.append(
+                    f"- {name}: è presente a partire dalla prossima risposta del narratore. "
+                    "Non ha assistito al turno del giocatore che precede la risposta."
+                )
+        if presence:
+            sections.append("\n".join([
+                "# Presenza e conoscenze dei PNG",
+                "Rispetta i punti di presenza anche quando ricostruisci gli eventi da un riepilogo. "
+                "Un PNG può conoscere fatti precedenti al suo arrivo se li conosceva già o ne è venuto a sapere in gioco. "
+                "Usa la scheda, i ricordi e il punto di vista di ciascun PNG soltanto per quel personaggio.",
+                *presence,
+            ]))
+        else:
+            sections.append("# Presenza dei PNG\nNessun PNG assegnato. Interpreta il mondo e chi emerge dalla situazione.")
+        sections.append(f"# Personaggio del giocatore: dettagli osservabili\n{player}")
         if session.date:
             moment = f"# Momento della storia\n{session.date.label()}."
             if session.time_note:
@@ -476,7 +569,8 @@ class Project:
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
         self.location_card(campaign.world, selection.location)
-        self.card(campaign.world, "characters", selection.character)
+        for character in selection.characters:
+            self.card(campaign.world, "characters", character)
         player = selection.player or campaign.player
         self.card(campaign.world, "players", player)
         if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):

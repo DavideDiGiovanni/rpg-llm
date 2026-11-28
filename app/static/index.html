@@ -82,15 +82,12 @@
                 <span class="scene-choice-value" hidden><span class="scene-choice-name"></span></span>
                 <span class="scene-choice-action" data-i18n="common.choose_location"></span>
               </button>
-              <span class="field-label" data-i18n="common.character_to_meet"></span>
-              <input type="hidden" id="character" name="character">
-              <button class="secondary scene-choice" type="button" id="choose-character" aria-haspopup="dialog" disabled>
-                <span class="scene-choice-value" hidden>
-                  <img class="character-thumb" alt="" hidden>
-                  <span class="scene-choice-name"></span>
-                </span>
-                <span class="scene-choice-action" data-i18n="common.choose_character"></span>
-              </button>
+              <div class="cast-picker" id="new-scene-cast" role="group" aria-labelledby="new-scene-cast-label">
+                <span class="field-label" id="new-scene-cast-label" data-i18n="cast.in_scene"></span>
+                <p class="notice" data-i18n="cast.no_characters"></p>
+                <ul class="selected-cast" hidden></ul>
+                <button class="secondary scene-choice" type="button" id="choose-character" aria-haspopup="dialog" disabled data-i18n="cast.add_character"></button>
+              </div>
               <button class="primary" type="submit" id="start" disabled data-i18n="scenes.start"></button>
             </form>
           </details>
@@ -147,11 +144,19 @@
         <p class="progress" id="progress" role="status"></p>
         <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
         <form id="turn" hidden>
+          <div class="cast-picker" id="entrance-list" role="group" aria-labelledby="entrance-list-label" hidden>
+            <span class="field-label" id="entrance-list-label" data-i18n="cast.entrance_list"></span>
+            <p class="notice" data-i18n="cast.no_characters"></p>
+            <ul class="selected-cast" hidden></ul>
+            <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
+            <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
+          </div>
           <label for="message" data-i18n="stage.your_turn"></label>
           <div class="composer-input">
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
             <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
-            <button class="secondary" id="pass-turn" type="button" hidden></button>
+            <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>
+            <button class="secondary" id="entrance-toggle" type="button" aria-expanded="false" aria-controls="entrance-list" hidden data-i18n="cast.entrance_toggle"></button>
             <button class="primary" id="send" type="submit" data-i18n="stage.send"></button>
             <button class="secondary" id="stop" type="button" hidden data-i18n="stage.stop"></button>
           </div>
@@ -221,6 +226,12 @@
           <p class="notice" id="world-empty" data-i18n="world.empty"></p>
         </div>
       </details>
+      <section class="scene-cast" aria-labelledby="scene-cast-label">
+        <h2 id="scene-cast-label" data-i18n="cast.in_scene"></h2>
+        <p class="notice" id="scene-cast-empty" data-i18n="cast.no_characters"></p>
+        <select id="scene-character" data-i18n-aria-label="cast.panel_character" hidden></select>
+        <button class="secondary" id="add-scene-character" type="button" aria-haspopup="dialog" data-i18n="cast.mark_present"></button>
+      </section>
       <details class="side-panel" id="character-panel" open>
         <summary id="character-name"></summary>
         <details class="item-menu panel-tools">
@@ -361,6 +372,22 @@
     </div>
   </dialog>
 
+  <dialog class="modal" id="add-character-dialog" aria-labelledby="add-character-title">
+    <header class="modal-header">
+      <h2 id="add-character-title"></h2>
+      <form method="dialog">
+        <button class="secondary" type="submit" data-i18n="common.cancel"></button>
+      </form>
+    </header>
+    <form class="modal-content campaign-form" id="add-character-form">
+      <label for="character-start" id="character-start-label" data-i18n="cast.present_since"></label>
+      <select id="character-start" required></select>
+      <div class="modal-actions">
+        <button class="primary" type="submit" data-i18n="common.confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="modal" id="portraits-dialog" aria-labelledby="portraits-title">
     <header class="modal-header">
       <h2 id="portraits-title" data-i18n="common.portraits"></h2>
@@ -429,6 +456,7 @@
       <section data-step="profile" hidden>
         <p data-i18n="end_scene.profile_intro"></p>
         <p class="notice" id="end-profile-empty" data-i18n="end_scene.no_profile"></p>
+        <p class="notice" id="end-profile-ineligible" data-i18n="error.profile.no_approved_memories" hidden></p>
         <ul class="memory-list" id="end-profile-list"></ul>
         <div class="memory-actions">
           <button class="secondary" id="end-propose-profile" type="button" data-i18n="common.propose_profile"></button>
@@ -482,12 +510,12 @@
         <span class="field-label" data-i18n="common.location"></span>
         <p class="chosen-character" id="end-location-name"></p>
         <button class="secondary" id="end-choose-location" type="button" data-i18n="common.choose_location"></button>
-        <span class="field-label" data-i18n="common.character_to_meet"></span>
-        <div class="chosen-character">
-          <img class="character-thumb" id="end-character-thumb" alt="" hidden>
-          <span id="end-character-name"></span>
+        <div class="cast-picker" id="end-scene-cast" role="group" aria-labelledby="end-scene-cast-label">
+          <span class="field-label" id="end-scene-cast-label" data-i18n="cast.in_scene"></span>
+          <p class="notice" data-i18n="cast.no_characters"></p>
+          <ul class="selected-cast" hidden></ul>
+          <button class="secondary" id="end-choose-character" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
         </div>
-        <button class="secondary" id="end-choose-character" type="button" data-i18n="common.choose_character"></button>
         <div class="memory-actions">
           <button class="primary" id="end-open-next" type="button" data-i18n="end_scene.open_next"></button>
           <button class="secondary" id="end-not-now" type="button" data-i18n="end_scene.not_now"></button>

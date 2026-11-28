@@ -8,7 +8,7 @@ function setupWorld(onChanged) {
   const editorSubject = byId("world-subject");
   const editorText = byId("world-text");
   const panel = reviewPanel({
-    path: (scene) => `/api/sessions/${encodeURIComponent(scene.id)}/world`,
+    path: (scene, part) => sceneApi(scene.id, part ? `world/${part}` : "world"),
     render,
     updateStatus,
     fallbackError: t("world.update_failed"),
@@ -73,7 +73,7 @@ function setupWorld(onChanged) {
 
   function undo(view, collection, item) {
     void panel.perform(view, t("common.saving"), async () => {
-      view.data = await api(`${view.path}/${collection}/${encodeURIComponent(item.id)}`, { status: "pending" }, "PUT");
+      view.data = await api(view.path(`${collection}/${encodeURIComponent(item.id)}`), { status: "pending" }, "PUT");
       view.message = t("world.approval_undone");
       onChanged(view.id);
     });
@@ -96,7 +96,7 @@ function setupWorld(onChanged) {
     const view = panel.current();
     if (!view) return;
     void panel.perform(view, t("common.saving"), async () => {
-      view.data = await api(`${view.path}/facts/manual`, {
+      view.data = await api(view.path("facts/manual"), {
         kind: editorKind.value, subject: editorSubject.value.trim(), text: editorText.value.trim(),
       });
       editor.hidden = true;

@@ -335,6 +335,44 @@ button:disabled, select:disabled {
   height: 2.4rem;
 }
 
+.cast-picker,
+.selected-cast {
+  display: grid;
+  gap: 0.4rem;
+}
+
+#end-scene-cast {
+  margin-block-start: 0.75rem;
+}
+
+.cast-picker .notice,
+.selected-cast {
+  margin: 0;
+}
+
+.selected-cast {
+  padding: 0;
+  list-style: none;
+}
+
+.selected-cast li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.selected-cast button {
+  margin: 0;
+  padding: 0.2rem 0.55rem;
+}
+
+#character-start {
+  width: 100%;
+  min-width: 0;
+}
+
 .cast-list {
   display: grid;
   gap: 0.5rem;
@@ -703,6 +741,28 @@ select {
   border-inline-start: 1px solid var(--border);
   background: var(--sidebar);
   overflow-wrap: anywhere;
+}
+
+.scene-cast {
+  display: grid;
+  align-items: start;
+  gap: 0.4rem;
+  margin-block: 0.8rem 0.5rem;
+}
+
+.scene-cast h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.scene-cast :is(.notice, .secondary) {
+  margin: 0;
+  justify-self: start;
+}
+
+#scene-character {
+  width: 100%;
+  min-width: 0;
 }
 
 .side-panel > summary {
@@ -1140,6 +1200,19 @@ select {
 
 .composer-input textarea, #pass-turn {
   min-inline-size: 0;
+}
+
+#entrance-list {
+  margin-block-end: 0.6rem;
+}
+
+#entrance-list > button {
+  justify-self: start;
+}
+
+#entrance-toggle {
+  margin: 0;
+  white-space: nowrap;
 }
 
 #pass-turn {

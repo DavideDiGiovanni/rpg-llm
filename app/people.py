@@ -112,7 +112,8 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     scenes = [project.read(summary.id) for summary in project.summaries() if summary.campaign == campaign.id]
     met_cards = {("players", campaign.player)}
     for scene in scenes:
-        met_cards |= {("characters", scene.character), ("players", scene.player)}
+        met_cards.add(("players", scene.player))
+        met_cards.update(("characters", character) for character in scene.characters)
     card_owners = {(person.card.kind, person.card.id): person for person in people if person.card}
 
     relations: dict[tuple[str, str], Relation] = {}
@@ -163,7 +164,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
             )
 
     corpus = plain("\n".join([
-        *(message.content for scene in scenes for message in scene.messages),
+        *(message.content for scene in scenes for message in scene.messages if not message.opening_pass),
         *(text for _npc, text in names.memories.values()),
         *(found.text for mentions in names.mentions.values() for found in mentions),
         *(names.spelling.values()),

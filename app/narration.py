@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable, Iterator
 
-from app.memories import read_archive
+from app.memories import read_memories
 from app.provider import ChatResult, ProviderError
 from app.storage import Message, Project, Session
 from app.world import read_world
@@ -20,7 +20,7 @@ def last_turn_lock(project: Project, session: Session) -> str | None:
     compacted = session.compaction.compacted_messages if session.compaction else 0
     if compacted > reply - 1:
         return "error.turn.compacted"
-    if read_archive(project, session).analyzed.get(session.id, 0) > reply:
+    if any(read_memories(project, session, character).analyzed_messages > reply for character in session.characters):
         return "error.turn.memories_analyzed"
     if read_world(project, session).analyzed.get(session.id, 0) > reply:
         return "error.turn.world_analyzed"
@@ -39,11 +39,11 @@ def event(**fields: object) -> str:
 
 def reply_events(
     pieces: Iterator[str | ChatResult], stopped: Callable[[], bool], finish: Callable[[str, int | None], Session],
-    language: str,
+    language: str, *, require_complete: bool = False,
 ) -> Iterator[str]:
     """Send each piece of the reply as a line of JSON, then the saved scene or the error in the interface language.
 
-    When the player stops the reply, the text written so far becomes the reply.
+    Ordinary replies keep the text written so far on stop. A character entrance needs a complete reply.
     """
     written: list[str] = []
     result: ChatResult | None = None
@@ -55,10 +55,17 @@ def reply_events(
                 written.append(piece)
                 yield event(text=piece)
             if stopped():
+                if require_complete:
+                    return
                 break
         text = result.content if result else "".join(written).strip()
         if not text:
             raise ProviderError("error.reply.empty")
+        if require_complete:
+            if result is None:
+                raise ProviderError("error.ollama.interrupted")
+            if result.done_reason == "length":
+                raise ProviderError("error.game_profile.truncated")
         session = finish(text, result.prompt_tokens if result else None)
         yield event(session=session.model_dump(mode="json"))
     except ProviderError as error:

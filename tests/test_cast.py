@@ -32,16 +32,22 @@ def test_intro_is_the_first_paragraph_after_the_title():
 
 def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene, portrait):
     scene = make_scene([("Saluto Lia.", "*Lia annuisce.*")])
+    project.create_cast_card(scene.world, "characters", "# Berto\n\nCustode del ponte.")
+    scene.add_character("berto", 2)
+    project.save(scene)
     memories.save_archive(project, scene, memories.MemoryArchive(entries=[
         memories.MemoryEntry(id=name, text=f"Lia ricorda il fatto {name}", source="vissuto in prima persona",
                              evidence=[], session=scene.id, message_numbers=[], status=status)
         for name, status in (("a", "approved"), ("b", "approved"), ("c", "pending"))
     ]))
-    cast = routes(project)["/api/campaigns/{campaign_id}/characters"](campaign.id)
+    endpoints = routes(project)
+    cast = endpoints["/api/campaigns/{campaign_id}/characters"](campaign.id)
     lia = next(member for member in cast if member.id == "lia")
     assert (lia.name, lia.scenes, lia.memories) == ("Lia", 1, 2)
     assert lia.intro.startswith("Lia è una guardia di Valdombra")
     assert lia.thumbnail == "/api/worlds/mondo-senza-nome/characters/lia/portraits/lia.png/thumbnail"
+    assert next(member for member in cast if member.id == "berto").scenes == 1
+    assert endpoints["/api/campaigns/{campaign_id}/characters/{character}"](campaign.id, "berto").scenes == 1
 
 
 def test_sheet_shows_the_profile_in_force(project, campaign, make_scene):

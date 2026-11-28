@@ -142,11 +142,15 @@ function setupPortraits() {
   return {
     showScene(path, characterName) {
       if (sceneView?.path === path) return;
-      sceneView = view(path, characterName, (gallery) => {
+      const next = view(path, characterName, (gallery) => {
+        if (sceneView !== next) return;
         const primary = gallery.images.find(({ name }) => name === gallery.primary);
         showImage(thumbnail, primary);
         thumbnail.hidden = !primary;
       });
+      sceneView = next;
+      thumbnail.hidden = true;
+      showImage(thumbnail, null);
       current = sceneView;
       trigger.hidden = false;
       loadGallery();

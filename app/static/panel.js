@@ -155,10 +155,10 @@ function renderMarkdown(target, text) {
 }
 
 /**
- * Keeps one view per scene, runs one request at a time on it and keeps a request alive
- * while the player switches scene, so that coming back shows its outcome.
+ * Keeps one view per owner, runs one request at a time on it and keeps a request alive
+ * while the player switches views, so that coming back shows its outcome.
  */
-function reviewPanel({ path, render, updateStatus, fallbackError, onReload }) {
+function reviewPanel({ path, key = (scene) => scene.id, render, updateStatus, fallbackError, onReload }) {
   const requests = new Map();
   let current = null;
 
@@ -167,14 +167,14 @@ function reviewPanel({ path, render, updateStatus, fallbackError, onReload }) {
     view.busy = true;
     view.message = message;
     view.error = "";
-    requests.set(view.id, view);
+    requests.set(view.key, view);
     updateStatus(view);
     try {
       await action();
     } catch (failure) {
       if (failure instanceof ApiError && [404, 409].includes(failure.status) && view.data) {
         try {
-          view.data = await api(view.path);
+          view.data = await api(view.path());
           onReload?.(view.id);
         } catch {
           // Keep the error that caused the update to fail.
@@ -183,20 +183,23 @@ function reviewPanel({ path, render, updateStatus, fallbackError, onReload }) {
       view.message = "";
       view.error = failure instanceof ApiError ? failure.message : fallbackError;
     } finally {
-      requests.delete(view.id);
+      requests.delete(view.key);
       view.busy = false;
       if (current === view) render(view);
     }
   }
 
   function open(scene, loadingMessage) {
-    const pending = requests.get(scene.id);
-    const view = pending ?? { id: scene.id, path: path(scene), busy: false, message: "", error: "", data: null };
+    const owner = key(scene);
+    const pending = requests.get(owner);
+    const view = pending ?? {
+      id: scene.id, key: owner, path: (part) => path(scene, part), busy: false, message: "", error: "", data: null,
+    };
     current = view;
     render(view);
     if (pending) return;
     void perform(view, loadingMessage, async () => {
-      view.data = await api(view.path);
+      view.data = await api(view.path());
       view.message = "";
     });
   }

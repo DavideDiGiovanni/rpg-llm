@@ -12,6 +12,14 @@ function sceneApi(sceneId, part) {
   return `/api/sessions/${encodeURIComponent(sceneId)}/${part}`;
 }
 
+function forCharacter(path, character) {
+  return `${path}?${new URLSearchParams({ character })}`;
+}
+
+function sceneMemories(sceneId, character, part = "") {
+  return forCharacter(sceneApi(sceneId, part ? `memories/${part}` : "memories"), character);
+}
+
 function quoteDetails(evidence) {
   if (!evidence?.length) return null;
   const details = document.createElement("details");
@@ -60,28 +68,20 @@ function mergeKind(entry) {
   return entry.origin === "merge" && entry.merged_from.length === 1 ? "review.memory_rewrite" : "review.memory_merge";
 }
 
-/**
- * The pending proposals of a scene, each with the path that approves or dismisses it and the group of its owner:
- * the NPC for memories and profile, the world for events, characters and places, Characters for the aliases.
- */
-async function pendingProposals(scene, npc) {
-  const memories = sceneApi(scene.id, "memories");
-  const world = sceneApi(scene.id, "world");
-  const aliases = aliasesPath(scene.campaign);
-  const portraits = galleryPath(scene.world, "characters", npc.id);
-  const [memoryState, worldState, aliasState, gallery] = await Promise.all([
-    api(memories), api(world), api(aliases), api(portraits).catch(() => null),
+async function pendingNpcProposals(scene, character) {
+  const memories = (part) => sceneMemories(scene.id, character, part);
+  const portraits = galleryPath(scene.world, "characters", character);
+  const [memoryState, gallery] = await Promise.all([
+    api(memories()), api(portraits).catch(() => null),
   ]);
-  const item = (path, id) => `${path}/${encodeURIComponent(id)}`;
   const profileInForce = inForce(memoryState.profile, (version) => version.person);
-  const factKey = (fact) => `${fact.kind}|${fact.subject.toLowerCase()}`;
-  const factsInForce = inForce(worldState.facts, factKey);
   const thumbnail = gallery?.primary ? `${portraits}/${encodeURIComponent(gallery.primary)}/thumbnail` : null;
-  const npcGroup = { key: `npc:${npc.id}`, name: npc.name, thumbnail };
+  const group = { key: `npc:${character}`, name: entryLabel(scene.world, "characters", character), thumbnail };
   const textOf = new Map(memoryState.entries.map((entry) => [entry.id, entry.text]));
-  const memoryProposals = [
+  const proposals = [
     ...memoryState.entries.filter(({ status }) => status === "pending").map((entry) => ({
-      path: item(memories, entry.id),
+      group,
+      path: memories(encodeURIComponent(entry.id)),
       title: t(mergeKind(entry)),
       text: entry.text,
       note: entry.source,
@@ -89,13 +89,27 @@ async function pendingProposals(scene, npc) {
       extra: quoteDetails(entry.evidence),
     })),
     ...memoryState.profile.filter(({ status }) => status === "pending").map((version) => ({
+      group,
       kind: "profile",
-      path: item(`${memories}/profile`, version.id),
+      path: memories(`profile/${encodeURIComponent(version.id)}`),
       title: t("review.profile", { person: version.person ?? t("common.who_now") }),
       text: version.text,
       previous: profileInForce.get(version.person)?.text,
     })),
   ];
+  return { character, proposals, canProposeProfile: memoryState.entries.some(({ status }) => status === "approved") };
+}
+
+/** The scene's pending proposals, grouped by the owner of the memories, world facts, or aliases. */
+async function pendingProposals(scene) {
+  const world = sceneApi(scene.id, "world");
+  const aliases = aliasesPath(scene.campaign);
+  const [npcs, worldState, aliasState] = await Promise.all([
+    Promise.all(sceneCharacters(scene).map((character) => pendingNpcProposals(scene, character))), api(world), api(aliases),
+  ]);
+  const item = (path, id) => `${path}/${encodeURIComponent(id)}`;
+  const factKey = (fact) => `${fact.kind}|${fact.subject.toLowerCase()}`;
+  const factsInForce = inForce(worldState.facts, factKey);
   const worldProposals = [
     ...worldState.events.filter(({ status }) => status === "pending").map((event) => ({
       path: item(`${world}/events`, event.id),
@@ -120,18 +134,38 @@ async function pendingProposals(scene, npc) {
       note: t("review.reason", { reason: alias.reason }),
       extra: citedMemories(alias.memories),
     })));
-  return [
-    ...memoryProposals.map((proposal) => ({ ...proposal, group: npcGroup })),
-    ...worldProposals.map((proposal) => ({ ...proposal, group: WORLD_GROUP })),
-    ...aliasProposals.map((proposal) => ({ ...proposal, group: PEOPLE_GROUP })),
-  ];
+  return {
+    proposals: [
+      ...npcs.flatMap(({ proposals }) => proposals),
+      ...worldProposals.map((proposal) => ({ ...proposal, group: WORLD_GROUP })),
+      ...aliasProposals.map((proposal) => ({ ...proposal, group: PEOPLE_GROUP })),
+    ],
+    profileCandidates: npcs.filter(({ canProposeProfile }) => canProposeProfile).map(({ character }) => character),
+  };
 }
 
-/** Analyze the turns not yet reviewed, first for the NPC's memories and then for the world. */
-async function updateScene(sceneId) {
-  const memories = await requestJson(`${sceneApi(sceneId, "memories")}/analyze`, { method: "POST" });
-  const world = await requestJson(`${sceneApi(sceneId, "world")}/analyze`, { method: "POST" });
-  return (memories.rejected_proposals ?? 0) + (world.rejected_proposals ?? 0);
+/** Run analyses serially, keeping progress even if one fails. */
+async function analyzeReviewPaths(paths) {
+  let rejected = 0;
+  let failure = null;
+  for (const path of paths) {
+    try {
+      const result = await requestJson(path, { method: "POST" });
+      rejected += result.rejected_proposals ?? 0;
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (failure) throw failure;
+  return rejected;
+}
+
+/** Analyze the turns not yet reviewed for each NPC, then analyze the world once. */
+function updateScene(scene) {
+  return analyzeReviewPaths([
+    ...sceneCharacters(scene).map((character) => sceneMemories(scene.id, character, "analyze")),
+    sceneApi(scene.id, "world/analyze"),
+  ]);
 }
 
 function proposalItems(proposals, decide) {
@@ -189,7 +223,7 @@ function proposalGroups(proposals, decide, approveAll) {
 }
 
 /** The To review box above the side panels, with Update and Approve all. */
-function setupReview(onChanged, npcOf) {
+function setupReview(onChanged) {
   const box = byId("review-box");
   const list = byId("review-list");
   const status = byId("review-status");
@@ -197,6 +231,7 @@ function setupReview(onChanged, npcOf) {
   let scene = null;
   let busy = false;
   let proposals = [];
+  let latestLoad = 0;
 
   function setBusy(value) {
     busy = value;
@@ -213,6 +248,7 @@ function setupReview(onChanged, npcOf) {
       const done = await action();
       if (scene?.id === sceneId) status.textContent = done ?? "";
     } catch (failure) {
+      if (scene?.id !== sceneId) return;
       status.textContent = "";
       error.textContent = failure instanceof ApiError ? failure.message : t("common.failed_retry");
       error.hidden = false;
@@ -226,9 +262,9 @@ function setupReview(onChanged, npcOf) {
   }
 
   async function load() {
-    const sceneId = scene.id;
-    const loaded = await pendingProposals(scene, npcOf(scene));
-    if (scene?.id !== sceneId) return;
+    const request = ++latestLoad;
+    const { proposals: loaded } = await pendingProposals(scene);
+    if (request !== latestLoad) return;
     proposals = loaded;
     list.replaceChildren(...proposalGroups(
       proposals,
@@ -249,7 +285,7 @@ function setupReview(onChanged, npcOf) {
 
   byId("update-scene").addEventListener("click", () => perform(t("review.updating"), async () => {
     const before = proposals.length;
-    const rejected = await updateScene(scene.id);
+    const rejected = await updateScene(scene);
     await load();
     const added = proposals.length - before;
     let message = added === 1 ? t("review.new_proposals.one")
@@ -266,10 +302,16 @@ function setupReview(onChanged, npcOf) {
       if (scene?.id !== current.id) {
         status.textContent = "";
         error.hidden = true;
+        proposals = [];
+        list.replaceChildren();
+        byId("review-title").textContent = t("review.title");
+        byId("review-empty").hidden = true;
+        byId("review-approve-all").hidden = true;
       }
       scene = current;
       box.hidden = false;
       void load().catch(() => {
+        if (scene !== current) return;
         error.textContent = t("review.load_failed");
         error.hidden = false;
       });

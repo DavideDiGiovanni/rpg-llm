@@ -6,7 +6,7 @@ import pytest
 import app.world as world
 from app.memories import MemoryReview, memory_log_path
 from app.provider import ChatResult, Settings
-from app.storage import Message
+from app.storage import Message, SceneSelection
 from tests.conftest import NO_REPETITIONS
 
 WAREHOUSE = ("Le mostro la mappa nel magazzino.", "*Nel magazzino Lia riceve una mappa.* «La custodirò!» *promette Lia.*")
@@ -112,6 +112,22 @@ def test_context_prefers_the_facts_about_the_scene(project, make_scene):
     assert "Lia custodisce la mappa." in context
     assert "Il consiglio ha chiuso il mercato" in context
     assert "Persona7 Lontana" not in context
+
+
+@pytest.mark.parametrize("characters", [[], ["lia", "berto"]])
+def test_world_context_includes_the_location_and_all_cast_members(project, campaign, characters):
+    project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl custode del ponte.")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=characters))
+    place = fact("place", "Valdombra", "Il ponte è interrotto.").model_copy(update={"kind": "luogo"})
+    distant = [fact(f"f{index}", f"Persona{index}", "Vive lontano dal ponte. " * 18) for index in range(10)]
+    world.save_world(project, scene, world.WorldArchive(facts=[
+        *distant, place, fact("lia", "Lia", "Lia custodisce la mappa."), fact("berto", "Berto", "Berto ha la chiave."),
+    ]))
+    context = world.world_context(project, scene, 135)
+    assert "Il ponte è interrotto." in context
+    if characters:
+        assert "Lia custodisce la mappa." in context and "Berto ha la chiave." in context
+        assert "Persona0" not in context
 
 
 def test_manual_fact_and_undo(project, make_scene):

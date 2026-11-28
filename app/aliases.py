@@ -134,7 +134,7 @@ def alias_pattern(keys: list[str]) -> re.Pattern[str] | None:
     return re.compile(rf"\b(?:{'|'.join(alternatives)})\b") if alternatives else None
 
 
-def present_aliases(people: list[PersonView], texts: list[str], player: Slug, npc: Slug) -> list[str]:
+def present_aliases(people: list[PersonView], texts: list[str], player: Slug, npc: Slug | None) -> list[str]:
     """The alias keys of the people in the scene.
 
     The player character is always present, because the narrator addresses them in the second person;
@@ -143,8 +143,9 @@ def present_aliases(people: list[PersonView], texts: list[str], player: Slug, np
     """
     scene_text = plain(" ".join(texts))
     keys: list[str] = []
+    own_card = CardLink(kind="characters", id=npc) if npc else None
     for person in people:
-        if person.card == CardLink(kind="characters", id=npc):
+        if own_card is not None and person.card == own_card:
             continue
         person_keys = [name_key(alias) for alias in person.aliases]
         pattern = alias_pattern(person_keys)
