@@ -1,5 +1,7 @@
 # Piano del progetto RPG LLM
 
+[English](../../PLAN.md) · Italiano
+
 ## Stato del lavoro
 
 **Step 13 implementato.** Ogni scena appartiene a una campagna, che fissa il mondo, e si svolge in un luogo del mondo con un personaggio giocante scelto per la scena. Le memorie di un PNG sono condivise dalle scene della stessa campagna. `memorie.md` contiene il profilo del PNG (Chi è ora e Cosa pensa di…), proposto dal profilo Memoria e approvato a mano, e i ricordi approvati; entra nel contesto insieme ad `appunti.md`. **Aggiorna mondo** propone eventi e aggiornamenti su personaggi e luoghi della campagna; quelli approvati formano `stato.md` ed entrano nel contesto del narratore. Le istruzioni sono in [README.md](README.md). Alla compattazione l'app aggiorna prima memorie e mondo, poi riassume la scena senza ripetere ciò che è già approvato. La campagna tiene una data nella storia e **Fine scena** guida aggiornamento, revisione, profilo e avanzamento del tempo, poi apre la scena successiva. Quando il tempo avanza, a fine scena o con **Passa il tempo**, il modello propone cosa hanno fatto i PNG fuori scena; le azioni confermate aggiornano mondo e memorie. La finestra **Opzioni**, aperta con ⚙, raccoglie le impostazioni dei modelli e i salvataggi: salva la campagna in un punto di una scena e la ricarica in una nuova campagna, come in un videogioco, esporta una campagna o un mondo in un file `.zip`, lo importa senza sovrascrivere nulla e sposta nel cestino le campagne da eliminare. Ogni scena della campagna ha una data nella storia diversa, mostrata nell'elenco delle scene. Gli alias riuniscono i nomi con cui i personaggi indicano la stessa persona e rendono pertinenti i ricordi sul personaggio giocante; la finestra **Personaggi** mostra chi è entrato nella storia e i rapporti, dalle schede e dalla campagna, come elenco e come grafo. Il collegamento dei nomi proposto dal profilo Memoria in **Fine scena** resta da provare in una partita; la finestra **Opzioni** e l'importazione su un altro PC restano da provare nel browser.
@@ -20,10 +22,10 @@ La continuità narrativa su campagne lunghe e la qualità degli aggiornamenti re
 
 ## Dati e interfaccia
 
-- **Organizzazione del progetto**: `app/` contiene il codice, con l'interfaccia in `app/static/`; `config/` la configurazione, cioè `settings.json`, le regole narrative in `prompts/` e i template delle schede in `templates/`; `mondi/` i dati di gioco; `tests/` i test. Lo script `./gdr` prepara l'ambiente, avvia e ferma il server ed esegue i test.
+- **Organizzazione del progetto**: `app/` contiene il codice, con l'interfaccia in `app/static/`; `config/` la configurazione, cioè `settings.json`, le regole narrative in `prompts/` e i template delle schede in `templates/`; `mondi/` i dati di gioco; `tests/` i test. Lo script `./rpg` prepara l'ambiente, avvia e ferma il server ed esegue i test.
 - **Tutto per mondo**: ogni mondo raccoglie in `mondi/<mondo>/` lore, mappe, luoghi, PNG (`personaggi/`), personaggi giocanti (`giocatori/`) e campagne. PNG e personaggi giocanti appartengono a un mondo: una modifica alla scheda vale solo lì. Per usare un personaggio in un altro mondo se ne copia la cartella, e da quel momento le due versioni evolvono separate. Ogni campagna è una cartella sola, così si esporta e si importa per intero.
 - I link Markdown delle schede, come quelli dei Rapporti, servono a collegare i file: i modelli e la pagina ricevono il testo della scheda con il solo nome al posto di ogni link.
-- `config/settings.json` contiene le preferenze locali dei modelli ed è fuori dal controllo di versione; il repository contiene `config/settings.example.json`, che `./gdr` copia al primo avvio.
+- `config/settings.json` contiene le preferenze locali dei modelli ed è fuori dal controllo di versione; il repository contiene `config/settings.example.json`, che `./rpg` copia al primo avvio.
 - Una pagina web locale permette di scegliere un mondo e un NPC dalle cartelle, avviare e riprendere sessioni, gestire le foto e modificare le impostazioni.
 - La chat è al centro e segue i nuovi turni mentre si legge in fondo. Quando si risale, una freccia riporta all'ultimo turno. Il pannello laterale si apre con il riquadro **Da rivedere** e ha poi due sezioni comprimibili, **Mondo** e quella dell'NPC, che mostrano le voci in vigore senza ripetere il testo generato di `stato.md` e `memorie.md`. Il pannello dell'NPC si apre con ritratto, nome e presentazione; scheda completa e appunti si aprono a richiesta. Seguono Chi è ora, Cosa pensa di…, Ricordi importanti, Ricordi e il menu chiuso dei ricordi archiviati. Il pannello **Mondo** mostra Personaggi, Luoghi ed Eventi. Ogni voce ha un menu ⋯ con le sue azioni, come Fissa, Modifica, Archivia e Annulla, e le citazioni. Il menu ⋯ accanto al titolo di ciascun pannello raccoglie gli strumenti meno frequenti: Proponi profilo, Riscrivi i ricordi poco chiari, Fondi e archivia ricordi e Aggiungi a mano. Su schermi stretti il pannello sta sopra la chat. Lo stato del modello è in fondo alla colonna delle scene; il pulsante ⚙ nell'intestazione della chat apre la finestra **Opzioni**, descritta in [Opzioni](#opzioni).
 - Il riquadro **Da rivedere** raccoglie in un'unica lista tutte le proposte in attesa della scena: ricordi e fusioni, profilo, riscritture, archiviazioni, eventi, personaggi e luoghi del mondo. Ogni voce indica il tipo e si approva o si scarta; **Approva tutte** le approva insieme. Le proposte sono raggruppate per titolare in gruppi comprimibili: un gruppo per ogni PNG, con miniatura, nome e numero di proposte, che contiene ricordi, fusioni, riscritture, archiviazioni e profilo, e il gruppo **Mondo** con eventi, personaggi e luoghi. Il mondo resta un gruppo a sé perché registra fatti oggettivi, mentre i ricordi sono il punto di vista di un PNG. Ogni gruppo ha il proprio **Approva tutte**. È la stessa lista del passo Revisione di **Fine scena**. In cima al riquadro, **Aggiorna** analizza i turni non ancora valutati per le memorie del PNG e per il mondo, con la stessa sequenza della compattazione. Senza proposte il riquadro mostra solo **Aggiorna**.
@@ -201,10 +203,18 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 
 ### Opzioni
 
-- Il pulsante ⚙ nell'intestazione della chat apre la finestra **Opzioni**, raggiungibile anche con la colonna delle scene nascosta e senza una scena aperta. La finestra ha due schede:
+- Il pulsante ⚙ nell'intestazione della chat apre la finestra **Opzioni**, raggiungibile anche con la colonna delle scene nascosta e senza una scena aperta. La finestra ha tre schede:
+  - **Generale**: la lingua dell'interfaccia, descritta in [Lingua dell'interfaccia](#lingua-dellinterfaccia);
   - **Modelli**: i profili **Gioco** e **Memoria** e la soglia di compattazione;
   - **Salvataggi**: le sezioni **Partita**, descritta in [Salvataggi](#salvataggi), **Esporta e importa** ed **Elimina campagna**, tutte riferite alla campagna selezionata.
 - Una scheda **Mondo** si aggiungerà quando il mondo avrà contenuti da gestire dalla pagina, come le mappe dello step 15; a quel punto **Esporta mondo** può passare lì.
+
+#### Lingua dell'interfaccia
+
+- L'interfaccia è disponibile in inglese e in italiano, con l'inglese come predefinito. Il campo **Lingua** nella scheda **Generale** salva la scelta in `config/settings.json` (`"language": "en"` o `"it"`) e ricarica la pagina.
+- La lingua riguarda solo l'interfaccia: etichette, messaggi e gli errori che mostra il server. La narrazione segue la lingua dei prompt e delle schede del mondo, quindi un'interfaccia inglese può ospitare una partita in italiano e viceversa. Date nella storia, stagioni, momenti della giornata e meteo compaiono nella lingua dell'interfaccia; i dati di gioco e i prompt mantengono i loro valori.
+- I testi stanno in `app/i18n/`, un dizionario Python per lingua (`en.py`, `it.py`) con chiavi puntate come `common.save` e segnaposto `{name}`. Una chiave assente in una lingua ricade sull'inglese, e un test controlla che ogni lingua abbia le stesse chiavi e gli stessi segnaposto.
+- La pagina carica `/i18n.js`, con il dizionario della lingua scelta, prima degli altri script. L'HTML segna i suoi testi con attributi `data-i18n` e gli script usano `t(key, params)`. Il server solleva `AppError` con una chiave, tradotta nella lingua delle impostazioni quando costruisce la risposta.
 
 #### Esportazione e importazione
 
@@ -224,6 +234,11 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 
 - **Elimina campagna** chiede conferma e sposta la cartella della campagna selezionata, salvataggi compresi, in `.trash/<mondo>/campagne/<id>/`, da cui si recupera copiandola indietro. Ogni caricamento di un salvataggio e ogni importazione aggiungono una campagna: così l'elenco resta pulito.
 - Se la scena aperta appartiene alla campagna eliminata, la scena si chiude e l'app seleziona un'altra campagna. Come **Salva** e **Carica**, l'eliminazione non è disponibile mentre il narratore risponde o un'analisi della scena è in corso.
+
+## Documentazione
+
+- La documentazione è in inglese: `README.md` per avvio e uso, `PLAN.md` per stato e decisioni. Le traduzioni stanno in `docs/<lingua>/` con gli stessi nomi di file, per ora `docs/it/`. Ogni documento collega le altre lingue sotto il titolo.
+- Il testo inglese è il riferimento: una modifica a un documento aggiorna le sue traduzioni nello stesso commit.
 
 ## Modelli e parametri iniziali
 
@@ -251,6 +266,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 13. **Completato.** Esportare e importare campagne e mondi ed eliminare campagne, nella finestra **Opzioni** con le schede **Modelli** e **Salvataggi** e il pulsante ⚙ nell'intestazione della chat. Rendere comprimibili le sezioni della colonna delle scene, con lo stato del modello sempre visibile in fondo.
 14. **Annullato.** Il registro web dei modelli è stato rimosso. I log restano consultabili su disco.
 15. Aggiungere i luoghi annidati e le mappe nel pannello **Mondo**.
+16. **In corso.** Documentazione in inglese con la traduzione italiana in `docs/it/`, e la lingua dell'interfaccia nella scheda **Generale** di **Opzioni**.
 
 ### Prova end-to-end
 

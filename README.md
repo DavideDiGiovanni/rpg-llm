@@ -1,184 +1,190 @@
 # RPG LLM
 
-App web locale per giocare una scena in italiano con Ollama. Il modello interpreta il mondo e gli NPC. Tu controlli il tuo personaggio e puoi riprendere le scene dalla trascrizione salvata.
+English · [Italiano](docs/it/README.md)
 
-## Avvio
+A local web app for playing a scene in Italian with Ollama. The model plays the world and the NPCs. You control your character and can resume scenes from the saved transcript.
 
-Dalla cartella del progetto, con Python 3.11 o successivo e Ollama in esecuzione:
+## Getting started
+
+From the project folder, with Python 3.11 or later and Ollama running:
 
 ```sh
-./gdr start
+./rpg start
 ```
 
-Al primo avvio lo script crea l'ambiente Python in `.local/venv`, installa le dipendenze e copia `config/settings.example.json` in `config/settings.json`; reinstalla le dipendenze quando cambiano i file `requirements`. Gli altri comandi:
+On the first run the script creates the Python environment in `.local/venv`, installs the dependencies and copies `config/settings.example.json` to `config/settings.json`. It reinstalls the dependencies whenever the `requirements` files change. The other commands:
 
-| Comando | Effetto |
+| Command | Effect |
 | --- | --- |
-| `./gdr stop` | ferma il server |
-| `./gdr restart` | riavvia il server, dopo una modifica al codice Python |
-| `./gdr status` | dice se il server è attivo e su che porta |
-| `./gdr logs` | mostra le ultime righe di `.local/logs/uvicorn.log`; `./gdr logs -f` le segue |
-| `./gdr test` | esegue i test |
+| `./rpg stop` | stops the server |
+| `./rpg restart` | restarts the server, after a change to the Python code |
+| `./rpg status` | tells whether the server is running and on which port |
+| `./rpg logs` | shows the last lines of `.local/logs/uvicorn.log`; `./rpg logs -f` follows them |
+| `./rpg test` | runs the tests |
 
-Il server ascolta sulla porta 8000; per un'altra porta usa `PORT=8010 ./gdr start`.
+The server listens on port 8000; for another port use `PORT=8010 ./rpg start`.
 
-Apri [RPG LLM](http://127.0.0.1:8000). La prima volta crea una campagna nel riquadro **Crea la tua prima campagna**: dai un nome e indica il mondo e il tuo personaggio, per esempio **Mondo senza nome** e Viandante. In seguito scegli la campagna dall'elenco in cima alla colonna, oppure premi **Nuova campagna** per crearne un'altra. Nella nuova scena il tuo personaggio parte dall'ultimo che hai usato nella campagna; **Scegli il tuo personaggio** apre una finestra con i tuoi personaggi, le scene giocate con ciascuno nella campagna e la loro scheda, e permette di cambiarlo o di crearne uno nuovo. Premi poi **Scegli luogo**: la finestra elenca i luoghi del mondo con una presentazione e quante scene vi hai giocato nella campagna. Un clic su un luogo apre la sua descrizione e il testo d'apertura; **Scegli** lo seleziona, per esempio Ponte di Valdombra. In fondo all'elenco, **Nuovo luogo** aggiunge un luogo al mondo della campagna e, se vuoi, il testo d'apertura delle sue scene. Premi infine **Scegli personaggio**: la finestra elenca i PNG con miniatura, presentazione e se li hai già incontrati nella campagna. Un clic su un PNG apre la sua scheda completa, con i ritratti e, se lo hai già incontrato, il suo profilo nella campagna; **Scegli** lo seleziona, per esempio Lia; **Nuovo personaggio** ne crea uno. Premi **Inizia scena**. In entrambe le finestre puoi riordinare l'elenco trascinando la maniglia ⠿ di una riga, oppure con le frecce su e giù quando la maniglia è selezionata; l'ordine resta salvato. Sotto il nome del mondo vedi su una riga il luogo, la data nella storia, il meteo del giorno quando disponibile, la campagna e il tuo personaggio. Nel modulo della campagna, **Nuovo mondo** e **Nuovo personaggio giocante** creano un mondo o un personaggio giocante.
+Open [RPG LLM](http://127.0.0.1:8000). The first time, create a campaign in the **Create your first campaign** box: give it a name and pick the world and your character, for example **Unnamed world** and Viandante. Later, choose the campaign from the list at the top of the column, or press **New campaign** to create another one. In a new scene your character starts as the last one you used in the campaign. **Choose your character** opens a window with your characters, the scenes played with each of them in the campaign and their card; from there you can switch character or create a new one. Then press **Choose location**: the window lists the world's locations, each with an introduction and the number of scenes you played there in the campaign. Clicking a location opens its description and opening text; **Choose** selects it, for example Ponte di Valdombra. At the bottom of the list, **New location** adds a location to the campaign's world and, optionally, the opening text of its scenes. Finally press **Choose character**: the window lists the NPCs with a thumbnail, an introduction and whether you have already met them in the campaign. Clicking an NPC opens their full card, with the portraits and, if you have met them, their profile in the campaign; **Choose** selects them, for example Lia; **New character** creates one. Press **Start scene**. In both windows you can reorder the list by dragging a row's ⠿ handle, or with the up and down arrows while the handle is selected; the order is saved. Below the world name, a single line shows the location, the story date, the day's weather when available, the campaign and your character. In the campaign form, **New world** and **New player character** create a world or a player character.
 
-Ogni pulsante «Nuovo…» apre un campo di testo già riempito con il template in `config/templates/`: segui le indicazioni tra parentesi quadre oppure cancella tutto e scrivi a modo tuo. Il primo titolo `# …` è il nome; per un PNG usa il nome con cui lo chiamerà il narratore. Se restano parti tra quadre, l'app chiede conferma prima di salvare. Per cambiare la struttura proposta modifica i file in `config/templates/`.
+Each "New…" button opens a text field prefilled with the template from `config/templates/`: follow the hints in square brackets, or delete everything and write it your own way. The first `# …` heading is the name; for an NPC, use the name the narrator will call them by. If any bracketed parts remain, the app asks for confirmation before saving. To change the proposed structure, edit the files in `config/templates/`.
 
-Le scene salvate della campagna selezionata compaiono in fondo alla colonna, dalla più recente nella storia: con un titolo come «Lia · Ponte di Valdombra» e un sottotitolo come «Viandante · Anno 1, primavera, giorno 1, mattina». A parità di data viene prima la scena giocata per ultima; passando il mouse su una scena vedi quando l'hai giocata. Scegliendo un'altra campagna la scena aperta si chiude e l'elenco mostra solo le scene di quella campagna. **Nuova scena** e **Scene salvate** si chiudono e si riaprono con un clic sul titolo; lo stato del modello resta sempre visibile in fondo alla colonna. Su schermi stretti la colonna si comprime quando apri una scena. Su schermi larghi i pulsanti ☰ alle estremità dell'intestazione della chat nascondono e riaprono la colonna dal loro lato; trascina il bordo di una colonna verso la chat per cambiarne la larghezza. Il browser ricorda le tue scelte.
+The saved scenes of the selected campaign appear at the bottom of the column, latest in the story first, with a title such as «Lia · Ponte di Valdombra» and a subtitle such as «Viandante · Anno 1, primavera, giorno 1, mattina». Among scenes with the same date, the one played last comes first; hovering over a scene shows when you played it. Choosing another campaign closes the open scene, and the list shows only that campaign's scenes. **New scene** and **Saved scenes** collapse and expand with a click on their title; the model status always stays visible at the bottom of the column. On narrow screens the column collapses when you open a scene. On wide screens the ☰ buttons at the ends of the chat header hide and reopen the column on their side; drag a column's edge towards the chat to change its width. The browser remembers your choices.
 
-## Fine scena
+## End scene
 
-Nel modulo di creazione scegli la **Stagione iniziale**, preimpostata su Primavera. La campagna parte dall'anno 1, giorno 1, mattina della stagione scelta. Le stagioni hanno 30 giorni ciascuna e si susseguono nell'ordine primavera, estate, autunno, inverno. Dopo il giorno 30 dell'inverno inizia la primavera dell'anno seguente. I momenti della giornata sono alba, mattina, mezzogiorno, pomeriggio, sera e notte.
+In the creation form, choose the **Starting season**, set to Spring by default. The campaign starts on year 1, day 1, morning of the chosen season. Each season has 30 days, and the seasons follow one another in the order spring, summer, autumn, winter. After day 30 of winter, spring of the following year begins. The times of day are dawn, morning, noon, afternoon, evening and night.
 
-Ogni giorno della campagna ha una temperatura in °C e un meteo sorteggiati in base alla stagione. Le scene di quel giorno ritrovano le stesse condizioni anche dopo aver riaperto la campagna o caricato un salvataggio. Quando premi **Inizia scena**, il narratore prepara l'apertura usando data, momento della giornata e condizioni atmosferiche. Se il luogo ha un `opening.md`, il narratore ne adatta la descrizione e conserva i fatti di partenza. Leggi il primo messaggio prima di scegliere l'azione del tuo personaggio. Per far presentare dal narratore il PNG della scena, premi **Introduci** seguito dal suo nome, accanto a **Invia**. Puoi anche iniziare direttamente con il tuo turno. In entrambi i casi, dopo il primo invio resta solo **Invia**.
+Each campaign day has a temperature in °C and weather, drawn at random according to the season. The scenes of that day get the same conditions, even after reopening the campaign or loading a save. When you press **Start scene**, the narrator prepares the opening using the date, the time of day and the weather. If the location has an `opening.md`, the narrator adapts its description and keeps the starting facts. Read the first message before choosing your character's action. To have the narrator introduce the scene's NPC, press **Introduce** followed by their name, next to **Send**. You can also start directly with your own turn. Either way, after the first send only **Send** remains.
 
-Ogni scena parte dalla data della campagna. Usa **Fine scena** per chiuderla e passare alla successiva. Usa **Passa il tempo** per continuare la stessa scena a un orario o a un giorno successivo.
+Each scene starts from the campaign date. Use **End scene** to close it and move on to the next one. Use **Pass time** to continue the same scene at a later time or on a later day.
 
-**Fine scena**, nell'intestazione, apre una finestra a passi:
+**End scene**, in the header, opens a step-by-step window:
 
-1. **Aggiornamento**: il profilo Memoria analizza i turni non ancora valutati per memorie e mondo. Puoi saltarlo.
-2. **Revisione**: tutte le proposte in attesa di memorie e mondo in un'unica lista, da approvare o scartare una per una o con **Approva tutte**.
-3. **Profilo**: **Proponi profilo** aggiorna il profilo del PNG dai ricordi approvati. Se nei rapporti o nello stato del mondo restano nomi non collegati a una persona, il profilo Memoria propone i loro alias, che compaiono in **Da rivedere**.
-4. **Tempo**. Scegli un momento successivo dello stesso giorno oppure salta di uno o più giorni. Nei salti di giorno trovi la mattina già selezionata e puoi scegliere un altro momento. Puoi aggiungere una nota su cosa è successo nel frattempo. **Chiudi la scena** la rende di sola lettura e fa avanzare la data della campagna.
-5. **Nel frattempo**. Se il tempo avanza, il profilo Gioco riceve la data e le condizioni atmosferiche di arrivo e propone cosa hanno fatto i PNG fuori scena. Puoi modificare ogni testo e ignorare le singole azioni. **Conferma** applica le azioni rimaste al mondo e alle memorie dei PNG. **Ignora tutto** chiude il passo lasciando tutto com'era. La casella **Proponi cosa fanno i PNG nel frattempo**, nel passo Tempo, attiva o disattiva questo passo per la campagna.
-6. **Scena successiva**: luogo e personaggio partono da quelli della scena chiusa; **Scegli luogo** e **Scegli personaggio** aprono le stesse finestre della nuova scena. Apri poi la nuova scena, che riceve la nota sul tempo trascorso.
+1. **Update**: the Memory profile analyses the turns not yet evaluated for memories and the world. You can skip it.
+2. **Review**: all pending memory and world proposals in a single list, to approve or discard one by one or with **Approve all**.
+3. **Profile**: **Propose profile** updates the NPC's profile from the approved memories. If relationships or the world state still contain names not linked to a person, the Memory profile proposes their aliases, which appear in **To review**.
+4. **Time**. Choose a later time on the same day or skip ahead one or more days. When skipping days, morning is preselected and you can choose another time. You can add a note on what happened meanwhile. **Close the scene** makes it read-only and advances the campaign date.
+5. **Meanwhile**. If time advances, the Game profile receives the arrival date and weather and proposes what the NPCs did off-scene. You can edit each text and dismiss individual actions. **Confirm** applies the remaining actions to the world and to the NPCs' memories. **Dismiss all** closes the step and leaves everything as it was. The **Propose what the NPCs do meanwhile** checkbox, in the Time step, turns this step on or off for the campaign.
+6. **Next scene**: location and character start from those of the closed scene; **Choose location** and **Choose character** open the same windows as for a new scene. Then open the new scene, which receives the note on the time that has passed.
 
-**Passa il tempo**, accanto a **Fine scena**, fa avanzare la data senza chiudere la scena. La finestra comprende i passi Aggiornamento, Revisione, Tempo e Nel frattempo. Alla trascrizione si aggiunge un separatore con la nuova data. Il narratore riceve la data aggiornata e, se cambia il giorno, le condizioni atmosferiche di arrivo.
+**Pass time**, next to **End scene**, advances the date without closing the scene. The window includes the Update, Review, Time and Meanwhile steps. A separator with the new date is added to the transcript. The narrator receives the updated date and, if the day changes, the arrival weather.
 
-Mentre un passo attende il modello, un velo scurisce la finestra e mostra un indicatore di caricamento con il lavoro in corso, per esempio «Elaborando le memorie…».
+While a step waits for the model, an overlay darkens the window and shows a loading indicator with the current task, for example «Elaborando le memorie…».
 
-Chiudendo la finestra prima della fine, la scena resta aperta e le proposte restano nel riquadro **Da rivedere**. Per correggere la data di una campagna usa `PUT /api/campaigns/<id-campagna>/date` con `{"year": 1, "season": "primavera", "day": 3, "moment": "sera"}`.
+If you close the window before the end, the scene stays open and the proposals stay in the **To review** box. To correct a campaign's date, use `PUT /api/campaigns/<id-campagna>/date` with `{"year": 1, "season": "primavera", "day": 3, "moment": "sera"}`.
 
-Avvia una sola istanza per cartella di progetto. I turni concorrenti della stessa scena vengono coordinati dal processo dell'app.
+Run a single instance per project folder. The app process coordinates concurrent turns of the same scene.
 
-## Opzioni
+## Options
 
-Il pulsante ⚙ nell'intestazione della chat apre **Opzioni**, con due schede: **Modelli**, descritta in [Modelli](#modelli), e **Salvataggi**, con le sezioni **Partita**, **Esporta e importa** ed **Elimina campagna**. Le sezioni di **Salvataggi** riguardano la campagna selezionata.
+The ⚙ button in the chat header opens **Options**, with three tabs: **General**, with the interface language, **Models**, described in [Models](#models), and **Saves**, with the **Game**, **Export and import** and **Delete campaign** sections. The **Saves** sections apply to the selected campaign.
 
-### Partita
+### Language
 
-La sezione **Partita** è il menu di salvataggio e caricamento. Con una scena aperta, **Salva** salva la scena e lo stato della campagna in quel punto: data, memorie e appunti dei PNG, stato del mondo e alias. L'app salva anche in automatico all'apertura di ogni scena, dopo **Passa il tempo** e in **Fine scena** prima di chiudere la scena; questi salvataggi stanno nel gruppo **Salvataggi automatici**.
+**Language**, in the **General** tab, sets the interface language, English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads in the new language. The narration keeps the language of the prompts and of the world's cards.
 
-**Carica** continua il gioco da un salvataggio in una nuova campagna, chiamata come l'originale con un numero, per esempio «Valdombra (2)», e apre la scena salvata. La campagna d'origine resta com'era. Il menu ⋯ di un salvataggio manuale permette di rinominarlo o eliminarlo.
+### Game
 
-### Esporta e importa
+The **Game** section is the save and load menu. With a scene open, **Save** saves the scene and the campaign state at that point: date, the NPCs' memories and notes, world state and aliases. The app also saves automatically when each scene opens, after **Pass time**, and in **End scene** before closing the scene; these saves are in the **Autosaves** group.
 
-**Esporta campagna** scarica un file `.zip` con il mondo della campagna selezionata e quella sola campagna; **Esporta mondo** scarica lo stesso mondo con tutte le sue campagne. Il mondo è completo: lore, luoghi, mappe, PNG con i ritratti e personaggi giocanti, compresi i loro `private.md`. Ogni campagna porta con sé calendario, scene, memorie, stato del mondo, alias e salvataggi. L'archivio ha la stessa struttura della cartella `mondi/`. Dopo l'importazione ritrovi la data della campagna e lo stesso meteo per ogni giorno.
+**Load** continues play from a save in a new campaign, named after the original with a number, for example «Valdombra (2)», and opens the saved scene. The original campaign stays as it was. The ⋯ menu of a manual save lets you rename or delete it.
 
-**Importa** carica un archivio esportato, anche da un altro PC. Un mondo nuovo viene aggiunto per intero. In un mondo già presente l'app aggiunge solo i file che mancano e lascia come sono quelli che hai già, anche quando sono diversi. Una campagna già presente nel progetto viene saltata: per averne una copia carica un suo salvataggio. Una campagna con un nome già usato riceve un numero, come «Valdombra (2)». Alla fine l'app seleziona la campagna importata e mostra l'esito, con le campagne saltate e i file diversi lasciati com'erano. L'archivio può pesare al massimo 500 MB, anche una volta estratto.
+### Export and import
 
-### Elimina campagna
+**Export campaign** downloads a `.zip` file with the selected campaign's world and that campaign alone; **Export world** downloads the same world with all its campaigns. The world is complete: lore, locations, maps, NPCs with their portraits and player characters, including their `private.md` files. Each campaign carries its calendar, scenes, memories, world state, aliases and saves. The archive has the same structure as the `mondi/` folder. After the import you find the campaign date and the same weather for each day.
 
-**Elimina campagna** chiede conferma e sposta la campagna selezionata, con scene, memorie e salvataggi, in `.trash/<mondo>/campagne/<id-campagna>/`. Per recuperarla copia quella cartella in `mondi/<mondo>/campagne/`. Se la scena aperta appartiene alla campagna eliminata, la scena si chiude.
+**Import** loads an exported archive, also from another PC. A new world is added in full. In a world that already exists, the app adds only the missing files and keeps the ones you already have as they are, even when they differ. A campaign already in the project is skipped: to get a copy of it, load one of its saves. A campaign whose name is already taken gets a number, as in «Valdombra (2)». At the end the app selects the imported campaign and shows the outcome, with the skipped campaigns and the differing files kept as they were. The archive can be at most 500 MB, also once extracted.
 
-**Salva**, **Carica** ed **Elimina campagna** non sono disponibili mentre il narratore risponde o un'analisi della scena è in corso.
+### Delete campaign
 
-## Test
+**Delete campaign** asks for confirmation and moves the selected campaign, with its scenes, memories and saves, to `.trash/<mondo>/campagne/<id-campagna>/`. To recover it, copy that folder into `mondi/<mondo>/campagne/`. If the open scene belongs to the deleted campaign, the scene closes.
 
-I test non richiedono Ollama: usano un provider finto e una copia temporanea del mondo d'esempio in `tests/fixtures/mondi/`, con il luogo Valdombra, l'NPC Lia e il personaggio Viandante.
+**Save**, **Load** and **Delete campaign** are unavailable while the narrator is replying or a scene analysis is running.
+
+## Tests
+
+The tests need no Ollama: they use a fake provider and a temporary copy of the sample world in `tests/fixtures/mondi/`, with the location Valdombra, the NPC Lia and the character Viandante.
 
 ```sh
-./gdr test
+./rpg test
 ```
 
-Gli argomenti passano a pytest, per esempio `./gdr test tests/test_world.py` oppure `./gdr test -k ritratti`.
+Arguments are passed to pytest, for example `./rpg test tests/test_world.py` or `./rpg test -k ritratti`.
 
-## Ritratti e memorie
+## Portraits and memories
 
-A destra della chat trovi il riquadro **Da rivedere** e due pannelli comprimibili: **Mondo** e quello dell'NPC. Il pannello dell'NPC si apre con ritratto, nome e presentazione; **Scheda completa** mostra la scheda e gli appunti. Seguono **Chi è ora**, **Cosa pensa di…**, **Ricordi importanti** e **Ricordi**, e in fondo il menu chiuso **Ricordi archiviati**. Il pannello **Mondo** mostra Personaggi, Luoghi ed Eventi. Ogni voce ha un menu ⋯ con le sue azioni e le citazioni; il menu ⋯ accanto al titolo di ciascun pannello raccoglie gli strumenti. Apri **Ritratti** cliccando il ritratto per sfogliare la galleria, caricare immagini JPEG, PNG o WebP, scegliere quella principale o rimuovere la foto selezionata. Puoi anche copiare le immagini in `mondi/<mondo>/personaggi/<png>/images/`. Per recuperare un ritratto rimosso, copialo da `.local/removed-portraits/<mondo>/characters/<png>/` nella cartella `images/`. Anche il tuo personaggio può avere ritratti: in **Scegli il tuo personaggio** apri la sua scheda e premi **Ritratti**, oppure clicca la sua miniatura accanto alla casella di scrittura. La miniatura compare anche accanto ai tuoi messaggi; senza ritratto mostra l'iniziale del nome. Le immagini stanno in `mondi/<mondo>/giocatori/<id>/images/`. Su schermi stretti i pannelli stanno sopra la chat. Lo stato del modello è in fondo alla colonna delle scene.
+To the right of the chat are the **To review** box and two collapsible panels: **World** and the NPC panel. The NPC panel opens with portrait, name and introduction; **Full card** shows the card and the notes. Next come **Who they are now**, **What they think of…**, **Key memories** and **Memories**, and at the bottom the collapsed **Archived memories** menu. The **World** panel shows Characters, Locations and Events. Each entry has a ⋯ menu with its actions and quotes; the ⋯ menu next to each panel's title holds the tools. Open **Portraits** by clicking the portrait to browse the gallery, upload JPEG, PNG or WebP images, choose the main one or remove the selected picture. You can also copy images into `mondi/<mondo>/personaggi/<png>/images/`. To recover a removed portrait, copy it from `.local/removed-portraits/<mondo>/characters/<png>/` into the `images/` folder. Your character can have portraits too: in **Choose your character**, open their card and press **Portraits**, or click their thumbnail next to the input box. The thumbnail also appears next to your messages; without a portrait it shows the name's initial. The images are in `mondi/<mondo>/giocatori/<id>/images/`. On narrow screens the panels sit above the chat. The model status is at the bottom of the scenes column.
 
-Premi **Aggiorna**, in cima al riquadro **Da rivedere**, per chiedere al profilo Memoria di analizzare i nuovi turni della scena per le memorie del PNG e per lo stato del mondo. Tutte le proposte in attesa compaiono in quel riquadro, ciascuna con il suo tipo, raggruppate per titolare: un gruppo per ogni PNG con ricordi, fusioni, riscritture, archiviazioni e profilo, e il gruppo **Mondo** con eventi, personaggi e luoghi. Puoi consultare le citazioni, approvare o scartare ogni proposta, approvare un gruppo intero con il suo **Approva tutte**, oppure approvare tutto con **Approva tutte** in fondo al riquadro. Alla fine di ogni analisi il profilo Memoria uniforma le nuove proposte: scarta quelle che ripetono un ricordo o un evento già presente e unisce a un ricordo precedente quelle che aggiungono dettagli. Un'unione con un ricordo approvato compare come fusione e, approvata, archivia il ricordo precedente. Dal menu ⋯ di una voce nel pannello puoi annullarne l'approvazione. **Modifica**, nel menu ⋯ di un ricordo, riscrive il testo e la fonte; l'archivio conserva la formulazione originale del modello. Nel menu ⋯ del pannello dell'NPC, **Riscrivi i ricordi poco chiari** chiede al profilo Memoria di riscrivere quelli poco chiari, con un soggetto esplicito dal punto di vista del PNG; le riscritture compaiono nel riquadro **Da rivedere**. Se non emerge alcun fatto utile, l'analisi può chiudersi senza proposte. Ogni analisi riparte dall'ultimo messaggio già analizzato e salva i progressi dopo ogni lotto di turni. Le proposte con citazioni che non compaiono nella trascrizione vengono scartate e **Da rivedere** ne indica il numero. Il dettaglio di ogni risposta del modello, con il motivo degli scarti, è in `.local/logs/memory-analysis.jsonl`. Le memorie appartengono al PNG nella campagna e valgono per tutte le scene della campagna con quel PNG. Il menu ⋯ di un ricordo indica se è nato in un'altra scena. Si trovano in `mondi/<mondo>/campagne/<id-campagna>/personaggi/<png>/`:
+Press **Update**, at the top of the **To review** box, to have the Memory profile analyse the scene's new turns for the NPC's memories and for the world state. All pending proposals appear in that box, each with its type, grouped by owner: one group for each NPC with memories, merges, rewrites, archivings and profile, and the **World** group with events, characters and locations. You can read the quotes, approve or discard each proposal, approve a whole group with its **Approve all**, or approve everything with **Approve all** at the bottom of the box. At the end of each analysis the Memory profile consolidates the new proposals: it discards those that repeat an existing memory or event and merges those that add details into an earlier memory. A merge with an approved memory appears as a merge proposal and, once approved, archives the earlier memory. From the ⋯ menu of an entry in the panel you can undo its approval. **Edit**, in a memory's ⋯ menu, rewrites its text and source; the archive keeps the model's original wording. In the NPC panel's ⋯ menu, **Rewrite unclear memories** asks the Memory profile to rewrite the unclear ones with an explicit subject, from the NPC's point of view; the rewrites appear in the **To review** box. If no useful fact comes up, the analysis can end with no proposals. Each analysis resumes from the last message already analysed and saves its progress after each batch of turns. Proposals whose quotes do not appear in the transcript are discarded, and **To review** shows how many. The details of each model response, with the reason for each discard, are in `.local/logs/memory-analysis.jsonl`. Memories belong to the NPC within the campaign and apply to all the campaign's scenes with that NPC. A memory's ⋯ menu shows whether it originated in another scene. They are stored in `mondi/<mondo>/campagne/<id-campagna>/personaggi/<png>/`:
 
-- `memorie.json` è l'archivio con proposte, approvazioni e, per ogni scena, l'ultimo messaggio analizzato;
-- `memorie.md` contiene il profilo in vigore e i ricordi approvati, una frase per ricordo, con quelli fissati sotto **Ricordi importanti**, ed è rigenerato dall'app a ogni approvazione, modifica o annullamento. fonti e citazioni sono nel menu ⋯ delle voci;
-- `appunti.md` contiene i tuoi appunti scritti a mano, consultabili in **Scheda completa**.
+- `memorie.json` is the archive with proposals, approvals and, for each scene, the last message analysed;
+- `memorie.md` holds the current profile and the approved memories, one sentence per memory, with the pinned ones under **Key memories**; the app regenerates it at every approval, edit or undo. Sources and quotes are in the entries' ⋯ menu;
+- `appunti.md` holds your handwritten notes, which you can read in **Full card**.
 
-Nel menu ⋯ del pannello dell'NPC, **Proponi profilo** chiede al profilo Memoria di proporre come è cambiato il PNG (**Chi è ora**) e cosa pensa delle persone che conosce (**Cosa pensa di…**), a partire dalla scheda e dai ricordi approvati. Ogni proposta indica i ricordi che la motivano e, quando esiste, il testo in vigore; puoi approvarla o scartarla in **Da rivedere**. **Modifica**, nel menu ⋯ di una sezione, e **Aggiungi a mano**, nel menu ⋯ del pannello, salvano una nuova versione scritta da te. Profilo e ricordi lasciano invariata la scheda del personaggio. **Annulla** riporta in vigore la versione precedente della sezione. Quando la scheda e il profilo descrivono lo stesso aspetto, il PNG segue il profilo.
+In the NPC panel's ⋯ menu, **Propose profile** asks the Memory profile to propose how the NPC has changed (**Who they are now**) and what they think of the people they know (**What they think of…**), starting from the card and the approved memories. Each proposal lists the memories behind it and, when there is one, the current text; you can approve or discard it in **To review**. **Edit**, in a section's ⋯ menu, and **Add manually**, in the panel's ⋯ menu, save a new version written by you. Profile and memories leave the character's card unchanged. **Undo** brings back the section's previous version. When the card and the profile describe the same aspect, the NPC follows the profile.
 
-Il contesto del PNG riceve tutto il profilo in vigore e i ricordi approvati nel formato di `memorie.md`, fino a circa un decimo della finestra di Gioco e al massimo 1.024 token, seguiti da `appunti.md`. Quando i ricordi non entrano tutti, passano prima quelli fissati, poi quelli pertinenti alla scena, poi i più recenti. Un ricordo è pertinente quando nomina una persona o un luogo comparsi negli ultimi otto messaggi o il luogo della scena, oppure quando contiene un alias di una persona presente: il tuo personaggio è sempre presente, gli altri quando un loro alias compare in quei messaggi. Così «Il viandante ha aiutato Berto» è pertinente anche se il narratore ti chiama sempre «tu».
+The NPC's context receives the whole current profile and the approved memories in the `memorie.md` format, up to about a tenth of the Game context window and at most 1,024 tokens, followed by `appunti.md`. When not all memories fit, pinned ones go first, then those relevant to the scene, then the most recent. A memory is relevant when it names a person or a location that appeared in the last eight messages, or the scene's location, or when it contains an alias of a person who is present: your character is always present, the others when one of their aliases appears in those messages. This way «Il viandante ha aiutato Berto» is relevant even if the narrator always calls you «tu».
 
-Nel menu ⋯ di un ricordo, **Fissa** lo segna come importante e **Sblocca** toglie il segno. **Archivia** toglie un ricordo da `memorie.md` e dal contesto: lo trovi nel menu **Ricordi archiviati**, da cui **Ripristina** lo riporta tra gli approvati. I ricordi fissati non si archiviano. **Fondi e archivia ricordi**, nel menu ⋯ del pannello, chiede al profilo Memoria di proporre fusioni di due o tre ricordi sullo stesso fatto e archiviazioni di ricordi superati o di routine, tra i 40 approvati non fissati più recenti; le proposte compaiono in **Da rivedere**. Una fusione approvata archivia i ricordi d'origine; annullandone l'approvazione tornano tra gli approvati. Le citazioni restano sui ricordi d'origine, consultabili sotto la fusione.
+In a memory's ⋯ menu, **Pin** marks it as important and **Unlock** removes the mark. **Archive** removes a memory from `memorie.md` and from the context: you find it in the **Archived memories** menu, where **Restore** brings it back among the approved ones. Pinned memories cannot be archived. **Merge and archive memories**, in the panel's ⋯ menu, asks the Memory profile to propose merges of two or three memories about the same fact, and archivings of outdated or routine memories, among the 40 most recent approved memories that are not pinned; the proposals appear in **To review**. An approved merge archives the source memories; undoing its approval brings them back among the approved ones. The quotes stay on the source memories and can be read under the merge.
 
-## Stato del mondo
+## World state
 
-Lo stato del mondo registra ciò che è davvero accaduto nella campagna, anche quando nessun personaggio lo sa: dove si trovano e come stanno i personaggi, cosa è cambiato nei luoghi e gli eventi in ordine. Ogni evento indica la data in cui è avvenuto e chi ne è a conoscenza: noto a tutti, noto solo ai presenti o segreto.
+The world state records what actually happened in the campaign, even when no character knows it: where the characters are and how they are doing, what changed in the locations, and the events in order. Each event gives the date it happened and who knows about it: known to everyone, known only to those present, or secret.
 
-**Aggiorna** analizza anche lo stato del mondo. Le proposte compaiono nel riquadro **Da rivedere**, con la citazione della trascrizione che le prova; approvale o scartale. Una proposta più recente su un personaggio o un luogo sostituisce quelle ancora in attesa. **Modifica** e **Annulla**, nel menu ⋯ di una voce, e **Aggiungi a mano**, nel menu ⋯ del pannello **Mondo**, funzionano come per il profilo dei PNG. Il narratore riceve personaggi e luoghi in vigore e gli eventi approvati più recenti, fino a circa un decimo della finestra di Gioco e al massimo 1.024 token.
+**Update** also analyses the world state. The proposals appear in the **To review** box, with the transcript quote that supports them; approve or discard them. A newer proposal about a character or a location replaces those still pending. **Edit** and **Undo**, in an entry's ⋯ menu, and **Add manually**, in the **World** panel's ⋯ menu, work as for the NPC profile. The narrator receives the current characters and locations and the most recent approved events, up to about a tenth of the Game context window and at most 1,024 tokens.
 
-Lo stato è salvato in `mondi/<mondo>/campagne/<id-campagna>/`: `stato.json` è l'archivio con tutte le versioni e l'ultimo messaggio analizzato di ogni scena, `stato.md` è generato dall'app dalle voci approvate.
+The state is saved in `mondi/<mondo>/campagne/<id-campagna>/`: `stato.json` is the archive with all versions and the last message analysed in each scene, and the app generates `stato.md` from the approved entries.
 
-## Personaggi e alias
+## Characters and aliases
 
-Premi **Personaggi**, nella sezione della campagna, per vedere chi conta nella campagna e come i personaggi si vedono tra loro, anche senza una scena aperta.
+Press **Characters**, in the campaign section, to see who matters in the campaign and how the characters see each other, even with no scene open.
 
-Un personaggio compare quando entra nella storia. È **incontrato** quando ha avuto almeno una scena nella campagna; il tuo personaggio lo è sempre. È **nominato** quando un suo nome compare in una scena, in un ricordo, in un rapporto o nello stato del mondo, ma non lo hai ancora incontrato. Gli altri restano nascosti.
+A character appears when they enter the story. They are **met** when they have had at least one scene in the campaign; your character always is. They are **mentioned** when one of their names appears in a scene, a memory, a relationship or the world state, but you have not met them yet. The others stay hidden.
 
-I rapporti vengono da due fonti: la sezione `## Rapporti` della scheda, con righe come `- [Berto](../berto/character.md), il maestro: lo rispetta`, e i rapporti **Cosa pensa di…** nati nella campagna. Se un PNG ha entrambi verso la stessa persona, vale quello della campagna. Il link porta alla scheda della persona e la collega anche quando il nome scritto è diverso, come «Mastro Berto»; senza link conta il nome, confrontato con gli alias. Il narratore riceve la scheda con il solo nome al posto del link. Una riga della scheda con più nomi, come `- Lia e Berto, i colleghi: fiducia reciproca`, vale per ciascuno.
+Relationships come from two sources: the card's `## Rapporti` section, with lines such as `- [Berto](../berto/character.md), il maestro: lo rispetta`, and the **What they think of…** relationships that arise in the campaign. If an NPC has both towards the same person, the campaign one applies. The link points to the person's card and links them even when the written name differs, as in «Mastro Berto»; without a link the name counts, matched against the aliases. The narrator receives the card with only the name in place of the link. A card line with several names, such as `- Lia e Berto, i colleghi: fiducia reciproca`, applies to each of them.
 
-La finestra ha due schede:
+The window has two tabs:
 
-- **Elenco**: prima i personaggi incontrati, poi quelli nominati. Per ognuno trovi nome, alias, dove si trova e in che condizioni, cosa pensa degli altri e cosa gli altri pensano di lui, con l'origine di ogni rapporto. Del tuo personaggio compare solo cosa ne pensano gli altri.
-- **Grafo**: un nodo per ogni personaggio incontrato, a colori, o nominato, in grigio, e una freccia per ogni rapporto tra due nodi. Lia → Berto e Berto → Lia sono due frecce distinte. Sulla freccia compare il legame, come «il maestro»; è tratteggiata per un rapporto della scheda e piena per uno della campagna. Un clic su una freccia mostra il rapporto, la sua origine e i ricordi che lo motivano. **Mostra tutti** aggiunge in grigio chiaro i personaggi nascosti. Un clic su un personaggio mette in evidenza i suoi rapporti, con il legame sulle frecce; con pochi rapporti i legami si vedono sempre. Puoi ingrandire e spostare il grafo e trascinare i nodi: il browser ricorda la loro posizione, e **Ridisponi** la dimentica e dispone di nuovo tutto il grafo.
+- **List**: met characters first, then mentioned ones. For each one you find name, aliases, where they are and in what condition, what they think of the others and what the others think of them, with the origin of each relationship. For your character, only what the others think of them appears.
+- **Graph**: one node for each character, in colour if met and in grey if mentioned, and one arrow for each relationship between two nodes. Lia → Berto and Berto → Lia are two separate arrows. The arrow shows the bond, such as «il maestro»; it is dashed for a card relationship and solid for a campaign one. Clicking an arrow shows the relationship, its origin and the memories behind it. **Show all** adds the hidden characters in light grey. Clicking a character highlights their relationships, with the bond on the arrows; with few relationships the bonds are always visible. You can zoom and pan the graph and drag the nodes: the browser remembers their positions, and **Rearrange** forgets them and lays out the whole graph again.
 
-Gli **alias** sono i nomi diversi con cui i personaggi indicano la stessa persona, come «il viandante» e «Milo Ferri» per il personaggio Viandante, e la riuniscono in una voce dell'elenco e in un nodo del grafo. Il nome della scheda è sempre un alias. L'app collega da sola i nomi uguali a parte maiuscole, accenti e articolo iniziale: «il viandante» va a Viandante. Per gli altri nomi dei rapporti e dello stato del mondo, **Collega nomi**, nel menu ⋯ della finestra, chiede al profilo Memoria a chi appartengono, citando i ricordi che lo motivano; anche **Fine scena** lo chiede dopo il passo Profilo. Le proposte compaiono in **Da rivedere**, nel gruppo **Personaggi**. Dal menu ⋯ di una persona aggiungi o togli un nome, oppure unisci la persona a un'altra. Un personaggio risulta nominato solo attraverso i suoi alias: se il narratore chiama Berto soltanto «il mercante», aggiungi «il mercante» ai suoi nomi perché compaia.
+**Aliases** are the different names characters use for the same person, such as «il viandante» and «Milo Ferri» for the character Viandante; they gather that person into one entry in the list and one node in the graph. The card's name is always an alias. The app links names on its own when they differ only in case, accents and leading article: «il viandante» goes to Viandante. For the other names in relationships and in the world state, **Link names**, in the window's ⋯ menu, asks the Memory profile whom they belong to, quoting the memories behind each answer; **End scene** also asks after the Profile step. The proposals appear in **To review**, in the **Characters** group. From a person's ⋯ menu you add or remove a name, or merge the person into another. A character counts as mentioned only through their aliases: if the narrator calls Berto only «il mercante», add «il mercante» to his names so that he appears.
 
-Gli alias sono salvati in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
+Aliases are saved in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
 
-## Modelli
+## Models
 
-Apri ⚙ **Opzioni**, scheda **Modelli**, e scegli un modello dall'elenco ricavato da Ollama per i profili **Gioco** e **Memoria**. Il primo salvataggio di un nuovo modello fissa il suo preset **Default**. Il preset **Personalizzato** conserva contesto, parametri di generazione e thinking per il modello e il profilo selezionati. Passa a **Default** e salva per ripristinare i parametri iniziali mantenendo disponibile il preset personalizzato.
+Open ⚙ **Options**, **Models** tab, and choose a model for the **Game** and **Memory** profiles from the list read from Ollama. The first save of a new model sets its **Default** preset. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available.
 
-I preset si trovano in `config/settings.json`. Per modificare manualmente il riferimento di un modello usa `presets.ollama.<tag>.default`. Per modificare un preset personalizzato usa `presets.ollama.<tag>.custom.game` o `presets.ollama.<tag>.custom.memory`. Le impostazioni di Gioco entrano in vigore al turno successivo.
+The presets are in `config/settings.json`. To edit a model's baseline by hand, use `presets.ollama.<tag>.default`. To edit a custom preset, use `presets.ollama.<tag>.custom.game` or `presets.ollama.<tag>.custom.memory`. Game settings take effect on the next turn.
 
-I profili Gioco e Memoria usano `gemma4:12b` con 32.768 token e thinking spento; Memoria usa temperatura 0,1. Usa `ollama list` per consultare i tag installati.
+The Game and Memory profiles use `gemma4:12b` with 32,768 tokens and thinking off; Memory uses temperature 0.1. Use `ollama list` to see the installed tags.
 
-L'app tiene caricato in Ollama un solo modello alla volta: prima di ogni richiesta scarica gli altri modelli caricati sullo stesso server, così il modello in uso sta tutto sulla GPU. Se Gioco e Memoria usano modelli diversi, ogni cambio richiede qualche secondo di caricamento. Usa `ollama ps` per vedere il modello caricato.
+The app keeps a single model loaded in Ollama at a time: before each request it unloads the other models loaded on the same server, so the model in use fits entirely on the GPU. If Game and Memory use different models, each switch takes a few seconds of loading. Use `ollama ps` to see the loaded model.
 
-## Rispondere, rigenerare e modificare
+## Replying, regenerating and editing
 
-La risposta del narratore compare man mano che il modello la scrive; **Ferma** la conclude e tiene il testo scritto fino a lì. Se il modello si interrompe con un errore, il tuo messaggio torna nella casella e la scena resta com'era.
+The narrator's reply appears as the model writes it; **Stop** ends it and keeps the text written so far. If the model stops with an error, your message goes back into the input box and the scene stays as it was.
 
-Sotto l'ultima risposta del narratore, **Rigenera** chiede una nuova versione e le frecce ‹ › scorrono le versioni: nella scena vale quella mostrata, e quando invii il turno successivo le altre si scartano. **Modifica** sul tuo ultimo messaggio lo corregge e, con **Salva e rigenera**, chiede una nuova risposta; **Modifica** sull'ultima risposta del narratore ne corregge il testo. Rigenera e Modifica non sono disponibili quando **Aggiorna**, **Fine scena** o la compattazione hanno già analizzato l'ultimo turno; il pulsante ne indica il motivo.
+Under the narrator's last reply, **Regenerate** asks for a new version, and the ‹ › arrows browse the versions: the scene uses the one shown, and the others are discarded when you send the next turn. **Edit** on your last message corrects it and, with **Save and regenerate**, asks for a new reply; **Edit** on the narrator's last reply corrects its text. Regenerate and Edit are unavailable once **Update**, **End scene** or compaction has already analysed the last turn; the button tells you why.
 
-## Contesto della scena
+## Scene context
 
-L'indicatore nella chat mostra una stima del prompt e lo spazio riservato alla risposta. Il testo che stai scrivendo entra nel calcolo al momento dell'invio. Alla soglia impostata, inizialmente l'80%, il turno esegue prima l'aggiornamento di memorie e mondo di **Aggiorna** sui turni non ancora valutati, poi il profilo **Memoria** riassume i turni più vecchi senza ripetere memorie e stato del mondo già approvati. Le nuove proposte restano nel riquadro **Da rivedere** e il gioco prosegue. **Gioco** riceve il riepilogo e gli ultimi turni integrali. Nella chat resta disponibile l'intera trascrizione.
+The indicator in the chat shows an estimate of the prompt and the space reserved for the reply. The text you are typing counts once you send it. At the configured threshold, 80% by default, the turn first runs the memory and world update of **Update** on the turns not yet evaluated; then the **Memory** profile summarises the oldest turns without repeating memories and world state already approved. The new proposals stay in the **To review** box and play continues. **Game** receives the summary and the latest turns in full. The full transcript stays available in the chat.
 
-L'indicatore compatto è sotto il campo di scrittura. Aprilo per vedere numero di token, riserva, soglia e messaggi già riassunti. La soglia si regola nella scheda **Modelli** di **Opzioni** oppure tramite `compaction_threshold` in `config/settings.json` (`0.8` equivale all'80%). Il riepilogo è salvato nella sessione e serve a riprendere la scena dal punto corrente.
+The compact indicator is below the input field. Open it to see the token count, reserve, threshold and messages already summarised. Set the threshold in the **Models** tab of **Options** or with `compaction_threshold` in `config/settings.json` (`0.8` means 80%). The summary is saved in the session and is used to resume the scene from the current point.
 
-## Cartelle
+## Folders
 
 ```
-gdr                  script d'avvio e dei test
-app/                 codice; l'interfaccia è in app/static/
+rpg                  start and test script
+app/                 code; the interface is in app/static/
 config/
-  settings.json      modelli e parametri, locale (esempio in settings.example.json)
-  prompts/           regole narrative condivise (roleplay.md)
-  templates/         template delle nuove schede
+  settings.json      models and parameters, local (example in settings.example.json)
+  prompts/           shared narrative rules (roleplay.md)
+  templates/         templates for new cards
 mondi/<mondo>/
-  lore.md            regole generali del mondo, con il nome nel primo titolo
-  mappe/             mappe del mondo, come materiale di consultazione
-  luoghi/<luogo>/    luogo.md e opening.md
+  lore.md            general rules of the world, with its name in the first heading
+  mappe/             world maps, as reference material
+  luoghi/<luogo>/    luogo.md and opening.md
   personaggi/<png>/  character.md, images/, portraits.json
   giocatori/<id>/    player.md, images/, portraits.json, private.md
   campagne/<id>/
-    campagna.json    nome, mondo, ultimo personaggio giocante e calendario
-    stato.json       stato del mondo nella campagna, con stato.md generato
-    alias.json       i nomi con cui i personaggi indicano la stessa persona
-    scene/           le scene salvate, una per file
-    personaggi/<png>/  memorie.json, memorie.md e appunti.md del PNG nella campagna
-    checkpoint/<id>/   i salvataggi: checkpoint.json e la copia della campagna in quel punto
-tests/               test, con il mondo d'esempio in tests/fixtures/mondi/
+    campagna.json    name, world, last player character and calendar
+    stato.json       world state in the campaign, with the generated stato.md
+    alias.json       the names characters use for the same person
+    scene/           the saved scenes, one per file
+    personaggi/<png>/  the NPC's memorie.json, memorie.md and appunti.md in the campaign
+    checkpoint/<id>/   the saves: checkpoint.json and the copy of the campaign at that point
+tests/               tests, with the sample world in tests/fixtures/mondi/
 ```
 
-- `mondi/` contiene i contenuti personali ed è escluso dal controllo di versione per intero; per la struttura dei file vedi l'esempio in `tests/fixtures/mondi/`.
-- Mantieni gli archivi ZIP esportati in una cartella locale esclusa da Git, come `.local/esportazioni/`, perché contengono anche scene, memorie e salvataggi.
-- PNG e personaggi giocanti appartengono a un mondo. Per usarne uno in un altro mondo copia la sua cartella: da lì le due schede evolvono separate.
-- `luogo.md` descrive un luogo del mondo, come una città, con le sue regole specifiche. Il file facoltativo `opening.md` contiene la situazione di partenza che il narratore adatta per il primo messaggio della scena.
-- `character.md` contiene l'identità e i tratti di base dell'NPC; `player.md` la descrizione del personaggio giocante utilizzabile dal narratore. Puoi tenere eventuali segreti del personaggio giocante in un `private.md` separato, escluso dal prompt.
-- I ritratti stanno in `images/`, con il principale scelto in `portraits.json`.
-- `ordine.json` in `luoghi/`, `personaggi/` e `giocatori/` conserva l'ordine scelto nelle finestre di scelta.
+- `mondi/` holds personal content and is entirely excluded from version control; for the file structure, see the example in `tests/fixtures/mondi/`.
+- Keep exported ZIP archives in a local folder excluded from Git, such as `.local/esportazioni/`, because they also contain scenes, memories and saves.
+- NPCs and player characters belong to a world. To use one in another world, copy their folder: from then on the two cards evolve separately.
+- `luogo.md` describes a location in the world, such as a city, with its specific rules. The optional `opening.md` file holds the starting situation that the narrator adapts for the scene's first message.
+- `character.md` holds the NPC's identity and basic traits; `player.md` holds the description of the player character that the narrator can use. You can keep any secrets of the player character in a separate `private.md`, which is left out of the prompt.
+- Portraits are in `images/`, with the main one set in `portraits.json`.
+- `ordine.json` in `luoghi/`, `personaggi/` and `giocatori/` keeps the order chosen in the selection windows.
 
-Usa un'intestazione Markdown di primo livello per indicare il nome mostrato nella libreria. Per un PNG usa il nome con cui lo chiama il narratore, per esempio «Lia»: rango e casata vanno nel testo della scheda. Le citazioni dei ricordi devono contenere questo nome. Lo stato del progetto e le prossime fasi sono in [PIANO.md](PIANO.md).
+Use a top-level Markdown heading for the name shown in the library. For an NPC, use the name the narrator calls them by, for example «Lia»: rank and house go in the card's text. Memory quotes must contain this name. The project status and the next phases are in [PLAN.md](PLAN.md).
