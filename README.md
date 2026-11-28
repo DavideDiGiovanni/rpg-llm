@@ -8,9 +8,11 @@ A local web app for playing a scene in Italian with Ollama. The model plays the 
 
 ### Windows
 
-With Python 3.14 or later installed and Ollama running, double-click `rpg.cmd` in the project folder. On the first run it creates a Windows-specific Python environment in `.local/venv-windows`, installs the dependencies and creates `config/settings.json` if needed. Once the server is ready, it opens the browser at `http://127.0.0.1:8000`. Press **Ctrl+C** in the launcher window to stop it.
+With Python 3.14 or later installed, double-click `rpg.cmd` in the project folder. On the first run it creates a Windows-specific Python environment in `.local/venv-windows`, installs the Python dependencies and creates `config/settings.json` if needed. Once the server is ready, it opens the browser at `http://127.0.0.1:8000`. Press **Ctrl+C** in the launcher window to stop it.
 
-If the default model is missing from Ollama, run `ollama pull gemma4:12b` once. To start in LAN mode on another port, run `.\rpg.cmd --lan --port 8010` in PowerShell and open `http://<server-LAN-IP>:8010` on the other devices.
+You can set up Ollama and download the models you want separately. To play, connect to a running Ollama instance and choose an installed model in **Options → Models**.
+
+To start in LAN mode on another port, run `.\rpg.cmd --lan --port 8010` in PowerShell and open `http://<server-LAN-IP>:8010` on the other devices.
 
 ### Linux
 

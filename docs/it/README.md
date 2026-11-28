@@ -8,9 +8,11 @@ App web locale per giocare una scena in italiano con Ollama. Il modello interpre
 
 ### Windows
 
-Con Python 3.14 o successivo installato e Ollama in esecuzione, fai doppio clic su `rpg.cmd` nella cartella del progetto. Al primo avvio crea l'ambiente Python per Windows in `.local/venv-windows`, installa le dipendenze e crea `config/settings.json` se manca. Quando il server è pronto, apre il browser su `http://127.0.0.1:8000`. Premi **Ctrl+C** nella finestra del launcher per fermarlo.
+Con Python 3.14 o successivo installato, fai doppio clic su `rpg.cmd` nella cartella del progetto. Al primo avvio crea l'ambiente Python per Windows in `.local/venv-windows`, installa le dipendenze Python e crea `config/settings.json` se manca. Quando il server è pronto, apre il browser su `http://127.0.0.1:8000`. Premi **Ctrl+C** nella finestra del launcher per fermarlo.
 
-Se manca il modello predefinito in Ollama, esegui una volta `ollama pull gemma4:12b`. Per avviare il server in LAN su un'altra porta, esegui `.\rpg.cmd --lan --port 8010` in PowerShell e apri `http://<IP-LAN-del-server>:8010` sugli altri dispositivi.
+Puoi configurare Ollama e scaricare i modelli che preferisci separatamente. Per giocare, collegati a un'istanza di Ollama in esecuzione e scegli un modello già installato in **Opzioni → Modelli**.
+
+Per avviare il server in LAN su un'altra porta, esegui `.\rpg.cmd --lan --port 8010` in PowerShell e apri `http://<IP-LAN-del-server>:8010` sugli altri dispositivi.
 
 ### Linux
 
