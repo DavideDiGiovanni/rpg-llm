@@ -680,7 +680,7 @@ function renderScene(visibleMessages = state.scene.messages) {
   byId("turn").hidden = scene.closed;
   const opening = visibleMessages[0];
   const introduce = byId("pass-turn");
-  introduce.textContent = `Introduci ${player}`;
+  introduce.textContent = `Introduci ${entryLabel(scene.world, "characters", scene.character)}`;
   introduce.hidden = scene.closed || !byId("stop").hidden || !opening || Boolean(opening.story_date)
     || visibleMessages.some(({ role }) => role === "user");
   byId("closed-notice").hidden = !scene.closed;
@@ -979,12 +979,12 @@ function sendPlayerTurn(passTurn = false) {
   const scene = state.scene;
   const message = byId("message");
   const draft = message.value;
-  const content = passTurn ? "Turno ceduto al narratore." : draft.trim();
+  const content = passTurn ? "Introduzione del PNG richiesta." : draft.trim();
   if (!scene || !content) return;
   const turn = passTurn ? { pass_turn: true } : { content };
   const progress = state.nearThreshold
     ? "Aggiornamento di memorie e mondo, compattazione della scena e risposta del narratore…"
-    : passTurn ? "Il narratore sta proseguendo l’apertura…" : "Il narratore sta rispondendo…";
+    : passTurn ? "Il narratore sta introducendo il personaggio…" : "Il narratore sta rispondendo…";
   perform(progress, async () => {
     if (!passTurn) message.value = "";
     const path = `/api/sessions/${encodeURIComponent(scene.id)}`;

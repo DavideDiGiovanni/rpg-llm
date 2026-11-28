@@ -80,13 +80,12 @@ e la sensazione di caldo o freddo attraverso i dettagli della scena. Al chiuso u
 Se il testo base è vuoto, descrivi brevemente il luogo e la situazione iniziale a partire dal contesto.
 Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni."""
 
-OPENING_PASS_INSTRUCTIONS = """Il giocatore ha ceduto il primo turno fuori gioco. Riparti dall'ultimo istante narrato
-e conserva l'ora e le condizioni atmosferiche indicate nel contesto.
-Fai comparire nella prosa almeno un dettaglio concreto dell'aspetto o degli abiti del personaggio giocante, usando solo
-i tratti osservabili della sua scheda. Cita gli oggetti senza specificare come li porta o li usa.
-Aggiungi un fatto nuovo e concreto attraverso il gesto di un PNG, una sua battuta o un cambiamento nell'ambiente.
-Se un PNG è già in attesa di una risposta, fai accadere qualcosa mentre aspetta. Lascia al giocatore le azioni
-volontarie, anche un cenno, oltre a battute, intenzioni, pensieri ed emozioni del suo personaggio."""
+OPENING_NPC_INSTRUCTIONS = """Il giocatore ha chiesto fuori gioco di introdurre il PNG principale della scena.
+Riparti dall'ultimo istante narrato e conserva l'ora, le condizioni atmosferiche e i fatti già stabiliti.
+Metti al centro il personaggio indicato nella sezione «NPC principale». Presentalo attraverso un dettaglio osservabile
+della sua scheda, un gesto o una battuta. Se è già presente, mostralo più da vicino con un dettaglio nuovo o una sua
+iniziativa coerente con la situazione, senza ripeterne l'ingresso. Lascia al giocatore la descrizione, le azioni,
+le battute, le intenzioni e le reazioni del proprio personaggio."""
 
 
 class Library(BaseModel):
@@ -413,7 +412,7 @@ def create_app(
             recorded = recorded_state(history, settings)
             system = scene_prompt(history, recorded)
             if turn.opening_pass:
-                system += f"\n\n# Il giocatore ha ceduto il turno\n{OPENING_PASS_INSTRUCTIONS}"
+                system += f"\n\n# Introduzione del PNG principale\n{OPENING_NPC_INSTRUCTIONS}"
             if needs_compaction(system, history, turn.content, settings):
                 consolidate_scene(session_id, settings)
             prepared = prepare_turn(system, history, turn.content, settings, provider_factory, recorded)
@@ -449,7 +448,7 @@ def create_app(
             release_turn(session_id)
             raise
 
-        message = Message(role="user", content=turn.content or "Turno ceduto al narratore.", opening_pass=turn.pass_turn)
+        message = Message(role="user", content=turn.content or "Introduzione del PNG richiesta.", opening_pass=turn.pass_turn)
 
         def finish(scene: Session, text: str) -> None:
             if scene.messages:

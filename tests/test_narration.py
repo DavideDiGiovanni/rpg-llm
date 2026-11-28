@@ -62,10 +62,11 @@ def test_pass_opening_continues_the_scene_and_can_be_regenerated(project, make_s
     turn = routes[("POST", "/api/sessions/{session_id}/turn")]
     result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True))))
     assert result.messages[-2].opening_pass
-    assert result.messages[-2].content == "Turno ceduto al narratore."
+    assert result.messages[-2].content == "Introduzione del PNG richiesta."
     assert result.messages[-1].content.startswith("*Lia solleva")
-    assert "i tratti osservabili della sua scheda" in provider.requests[0][0]["content"]
-    assert "Lascia al giocatore le azioni" in provider.requests[0][0]["content"]
+    assert "# NPC principale\n# Lia" in provider.requests[0][0]["content"]
+    assert "Metti al centro il personaggio indicato nella sezione «NPC principale»." in provider.requests[0][0]["content"]
+    assert "Lascia al giocatore la descrizione, le azioni" in provider.requests[0][0]["content"]
     assert scene.messages[0].content in provider.requests[0][0]["content"]
     with pytest.raises(HTTPException) as error:
         turn(scene.id, PlayerTurn(pass_turn=True))
@@ -75,11 +76,12 @@ def test_pass_opening_continues_the_scene_and_can_be_regenerated(project, make_s
     count = len(result.messages)
     result = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count))))
     assert result.messages[-2].opening_pass
-    assert "Il giocatore ha ceduto il turno" in provider.requests[1][0]["content"]
+    assert "# Introduzione del PNG principale" in provider.requests[1][0]["content"]
     assert len(result.messages[-1].variants) == 2
     edited = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, content="Saluto Lia."))))
     assert not edited.messages[-2].opening_pass
     assert edited.messages[-1].variants == []
+    assert "# Introduzione del PNG principale" not in provider.requests[2][0]["content"]
     assert provider.requests[2][-1]["content"] == "Saluto Lia."
 
 
