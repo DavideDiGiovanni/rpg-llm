@@ -1,0 +1,184 @@
+# RPG LLM
+
+App web locale per giocare una scena in italiano con Ollama. Il modello interpreta il mondo e gli NPC. Tu controlli il tuo personaggio e puoi riprendere le scene dalla trascrizione salvata.
+
+## Avvio
+
+Dalla cartella del progetto, con Python 3.11 o successivo e Ollama in esecuzione:
+
+```sh
+./gdr start
+```
+
+Al primo avvio lo script crea l'ambiente Python in `.local/venv`, installa le dipendenze e copia `config/settings.example.json` in `config/settings.json`; reinstalla le dipendenze quando cambiano i file `requirements`. Gli altri comandi:
+
+| Comando | Effetto |
+| --- | --- |
+| `./gdr stop` | ferma il server |
+| `./gdr restart` | riavvia il server, dopo una modifica al codice Python |
+| `./gdr status` | dice se il server è attivo e su che porta |
+| `./gdr logs` | mostra le ultime righe di `.local/logs/uvicorn.log`; `./gdr logs -f` le segue |
+| `./gdr test` | esegue i test |
+
+Il server ascolta sulla porta 8000; per un'altra porta usa `PORT=8010 ./gdr start`.
+
+Apri [RPG LLM](http://127.0.0.1:8000). La prima volta crea una campagna nel riquadro **Crea la tua prima campagna**: dai un nome e indica il mondo e il tuo personaggio, per esempio **Mondo senza nome** e Viandante. In seguito scegli la campagna dall'elenco in cima alla colonna, oppure premi **Nuova campagna** per crearne un'altra. Nella nuova scena il tuo personaggio parte dall'ultimo che hai usato nella campagna; **Scegli il tuo personaggio** apre una finestra con i tuoi personaggi, le scene giocate con ciascuno nella campagna e la loro scheda, e permette di cambiarlo o di crearne uno nuovo. Premi poi **Scegli luogo**: la finestra elenca i luoghi del mondo con una presentazione e quante scene vi hai giocato nella campagna. Un clic su un luogo apre la sua descrizione e il testo d'apertura; **Scegli** lo seleziona, per esempio Ponte di Valdombra. In fondo all'elenco, **Nuovo luogo** aggiunge un luogo al mondo della campagna e, se vuoi, il testo d'apertura delle sue scene. Premi infine **Scegli personaggio**: la finestra elenca i PNG con miniatura, presentazione e se li hai già incontrati nella campagna. Un clic su un PNG apre la sua scheda completa, con i ritratti e, se lo hai già incontrato, il suo profilo nella campagna; **Scegli** lo seleziona, per esempio Lia; **Nuovo personaggio** ne crea uno. Premi **Inizia scena**. In entrambe le finestre puoi riordinare l'elenco trascinando la maniglia ⠿ di una riga, oppure con le frecce su e giù quando la maniglia è selezionata; l'ordine resta salvato. Sotto il nome del mondo vedi su una riga il luogo, la data nella storia, il meteo del giorno quando disponibile, la campagna e il tuo personaggio. Nel modulo della campagna, **Nuovo mondo** e **Nuovo personaggio giocante** creano un mondo o un personaggio giocante.
+
+Ogni pulsante «Nuovo…» apre un campo di testo già riempito con il template in `config/templates/`: segui le indicazioni tra parentesi quadre oppure cancella tutto e scrivi a modo tuo. Il primo titolo `# …` è il nome; per un PNG usa il nome con cui lo chiamerà il narratore. Se restano parti tra quadre, l'app chiede conferma prima di salvare. Per cambiare la struttura proposta modifica i file in `config/templates/`.
+
+Le scene salvate della campagna selezionata compaiono in fondo alla colonna, dalla più recente nella storia: con un titolo come «Lia · Ponte di Valdombra» e un sottotitolo come «Viandante · Anno 1, primavera, giorno 1, mattina». A parità di data viene prima la scena giocata per ultima; passando il mouse su una scena vedi quando l'hai giocata. Scegliendo un'altra campagna la scena aperta si chiude e l'elenco mostra solo le scene di quella campagna. **Nuova scena** e **Scene salvate** si chiudono e si riaprono con un clic sul titolo; lo stato del modello resta sempre visibile in fondo alla colonna. Su schermi stretti la colonna si comprime quando apri una scena. Su schermi larghi i pulsanti ☰ alle estremità dell'intestazione della chat nascondono e riaprono la colonna dal loro lato; trascina il bordo di una colonna verso la chat per cambiarne la larghezza. Il browser ricorda le tue scelte.
+
+## Fine scena
+
+Nel modulo di creazione scegli la **Stagione iniziale**, preimpostata su Primavera. La campagna parte dall'anno 1, giorno 1, mattina della stagione scelta. Le stagioni hanno 30 giorni ciascuna e si susseguono nell'ordine primavera, estate, autunno, inverno. Dopo il giorno 30 dell'inverno inizia la primavera dell'anno seguente. I momenti della giornata sono alba, mattina, mezzogiorno, pomeriggio, sera e notte.
+
+Ogni giorno della campagna ha una temperatura in °C e un meteo sorteggiati in base alla stagione. Le scene di quel giorno ritrovano le stesse condizioni anche dopo aver riaperto la campagna o caricato un salvataggio. Quando premi **Inizia scena**, il narratore prepara l'apertura usando data, momento della giornata e condizioni atmosferiche. Se il luogo ha un `opening.md`, il narratore ne adatta la descrizione e conserva i fatti di partenza. Leggi il primo messaggio prima di scegliere l'azione del tuo personaggio. Se preferisci che l'interazione parta dal narratore, premi **Passa il turno**. Il narratore introduce il tuo personaggio con ciò che si vede di lui e fa proseguire la scena. Le sue azioni e le sue parole le scegli tu.
+
+Ogni scena parte dalla data della campagna. Usa **Fine scena** per chiuderla e passare alla successiva. Usa **Passa il tempo** per continuare la stessa scena a un orario o a un giorno successivo.
+
+**Fine scena**, nell'intestazione, apre una finestra a passi:
+
+1. **Aggiornamento**: il profilo Memoria analizza i turni non ancora valutati per memorie e mondo. Puoi saltarlo.
+2. **Revisione**: tutte le proposte in attesa di memorie e mondo in un'unica lista, da approvare o scartare una per una o con **Approva tutte**.
+3. **Profilo**: **Proponi profilo** aggiorna il profilo del PNG dai ricordi approvati. Se nei rapporti o nello stato del mondo restano nomi non collegati a una persona, il profilo Memoria propone i loro alias, che compaiono in **Da rivedere**.
+4. **Tempo**. Scegli un momento successivo dello stesso giorno oppure salta di uno o più giorni. Nei salti di giorno trovi la mattina già selezionata e puoi scegliere un altro momento. Puoi aggiungere una nota su cosa è successo nel frattempo. **Chiudi la scena** la rende di sola lettura e fa avanzare la data della campagna.
+5. **Nel frattempo**. Se il tempo avanza, il profilo Gioco riceve la data e le condizioni atmosferiche di arrivo e propone cosa hanno fatto i PNG fuori scena. Puoi modificare ogni testo e ignorare le singole azioni. **Conferma** applica le azioni rimaste al mondo e alle memorie dei PNG. **Ignora tutto** chiude il passo lasciando tutto com'era. La casella **Proponi cosa fanno i PNG nel frattempo**, nel passo Tempo, attiva o disattiva questo passo per la campagna.
+6. **Scena successiva**: luogo e personaggio partono da quelli della scena chiusa; **Scegli luogo** e **Scegli personaggio** aprono le stesse finestre della nuova scena. Apri poi la nuova scena, che riceve la nota sul tempo trascorso.
+
+**Passa il tempo**, accanto a **Fine scena**, fa avanzare la data senza chiudere la scena. La finestra comprende i passi Aggiornamento, Revisione, Tempo e Nel frattempo. Alla trascrizione si aggiunge un separatore con la nuova data. Il narratore riceve la data aggiornata e, se cambia il giorno, le condizioni atmosferiche di arrivo.
+
+Mentre un passo attende il modello, un velo scurisce la finestra e mostra un indicatore di caricamento con il lavoro in corso, per esempio «Elaborando le memorie…».
+
+Chiudendo la finestra prima della fine, la scena resta aperta e le proposte restano nel riquadro **Da rivedere**. Per correggere la data di una campagna usa `PUT /api/campaigns/<id-campagna>/date` con `{"year": 1, "season": "primavera", "day": 3, "moment": "sera"}`.
+
+Avvia una sola istanza per cartella di progetto. I turni concorrenti della stessa scena vengono coordinati dal processo dell'app.
+
+## Opzioni
+
+Il pulsante ⚙ nell'intestazione della chat apre **Opzioni**, con due schede: **Modelli**, descritta in [Modelli](#modelli), e **Salvataggi**, con le sezioni **Partita**, **Esporta e importa** ed **Elimina campagna**. Le sezioni di **Salvataggi** riguardano la campagna selezionata.
+
+### Partita
+
+La sezione **Partita** è il menu di salvataggio e caricamento. Con una scena aperta, **Salva** salva la scena e lo stato della campagna in quel punto: data, memorie e appunti dei PNG, stato del mondo e alias. L'app salva anche in automatico all'apertura di ogni scena, dopo **Passa il tempo** e in **Fine scena** prima di chiudere la scena; questi salvataggi stanno nel gruppo **Salvataggi automatici**.
+
+**Carica** continua il gioco da un salvataggio in una nuova campagna, chiamata come l'originale con un numero, per esempio «Valdombra (2)», e apre la scena salvata. La campagna d'origine resta com'era. Il menu ⋯ di un salvataggio manuale permette di rinominarlo o eliminarlo.
+
+### Esporta e importa
+
+**Esporta campagna** scarica un file `.zip` con il mondo della campagna selezionata e quella sola campagna; **Esporta mondo** scarica lo stesso mondo con tutte le sue campagne. Il mondo è completo: lore, luoghi, mappe, PNG con i ritratti e personaggi giocanti, compresi i loro `private.md`. Ogni campagna porta con sé calendario, scene, memorie, stato del mondo, alias e salvataggi. L'archivio ha la stessa struttura della cartella `mondi/`. Dopo l'importazione ritrovi la data della campagna e lo stesso meteo per ogni giorno.
+
+**Importa** carica un archivio esportato, anche da un altro PC. Un mondo nuovo viene aggiunto per intero. In un mondo già presente l'app aggiunge solo i file che mancano e lascia come sono quelli che hai già, anche quando sono diversi. Una campagna già presente nel progetto viene saltata: per averne una copia carica un suo salvataggio. Una campagna con un nome già usato riceve un numero, come «Valdombra (2)». Alla fine l'app seleziona la campagna importata e mostra l'esito, con le campagne saltate e i file diversi lasciati com'erano. L'archivio può pesare al massimo 500 MB, anche una volta estratto.
+
+### Elimina campagna
+
+**Elimina campagna** chiede conferma e sposta la campagna selezionata, con scene, memorie e salvataggi, in `.trash/<mondo>/campagne/<id-campagna>/`. Per recuperarla copia quella cartella in `mondi/<mondo>/campagne/`. Se la scena aperta appartiene alla campagna eliminata, la scena si chiude.
+
+**Salva**, **Carica** ed **Elimina campagna** non sono disponibili mentre il narratore risponde o un'analisi della scena è in corso.
+
+## Test
+
+I test non richiedono Ollama: usano un provider finto e una copia temporanea del mondo d'esempio in `tests/fixtures/mondi/`, con il luogo Valdombra, l'NPC Lia e il personaggio Viandante.
+
+```sh
+./gdr test
+```
+
+Gli argomenti passano a pytest, per esempio `./gdr test tests/test_world.py` oppure `./gdr test -k ritratti`.
+
+## Ritratti e memorie
+
+A destra della chat trovi il riquadro **Da rivedere** e due pannelli comprimibili: **Mondo** e quello dell'NPC. Il pannello dell'NPC si apre con ritratto, nome e presentazione; **Scheda completa** mostra la scheda e gli appunti. Seguono **Chi è ora**, **Cosa pensa di…**, **Ricordi importanti** e **Ricordi**, e in fondo il menu chiuso **Ricordi archiviati**. Il pannello **Mondo** mostra Personaggi, Luoghi ed Eventi. Ogni voce ha un menu ⋯ con le sue azioni e le citazioni; il menu ⋯ accanto al titolo di ciascun pannello raccoglie gli strumenti. Apri **Ritratti** cliccando il ritratto per sfogliare la galleria, caricare immagini JPEG, PNG o WebP, scegliere quella principale o rimuovere la foto selezionata. Puoi anche copiare le immagini in `mondi/<mondo>/personaggi/<png>/images/`. Per recuperare un ritratto rimosso, copialo da `.local/removed-portraits/<mondo>/characters/<png>/` nella cartella `images/`. Anche il tuo personaggio può avere ritratti: in **Scegli il tuo personaggio** apri la sua scheda e premi **Ritratti**, oppure clicca la sua miniatura accanto alla casella di scrittura. La miniatura compare anche accanto ai tuoi messaggi; senza ritratto mostra l'iniziale del nome. Le immagini stanno in `mondi/<mondo>/giocatori/<id>/images/`. Su schermi stretti i pannelli stanno sopra la chat. Lo stato del modello è in fondo alla colonna delle scene.
+
+Premi **Aggiorna**, in cima al riquadro **Da rivedere**, per chiedere al profilo Memoria di analizzare i nuovi turni della scena per le memorie del PNG e per lo stato del mondo. Tutte le proposte in attesa compaiono in quel riquadro, ciascuna con il suo tipo, raggruppate per titolare: un gruppo per ogni PNG con ricordi, fusioni, riscritture, archiviazioni e profilo, e il gruppo **Mondo** con eventi, personaggi e luoghi. Puoi consultare le citazioni, approvare o scartare ogni proposta, approvare un gruppo intero con il suo **Approva tutte**, oppure approvare tutto con **Approva tutte** in fondo al riquadro. Alla fine di ogni analisi il profilo Memoria uniforma le nuove proposte: scarta quelle che ripetono un ricordo o un evento già presente e unisce a un ricordo precedente quelle che aggiungono dettagli. Un'unione con un ricordo approvato compare come fusione e, approvata, archivia il ricordo precedente. Dal menu ⋯ di una voce nel pannello puoi annullarne l'approvazione. **Modifica**, nel menu ⋯ di un ricordo, riscrive il testo e la fonte; l'archivio conserva la formulazione originale del modello. Nel menu ⋯ del pannello dell'NPC, **Riscrivi i ricordi poco chiari** chiede al profilo Memoria di riscrivere quelli poco chiari, con un soggetto esplicito dal punto di vista del PNG; le riscritture compaiono nel riquadro **Da rivedere**. Se non emerge alcun fatto utile, l'analisi può chiudersi senza proposte. Ogni analisi riparte dall'ultimo messaggio già analizzato e salva i progressi dopo ogni lotto di turni. Le proposte con citazioni che non compaiono nella trascrizione vengono scartate e **Da rivedere** ne indica il numero. Il dettaglio di ogni risposta del modello, con il motivo degli scarti, è in `.local/logs/memory-analysis.jsonl`. Le memorie appartengono al PNG nella campagna e valgono per tutte le scene della campagna con quel PNG. Il menu ⋯ di un ricordo indica se è nato in un'altra scena. Si trovano in `mondi/<mondo>/campagne/<id-campagna>/personaggi/<png>/`:
+
+- `memorie.json` è l'archivio con proposte, approvazioni e, per ogni scena, l'ultimo messaggio analizzato;
+- `memorie.md` contiene il profilo in vigore e i ricordi approvati, una frase per ricordo, con quelli fissati sotto **Ricordi importanti**, ed è rigenerato dall'app a ogni approvazione, modifica o annullamento. fonti e citazioni sono nel menu ⋯ delle voci;
+- `appunti.md` contiene i tuoi appunti scritti a mano, consultabili in **Scheda completa**.
+
+Nel menu ⋯ del pannello dell'NPC, **Proponi profilo** chiede al profilo Memoria di proporre come è cambiato il PNG (**Chi è ora**) e cosa pensa delle persone che conosce (**Cosa pensa di…**), a partire dalla scheda e dai ricordi approvati. Ogni proposta indica i ricordi che la motivano e, quando esiste, il testo in vigore; puoi approvarla o scartarla in **Da rivedere**. **Modifica**, nel menu ⋯ di una sezione, e **Aggiungi a mano**, nel menu ⋯ del pannello, salvano una nuova versione scritta da te. Profilo e ricordi lasciano invariata la scheda del personaggio. **Annulla** riporta in vigore la versione precedente della sezione. Quando la scheda e il profilo descrivono lo stesso aspetto, il PNG segue il profilo.
+
+Il contesto del PNG riceve tutto il profilo in vigore e i ricordi approvati nel formato di `memorie.md`, fino a circa un decimo della finestra di Gioco e al massimo 1.024 token, seguiti da `appunti.md`. Quando i ricordi non entrano tutti, passano prima quelli fissati, poi quelli pertinenti alla scena, poi i più recenti. Un ricordo è pertinente quando nomina una persona o un luogo comparsi negli ultimi otto messaggi o il luogo della scena, oppure quando contiene un alias di una persona presente: il tuo personaggio è sempre presente, gli altri quando un loro alias compare in quei messaggi. Così «Il viandante ha aiutato Berto» è pertinente anche se il narratore ti chiama sempre «tu».
+
+Nel menu ⋯ di un ricordo, **Fissa** lo segna come importante e **Sblocca** toglie il segno. **Archivia** toglie un ricordo da `memorie.md` e dal contesto: lo trovi nel menu **Ricordi archiviati**, da cui **Ripristina** lo riporta tra gli approvati. I ricordi fissati non si archiviano. **Fondi e archivia ricordi**, nel menu ⋯ del pannello, chiede al profilo Memoria di proporre fusioni di due o tre ricordi sullo stesso fatto e archiviazioni di ricordi superati o di routine, tra i 40 approvati non fissati più recenti; le proposte compaiono in **Da rivedere**. Una fusione approvata archivia i ricordi d'origine; annullandone l'approvazione tornano tra gli approvati. Le citazioni restano sui ricordi d'origine, consultabili sotto la fusione.
+
+## Stato del mondo
+
+Lo stato del mondo registra ciò che è davvero accaduto nella campagna, anche quando nessun personaggio lo sa: dove si trovano e come stanno i personaggi, cosa è cambiato nei luoghi e gli eventi in ordine. Ogni evento indica la data in cui è avvenuto e chi ne è a conoscenza: noto a tutti, noto solo ai presenti o segreto.
+
+**Aggiorna** analizza anche lo stato del mondo. Le proposte compaiono nel riquadro **Da rivedere**, con la citazione della trascrizione che le prova; approvale o scartale. Una proposta più recente su un personaggio o un luogo sostituisce quelle ancora in attesa. **Modifica** e **Annulla**, nel menu ⋯ di una voce, e **Aggiungi a mano**, nel menu ⋯ del pannello **Mondo**, funzionano come per il profilo dei PNG. Il narratore riceve personaggi e luoghi in vigore e gli eventi approvati più recenti, fino a circa un decimo della finestra di Gioco e al massimo 1.024 token.
+
+Lo stato è salvato in `mondi/<mondo>/campagne/<id-campagna>/`: `stato.json` è l'archivio con tutte le versioni e l'ultimo messaggio analizzato di ogni scena, `stato.md` è generato dall'app dalle voci approvate.
+
+## Personaggi e alias
+
+Premi **Personaggi**, nella sezione della campagna, per vedere chi conta nella campagna e come i personaggi si vedono tra loro, anche senza una scena aperta.
+
+Un personaggio compare quando entra nella storia. È **incontrato** quando ha avuto almeno una scena nella campagna; il tuo personaggio lo è sempre. È **nominato** quando un suo nome compare in una scena, in un ricordo, in un rapporto o nello stato del mondo, ma non lo hai ancora incontrato. Gli altri restano nascosti.
+
+I rapporti vengono da due fonti: la sezione `## Rapporti` della scheda, con righe come `- [Berto](../berto/character.md), il maestro: lo rispetta`, e i rapporti **Cosa pensa di…** nati nella campagna. Se un PNG ha entrambi verso la stessa persona, vale quello della campagna. Il link porta alla scheda della persona e la collega anche quando il nome scritto è diverso, come «Mastro Berto»; senza link conta il nome, confrontato con gli alias. Il narratore riceve la scheda con il solo nome al posto del link. Una riga della scheda con più nomi, come `- Lia e Berto, i colleghi: fiducia reciproca`, vale per ciascuno.
+
+La finestra ha due schede:
+
+- **Elenco**: prima i personaggi incontrati, poi quelli nominati. Per ognuno trovi nome, alias, dove si trova e in che condizioni, cosa pensa degli altri e cosa gli altri pensano di lui, con l'origine di ogni rapporto. Del tuo personaggio compare solo cosa ne pensano gli altri.
+- **Grafo**: un nodo per ogni personaggio incontrato, a colori, o nominato, in grigio, e una freccia per ogni rapporto tra due nodi. Lia → Berto e Berto → Lia sono due frecce distinte. Sulla freccia compare il legame, come «il maestro»; è tratteggiata per un rapporto della scheda e piena per uno della campagna. Un clic su una freccia mostra il rapporto, la sua origine e i ricordi che lo motivano. **Mostra tutti** aggiunge in grigio chiaro i personaggi nascosti. Un clic su un personaggio mette in evidenza i suoi rapporti, con il legame sulle frecce; con pochi rapporti i legami si vedono sempre. Puoi ingrandire e spostare il grafo e trascinare i nodi: il browser ricorda la loro posizione, e **Ridisponi** la dimentica e dispone di nuovo tutto il grafo.
+
+Gli **alias** sono i nomi diversi con cui i personaggi indicano la stessa persona, come «il viandante» e «Milo Ferri» per il personaggio Viandante, e la riuniscono in una voce dell'elenco e in un nodo del grafo. Il nome della scheda è sempre un alias. L'app collega da sola i nomi uguali a parte maiuscole, accenti e articolo iniziale: «il viandante» va a Viandante. Per gli altri nomi dei rapporti e dello stato del mondo, **Collega nomi**, nel menu ⋯ della finestra, chiede al profilo Memoria a chi appartengono, citando i ricordi che lo motivano; anche **Fine scena** lo chiede dopo il passo Profilo. Le proposte compaiono in **Da rivedere**, nel gruppo **Personaggi**. Dal menu ⋯ di una persona aggiungi o togli un nome, oppure unisci la persona a un'altra. Un personaggio risulta nominato solo attraverso i suoi alias: se il narratore chiama Berto soltanto «il mercante», aggiungi «il mercante» ai suoi nomi perché compaia.
+
+Gli alias sono salvati in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
+
+## Modelli
+
+Apri ⚙ **Opzioni**, scheda **Modelli**, e scegli un modello dall'elenco ricavato da Ollama per i profili **Gioco** e **Memoria**. Il primo salvataggio di un nuovo modello fissa il suo preset **Default**. Il preset **Personalizzato** conserva contesto, parametri di generazione e thinking per il modello e il profilo selezionati. Passa a **Default** e salva per ripristinare i parametri iniziali mantenendo disponibile il preset personalizzato.
+
+I preset si trovano in `config/settings.json`. Per modificare manualmente il riferimento di un modello usa `presets.ollama.<tag>.default`. Per modificare un preset personalizzato usa `presets.ollama.<tag>.custom.game` o `presets.ollama.<tag>.custom.memory`. Le impostazioni di Gioco entrano in vigore al turno successivo.
+
+I profili Gioco e Memoria usano `gemma4:12b` con 32.768 token e thinking spento; Memoria usa temperatura 0,1. Usa `ollama list` per consultare i tag installati.
+
+L'app tiene caricato in Ollama un solo modello alla volta: prima di ogni richiesta scarica gli altri modelli caricati sullo stesso server, così il modello in uso sta tutto sulla GPU. Se Gioco e Memoria usano modelli diversi, ogni cambio richiede qualche secondo di caricamento. Usa `ollama ps` per vedere il modello caricato.
+
+## Rispondere, rigenerare e modificare
+
+La risposta del narratore compare man mano che il modello la scrive; **Ferma** la conclude e tiene il testo scritto fino a lì. Se il modello si interrompe con un errore, il tuo messaggio torna nella casella e la scena resta com'era.
+
+Sotto l'ultima risposta del narratore, **Rigenera** chiede una nuova versione e le frecce ‹ › scorrono le versioni: nella scena vale quella mostrata, e quando invii il turno successivo le altre si scartano. **Modifica** sul tuo ultimo messaggio lo corregge e, con **Salva e rigenera**, chiede una nuova risposta; **Modifica** sull'ultima risposta del narratore ne corregge il testo. Rigenera e Modifica non sono disponibili quando **Aggiorna**, **Fine scena** o la compattazione hanno già analizzato l'ultimo turno; il pulsante ne indica il motivo.
+
+## Contesto della scena
+
+L'indicatore nella chat mostra una stima del prompt e lo spazio riservato alla risposta. Il testo che stai scrivendo entra nel calcolo al momento dell'invio. Alla soglia impostata, inizialmente l'80%, il turno esegue prima l'aggiornamento di memorie e mondo di **Aggiorna** sui turni non ancora valutati, poi il profilo **Memoria** riassume i turni più vecchi senza ripetere memorie e stato del mondo già approvati. Le nuove proposte restano nel riquadro **Da rivedere** e il gioco prosegue. **Gioco** riceve il riepilogo e gli ultimi turni integrali. Nella chat resta disponibile l'intera trascrizione.
+
+L'indicatore compatto è sotto il campo di scrittura. Aprilo per vedere numero di token, riserva, soglia e messaggi già riassunti. La soglia si regola nella scheda **Modelli** di **Opzioni** oppure tramite `compaction_threshold` in `config/settings.json` (`0.8` equivale all'80%). Il riepilogo è salvato nella sessione e serve a riprendere la scena dal punto corrente.
+
+## Cartelle
+
+```
+gdr                  script d'avvio e dei test
+app/                 codice; l'interfaccia è in app/static/
+config/
+  settings.json      modelli e parametri, locale (esempio in settings.example.json)
+  prompts/           regole narrative condivise (roleplay.md)
+  templates/         template delle nuove schede
+mondi/<mondo>/
+  lore.md            regole generali del mondo, con il nome nel primo titolo
+  mappe/             mappe del mondo, come materiale di consultazione
+  luoghi/<luogo>/    luogo.md e opening.md
+  personaggi/<png>/  character.md, images/, portraits.json
+  giocatori/<id>/    player.md, images/, portraits.json, private.md
+  campagne/<id>/
+    campagna.json    nome, mondo, ultimo personaggio giocante e calendario
+    stato.json       stato del mondo nella campagna, con stato.md generato
+    alias.json       i nomi con cui i personaggi indicano la stessa persona
+    scene/           le scene salvate, una per file
+    personaggi/<png>/  memorie.json, memorie.md e appunti.md del PNG nella campagna
+    checkpoint/<id>/   i salvataggi: checkpoint.json e la copia della campagna in quel punto
+tests/               test, con il mondo d'esempio in tests/fixtures/mondi/
+```
+
+- `mondi/` contiene i contenuti personali ed è escluso dal controllo di versione per intero; per la struttura dei file vedi l'esempio in `tests/fixtures/mondi/`.
+- Mantieni gli archivi ZIP esportati in una cartella locale esclusa da Git, come `.local/esportazioni/`, perché contengono anche scene, memorie e salvataggi.
+- PNG e personaggi giocanti appartengono a un mondo. Per usarne uno in un altro mondo copia la sua cartella: da lì le due schede evolvono separate.
+- `luogo.md` descrive un luogo del mondo, come una città, con le sue regole specifiche. Il file facoltativo `opening.md` contiene la situazione di partenza che il narratore adatta per il primo messaggio della scena.
+- `character.md` contiene l'identità e i tratti di base dell'NPC; `player.md` la descrizione del personaggio giocante utilizzabile dal narratore. Puoi tenere eventuali segreti del personaggio giocante in un `private.md` separato, escluso dal prompt.
+- I ritratti stanno in `images/`, con il principale scelto in `portraits.json`.
+- `ordine.json` in `luoghi/`, `personaggi/` e `giocatori/` conserva l'ordine scelto nelle finestre di scelta.
+
+Usa un'intestazione Markdown di primo livello per indicare il nome mostrato nella libreria. Per un PNG usa il nome con cui lo chiama il narratore, per esempio «Lia»: rango e casata vanno nel testo della scheda. Le citazioni dei ricordi devono contenere questo nome. Lo stato del progetto e le prossime fasi sono in [PIANO.md](PIANO.md).
