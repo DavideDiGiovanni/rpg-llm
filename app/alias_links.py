@@ -293,7 +293,7 @@ def aliases_router(
             profile = read_settings().memory
             messages, memory_texts = link_messages(people, names, keys, project, campaign.world)
             analysis, record = ask_structured(
-                project, provider_factory(profile), profile, messages, LINK_SCHEMA, LinkAnalysis,
+                project, provider_factory, profile, messages, LINK_SCHEMA, LinkAnalysis,
                 {"task": "aliases", "campaign": campaign_id},
             )
             with ALIAS_LOCK:

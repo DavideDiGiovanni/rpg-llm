@@ -36,7 +36,7 @@ from app.aliases import (
     present_aliases,
     read_aliases,
 )
-from app.context import cut_points, estimate_tokens
+from app.context import cut_points, estimate_tokens, generate_with_output_retry
 from app.i18n import AppError, Language
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
 from app.storage import Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
@@ -403,9 +403,10 @@ def append_memory_log(project: Project, record: dict[str, Any]) -> None:
 
 
 def ask_structured[M: BaseModel](
-    project: Project, provider: ChatProvider, profile: GameProfile, messages: list[ChatMessage], schema: dict,
+    project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
+    messages: list[ChatMessage], schema: dict,
     model: type[M], record: dict[str, Any], *, context_too_small: str = "error.memory_profile.context_too_small",
-    truncated: str = "error.memory_profile.truncated",
+    truncated: str = "error.memory_profile.truncated", retry_truncated: bool = True,
 ) -> tuple[M, dict[str, Any]]:
     """Ask the model for JSON matching the schema and read it as model.
 
@@ -421,7 +422,10 @@ def ask_structured[M: BaseModel](
         return error
 
     try:
-        result = generate_structured_chat(provider, messages, schema)
+        result = (
+            generate_with_output_retry(profile, provider_factory, messages, schema=schema) if retry_truncated
+            else generate_structured_chat(provider_factory(profile), messages, schema)
+        )
     except ProviderError as error:
         raise failure(error)
     record |= {"done_reason": result.done_reason, "response": result.content}
@@ -740,7 +744,6 @@ def analyze(
     known_entries = [entry for entry in state.entries if entry.status in ("approved", "pending")]
     max_prompt = profile.options.num_ctx - profile.options.num_predict - CORRECTION_RESERVE
     carry = max(joined_at, start - MEMORY_CARRY_MESSAGES)
-    provider = provider_factory(profile)
     batch_end = start
     for end in boundaries:
         if end <= start:
@@ -749,7 +752,7 @@ def analyze(
         messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
         if estimate_tokens(messages) > min(MAX_BATCH_TOKENS, max_prompt) and batch_end > start:
             batch = extract(
-                provider, session, npc, known, start, batch_end, carry, known_ids, log,
+                profile, provider_factory, session, npc, known, start, batch_end, carry, known_ids, log,
                 instructions=instructions, player_name=player_name, location_name=location_name,
                 language=language, prompt_budget=max_prompt + CORRECTION_RESERVE, unused_players=unused_players,
             )
@@ -766,7 +769,7 @@ def analyze(
         batch_end = end
     known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
     yield extract(
-        provider, session, npc, known, start, batch_end, carry, known_ids, log,
+        profile, provider_factory, session, npc, known, start, batch_end, carry, known_ids, log,
         instructions=instructions, player_name=player_name, location_name=location_name,
         language=language, prompt_budget=max_prompt + CORRECTION_RESERVE, unused_players=unused_players,
     )
@@ -822,7 +825,8 @@ def indexed_evidence_request(
 
 
 def extract(
-    provider: ChatProvider, session: Session, npc: str, known: list[MemoryEntry],
+    profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
+    session: Session, npc: str, known: list[MemoryEntry],
     start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog, *, instructions: str, player_name: str,
     location_name: str, language: Language, prompt_budget: int, unused_players: re.Pattern[str] | None = None,
 ) -> BatchResult:
@@ -837,7 +841,7 @@ def extract(
         log({"messages": [start + 1, end], "context_from": carry + 1, **record})
 
     entries, rejections = verified_entries(
-        provider, messages, schema, session, npc, start, end, batch_log, 1, unused_players=unused_players,
+        profile, provider_factory, messages, schema, session, npc, start, end, batch_log, 1, unused_players=unused_players,
     )
     if not entries and rejections:
         candidates = named_evidence(session, npc, start, end)
@@ -847,7 +851,7 @@ def extract(
                 candidates = {}
         if candidates:
             entries, remaining = verified_entries(
-                provider, retry, indexed_schema, session, npc, start, end, batch_log, 2,
+                profile, provider_factory, retry, indexed_schema, session, npc, start, end, batch_log, 2,
                 candidates=candidates, unused_players=unused_players,
             )
         else:
@@ -861,7 +865,8 @@ def extract(
             )
             retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
             entries, remaining = verified_entries(
-                provider, retry, schema, session, npc, start, end, batch_log, 2, unused_players=unused_players,
+                profile, provider_factory, retry, schema, session, npc, start, end, batch_log, 2,
+                unused_players=unused_players,
             )
         if entries or remaining:
             rejections = remaining
@@ -874,12 +879,13 @@ def extract(
 
 
 def verified_entries(
-    provider: ChatProvider, messages: list[ChatMessage], schema: dict,
+    profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
+    messages: list[ChatMessage], schema: dict,
     session: Session, npc: str, start: int, end: int, log: MemoryLog, attempt: int,
     *, candidates: dict[int, MemoryEvidence] | None = None, unused_players: re.Pattern[str] | None = None,
 ) -> tuple[list[MemoryEntry], list[UnverifiedMemory]]:
     """Return the proposals whose evidence checks out and the errors of those rejected."""
-    result = generate_structured_chat(provider, messages, schema)
+    result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
     outcomes: list[dict[str, Any]] = []
     try:
         if result.done_reason == "length":
@@ -928,7 +934,8 @@ class Unification[T, M]:
 
 
 def ask_repetitions[T, M: BaseModel](
-    project: Project, provider: ChatProvider, profile: GameProfile, collection: list[T], new_ids: set[str],
+    project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
+    collection: list[T], new_ids: set[str],
     instructions: str, subject: dict[str, str], schema: dict, model: type[M], record: dict[str, Any],
     *, describe: Callable[[T], dict[str, Any]] | None = None,
 ) -> Unification[T, M] | None:
@@ -945,7 +952,7 @@ def ask_repetitions[T, M: BaseModel](
     descriptions = [describe(item) if describe else {"testo": item.text} for item in items]
     messages = unification_messages(instructions, subject, descriptions, first_new)
     try:
-        reply, record = ask_structured(project, provider, profile, messages, schema, model, record)
+        reply, record = ask_structured(project, provider_factory, profile, messages, schema, model, record)
     except AppError:
         return None
     return Unification(items, first_new, reply, record)
@@ -1002,7 +1009,7 @@ def unify_memories(
         return item
 
     unification = ask_repetitions(
-        project, provider_factory(profile), profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS,
+        project, provider_factory, profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS,
         {"png": npc, "personaggio_del_giocatore": player_name},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
         describe=describe,

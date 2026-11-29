@@ -68,6 +68,7 @@ La continuità narrativa su campagne lunghe e la qualità degli aggiornamenti re
 - Da implementare: le verifiche che non richiedono un modello passano in `tests/` con pytest e un provider finto, così restano nel repository.
 - Base tecnica proposta: Python, FastAPI e frontend servito in locale. Markdown per le schede e la lore scritte a mano. JSON per configurazione e dati strutturati.
 - Un solo `config/settings.json`, editabile a mano e dalla pagina, con profili indipendenti **Gioco** e **Memoria**. Esporre provider, modello, dimensione del contesto, limite della risposta, parametri di generazione e soglia di compattazione. Iniziare con un adattatore per l'API locale di Ollama, predisposto per sostituire il provider.
+- Il limite di risposta di Memoria è il valore di partenza per le analisi e il tetto iniziale per le richieste di compattazione. Se il provider segnala una risposta troncata, ripeti lo stesso prompt fino a due volte, raddoppiando il limite entro lo spazio libero nella finestra di contesto. L’aumento vale solo per quella richiesta.
 - Prima dello step 3, i parametri di partenza sono fissati nei preset Default di E4B ed E2B. Per un nuovo modello il primo salvataggio fissa il Default. I preset personalizzati di Gioco e Memoria si salvano separatamente per modello. La scelta del tag usa l'inventario del server Ollama configurato.
 
 ## Consolidamento della sessione e del mondo

@@ -122,7 +122,7 @@ def rewrites_router(
             if not candidates:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             analysis, record = ask_structured(
-                project, provider_factory(profile), profile, messages, REWRITE_SCHEMA, RewriteAnalysis,
+                project, provider_factory, profile, messages, REWRITE_SCHEMA, RewriteAnalysis,
                 {"task": "rewrite", "session": session_id, "npc": npc},
             )
             proposals = {proposal.numero: proposal for proposal in analysis.riscritture}

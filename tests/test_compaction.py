@@ -1,9 +1,12 @@
 import json
 
+import pytest
+
 import app.memories as memories
 import app.world as world
+from app.context import ContextError, summarize
 from app.main import PlayerTurn, create_app
-from app.provider import ChatResult
+from app.provider import ChatResult, default_memory_profile
 from app.storage import Session
 from tests.conftest import drain
 
@@ -71,3 +74,25 @@ def test_short_scene_does_not_run_the_analyses(project, make_scene):
     play = next(route.endpoint for route in app.routes if getattr(route, "path", "").endswith("/turn"))
     drain(play(scene.id, PlayerTurn(content="Saluto Lia.")))
     assert provider.tasks == ["game"]
+
+
+def test_summary_retry_preserves_prompt_and_stops_when_context_is_full():
+    profile = default_memory_profile()
+    options = profile.options.model_copy(update={"num_ctx": 1024, "num_predict": 128})
+    profile = profile.model_copy(update={"options": options})
+    requests = []
+
+    class Provider:
+        def __init__(self, options):
+            self.options = options
+
+        def chat_with_usage(self, messages):
+            requests.append((self.options.num_predict, self.options.num_ctx, messages))
+            return ChatResult(content="", prompt_tokens=850, done_reason="length")
+
+    with pytest.raises(ContextError) as error:
+        summarize("", ["Lia chiude il ponte."], profile, 128, lambda attempt: Provider(attempt.options))
+
+    assert error.value.key == "error.compaction.truncated"
+    assert [(limit, context) for limit, context, _ in requests] == [(128, 1024), (174, 1024)]
+    assert requests[0][2] == requests[1][2]

@@ -127,7 +127,9 @@ MESSAGES = {
     "error.portrait.name_taken": "Il nome del ritratto è già occupato da un altro file.",
     # Model analyses: memories.py, profiles.py, reorganize.py, rewrites.py, world.py, alias_links.py, offscreen.py.
     "error.memory_profile.context_too_small": "Il contesto di Memoria è troppo piccolo per analizzare un turno.",
-    "error.memory_profile.truncated": "La risposta di Memoria è stata troncata. Aumenta il limite di generazione del profilo.",
+    "error.memory_profile.truncated": (
+        "La risposta di Memoria ha raggiunto il limite disponibile. Controlla la finestra di contesto e il limite di risposta."
+    ),
     "error.memory_profile.unreadable": "Il modello Memoria non ha restituito proposte leggibili. Riprova l'analisi.",
     "error.game_profile.truncated": "La risposta di Gioco è stata troncata. Aumenta il limite di generazione.",
     "error.offscreen.context_too_small": "Il contesto di Gioco è troppo piccolo per proporre le azioni fuori scena.",
@@ -541,7 +543,8 @@ MESSAGES = {
     "settings.profile_game": "Gioco",
     "settings.profile_memory": "Memoria",
     "settings.memory_note": (
-        "Il profilo Memoria riassume i turni più vecchi quando la scena raggiunge la soglia di compattazione."
+        "Il profilo Memoria riassume i turni più vecchi quando la scena raggiunge la soglia di compattazione. "
+        "Se una risposta viene troncata, riprova con più token di risposta quando c’è spazio."
     ),
     "settings.provider_url": "URL del provider",
     "settings.model": "Modello",

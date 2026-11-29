@@ -6,7 +6,7 @@ import app.memories as memories
 from app.i18n import AppError
 from app.main import create_app
 from app.narration import last_turn_lock
-from app.provider import ChatResult, ProviderError, Settings
+from app.provider import ChatResult, ProviderError, Settings, default_memory_profile
 from app.storage import Message, SceneSelection, Session, TimeAdvance
 from tests.conftest import FakeProvider
 
@@ -137,7 +137,7 @@ def test_retry_can_select_literal_evidence_without_copying_it(dialogue, evidence
             return ChatResult(content=content, done_reason="stop")
 
     batch = memories.extract(
-        Provider(), dialogue, "Lia", [], 1, 2, 1, set(), records.append,
+        default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", [], 1, 2, 1, set(), records.append,
         instructions="Estrai le memorie", player_name="Ada", location_name="Ponte", language="it", prompt_budget=4096,
     )
     assert [record["attempt"] for record in records] == [1, 2]
@@ -192,6 +192,35 @@ def test_failed_batch_keeps_earlier_batches(project, make_scene):
         analyze(scene.id)
     state = memories.read_memories(project, project.read(scene.id))
     assert state.analyzed_messages == 3 and len(state.entries) == 1
+
+
+def test_truncated_memory_batch_retries_with_more_output_tokens(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    settings = Settings.read(project.settings_path)
+    requests = []
+
+    class Provider(FakeProvider):
+        def __init__(self, limit):
+            super().__init__(first_batch_valid)
+            self.limit = limit
+
+        def structured_chat(self, messages, schema):
+            requests.append((self.limit, messages, schema))
+            if len(requests) <= 2:
+                return ChatResult(content='{"proposals":[', done_reason="length")
+            if len(requests) > 3:
+                return ChatResult(content=reply(), done_reason="stop")
+            return super().structured_chat(messages, schema)
+
+    router = memories.memories_router(project, lambda: settings, lambda profile: Provider(profile.options.num_predict))
+    analyze = next(route.endpoint for route in router.routes if route.path.endswith("/analyze"))
+    result = analyze(scene.id)
+
+    assert [limit for limit, _, _ in requests] == [1024, 2048, 4096, 1024]
+    assert requests[0][1:] == requests[1][1:] == requests[2][1:]
+    assert [entry.text for entry in result.entries] == ["Lia ha consigliato la Taverna del Falco"]
+    assert result.analyzed_messages == len(scene.messages)
+    assert settings.memory.options.num_predict == 1024
 
 
 def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):

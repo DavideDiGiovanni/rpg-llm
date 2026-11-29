@@ -163,9 +163,9 @@ def propose_offscreen(
         return OffscreenPlan(azioni=[])
     messages = offscreen_messages(project, session, request.since, campaign, request.note)
     plan, record = ask_structured(
-        project, provider_factory(profile), profile, messages, OFFSCREEN_SCHEMA, OffscreenPlan,
+        project, provider_factory, profile, messages, OFFSCREEN_SCHEMA, OffscreenPlan,
         {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
-        context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated",
+        context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated", retry_truncated=False,
     )
     append_memory_log(project, record)
     plan.azioni = plan.azioni[:SAME_DAY_LIMIT if request.since.ordinal == until.ordinal else DAYS_LIMIT]

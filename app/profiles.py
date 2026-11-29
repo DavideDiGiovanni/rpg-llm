@@ -156,7 +156,7 @@ def profiles_router(
             profile = read_settings().memory
             messages, memory_ids = profile_messages(npc, sheet, archive)
             analysis, record = ask_structured(
-                project, provider_factory(profile), profile, messages, PROFILE_SCHEMA, ProfileAnalysis,
+                project, provider_factory, profile, messages, PROFILE_SCHEMA, ProfileAnalysis,
                 {"task": "profile", "session": session_id, "npc": npc},
             )
             with ARCHIVE_LOCK:

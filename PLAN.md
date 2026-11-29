@@ -68,6 +68,7 @@ Narrative continuity over long campaigns and the quality of the updates are stil
 - To implement: the checks that do not need a model move to `tests/` with pytest and a fake provider, so they stay in the repository.
 - Proposed technical base: Python, FastAPI and a locally served frontend. Markdown for hand-written cards and lore. JSON for configuration and structured data.
 - A single `config/settings.json`, editable by hand and from the page, with independent **Game** and **Memory** profiles. Expose provider, model, context size, response limit, generation parameters and compaction threshold. Start with an adapter for the local Ollama API, ready for replacing the provider.
+- The Memory reply limit is the starting budget for analyses and an upper bound for the initial compaction request. If the provider reports truncation, repeat the same prompt up to twice, doubling the reply limit where the existing context window has room. The increase applies to that request only.
 - Before step 3, the starting parameters are fixed in the Default presets of E4B and E2B. For a new model the first save sets the Default. The custom Game and Memory presets are saved separately per model. The tag choice uses the inventory of the configured Ollama server.
 
 ## Session and world consolidation

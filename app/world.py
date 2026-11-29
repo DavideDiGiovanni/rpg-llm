@@ -422,7 +422,7 @@ def unify_events(
     with WORLD_LOCK:
         archive = read_world(project, session)
     unification = ask_repetitions(
-        project, provider_factory(profile), profile, archive.events, new_ids, UNIFY_INSTRUCTIONS, {},
+        project, provider_factory, profile, archive.events, new_ids, UNIFY_INSTRUCTIONS, {},
         UNIFY_SCHEMA, EventUnification, {"task": "world-unify", "session": session.id},
     )
     if unification is None:
@@ -463,13 +463,12 @@ def analyze_scene_world(
         checkpoint = archive.analyzed.get(session_id, 0)
         if stop <= checkpoint:
             return world_view(archive, session)
-        provider = provider_factory(profile)
         rejected = 0
         added: set[str] = set()
         for start, end in batch_bounds(session, checkpoint, stop):
             messages = world_messages(project, session, archive, start, end)
             analysis, record = ask_structured(
-                project, provider, profile, messages, WORLD_SCHEMA, WorldAnalysis,
+                project, provider_factory, profile, messages, WORLD_SCHEMA, WorldAnalysis,
                 {"task": "world", "session": session_id, "messages": [start + 1, end]},
             )
             with WORLD_LOCK:

@@ -169,7 +169,7 @@ def reorganize_router(
             npc = project.npc_name(session, character)
             profile = read_settings().memory
             analysis, record = ask_structured(
-                project, provider_factory(profile), profile, reorganize_messages(npc, candidates), REORGANIZE_SCHEMA,
+                project, provider_factory, profile, reorganize_messages(npc, candidates), REORGANIZE_SCHEMA,
                 ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc},
             )
             with ARCHIVE_LOCK:

@@ -190,7 +190,10 @@ class Ollama:
         self.profile = profile
 
     def chat(self, messages: list[ChatMessage]) -> str:
-        return self.chat_with_usage(messages).content
+        content = self.chat_with_usage(messages).content
+        if not content:
+            raise ProviderError("error.ollama.empty")
+        return content
 
     def structured_chat(self, messages: list[ChatMessage], schema: dict) -> ChatResult:
         return self.chat_with_usage(messages, schema=schema)
@@ -297,6 +300,10 @@ def checked_text(result: object) -> str:
     message = result.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     if not isinstance(content, str) or not content.strip():
+        if result.get("done_reason") == "length" and isinstance(message, dict) and (
+            content is None or isinstance(content, str)
+        ):
+            return ""
         raise ProviderError("error.ollama.empty")
     return content.strip()
 

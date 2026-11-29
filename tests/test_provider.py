@@ -1,6 +1,8 @@
 import io
 import json
 
+import pytest
+
 from app import provider
 from app.provider import GameProfile, GenerationOptions, Ollama
 
@@ -50,3 +52,21 @@ def test_model_without_tag_matches_latest(monkeypatch):
     list(Ollama(profile("gemma4-e4b-32k")).stream_chat([{"role": "user", "content": "Ciao"}]))
 
     assert [path for path, _ in calls] == ["/api/ps", "/api/chat"]
+
+
+@pytest.mark.parametrize("reason", ["length", "stop"])
+def test_chat_exposes_truncation_even_without_visible_text(monkeypatch, reason):
+    def urlopen(request, timeout):
+        if isinstance(request, str) and request.endswith("/api/ps"):
+            return io.BytesIO(b'{"models":[]}')
+        reply = {"message": {"content": "", "thinking": "..."}, "done": True, "done_reason": reason}
+        return io.BytesIO(json.dumps(reply).encode())
+
+    monkeypatch.setattr(provider, "urlopen", urlopen)
+    ollama = Ollama(profile("gemma4:12b"))
+    messages = [{"role": "user", "content": "Ciao"}]
+    if reason == "length":
+        assert ollama.chat_with_usage(messages) == provider.ChatResult(content="", done_reason="length")
+    else:
+        with pytest.raises(provider.ProviderError):
+            ollama.chat_with_usage(messages)

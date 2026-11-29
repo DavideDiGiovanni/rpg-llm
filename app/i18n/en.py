@@ -127,7 +127,9 @@ MESSAGES = {
     "error.portrait.name_taken": "The portrait name is already used by another file.",
     # Model analyses: memories.py, profiles.py, reorganize.py, rewrites.py, world.py, alias_links.py, offscreen.py.
     "error.memory_profile.context_too_small": "The Memory profile context is too small to analyze a turn.",
-    "error.memory_profile.truncated": "The Memory profile reply was cut off. Increase the profile's generation limit.",
+    "error.memory_profile.truncated": (
+        "The Memory reply reached the available limit. Check the context window and reply limit."
+    ),
     "error.memory_profile.unreadable": "The Memory model returned no readable proposals. Try the analysis again.",
     "error.game_profile.truncated": "The Game profile reply was cut off. Increase the generation limit.",
     "error.offscreen.context_too_small": "The Game profile context is too small to propose the off-screen actions.",
@@ -541,7 +543,8 @@ MESSAGES = {
     "settings.profile_game": "Game",
     "settings.profile_memory": "Memory",
     "settings.memory_note": (
-        "The Memory profile summarizes the oldest turns when the scene reaches the compaction threshold."
+        "The Memory profile summarizes the oldest turns when the scene reaches the compaction threshold. "
+        "If a reply is cut off, it retries with more output tokens when space is available."
     ),
     "settings.provider_url": "Provider URL",
     "settings.model": "Model",
