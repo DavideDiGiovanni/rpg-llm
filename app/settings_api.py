@@ -177,6 +177,8 @@ def settings_router(project: Project, auth: ChatGPTAuth | None = None) -> APIRou
         require_revision(current_contents, snapshot.revision)
         current = load_settings(current_contents)
         validate_model_changes(current, snapshot.settings, auth)
+        if "chatgpt_game_context" in snapshot.settings.model_fields_set:
+            current.chatgpt_game_context = snapshot.settings.chatgpt_game_context
         updated = current.with_profiles(snapshot.settings.game, snapshot.settings.memory)
         if "compaction_threshold" in snapshot.settings.model_fields_set:
             updated.compaction_threshold = snapshot.settings.compaction_threshold

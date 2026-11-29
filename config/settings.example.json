@@ -32,6 +32,7 @@
     "preset": "default"
   },
   "presets": {},
+  "chatgpt_game_context": 65536,
   "compaction_threshold": 0.8,
   "language": "en",
   "memory_data_collection": false

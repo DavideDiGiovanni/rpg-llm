@@ -15,8 +15,18 @@ def test_chatgpt_profile_saves_without_ollama_fields():
     assert saved["game"] == {"provider": "chatgpt", "model": "gpt-6.1-terra", "reasoning_effort": "none"}
     assert saved["ollama_profiles"]["game"]["base_url"] == str(game.base_url)
     restored = Settings.from_file_contents(updated.model_dump_json().encode())
-    assert restored.game.options.num_ctx == 32768
+    assert restored.game.options.num_ctx == 65536
     assert restored.ollama_profiles["game"] == current.game
+
+
+def test_chatgpt_game_context_loads_from_settings_independently_of_memory():
+    profile = {"provider": "chatgpt", "model": "gpt-6.1-terra"}
+    settings = Settings.from_file_contents(json.dumps({
+        "game": profile, "memory": profile, "chatgpt_game_context": 131072,
+    }).encode())
+
+    assert settings.game.options.num_ctx == 131072
+    assert settings.memory.options.num_ctx == 32768
 
 
 def test_chatgpt_stream_uses_responses_payload_and_reports_usage(monkeypatch):

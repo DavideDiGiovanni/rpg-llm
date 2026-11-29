@@ -747,6 +747,10 @@
               </div>
             </fieldset>
             <div class="form-grid compaction-settings">
+              <label class="form-field" id="chatgpt-context-field" hidden>
+                <span data-i18n="settings.chatgpt_context_budget"></span>
+                <input name="chatgpt_game_context" type="number" min="1025" step="1" required disabled>
+              </label>
               <label class="form-field">
                 <span data-i18n="settings.compaction_threshold"></span>
                 <input name="compaction_threshold" type="number" min="0" max="100" step="any" aria-describedby="compaction-note" required>

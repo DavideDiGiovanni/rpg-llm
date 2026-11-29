@@ -626,6 +626,7 @@ MESSAGES = {
     "settings.temperature": "Temperatura",
     "settings.repeat_penalty": "Penalità ripetizioni",
     "settings.compaction_threshold": "Soglia di compattazione (%)",
+    "settings.chatgpt_context_budget": "Budget di contesto per la narrazione (token)",
     "settings.compaction_note": "Vale per tutte le scene e include la riserva per la risposta.",
     "settings.save": "Salva impostazioni",
     "settings.reload": "Ricarica dal file",

@@ -20,6 +20,7 @@ function setupSettings(onSave) {
   const chatGPTSignIn = byId("chatgpt-sign-in-link");
   const control = (name) => form.elements.namedItem(name);
   const threshold = control("compaction_threshold");
+  const chatgptContext = control("chatgpt_game_context");
   const optionNames = ["num_ctx", "num_predict", "temperature", "top_p", "top_k", "min_p", "repeat_penalty"];
   const effortOrder = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
   let draft = null;
@@ -248,6 +249,10 @@ function setupSettings(onSave) {
     const current = profile();
     picker.value = activeProfile;
     const chatgpt = usesChatGPT();
+    const showContext = chatgpt && activeProfile === "game";
+    byId("chatgpt-context-field").hidden = !showContext;
+    chatgptContext.disabled = !showContext;
+    chatgptContext.value = draft.settings.chatgpt_game_context;
     const memoryNote = byId("memory-note");
     memoryNote.hidden = activeProfile !== "memory";
     memoryNote.textContent = t(chatgpt ? "settings.chatgpt_memory_note" : "settings.memory_note");
@@ -365,6 +370,9 @@ function setupSettings(onSave) {
   control("base_url").addEventListener("change", loadModels);
   control("think_mode").addEventListener("change", showThinkLevel);
   threshold.addEventListener("input", validateThreshold);
+  chatgptContext.addEventListener("input", () => {
+    if (chatgptContext.validity.valid) draft.settings.chatgpt_game_context = chatgptContext.valueAsNumber;
+  });
   control("model").addEventListener("change", (event) => {
     const next = event.target.value;
     const current = profile();

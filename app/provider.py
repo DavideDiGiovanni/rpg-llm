@@ -104,6 +104,8 @@ class ModelPresets(BaseModel):
 
 # Memory analyses need stable answers: the Memory profile's Default preset lowers the model's temperature.
 MEMORY_TEMPERATURE = 0.1
+CHATGPT_GAME_CONTEXT = 65536
+CHATGPT_RESPONSE_RESERVE = 1024
 
 
 def role_default(presets: ModelPresets, role: ProfileRole) -> GenerationParameters:
@@ -130,7 +132,9 @@ class GameProfile(GenerationParameters):
             # This budget is independent of the parameters sent to the provider.
             return {
                 **data, "base_url": None, "think": None, "preset": "default",
-                "options": default_ollama_profile("game").options,
+                "options": default_ollama_profile("game").options.model_copy(
+                    update={"num_predict": CHATGPT_RESPONSE_RESERVE},
+                ),
             }
         return data
 
@@ -177,6 +181,7 @@ class Settings(BaseModel):
     memory: GameProfile = Field(default_factory=default_memory_profile)
     presets: dict[str, dict[str, ModelPresets]] = Field(default_factory=dict)
     ollama_profiles: dict[ProfileRole, GameProfile] = Field(default_factory=dict)
+    chatgpt_game_context: int = Field(default=CHATGPT_GAME_CONTEXT, gt=CHATGPT_RESPONSE_RESERVE, strict=True)
     compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
     language: Language = DEFAULT_LANGUAGE
     memory_data_collection: bool = False
@@ -200,6 +205,9 @@ class Settings(BaseModel):
                 previous = getattr(self, role)
                 if previous.provider == "ollama":
                     updated.ollama_profiles[role] = previous
+                if role == "game":
+                    options = profile.options.model_copy(update={"num_ctx": self.chatgpt_game_context})
+                    profiles[role] = profile.model_copy(update={"options": options})
                 continue
             if profile.provider == "ollama":
                 updated.ollama_profiles.pop(role, None)
