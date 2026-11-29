@@ -100,6 +100,10 @@ With the option on, only the analysis of NPC memories changes, whether it runs f
 
 The folder holds two files: `proposals.jsonl` with the prompt sent to the model, its reply and the outcome of the checks, and `reviews.jsonl` with each approval, dismissal, undo and edit. To share the data, send the `.local/training/` folder as a zip archive. Delete the folder to remove the data collected so far.
 
+When the model misses a memory, use **Add memory** in the NPC panel's ⋯ menu: click in the chat the narrator reply in which the NPC lives the fact, then copy the passage that proves it into **Quote** and write the memory. It is the most useful example for the dataset, because it teaches what the model did not see.
+
+`./rpg training-export` turns the two files into training examples in `.local/training/export/`: `sft.jsonl` with the expected reply of each reviewed batch, and `dpo.jsonl` with the expected reply next to the model's original one. Use `--model gemma4:26b-a4b-it-qat` or `--since 2026-12-01` to keep only some analyses. A batch with proposals still pending is left out, so decide every proposal of a batch.
+
 When you review with the option on:
 
 - approve a memory when the NPC really saw, heard or lived the fact, the sentence is clear on its own and the fact is worth remembering;

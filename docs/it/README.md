@@ -100,6 +100,10 @@ Con l'opzione attiva cambia solo l'analisi dei ricordi dei PNG, che parta da **A
 
 La cartella contiene due file: `proposals.jsonl` con il prompt inviato al modello, la sua risposta e l'esito dei controlli, e `reviews.jsonl` con ogni approvazione, scarto, annullamento e modifica. Per condividere i dati, invia la cartella `.local/training/` come archivio zip. Cancella la cartella per eliminare i dati raccolti fin lì.
 
+Quando il modello dimentica un ricordo, usa **Aggiungi ricordo** nel menu ⋯ del pannello del PNG: clicca nella chat la risposta del narratore in cui il PNG vive il fatto, poi copia in **Citazione** il passaggio che lo dimostra e scrivi il ricordo. È l'esempio più utile per il dataset, perché insegna ciò che il modello non ha visto.
+
+`./rpg training-export` trasforma i due file in esempi di addestramento in `.local/training/export/`: `sft.jsonl` con la risposta attesa di ogni blocco rivisto, e `dpo.jsonl` con la risposta attesa accanto a quella originale del modello. Usa `--model gemma4:26b-a4b-it-qat` o `--since 2026-12-01` per tenere solo alcune analisi. Un blocco con proposte ancora in attesa resta fuori, quindi decidi tutte le proposte di un blocco.
+
 Quando rivedi con l'opzione attiva:
 
 - approva un ricordo quando il PNG ha davvero visto, sentito o vissuto il fatto, la frase è chiara da sola e il fatto merita di essere ricordato;
