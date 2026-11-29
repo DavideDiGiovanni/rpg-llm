@@ -164,7 +164,9 @@ Apri ⚙ **Opzioni**, scheda **Modelli**, e scegli un modello dall'elenco ricava
 
 I preset si trovano in `config/settings.json`. Per modificare manualmente il riferimento di un modello usa `presets.ollama.<tag>.default`. Per modificare un preset personalizzato usa `presets.ollama.<tag>.custom.game` o `presets.ollama.<tag>.custom.memory`. Le impostazioni di Gioco entrano in vigore al turno successivo.
 
-I profili Gioco e Memoria usano `gemma4:12b` con 32.768 token e thinking spento; Memoria usa temperatura 0,1. Usa `ollama list` per consultare i tag installati.
+La configurazione d'esempio non indica alcun modello: scegline uno per ogni profilo prima di giocare. Fino ad allora, avviare una scena, giocare un turno o lanciare un'analisi si ferma con un messaggio che rimanda a **Opzioni → Modelli**; lo stesso accade quando il modello scelto non è più installato su Ollama. I profili partono con 32.768 token e thinking spento; Memoria usa temperatura 0,1. Usa `ollama list` per consultare i tag installati.
+
+Se Ollama non risponde, l'app indica l'indirizzo provato: avvia Ollama, poi premi **Aggiorna elenco** nella scheda **Modelli**.
 
 L'app tiene caricato in Ollama un solo modello alla volta: prima di ogni richiesta scarica gli altri modelli caricati sullo stesso server, così il modello in uso sta tutto sulla GPU. Se Gioco e Memoria usano modelli diversi, ogni cambio richiede qualche secondo di caricamento. Usa `ollama ps` per vedere il modello caricato.
 

@@ -263,7 +263,8 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 
 ## Models and initial parameters
 
-- The example configuration uses `gemma4:12b` for **Game** and **Memory**, with `num_ctx=32768` and thinking off. The two profiles can be configured separately from the page.
+- The example configuration names no model: each profile gets one chosen in **Options → Models** among the models installed on Ollama. Its starting parameters are `num_ctx=32768` and thinking off. The two profiles can be configured separately from the page.
+- A profile without a model, or with a model Ollama does not have, stops the request that needs it, such as a turn or a memory analysis, with a message that points to **Options → Models**. When Ollama does not answer, the message names the address tried and asks to start Ollama; the model list in **Options** gives the same message and is read again with **Update list**.
 - Only one model at a time stays loaded on the Ollama server. Before each request the Ollama adapter reads the loaded models (`/api/ps`) and unloads those different from the profile's model (`keep_alive: 0`). When the two profiles use the same model, Ollama reuses the instance already loaded. With different models, each switch can take a few seconds of loading. The adapter runs one model request at a time: a reply that is streaming holds the model until it ends, and an analysis started meanwhile waits.
 - **Game** uses `temperature=0.85`, `top_p=0.95`, `top_k=40`, `min_p=0.05`, `repeat_penalty=1.05` and `num_predict=1024`. **Memory** uses temperature `0.1`: with the **Default** preset the Memory profile takes the model's default parameters with temperature `0.1`, because memory analyses need stable answers, while a custom preset sets its own temperature. The available and custom presets are in `config/settings.json`.
 - Thinking stays off for ordinary play (`game.think: false`) and can be changed per profile from the page. Evaluate turning it on for complex scenes or memory tasks by comparing faithfulness and latency. The model choice must be verified on scene continuity, memory quotes and summaries.
@@ -290,6 +291,14 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 16. **Done.** English documentation with the Italian translation in `docs/it/`, and the interface language in the **General** tab of **Options**.
 17. **In progress.** Scenes with several NPCs. Done: the cast in **New scene**, group entrances with **+ Characters**, **Mark as already present**, **Pass turn** with an optional direction, exits from the scene and present-tense narration. To verify in play with the configured model.
 18. Autonomous NPC creation. When the narrator introduces a named character without a card, or an entry in the Characters section of the world state becomes recurring, the app proposes an NPC card prefilled from the template and the transcript. Once approved, the NPC can join the scene with **Mark as already present** and gets their own memories.
+19. Out-of-game channel. **Out of game**, next to **Send** and **Pass turn**, sends the text of the input box as a question to the narrator, who answers briefly as the narrator without advancing the scene. The exchange appears in the chat with its own style and stays in the narrator's history until compaction; the memory, world, alias and off-screen analyses and the summary ignore it. **Regenerate** accepts a direction, as **Pass turn** does: the direction belongs to the version it produces, appears with it when browsing the versions, and the analyses ignore it.
+20. Portrait focal point. A click on a portrait sets the point that its thumbnail and the main portrait keep in view, saved with the image. The **Portraits** window recommends a portrait or square format.
+21. Lasting directions for the narrator: a campaign text, edited by hand, that always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
+
+To evaluate:
+
+- A **Story** mode next to the current free play. Before the first scene the player gives an outline, picks archetypes from the world's documents, or leaves the narrator free. The narrator writes a plot outline hidden from the player and follows it, bringing in characters and locations where the story needs them.
+- Last in the list: graphic themes selectable in **Options**, built on the color variables of the stylesheet.
 
 ### End-to-end test
 

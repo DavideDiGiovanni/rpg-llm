@@ -263,7 +263,8 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 
 ## Modelli e parametri iniziali
 
-- La configurazione d'esempio usa `gemma4:12b` per **Gioco** e **Memoria**, con `num_ctx=32768` e thinking spento. I due profili sono configurabili separatamente dalla pagina.
+- La configurazione d'esempio non indica alcun modello: ogni profilo riceve quello scelto in **Opzioni → Modelli** tra i modelli installati su Ollama. I parametri iniziali sono `num_ctx=32768` e thinking spento. I due profili sono configurabili separatamente dalla pagina.
+- Un profilo senza modello, o con un modello che Ollama non ha, ferma la richiesta che ne ha bisogno, come un turno o un'analisi delle memorie, con un messaggio che rimanda a **Opzioni → Modelli**. Quando Ollama non risponde, il messaggio indica l'indirizzo provato e chiede di avviare Ollama; l'elenco dei modelli in **Opzioni** dà lo stesso messaggio e si rilegge con **Aggiorna elenco**.
 - Sul server Ollama resta caricato un solo modello alla volta. Prima di ogni richiesta l'adattatore Ollama legge i modelli caricati (`/api/ps`) e scarica quelli diversi dal modello del profilo (`keep_alive: 0`). Quando i due profili usano lo stesso modello, Ollama riusa l'istanza già caricata. Con modelli diversi, ogni cambio può richiedere qualche secondo di caricamento. L'adattatore esegue una richiesta al modello alla volta: una risposta in streaming tiene il modello fino alla fine, e un'analisi avviata nel frattempo aspetta.
 - **Gioco** usa `temperature=0.85`, `top_p=0.95`, `top_k=40`, `min_p=0.05`, `repeat_penalty=1.05` e `num_predict=1024`. **Memoria** usa temperatura `0.1`: con il preset **Default** il profilo Memoria prende i parametri predefiniti del modello con temperatura `0.1`, perché le analisi delle memorie richiedono risposte stabili, mentre un preset personalizzato fissa la propria temperatura. I preset disponibili e quelli personalizzati sono in `config/settings.json`.
 - Il thinking resta spento per il gioco ordinario (`game.think: false`) ed è modificabile per profilo dalla pagina. Valutare l'attivazione su scene complesse o compiti di memoria confrontando fedeltà e latenza. La scelta del modello va verificata sulla continuità della scena, sulle citazioni delle memorie e sui riassunti.
@@ -290,6 +291,14 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 16. **Completato.** Documentazione in inglese con la traduzione italiana in `docs/it/`, e la lingua dell'interfaccia nella scheda **Generale** di **Opzioni**.
 17. **In corso.** Scene con più PNG. Fatti: il cast in **Nuova scena**, gli ingressi di gruppo con **+ Personaggi**, **Segna come già presente**, **Passa il turno** con un'indicazione facoltativa, le uscite di scena e la narrazione al presente. Da verificare in gioco con il modello configurato.
 18. Creazione autonoma dei PNG. Quando il narratore introduce un personaggio con un nome e senza scheda, o una voce della sezione Personaggi dello stato del mondo diventa ricorrente, l'app propone una scheda PNG compilata dal template e dalla trascrizione. Una volta approvata, il PNG può entrare in scena con **Segna come già presente** e ha memorie proprie.
+19. Canale fuori gioco. **Fuori gioco**, accanto a **Invia** e **Passa il turno**, manda il testo della casella come domanda al narratore, che risponde in breve come narratore senza far avanzare la scena. Lo scambio compare nella chat con uno stile proprio e resta nella cronologia del narratore fino alla compattazione; le analisi di memorie, mondo, alias e azioni fuori scena e il riassunto lo ignorano. **Rigenera** accetta un'indicazione, come **Passa il turno**: l'indicazione appartiene alla versione che produce, compare con essa scorrendo le versioni e le analisi la ignorano.
+20. Punto focale dei ritratti. Un clic su un ritratto fissa il punto che la sua miniatura e il ritratto principale tengono in vista, salvato con l'immagine. La finestra **Ritratti** consiglia un formato verticale o quadrato.
+21. Indicazioni durature per il narratore: un testo della campagna, modificato a mano, che entra sempre nel prompt del narratore. Da valutare in seguito: il narratore propone un'indicazione dopo una correzione fuori gioco, approvata come le altre proposte.
+
+Da valutare:
+
+- Una modalità **Storia** accanto al gioco libero attuale. Prima della prima scena il giocatore dà una traccia, sceglie archetipi dai documenti del mondo o lascia libero il narratore. Il narratore scrive una traccia di trama nascosta al giocatore e la segue, facendo entrare personaggi e luoghi dove la storia lo richiede.
+- In fondo all'elenco: temi grafici selezionabili in **Opzioni**, costruiti sulle variabili di colore del foglio di stile.
 
 ### Prova end-to-end
 

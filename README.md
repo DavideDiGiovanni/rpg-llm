@@ -164,7 +164,9 @@ Open ⚙ **Options**, **Models** tab, and choose a model for the **Game** and **
 
 The presets are in `config/settings.json`. To edit a model's baseline by hand, use `presets.ollama.<tag>.default`. To edit a custom preset, use `presets.ollama.<tag>.custom.game` or `presets.ollama.<tag>.custom.memory`. Game settings take effect on the next turn.
 
-The Game and Memory profiles use `gemma4:12b` with 32,768 tokens and thinking off; Memory uses temperature 0.1. Use `ollama list` to see the installed tags.
+The example configuration names no model: choose one for each profile before playing. Until then, starting a scene, playing a turn or running an analysis stops with a message that points to **Options → Models**; the same happens when the chosen model is no longer installed on Ollama. The profiles start with 32,768 tokens and thinking off; Memory uses temperature 0.1. Use `ollama list` to see the installed tags.
+
+If Ollama does not answer, the app names the address it tried: start Ollama, then press **Update list** in the **Models** tab.
 
 The app keeps a single model loaded in Ollama at a time: before each request it unloads the other models loaded on the same server, so the model in use fits entirely on the GPU. If Game and Memory use different models, each switch takes a few seconds of loading. Use `ollama ps` to see the loaded model.
 
