@@ -2,6 +2,8 @@
 
 English · [Italiano](docs/it/README.md)
 
+[Project plan](PLAN.md)
+
 A local web app for playing a scene in Italian with Ollama. The model plays the world and the NPCs. You control your character and can resume scenes from the saved transcript.
 
 ## Getting started
@@ -201,7 +203,7 @@ tests/               tests, with the sample world in tests/fixtures/mondi/
 - Portraits are in `images/`, with the main one set in `portraits.json`.
 - `ordine.json` in `luoghi/`, `personaggi/` and `giocatori/` keeps the order chosen in the selection windows.
 
-Use a top-level Markdown heading for the name shown in the library. For an NPC, use the name the narrator calls them by, for example «Lia»: rank and house go in the card's text. Memory quotes must contain this name. The project status and the next phases are in [PLAN.md](PLAN.md).
+Use a top-level Markdown heading for the name shown in the library. For an NPC, use the name the narrator calls them by, for example «Lia»: rank and house go in the card's text. Memory quotes must contain this name.
 
 ## License
 

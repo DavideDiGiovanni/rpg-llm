@@ -2,6 +2,8 @@
 
 [English](../../README.md) · Italiano
 
+[Piano del progetto](./PLAN.md)
+
 App web locale per giocare una scena in italiano con Ollama. Il modello interpreta il mondo e gli NPC. Tu controlli il tuo personaggio e puoi riprendere le scene dalla trascrizione salvata.
 
 ## Avvio
@@ -201,7 +203,7 @@ tests/               test, con il mondo d'esempio in tests/fixtures/mondi/
 - I ritratti stanno in `images/`, con il principale scelto in `portraits.json`.
 - `ordine.json` in `luoghi/`, `personaggi/` e `giocatori/` conserva l'ordine scelto nelle finestre di scelta.
 
-Usa un'intestazione Markdown di primo livello per indicare il nome mostrato nella libreria. Per un PNG usa il nome con cui lo chiama il narratore, per esempio «Lia»: rango e casata vanno nel testo della scheda. Le citazioni dei ricordi devono contenere questo nome. Lo stato del progetto e le prossime fasi sono in [PLAN.md](PLAN.md).
+Usa un'intestazione Markdown di primo livello per indicare il nome mostrato nella libreria. Per un PNG usa il nome con cui lo chiama il narratore, per esempio «Lia»: rango e casata vanno nel testo della scheda. Le citazioni dei ricordi devono contenere questo nome.
 
 ## Licenza
 
