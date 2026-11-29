@@ -85,7 +85,7 @@ The ⚙ button in the chat header opens **Options**, with three tabs: **General*
 
 ### Language
 
-**Language**, in the **General** tab, sets the language to English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads. The narrator and the analysis that proposes new memories use the corresponding prompts from `config/prompts/en/` or `config/prompts/it/`. World cards, saved transcripts and evidence quotes retain their original text.
+**Language**, in the **General** tab, sets the language to English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads. The narrator and the analysis that proposes new memories use the corresponding prompts from `config/prompts/en/` or `config/prompts/it/`, and every text the models write follows that language. World cards, saved transcripts and evidence quotes retain their original text.
 
 ### Game
 
@@ -131,7 +131,7 @@ The NPC's context receives the current profile and the approved memories in the 
 
 Each memory has an intensity: **light** memories, such as a meeting in the woods, fade after 30 days of story time; **strong** ones, such as a quarrel, after 120 days; **indelible** ones, such as a blow to the king, never fade. A faded memory leaves the narrator's context and stays in the panel marked as faded: pin it to bring it back. What the NPC thinks of you stays in the profile.
 
-In a memory's ⋯ menu, **Pin** marks it as important and **Unlock** removes the mark. **Archive** removes a memory from `memorie.md` and from the context: you find it in the **Archived memories** menu, where **Restore** brings it back among the approved ones. Pinned memories cannot be archived. **Merge and archive memories**, in the panel's ⋯ menu, asks the Memory profile to propose merges of two or three memories about the same fact, and archivings of outdated or routine memories, among the 40 most recent approved memories that are not pinned. The merges appear in **Pending proposals**; the archivings apply at once, and **Restore** in **Archived memories** brings a memory back. An approved merge archives the source memories; undoing its approval brings them back among the approved ones. The quotes stay on the source memories and can be read under the merge.
+In a memory's ⋯ menu, **Pin** marks it as important and **Unlock** removes the mark. **Archive** removes a memory from `memorie.md` and from the context: you find it in the **Archived memories** menu, where **Restore** brings it back among the approved ones. Pinned memories cannot be archived. **Merge and archive memories**, in the panel's ⋯ menu, asks the Memory profile to propose merges of two or three memories about the same fact, and archivings of outdated memories, among the 40 most recent approved memories that are not pinned. The merges appear in **Pending proposals**; the archivings apply at once, and **Restore** in **Archived memories** brings a memory back. An approved merge archives the source memories; undoing its approval brings them back among the approved ones. The quotes stay on the source memories and can be read under the merge.
 
 ## World state
 
@@ -187,7 +187,7 @@ rpg                  start and test script
 app/                 code; the interface is in app/static/
 config/
   settings.json      models and parameters, local (example in settings.example.json)
-  prompts/{en,it}/   narration and memory prompts (roleplay.md and memory.md)
+  prompts/{en,it}/   narration and memory prompts (roleplay.md, memory.md and memory_style.md)
   templates/         templates for new cards
 mondi/<mondo>/
   lore.md            general rules of the world, with its name in the first heading

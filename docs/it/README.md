@@ -85,7 +85,7 @@ Il pulsante ⚙ nell'intestazione della chat apre **Opzioni**, con tre schede: *
 
 ### Lingua
 
-**Lingua**, nella scheda **Generale**, imposta la lingua su inglese o italiano. La scelta viene salvata come `language` in `config/settings.json` e la pagina si ricarica. Il narratore e l'analisi che propone nuovi ricordi usano i prompt corrispondenti da `config/prompts/en/` o `config/prompts/it/`. Schede del mondo, trascrizioni salvate e citazioni conservano il testo originale.
+**Lingua**, nella scheda **Generale**, imposta la lingua su inglese o italiano. La scelta viene salvata come `language` in `config/settings.json` e la pagina si ricarica. Il narratore e l'analisi che propone nuovi ricordi usano i prompt corrispondenti da `config/prompts/en/` o `config/prompts/it/`, e tutti i testi scritti dai modelli seguono quella lingua. Schede del mondo, trascrizioni salvate e citazioni conservano il testo originale.
 
 ### Partita
 
@@ -131,7 +131,7 @@ Il contesto del PNG riceve il profilo in vigore e i ricordi approvati nel format
 
 Ogni ricordo ha un'intensità: i ricordi **lievi**, come un incontro nel bosco, sbiadiscono dopo 30 giorni di tempo della storia; quelli **forti**, come un litigio, dopo 120 giorni; quelli **indelebili**, come un colpo al re, non sbiadiscono mai. Un ricordo sbiadito esce dal contesto del narratore e resta nel pannello segnato come sbiadito: fissalo per riportarlo nel contesto. Ciò che il PNG pensa di te resta nel profilo.
 
-Nel menu ⋯ di un ricordo, **Fissa** lo segna come importante e **Sblocca** toglie il segno. **Archivia** toglie un ricordo da `memorie.md` e dal contesto: lo trovi nel menu **Ricordi archiviati**, da cui **Ripristina** lo riporta tra gli approvati. I ricordi fissati non si archiviano. **Fondi e archivia ricordi**, nel menu ⋯ del pannello, chiede al profilo Memoria di proporre fusioni di due o tre ricordi sullo stesso fatto e archiviazioni di ricordi superati o di routine, tra i 40 approvati non fissati più recenti. Le fusioni compaiono in **Proposte da approvare**; le archiviazioni si applicano subito, e **Ripristina** in **Ricordi archiviati** riporta indietro un ricordo. Una fusione approvata archivia i ricordi d'origine; annullandone l'approvazione tornano tra gli approvati. Le citazioni restano sui ricordi d'origine, consultabili sotto la fusione.
+Nel menu ⋯ di un ricordo, **Fissa** lo segna come importante e **Sblocca** toglie il segno. **Archivia** toglie un ricordo da `memorie.md` e dal contesto: lo trovi nel menu **Ricordi archiviati**, da cui **Ripristina** lo riporta tra gli approvati. I ricordi fissati non si archiviano. **Fondi e archivia ricordi**, nel menu ⋯ del pannello, chiede al profilo Memoria di proporre fusioni di due o tre ricordi sullo stesso fatto e archiviazioni di ricordi superati, tra i 40 approvati non fissati più recenti. Le fusioni compaiono in **Proposte da approvare**; le archiviazioni si applicano subito, e **Ripristina** in **Ricordi archiviati** riporta indietro un ricordo. Una fusione approvata archivia i ricordi d'origine; annullandone l'approvazione tornano tra gli approvati. Le citazioni restano sui ricordi d'origine, consultabili sotto la fusione.
 
 ## Stato del mondo
 
@@ -187,7 +187,7 @@ rpg                  script d'avvio e dei test
 app/                 codice; l'interfaccia è in app/static/
 config/
   settings.json      modelli e parametri, locale (esempio in settings.example.json)
-  prompts/{en,it}/   prompt di narrazione e memoria (roleplay.md e memory.md)
+  prompts/{en,it}/   prompt di narrazione e memoria (roleplay.md, memory.md e memory_style.md)
   templates/         template delle nuove schede
 mondi/<mondo>/
   lore.md            regole generali del mondo, con il nome nel primo titolo
