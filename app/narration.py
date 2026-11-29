@@ -27,9 +27,12 @@ def last_turn_lock(project: Project, session: Session) -> str | None:
     return None
 
 
-def add_variant(reply: Message, text: str) -> None:
-    """Keep every version of the last reply and show the new one."""
-    reply.variants = [*(reply.variants or [reply.content]), text]
+def add_variant(reply: Message, text: str, direction: str = "") -> None:
+    """Keep every version of the last reply, each with the direction that produced it, and show the new one."""
+    versions = reply.variants or [reply.content]
+    directions = reply.variant_directions or [""] * len(versions)
+    reply.variants = [*versions, text]
+    reply.variant_directions = [*directions, direction]
     reply.content = text
 
 

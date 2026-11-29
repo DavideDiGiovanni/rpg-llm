@@ -587,6 +587,13 @@ function addTurnTools(list) {
   const known = state.lastTurn?.scene === scene.id && state.lastTurn.count === scene.messages.length;
   if (scene.closed || !known || user?.role !== "user" || reply?.role !== "assistant") return;
   const replyItem = list.lastElementChild;
+  const direction = reply.variant_directions?.[reply.variants.indexOf(reply.content)];
+  if (direction) {
+    const note = document.createElement("p");
+    note.className = "direction-note";
+    note.textContent = t("stage.direction", { text: direction });
+    replyItem.append(note);
+  }
   if (!state.lastTurn.editable) {
     const note = document.createElement("p");
     note.className = "turn-note";
@@ -618,6 +625,8 @@ function addTurnTools(list) {
       ["›", () => chooseVariant((current + 1) % versions), t("turn.next_version")],
     ] : []),
     [t("turn.regenerate"), () => regenerate()],
+    [t("turn.regenerate_with_direction"), () => editMessage(replyItem, "", t("turn.regenerate"),
+      (direction) => regenerate(null, direction), { placeholder: t("turn.direction_placeholder"), keepText: true })],
     [t("common.edit"), () => editMessage(replyItem, reply.content, t("common.save"), (content) => saveReply(content))],
   ]));
   if (visibleMessage(user) && !user.direction) {
@@ -628,13 +637,14 @@ function addTurnTools(list) {
   }
 }
 
-/** Replace the text of a message with a field to correct it. */
-function editMessage(item, content, action, save) {
+/** Replace the text of a message with a field to correct it, or add the field under the text with keepText. */
+function editMessage(item, content, action, save, { placeholder = "", keepText = false } = {}) {
   const form = document.createElement("form");
   form.className = "message-editor";
   const field = document.createElement("textarea");
   field.rows = Math.min(12, Math.max(3, Math.ceil(content.length / 70)));
   field.value = content;
+  field.placeholder = placeholder;
   field.required = true;
   const confirm = document.createElement("button");
   confirm.className = "primary";
@@ -653,7 +663,8 @@ function editMessage(item, content, action, save) {
     event.preventDefault();
     if (field.value.trim()) save(field.value.trim());
   });
-  item.querySelector(".message-body").replaceWith(form);
+  if (keepText) item.querySelector(".message-body").after(form);
+  else item.querySelector(".message-body").replaceWith(form);
   item.querySelector(".turn-tools:not(form .turn-tools)")?.remove();
   field.focus();
 }
@@ -732,14 +743,14 @@ function showReplyScene(scene, previous, character = null) {
   }
 }
 
-function regenerate(content = null) {
+function regenerate(content = null, direction = null) {
   const scene = state.scene;
   const path = `/api/sessions/${encodeURIComponent(scene.id)}/regenerate`;
   const messages = scene.messages.slice(0, -1);
   if (content) messages[messages.length - 1] = { ...messages.at(-1), content, opening_pass: false };
   perform(t("turn.regenerating"), async () => {
     try {
-      const updated = await narrate(path, { expected_message_count: scene.messages.length, content }, messages, {
+      const updated = await narrate(path, { expected_message_count: scene.messages.length, content, direction }, messages, {
         discardOnStop: Boolean(messages.at(-1)?.character_intros?.length),
       });
       if (updated) showReplyScene(updated, scene);

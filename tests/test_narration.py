@@ -214,3 +214,29 @@ def test_summary_leaves_out_the_out_of_game_exchange(project, make_scene):
     sent = "".join(message["content"] for request in requests for message in request)
     assert "Entro nella locanda." in sent
     assert "Lia mi conosce?" not in sent and "Sì, di vista." not in sent
+
+
+def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene):
+    scene = make_scene([("Chiedo a Lia del furto.", "Lia racconta del furto.")])
+    requests = []
+
+    class Recorder:
+        def chat(self, messages):
+            requests.append(messages)
+            return ["Lia scuote la testa.", "Lia sorride.", "Lia annuisce."][len(requests) - 1]
+
+    routes = endpoints(project, Recorder())
+    regenerate = routes[("POST", "/api/sessions/{session_id}/regenerate")]
+    count = len(scene.messages)
+    direction = "Lia non sa del furto."
+    reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, direction=direction)))).messages[-1]
+    assert f"# Regia per questa versione\nRiscrivi la risposta seguendo questa indicazione del giocatore: {direction}" in (
+        requests[0][0]["content"]
+    )
+    reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count)))).messages[-1]
+    assert reply.variants == ["Lia racconta del furto.", "Lia scuote la testa.", "Lia sorride."]
+    assert reply.variant_directions == ["", direction, ""]
+    assert "# Regia" not in requests[1][0]["content"]
+
+    result = saved(drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto."))))
+    assert (result.messages[-3].variants, result.messages[-3].variant_directions) == ([], [])

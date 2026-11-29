@@ -147,6 +147,8 @@ class Regeneration(BaseModel):
     expected_message_count: MessageCount
     # A corrected text of the player's last message, when the player edits it before regenerating.
     content: TurnText | None = None
+    # The player's direction for the new version.
+    direction: TurnText | None = None
 
 
 class SceneCharacters(BaseModel):
@@ -419,7 +421,7 @@ def create_app(
 
     def narrate(
         claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,
-        finish: Callable[[Session, str], None] | None = None,
+        finish: Callable[[Session, str], None] | None = None, direction: str | None = None,
     ) -> StreamingResponse:
         """Stream the reply to the turn after history, then update and save the scene.
 
@@ -438,6 +440,8 @@ def create_app(
                     system += f"\nIndicazione del giocatore per questo tratto: {turn.direction}"
             elif turn.out_of_game:
                 system += f"\n\n# Fuori gioco\n{OUT_OF_GAME_INSTRUCTIONS}"
+            if direction:
+                system += f"\n\n# Regia per questa versione\nRiscrivi la risposta seguendo questa indicazione del giocatore: {direction}"
             content = model_content(turn)
             if needs_compaction(system, history, content, settings):
                 consolidate_scene(session_id, settings, len(history.messages))
@@ -452,7 +456,7 @@ def create_app(
                 text = text.removeprefix(OUT_OF_GAME_TAG).strip() or text
             if finish is None:
                 if session.messages:
-                    session.messages[-1].variants = []
+                    session.messages[-1].drop_variants()
                 session.messages.extend((turn, Message(role="assistant", content=text, out_of_game=turn.out_of_game)))
             else:
                 finish(session, text)
@@ -565,12 +569,12 @@ def create_app(
             reply = scene.messages[-1]
             if scene.messages[-2].opening_pass != message.opening_pass:
                 reply.content = text
-                reply.variants = []
+                reply.drop_variants()
             else:
-                add_variant(reply, text)
+                add_variant(reply, text, request.direction or "")
             scene.messages[-2] = message
 
-        return narrate(claim, session_id, session, history, message, finish)
+        return narrate(claim, session_id, session, history, message, finish, request.direction)
 
     @app.post("/api/sessions/{session_id}/stop", status_code=status.HTTP_204_NO_CONTENT)
     def stop_reply(session_id: Slug) -> None:

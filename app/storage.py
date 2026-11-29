@@ -206,6 +206,8 @@ class Message(BaseModel):
     out_of_game: bool = False
     # The versions of the last narrator reply, while the player can still choose among them.
     variants: list[str] = Field(default_factory=list)
+    # The player's direction for each version, aligned with variants; empty for a version without one.
+    variant_directions: list[str] = Field(default_factory=list)
     # Set on the transcript marker when time passes inside an open scene.
     story_date: StoryDate | None = None
 
@@ -218,6 +220,10 @@ class Message(BaseModel):
             if intro is not None:
                 data.setdefault("character_intros", [intro])
         return data
+
+    def drop_variants(self) -> None:
+        self.variants = []
+        self.variant_directions = []
 
     @property
     def in_story(self) -> bool:

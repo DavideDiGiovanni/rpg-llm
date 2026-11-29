@@ -338,6 +338,8 @@ MESSAGES = {
     "turn.shown_version": "Versione mostrata",
     "turn.next_version": "Versione successiva",
     "turn.regenerate": "Rigenera",
+    "turn.regenerate_with_direction": "Rigenera con regia",
+    "turn.direction_placeholder": "Cosa deve cambiare, per esempio: Lia non sa del furto",
     "turn.save_and_regenerate": "Salva e rigenera",
     "turn.regenerating": "Il narratore sta riscrivendo la risposta…",
     "turn.changing_version": "Cambio della versione…",
