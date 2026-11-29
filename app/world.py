@@ -175,7 +175,8 @@ Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun pe
 - personaggi: per ogni personaggio la cui posizione o condizione è cambiata, dove si trova ora e in
   che condizioni: ferite, stato d'animo duraturo, oggetti importanti. In nome usa il nome del
   personaggio; per il personaggio del giocatore usa il nome in personaggio_del_giocatore.
-- luoghi: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla.
+- luoghi: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla. luogo_della_scena
+  indica il luogo della scena dal più interno al più esterno; in nome usa il nome di un solo luogo.
 Ogni voce di personaggi e luoghi riscrive per intero la situazione in vigore: conserva ciò che resta vero.
 Scrivi in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
 parole giocatore, narratore, user e assistant indicano chi scrive un messaggio e non sono nomi.
@@ -325,7 +326,7 @@ def world_messages(
     carry = max(0, start - CARRY_MESSAGES)
     sources = {
         "personaggio_del_giocatore": project.player_name(session),
-        "luogo_della_scena": project.scene_location_name(session),
+        "luogo_della_scena": " › ".join(project.scene_location_names(session)),
         "stato_in_vigore": {
             title.casefold(): {fact.subject: fact.text for fact in facts if fact.kind == kind}
             for kind, title in SECTIONS.items()

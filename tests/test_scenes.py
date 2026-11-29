@@ -117,7 +117,7 @@ def test_attaching_a_character_keeps_the_transcript_and_rejects_invalid_requests
     assert updated.character_starts == {"lia": 0, "berto": 2}
     assert updated.messages == scene.messages
     history = updated.model_copy(update={"messages": updated.messages[:-2]})
-    assert "Berto: è presente a partire dalla prossima risposta del narratore." in project.prompt(history)
+    assert "Berto: è presente dalla risposta che stai per scrivere e non ha sentito" in project.prompt(history)
     assert notes(scene.id, "berto").sheet == "Il locandiere."
     with pytest.raises(AppError) as duplicate:
         add(scene.id, SceneCharacters(characters=["berto"], expected_message_count=count))

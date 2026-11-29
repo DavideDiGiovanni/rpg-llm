@@ -102,8 +102,8 @@ Per ogni gruppo di nomi che indicano la stessa persona proponi un collegamento:
 - ricordi: i numeri dei ricordi che provano il collegamento.
 - motivo: in una frase, perché i nomi indicano quella persona.
 Il personaggio del giocatore è spesso indicato con una descrizione, come «il viandante», oppure con il nome
-che ha dichiarato. Collega un nome soltanto quando i ricordi o i rapporti lo provano; nel dubbio lascialo
-fuori. Ogni nome compare al massimo in un collegamento.
+che ha dichiarato. Collega un nome soltanto quando almeno un ricordo lo prova: rapporti e stato del mondo aiutano a
+capire, ma la prova è un ricordo. Nel dubbio lascia fuori il nome. Ogni nome compare al massimo in un collegamento.
 Se non trovi collegamenti, restituisci {"collegamenti":[]}."""
 
 

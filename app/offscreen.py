@@ -1,6 +1,7 @@
 """What the characters do off screen while story time passes, proposed by the Gioco profile."""
 
 import json
+from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Annotated, Callable
 
@@ -120,7 +121,8 @@ def action_limit(since: StoryDate, until: StoryDate, note: str) -> int:
 
 def offscreen_messages(
     project: Project, session: Session, since: StoryDate, campaign: Campaign, note: str, language: Language,
-) -> list[ChatMessage]:
+) -> tuple[list[ChatMessage], list[str]]:
+    """Build the request and return the names of the characters who may act."""
     until = campaign.date
     world = read_world(project, session)
     facts = facts_in_force(world)
@@ -159,7 +161,7 @@ def offscreen_messages(
     return [
         {"role": "system", "content": f"{OFFSCREEN_INSTRUCTIONS}\n{WRITTEN_IN[language]}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
-    ]
+    ], [character["nome"] for character in characters]
 
 
 def propose_offscreen(
@@ -170,9 +172,12 @@ def propose_offscreen(
     until = campaign.date
     if request.since.position >= until.position:
         return OffscreenPlan(azioni=[])
-    messages = offscreen_messages(project, session, request.since, campaign, request.note, language)
+    messages, names = offscreen_messages(project, session, request.since, campaign, request.note, language)
+    schema = deepcopy(OFFSCREEN_SCHEMA)
+    if names:
+        schema["$defs"]["OffscreenAction"]["properties"]["chi"]["enum"] = names
     plan, record = ask_structured(
-        project, provider_factory, profile, messages, OFFSCREEN_SCHEMA, OffscreenPlan,
+        project, provider_factory, profile, messages, schema, OffscreenPlan,
         {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
         context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated", retry_truncated=False,
     )

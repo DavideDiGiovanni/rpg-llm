@@ -814,11 +814,11 @@ class Project:
             elif character in entering:
                 presence.append(f"- {name}: finora assente, deve entrare in scena nella prossima risposta.")
             elif start == len(session.messages):
-                presence.append(f"- {name}: è già presente nel turno che stai per narrare.")
+                presence.append(f"- {name}: è presente dal messaggio del giocatore a cui rispondi e lo ha sentito.")
             else:
                 presence.append(
-                    f"- {name}: è presente a partire dalla prossima risposta del narratore. "
-                    "Non ha assistito al turno del giocatore che precede la risposta."
+                    f"- {name}: è presente dalla risposta che stai per scrivere e non ha sentito il messaggio "
+                    "del giocatore a cui rispondi."
                 )
         if presence:
             sections.append("\n".join([

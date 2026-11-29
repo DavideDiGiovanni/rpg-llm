@@ -24,14 +24,16 @@ NO_REPETITIONS = {"ripetizioni": []}
 
 
 class JsonProvider:
-    """Answers every structured chat with the same JSON reply and keeps the sources of each request."""
+    """Answers every structured chat with the same JSON reply and keeps the sources and schema of each request."""
 
     def __init__(self, reply):
         self.reply = reply
         self.requests = []
+        self.schemas = []
 
     def structured_chat(self, messages, schema):
         self.requests.append(json.loads(messages[1]["content"]))
+        self.schemas.append(schema)
         return ChatResult(content=json.dumps(self.reply), done_reason="stop")
 
 

@@ -62,6 +62,7 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
     assert request["nome_del_personaggio_del_giocatore"] == "Viandante"
     assert request["personaggio_del_giocatore"].startswith("Un mantello cerato")
     assert [character["nome"] for character in request["personaggi"]] == ["Lia"]
+    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["chi"]["enum"] == ["Lia"]
     assert (request["dal"], request["al"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
 
 
