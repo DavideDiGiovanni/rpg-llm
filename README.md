@@ -160,7 +160,7 @@ Aliases are saved in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
 
 ## Models
 
-Open ⚙ **Options**, **Models** tab, and choose a model for the **Game** and **Memory** profiles from the list read from Ollama. The first save of a new model sets its **Default** preset. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available.
+Open ⚙ **Options**, **Models** tab, and choose a model for the **Game** and **Memory** profiles from the list read from Ollama. The first save of a new model sets its **Default** preset. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available. With **Default**, the **Memory** profile uses temperature 0.1, so memory analyses stay stable.
 
 The presets are in `config/settings.json`. To edit a model's baseline by hand, use `presets.ollama.<tag>.default`. To edit a custom preset, use `presets.ollama.<tag>.custom.game` or `presets.ollama.<tag>.custom.memory`. Game settings take effect on the next turn.
 

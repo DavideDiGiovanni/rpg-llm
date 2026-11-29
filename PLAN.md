@@ -264,7 +264,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 
 - The example configuration uses `gemma4:12b` for **Game** and **Memory**, with `num_ctx=32768` and thinking off. The two profiles can be configured separately from the page.
 - Only one model at a time stays loaded on the Ollama server. Before each request the Ollama adapter reads the loaded models (`/api/ps`) and unloads those different from the profile's model (`keep_alive: 0`). When the two profiles use the same model, Ollama reuses the instance already loaded. With different models, each switch can take a few seconds of loading. The adapter runs one model request at a time: a reply that is streaming holds the model until it ends, and an analysis started meanwhile waits.
-- **Game** uses `temperature=0.85`, `top_p=0.95`, `top_k=40`, `min_p=0.05`, `repeat_penalty=1.05` and `num_predict=1024`. **Memory** uses temperature `0.1`. The available and custom presets are in `config/settings.json`.
+- **Game** uses `temperature=0.85`, `top_p=0.95`, `top_k=40`, `min_p=0.05`, `repeat_penalty=1.05` and `num_predict=1024`. **Memory** uses temperature `0.1`: with the **Default** preset the Memory profile takes the model's default parameters with temperature `0.1`, because memory analyses need stable answers, while a custom preset sets its own temperature. The available and custom presets are in `config/settings.json`.
 - Thinking stays off for ordinary play (`game.think: false`) and can be changed per profile from the page. Evaluate turning it on for complex scenes or memory tasks by comparing faithfulness and latency. The model choice must be verified on scene continuity, memory quotes and summaries.
 
 ## Next phases

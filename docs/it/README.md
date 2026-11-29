@@ -160,7 +160,7 @@ Gli alias sono salvati in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
 
 ## Modelli
 
-Apri ⚙ **Opzioni**, scheda **Modelli**, e scegli un modello dall'elenco ricavato da Ollama per i profili **Gioco** e **Memoria**. Il primo salvataggio di un nuovo modello fissa il suo preset **Default**. Il preset **Personalizzato** conserva contesto, parametri di generazione e thinking per il modello e il profilo selezionati. Passa a **Default** e salva per ripristinare i parametri iniziali mantenendo disponibile il preset personalizzato.
+Apri ⚙ **Opzioni**, scheda **Modelli**, e scegli un modello dall'elenco ricavato da Ollama per i profili **Gioco** e **Memoria**. Il primo salvataggio di un nuovo modello fissa il suo preset **Default**. Il preset **Personalizzato** conserva contesto, parametri di generazione e thinking per il modello e il profilo selezionati. Passa a **Default** e salva per ripristinare i parametri iniziali mantenendo disponibile il preset personalizzato. Con **Default**, il profilo **Memoria** usa temperatura 0.1, così le analisi delle memorie restano stabili.
 
 I preset si trovano in `config/settings.json`. Per modificare manualmente il riferimento di un modello usa `presets.ollama.<tag>.default`. Per modificare un preset personalizzato usa `presets.ollama.<tag>.custom.game` o `presets.ollama.<tag>.custom.memory`. Le impostazioni di Gioco entrano in vigore al turno successivo.
 
