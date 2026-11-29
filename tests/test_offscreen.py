@@ -47,12 +47,17 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
     provider = plan_provider([action("Lia", f"Lia ha fatto la ronda numero {number}.") for number in range(4)])
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(
+        project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
+        language="it",
+    )
+    assert len(plan.azioni) == 2 and provider.requests[0]["massimo_azioni"] == 2
+    plan = propose_offscreen(
         project, project.read(scene.id), OffscreenRequest(since=StoryDate(), note="Il viandante dorme."),
         game, lambda _profile: provider, language="it",
     )
-    assert len(plan.azioni) == 2
-    request = provider.requests[0]
-    assert request["massimo_azioni"] == 2
+    assert len(plan.azioni) == 4
+    request = provider.requests[1]
+    assert request["massimo_azioni"] == 8
     assert request["nota_del_giocatore"] == "Il viandante dorme."
     assert request["nome_del_personaggio_del_giocatore"] == "Viandante"
     assert request["personaggio_del_giocatore"].startswith("Un mantello cerato")

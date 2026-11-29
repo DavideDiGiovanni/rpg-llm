@@ -35,6 +35,8 @@ from app.world import (
 )
 
 SAME_DAY_LIMIT = 2
+# With a note from the player, one action for each character the note describes.
+NOTE_LIMIT = 8
 # The last messages of the scene, so that the actions start from where it left the characters.
 SCENE_ENDING_MESSAGES = 6
 DAYS_LIMIT = 5
@@ -82,7 +84,7 @@ class OffscreenAction(BaseModel):
 class OffscreenPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    azioni: Annotated[list[OffscreenAction], Field(max_length=DAYS_LIMIT)]
+    azioni: Annotated[list[OffscreenAction], Field(max_length=NOTE_LIMIT)]
 
 
 class OffscreenRequest(BaseModel):
@@ -108,6 +110,12 @@ def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
     slugs.update(path.name for path in campaign_cast.glob("*/"))
     paths = {slug: project.card_path(session.world, "characters", slug) for slug in sorted(slugs)}
     return {slug: project.display_name(path) for slug, path in paths.items() if path.is_file()}
+
+
+def action_limit(since: StoryDate, until: StoryDate, note: str) -> int:
+    if note:
+        return NOTE_LIMIT
+    return SAME_DAY_LIMIT if since.ordinal == until.ordinal else DAYS_LIMIT
 
 
 def offscreen_messages(
@@ -146,7 +154,7 @@ def offscreen_messages(
         "giorni_trascorsi": until.ordinal - since.ordinal,
         "condizioni_all_arrivo": campaign.weather(until).label(),
         "nota_del_giocatore": note,
-        "massimo_azioni": SAME_DAY_LIMIT if since.ordinal == until.ordinal else DAYS_LIMIT,
+        "massimo_azioni": action_limit(since, until, note),
     }
     return [
         {"role": "system", "content": f"{OFFSCREEN_INSTRUCTIONS}\n{WRITTEN_IN[language]}"},
@@ -169,7 +177,7 @@ def propose_offscreen(
         context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated", retry_truncated=False,
     )
     append_memory_log(project, record)
-    plan.azioni = plan.azioni[:SAME_DAY_LIMIT if request.since.ordinal == until.ordinal else DAYS_LIMIT]
+    plan.azioni = plan.azioni[:action_limit(request.since, until, request.note)]
     return plan
 
 

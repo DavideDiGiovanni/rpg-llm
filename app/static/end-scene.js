@@ -24,6 +24,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   let mode = modes.end;
   let busy = false;
   let offscreenRequest = null;
+  // The note reaches the next scene through the off-screen actions once they are applied.
+  let noteInActions = false;
   let nextPlayer = null;
   let nextLocation = null;
   let defaultLocationRequest = 0;
@@ -353,7 +355,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       return;
     }
     void run(t("end_scene.applying_offscreen"), async () => {
-      if (azioni.length) await api(`/api/sessions/${encodeURIComponent(scene.id)}/offscreen/apply`, { azioni });
+      if (azioni.length) {
+        await api(`/api/sessions/${encodeURIComponent(scene.id)}/offscreen/apply`, { azioni });
+        noteInActions = true;
+      }
       afterTime();
     });
   });
@@ -363,7 +368,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       player: nextPlayer,
       ...locationSelection(nextLocation),
       characters: nextCast.ids(),
-      time_note: byId("end-note").value.trim(),
+      time_note: noteInActions ? "" : byId("end-note").value.trim(),
     });
     dialog.close();
     onOpened(next);
@@ -384,6 +389,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     error.hidden = true;
     showVeil("");
     byId("end-note").value = "";
+    noteInActions = false;
     show("update");
     dialog.showModal();
   };
