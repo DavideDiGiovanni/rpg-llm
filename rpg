@@ -51,11 +51,14 @@ find_server() {
 }
 
 start() {
-  setup
   if find_server; then
     echo "The server is already listening on http://$server_host:$server_port."
     return
   fi
+  if [[ ${RPG_SKIP_UPDATE:-} != 1 && -t 0 ]] && python3 rpg_update.py; then
+    RPG_SKIP_UPDATE=1 exec ./rpg start "$@"
+  fi
+  setup
   nohup "$PYTHON" -m uvicorn app.main:app --host "$HOST" --port "$PORT" --workers 1 >>"$LOG" 2>&1 </dev/null &
   local pid=$!
   sleep 2
@@ -109,9 +112,9 @@ case "${1:-}" in
 esac
 
 case "${1:-}" in
-  start) start ;;
+  start) start "${@:2}" ;;
   stop) stop "${2:-}" ;;
-  restart) stop; start ;;
+  restart) stop; start "${@:2}" ;;
   status) status ;;
   logs) shift; tail -n 50 "$@" "$LOG" ;;
   test) shift; setup; exec "$PYTHON" -m pytest -q "$@" ;;

@@ -9,6 +9,8 @@ import webbrowser
 from pathlib import Path
 from threading import Thread
 
+from rpg_update import SKIP_UPDATE, offer_update
+
 
 ROOT = Path(__file__).resolve().parent
 ENVIRONMENT = ROOT / ".local" / "venv-windows"
@@ -70,6 +72,10 @@ def main() -> int:
     os.chdir(ROOT)
     if Path(sys.prefix).resolve() == ENVIRONMENT.resolve():
         return run_server("0.0.0.0" if args.lan else "127.0.0.1", args.port)
+
+    if offer_update():
+        environment = dict(os.environ, **{SKIP_UPDATE: "1"})
+        return subprocess.run([sys.executable, __file__, *sys.argv[1:]], env=environment).returncode
 
     executable = prepare_environment()
     return subprocess.run([executable, __file__, *sys.argv[1:]]).returncode
