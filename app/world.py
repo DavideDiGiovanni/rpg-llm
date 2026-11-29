@@ -31,7 +31,7 @@ from app.memories import (
     ask_structured,
     check_repetitions,
     fill_budget,
-    locate_quote,
+    find_quote,
     scene_focus,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -342,10 +342,11 @@ def evidence_for(session: Session, start: int, end: int, number: int, quote: str
     index = number - 1
     if not start <= index < end or session.messages[index].role != "assistant":
         raise ValueError("La citazione non viene da un nuovo messaggio del narratore.")
-    passage = locate_quote(quote, session.messages[index].content)
-    if passage is None:
+    found = find_quote(session, number, quote, start, end)
+    if found is None:
         raise ValueError("La citazione non coincide con la trascrizione.")
-    return WorldEvidence(session=session.id, message_number=number, quote=passage[:STORED_QUOTE_LENGTH])
+    index, passage = found
+    return WorldEvidence(session=session.id, message_number=index + 1, quote=passage[:STORED_QUOTE_LENGTH])
 
 
 def supersede_pending(facts: list[WorldFact], kind: str, subject: str) -> None:

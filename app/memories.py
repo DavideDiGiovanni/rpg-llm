@@ -53,6 +53,8 @@ FUZZY_QUOTE_SIMILARITY = 0.9
 FADE_DAYS = {"light": 30, "strong": 120}
 # A memory that repeats this many consecutive words of the quoted message copies the narration.
 COPIED_WORDS = 12
+# The memories asked of each batch, one per episode; replies with a few more are still read.
+MAX_PROPOSALS = 3
 
 
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=320)]
@@ -234,6 +236,7 @@ logger = logging.getLogger(__name__)
 UNREADABLE_ANALYSIS = "error.memory_profile.unreadable"
 QUOTE_MARKS = str.maketrans({"«": '"', "»": '"', "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'"})
 ROLE_LABELS = {"user": "giocatore", "assistant": "narratore"}
+FIRSTHAND = {"it": "vissuto in prima persona", "en": "experienced firsthand"}
 SECOND_PERSON = re.compile(r"(?<!\w)(?:tu|te|ti|tuo|tua|tuoi|tue|you|your|yours)(?!\w)", re.IGNORECASE)
 NARRATOR_SOURCE = re.compile(r"narrat|ricord|memor", re.IGNORECASE)
 MAX_BATCH_TOKENS = 4_000
@@ -245,7 +248,7 @@ ANALYSIS_SCHEMA = MemoryAnalysis.model_json_schema()
 UNIFY_SCHEMA = MemoryUnification.model_json_schema()
 UNIFY_LIMIT = 40
 # Style shared by the tasks that edit memories.
-MEMORY_STYLE = """Scrivi ogni ricordo in una frase concisa in terza persona, dal punto di vista del PNG.
+MEMORY_STYLE = """Scrivi ogni ricordo in una frase concisa al passato, in terza persona, dal punto di vista del PNG.
 Ogni ricordo ha un soggetto esplicito: prima chi ha fatto o detto qualcosa, poi che cosa. Non
 sottintendere mai il soggetto. Chiama il PNG con il suo nome. Conserva i nomi e gli alias attestati
 nei ricordi di origine. Se serve identificare la persona a cui il narratore si rivolge con «tu»,
@@ -705,16 +708,11 @@ def validate_proposal(
     index = evidence.message_number - 1
     if not start <= index < end or session.messages[index].role != "assistant":
         raise UnverifiedMemory("Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore.")
-    # The model sometimes gives the number of a nearby narrator message: look there too.
-    others = [number for number in range(start, end)
-              if number != index and session.messages[number].role == "assistant"]
-    for index in [index, *others]:
-        content = session.messages[index].content
-        passage = locate_quote(evidence.quote, content)
-        if passage is not None:
-            break
-    else:
+    found = find_quote(session, evidence.message_number, evidence.quote, start, end)
+    if found is None:
         raise UnverifiedMemory("Il modello Memoria ha citato un passaggio che non coincide con la trascrizione.")
+    index, passage = found
+    content = session.messages[index].content
     if re.search(not_known, passage, re.IGNORECASE):
         raise UnsupportedMemory(f"La citazione afferma che {npc} non conosce il fatto.")
     if copies_words(proposal.text, content):
@@ -729,6 +727,29 @@ def validate_proposal(
         message_numbers=[index + 1],
         story_date=session.date_at(index + 1),
     )
+
+
+def find_quote(session: Session, number: int, quote: str, start: int, end: int) -> tuple[int, str] | None:
+    """The index of the narrator message that a quote reproduces, with the passage found there.
+
+    The indicated message comes first; the other new narrator messages follow, because the model sometimes
+    gives the number of a nearby one.
+    """
+    first = number - 1
+    others = [index for index in range(start, end) if index != first and session.messages[index].role == "assistant"]
+    for index in [first, *others]:
+        passage = locate_quote(quote, session.messages[index].content)
+        if passage is not None:
+            return index, passage
+    return None
+
+
+def copied_source(entry: MemoryEntry, session: Session) -> bool:
+    """Whether the source is a piece of narration: written in parentheses or found in the quoted message."""
+    source = entry.source.strip()
+    if source.startswith("(") and source.endswith(")"):
+        return True
+    return any(locate_quote(source, session.messages[number - 1].content) for number in entry.message_numbers)
 
 
 def copies_words(text: str, passage: str) -> bool:
@@ -799,6 +820,7 @@ def extract(
     *, unused_players: re.Pattern[str] | None = None,
 ) -> BatchResult:
     schema = deepcopy(ANALYSIS_SCHEMA)
+    schema["properties"]["proposals"]["maxItems"] = MAX_PROPOSALS
     schema["$defs"]["MemoryProposal"]["properties"]["evidence"]["maxItems"] = 1
     schema["$defs"]["MemoryEvidence"]["properties"]["message_number"]["enum"] = narrator_message_numbers(
         session, start, end,
@@ -1083,6 +1105,9 @@ def analyze_scene_memories(
                     raise AppError("error.memories.scene_changed", status_code=409)
                 known_ids = {entry.id for entry in current.entries}
                 fresh = [entry for entry in batch.additions if entry.id not in known_ids]
+                for entry in fresh:
+                    if copied_source(entry, latest):
+                        entry.source = FIRSTHAND[language]
                 current.entries.extend(fresh)
                 added.update(entry.id for entry in fresh)
                 current.analyzed[session_id] = checkpoint = batch.end

@@ -38,6 +38,16 @@ def routes(project, provider):
     return {f"{next(iter(route.methods))} {route.path.split('/world', 1)[1]}": route.endpoint for route in router.routes}
 
 
+def test_quote_with_a_wrong_number_is_found_in_another_narrator_message(project, make_scene):
+    scene = make_scene([("Saluto.", "*Il ponte è deserto.*"), WAREHOUSE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(eventi=[
+        {"testo": "Milo ha consegnato a Lia una mappa", "noto_a": "segreto", "message_number": 3,
+         "citazione": "Nel magazzino Lia riceve una mappa."},
+    ])))
+    state = endpoints["POST /analyze"](scene.id)
+    assert [event.evidence.message_number for event in state.events] == [5]
+
+
 def test_proposals_are_checked_against_the_transcript(project, make_scene):
     scene = make_scene([WAREHOUSE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis(

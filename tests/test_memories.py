@@ -306,6 +306,17 @@ def test_initial_opening_is_evidence_for_a_cast_member(project, make_scene):
     assert [entry.message_numbers for entry in state.entries] == [[1]]
 
 
+@pytest.mark.parametrize("source", ["(ammette finalmente)", "Lia trova una chiave nel fango"])
+def test_source_copied_from_the_narration_becomes_firsthand(project, make_scene, source):
+    scene = make_scene([])
+    scene.messages[0].content = "Lia trova una chiave nel fango."
+    project.save(scene)
+    answer = json.loads(reply((1, scene.messages[0].content, "Lia ha trovato una chiave")))
+    answer["proposals"][0]["source"] = source
+    analyze, _review = endpoints(project, FakeProvider(lambda _: json.dumps(answer)))
+    assert [entry.source for entry in analyze(scene.id, character="lia").entries] == ["experienced firsthand"]
+
+
 def test_extraction_retries_a_player_name_from_an_unused_card(project, make_scene):
     scene = make_scene([("Le offro una chiave.", "Lia ti guarda mentre le offri la chiave.")])
     player_card = project.card_path(scene.world, "players", "lasher")
