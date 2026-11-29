@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from app.checkpoints import list_checkpoints, load_checkpoint
 from app.i18n import AppError
-from app.main import PlayerTurn, Regeneration, SceneCharacters, SceneExit, create_app
+from app.main import STATIC, PlayerTurn, Regeneration, RevalidatedStaticFiles, SceneCharacters, SceneExit, create_app
 from app.memories import memories_router, read_memories
 from app.provider import ChatResult, ProviderError, Settings
 from app.storage import (
@@ -175,7 +175,7 @@ def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_sce
     updated = leave(scene.id, "lia", SceneExit(message=2, expected_message_count=count))
     assert updated.character_exits == {"lia": 3} and updated.present_characters() == []
     prompt = project.prompt(updated)
-    assert "Lia: è uscito di scena al messaggio 3, «Lia annuisce ed esce dalla sala.»" in prompt
+    assert "Lia: ha lasciato la scena al messaggio 3, «Lia annuisce ed esce dalla sala.»" in prompt
     assert "# PNG principale" not in prompt
     with pytest.raises(AppError) as again:
         leave(scene.id, "lia", SceneExit(message=4, expected_message_count=count))
@@ -194,6 +194,37 @@ def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_sce
     assert not any("Resto solo." in message["content"] for request in memory.requests for message in request)
     back = add(scene.id, SceneCharacters(characters=["lia"], start=4, expected_message_count=count))
     assert back.character_exits == {} and back.character_starts == {"lia": 4}
+
+
+def test_narrated_exit_records_the_exit_on_the_reply(project, make_scene):
+    scene = make_scene([("Saluto Lia.", "Lia sorride.")])
+
+    class Narrator:
+        requests = []
+
+        def chat_with_usage(self, messages):
+            self.requests.append(messages)
+            return ChatResult(content="Lia si congeda e se ne va.", done_reason="stop")
+
+    narrator = Narrator()
+    endpoints = routes(project, narrator)
+    leave = endpoints["/api/sessions/{session_id}/characters/{character}/exit"]
+    count = len(scene.messages)
+    updated = Session.model_validate(drain(leave(scene.id, "lia", SceneExit(expected_message_count=count)))[-1]["session"])
+    assert updated == project.read(scene.id)
+    assert updated.messages[-2].character_outros == ["lia"]
+    assert updated.messages[-2].content == "Richiesta fuori gioco: fai uscire di scena Lia."
+    assert updated.character_exits == {"lia": count + 2} and updated.present_characters() == []
+    system = narrator.requests[-1][0]["content"]
+    assert "Fai uscire di scena adesso Lia." in system
+    assert "Lia: è in scena e deve lasciarla nella prossima risposta." in system
+    assert "Lia: ha lasciato la scena al messaggio" in project.prompt(updated)
+
+    regenerated = Session.model_validate(drain(endpoints["/api/sessions/{session_id}/regenerate"](
+        scene.id, Regeneration(expected_message_count=len(updated.messages)),
+    ))[-1]["session"])
+    assert regenerated.character_exits == {"lia": count + 2}
+    assert "Fai uscire di scena adesso Lia." in narrator.requests[-1][0]["content"]
 
 
 def test_saved_single_entrances_still_load():
@@ -371,3 +402,11 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
     assert moved.session.weather.label() in project.prompt(moved.session)
     assert moved.session.date_at(1) == day
     assert moved.session.date_at(2) == moved.session.date
+
+
+def test_static_scripts_are_revalidated_on_every_load():
+    path = STATIC / "app.js"
+    response = RevalidatedStaticFiles(directory=STATIC).file_response(
+        path, path.stat(), {"type": "http", "method": "GET", "headers": []},
+    )
+    assert response.headers["cache-control"] == "no-cache"

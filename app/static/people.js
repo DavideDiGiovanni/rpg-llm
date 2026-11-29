@@ -351,7 +351,7 @@ function setupPeople({ campaignId, onChanged }) {
   });
   byId("people-link").addEventListener("click", () => changeAliases(
     t("people.linking_names"),
-    () => api(`${aliases()}/link`, { all: true }),
+    () => withMemoryModel(() => api(`${aliases()}/link`, { all: true })),
   ));
   dialog.addEventListener("close", () => {
     graph?.destroy();

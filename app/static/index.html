@@ -109,6 +109,10 @@
     </aside>
 
     <main class="stage" aria-labelledby="scene-title">
+      <div class="busy-veil memory-veil" id="memory-veil" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <p class="notice" role="status" data-i18n="stage.memory_working"></p>
+      </div>
       <header class="scene-header">
         <button class="menu-toggle" id="toggle-scenes" type="button" aria-pressed="true" data-i18n-aria-label="stage.scenes_column" data-i18n-title="stage.toggle_scenes">☰</button>
         <div class="scene-header-main">
@@ -130,6 +134,13 @@
       </header>
 
       <div class="transcript-pane">
+        <div class="message-pick" id="message-pick" hidden>
+          <p id="message-pick-text" role="status"></p>
+          <div class="message-pick-actions">
+            <button class="primary" type="button" id="message-pick-confirm" data-i18n="common.confirm" hidden></button>
+            <button class="secondary" type="button" id="message-pick-cancel" data-i18n="common.cancel"></button>
+          </div>
+        </div>
         <div class="transcript" id="transcript" tabindex="0" data-i18n-aria-label="stage.transcript">
           <div class="empty-state" id="empty-state">
             <span class="empty-mark" aria-hidden="true">✦</span>
@@ -147,16 +158,6 @@
         <p class="progress" id="progress" role="status"></p>
         <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
         <form id="turn" hidden>
-          <div class="cast-picker" id="entrance-list" role="group" aria-labelledby="entrance-list-label" hidden>
-            <span class="field-label" id="entrance-list-label" data-i18n="cast.entrance_list"></span>
-            <p class="notice" data-i18n="cast.no_characters"></p>
-            <ul class="selected-cast" hidden></ul>
-            <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
-            <div class="entrance-actions">
-              <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
-              <button class="secondary" type="button" id="mark-present-characters" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
-            </div>
-          </div>
           <label for="message" data-i18n="stage.your_turn"></label>
           <div class="composer-input">
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
@@ -166,7 +167,7 @@
             <div class="composer-secondary">
               <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>
               <button class="secondary" id="out-of-game" type="button" data-i18n="stage.out_of_game"></button>
-              <button class="secondary" id="entrance-toggle" type="button" aria-expanded="false" aria-controls="entrance-list" hidden data-i18n="cast.entrance_toggle"></button>
+              <button class="secondary" id="entrance-toggle" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
             </div>
             <button class="primary" id="send" type="submit" data-i18n="stage.send"></button>
             <button class="secondary" id="stop" type="button" hidden data-i18n="stage.stop"></button>
@@ -438,23 +439,34 @@
     </div>
   </dialog>
 
-  <dialog class="modal" id="add-character-dialog" aria-labelledby="add-character-title">
+  <dialog class="modal" id="entrance-dialog" aria-labelledby="entrance-title">
     <header class="modal-header">
-      <h2 id="add-character-title"></h2>
+      <h2 id="entrance-title" data-i18n="cast.entrance_list"></h2>
       <form method="dialog">
         <button class="secondary" type="submit" data-i18n="common.cancel"></button>
       </form>
     </header>
-    <form class="modal-content campaign-form" id="add-character-form">
-      <label for="character-start" id="character-start-label"></label>
-      <select id="character-start" required></select>
-      <div class="modal-actions">
-        <button class="primary" type="submit" data-i18n="common.confirm"></button>
+    <div class="modal-content cast-picker" id="entrance-list" role="group" aria-labelledby="entrance-title">
+      <p class="notice" data-i18n="cast.no_characters"></p>
+      <ul class="selected-cast" hidden></ul>
+      <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
+      <div class="entrance-actions">
+        <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
+        <button class="secondary" type="button" id="mark-present-characters" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
       </div>
-    </form>
-    <div class="busy-veil" id="character-exit-busy" tabindex="-1" hidden>
-      <span class="spinner" aria-hidden="true"></span>
-      <p class="notice" id="character-exit-status" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="exit-dialog" aria-labelledby="exit-title">
+    <header class="modal-header">
+      <h2 id="exit-title"></h2>
+      <form method="dialog">
+        <button class="secondary" type="submit" data-i18n="common.cancel"></button>
+      </form>
+    </header>
+    <div class="modal-content modal-actions">
+      <button class="primary" type="button" id="narrate-exit" data-i18n="cast.narrate_exit"></button>
+      <button class="secondary" type="button" id="mark-gone" data-i18n="cast.mark_gone"></button>
     </div>
   </dialog>
 
@@ -614,6 +626,12 @@
         </label>
         <p class="notice" id="language-note" data-i18n="options.language_note"></p>
         <p class="error" id="language-error" role="alert" hidden></p>
+        <label class="card-checkbox">
+          <input type="checkbox" id="data-collection" aria-describedby="data-collection-note">
+          <span data-i18n="options.data_collection"></span>
+        </label>
+        <p class="notice" id="data-collection-note" data-i18n="options.data_collection_note"></p>
+        <p class="error" id="data-collection-error" role="alert" hidden></p>
       </section>
       <section id="options-models" role="tabpanel" aria-labelledby="options-tab-models" hidden>
         <form id="settings-form" hidden>

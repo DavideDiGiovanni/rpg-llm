@@ -7,18 +7,35 @@ function galleryPath(world, kind, id) {
   return `/api/worlds/${encodeURIComponent(world)}/${kind}/${encodeURIComponent(id)}/portraits`;
 }
 
-/** One button per decision; the first decision is the main one. */
+function actionButton(label, onClick, primary = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = primary ? "primary" : "secondary";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+/**
+ * The decision buttons of a proposal. A decision whose action is a list of choices replaces the buttons with those
+ * choices, under its question, and Cancel brings the buttons back.
+ */
 function decisionButtons(decisions) {
   const actions = document.createElement("div");
   actions.className = "memory-actions";
-  for (const [index, [label, onClick]] of decisions.entries()) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = index === 0 ? "primary" : "secondary";
-    button.textContent = label;
-    button.addEventListener("click", onClick);
-    actions.append(button);
-  }
+  const buttons = decisions.map(([label, onClick], index) => (Array.isArray(onClick)
+    ? actionButton(label, () => {
+      const question = document.createElement("p");
+      question.className = "memory-evidence choice-question";
+      question.textContent = onClick.question;
+      actions.replaceChildren(
+        question,
+        ...onClick.map(([choice, pick]) => actionButton(choice, pick)),
+        actionButton(t("common.cancel"), () => actions.replaceChildren(...buttons)),
+      );
+    })
+    : actionButton(label, onClick, index === 0)));
+  actions.append(...buttons);
   return actions;
 }
 

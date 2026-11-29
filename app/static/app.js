@@ -189,41 +189,63 @@ function showError(error) {
   target.hidden = !target.textContent;
 }
 
+// The requests to the Memory model in progress; a veil covers the chat while any runs.
+let memoryJobs = 0;
+
+/** Whether the chat waits: a reply or an action is running, the Memory model works or a message is being chosen. */
+function busy() {
+  return state.busy || memoryJobs > 0 || messagePick !== null;
+}
+
+/** Run a request to the Memory model under the chat veil, so no turn starts while it works. */
+async function withMemoryModel(action) {
+  memoryJobs += 1;
+  byId("memory-veil").hidden = false;
+  updateControls();
+  try {
+    return await action();
+  } finally {
+    memoryJobs -= 1;
+    byId("memory-veil").hidden = memoryJobs === 0;
+    updateControls();
+  }
+}
+
 function updateControls() {
   for (const field of [...Object.values(fields), campaignField]) {
-    field.disabled = state.busy || !field.value;
+    field.disabled = busy() || !field.value;
   }
-  campaignName.disabled = state.busy;
-  campaignSeason.disabled = state.busy;
-  byId("create-campaign").disabled = state.busy
+  campaignName.disabled = busy();
+  campaignSeason.disabled = busy();
+  byId("create-campaign").disabled = busy()
     || [campaignName, ...Object.values(fields)].some((field) => !field.value.trim());
-  byId("open-new-campaign").disabled = state.busy;
+  byId("open-new-campaign").disabled = busy();
   for (const { button } of Object.values(choices)) {
-    button.disabled = state.busy || !selectedCampaign();
+    button.disabled = busy() || !selectedCampaign();
   }
-  newCast.setDisabled(state.busy || !selectedCampaign());
-  entrance.setDisabled(state.busy);
-  byId("entrance-toggle").disabled = state.busy;
+  newCast.setDisabled(busy() || !selectedCampaign());
+  entrance.setDisabled(busy());
+  byId("entrance-toggle").disabled = busy();
   updateEntranceControls();
-  byId("exit-scene-character").disabled = state.busy || hasLeft(state.scene, state.sidebarCharacter);
-  byId("start").disabled = state.busy || !state.newLocation || !campaignField.value || !playerField.value;
-  byId("end-scene").disabled = state.busy;
-  byId("pass-time").disabled = state.busy;
-  byId("retry").disabled = state.busy;
-  byId("message").readOnly = state.busy;
-  byId("send").disabled = state.busy || !byId("message").value.trim();
-  byId("pass-turn").disabled = state.busy;
+  byId("exit-scene-character").disabled = busy() || hasLeft(state.scene, state.sidebarCharacter);
+  byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playerField.value;
+  byId("end-scene").disabled = busy();
+  byId("pass-time").disabled = busy();
+  byId("retry").disabled = busy();
+  byId("message").readOnly = busy();
+  byId("send").disabled = busy() || !byId("message").value.trim();
+  byId("pass-turn").disabled = busy();
   byId("out-of-game").disabled = byId("send").disabled;
   for (const button of byId("messages").querySelectorAll(".turn-tools button, .message-editor textarea")) {
-    button.disabled = state.busy;
+    button.disabled = busy();
   }
   for (const button of byId("saved-scenes").querySelectorAll("button")) {
-    button.disabled = state.busy;
+    button.disabled = busy();
   }
 }
 
 async function perform(progress, action) {
-  if (state.busy) return;
+  if (busy()) return;
   state.busy = true;
   showError(null);
   byId("progress").textContent = progress;
@@ -610,7 +632,7 @@ function addTurnTools(list) {
       button.className = "secondary";
       button.textContent = label;
       if (title) button.title = title;
-      button.disabled = state.busy;
+      button.disabled = busy();
       button.addEventListener("click", onClick);
       row.append(button);
     }
@@ -809,17 +831,19 @@ function renderScene(visibleMessages = state.scene.messages) {
   if (entranceScene !== scene.id) {
     entranceScene = scene.id;
     closeEntrance();
+    messagePick = null;
+    byId("message-pick").hidden = true;
   }
   const canEnter = !scene.closed && byId("stop").hidden && scene.messages.at(-1)?.role === "assistant";
   byId("pass-turn").hidden = !canEnter;
   byId("entrance-toggle").hidden = !canEnter;
-  byId("entrance-list").hidden = !canEnter || byId("entrance-toggle").getAttribute("aria-expanded") !== "true";
   byId("closed-notice").hidden = !scene.closed;
   showComposerPortrait(scene);
 
   const messages = byId("messages");
   messages.replaceChildren();
-  for (const message of visibleMessages.filter(visibleMessage)) {
+  for (const [index, message] of visibleMessages.entries()) {
+    if (!visibleMessage(message)) continue;
     const { role, content } = message;
     const item = document.createElement("li");
     if (message.direction) {
@@ -830,6 +854,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     }
     item.className = "message";
     item.dataset.role = role;
+    item.dataset.index = index;
     const speaker = document.createElement("p");
     speaker.className = "speaker";
     if (role === "user") speaker.append(avatar(state.playerThumbnail, player), player);
@@ -848,6 +873,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     messages.append(item);
   }
   if (visibleMessages === scene.messages) addTurnTools(messages);
+  markPickableMessages();
   const hasMessages = Boolean(messages.childElementCount);
   messages.hidden = !hasMessages;
   byId("empty-state").hidden = hasMessages;
@@ -890,7 +916,7 @@ function showSidebarCharacter(character) {
   portraits.showScene(galleryPath(scene.world, "characters", character), name);
   void loadCharacterNotes(scene, character);
   showSelectedMemories(scene);
-  byId("exit-scene-character").disabled = state.busy || hasLeft(scene, character);
+  byId("exit-scene-character").disabled = busy() || hasLeft(scene, character);
 }
 
 function renderSceneCast(scene, characters, character, changedScene) {
@@ -1060,81 +1086,107 @@ const openChooser = setupChooser({
   }),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign);
+const entranceDialog = byId("entrance-dialog");
+const presentCharacters = () => sceneCharacters(state.scene).filter((id) => !hasLeft(state.scene, id));
 const entrance = setupCastPicker(byId("entrance-list"), openChooser, selectedCampaign, {
-  excluded: () => sceneCharacters(state.scene).filter((id) => !hasLeft(state.scene, id)), onChange: updateEntranceControls,
+  excluded: presentCharacters, onChange: updateEntranceControls,
 });
 let entranceScene = null;
 
 function updateEntranceControls() {
-  const disabled = state.busy || !entrance.ids().length || state.scene?.messages.at(-1)?.role !== "assistant";
+  const disabled = busy() || !entrance.ids().length || state.scene?.messages.at(-1)?.role !== "assistant";
   byId("introduce-characters").disabled = disabled;
   byId("mark-present-characters").disabled = disabled;
 }
 
+/** Close the Entering the scene window; closing it empties the entrance list. */
 function closeEntrance() {
+  if (entranceDialog.open) entranceDialog.close();
   entrance.set([]);
-  byId("entrance-toggle").setAttribute("aria-expanded", "false");
-  byId("entrance-list").hidden = true;
 }
 
-const characterDialog = byId("add-character-dialog");
-const characterForm = byId("add-character-form");
-const characterStart = byId("character-start");
-const characterExitVeil = byId("character-exit-busy");
-characterDialog.addEventListener("cancel", (event) => {
-  if (!characterExitVeil.hidden) event.preventDefault();
-});
-let joiningCharacters = [];
-let leaving = false;
+entranceDialog.addEventListener("close", () => entrance.set([]));
 
-/** Ask for the message from which NPCs were present or, when one leaves, the narrator message in which they leave. */
-function showCharacterTiming(scene, characters, { exit = false } = {}) {
-  joiningCharacters = characters;
-  leaving = exit;
-  const name = listFormat.format(characters.map((id) => entryLabel(scene.world, "characters", id)));
-  byId("add-character-title").textContent = t(exit ? "cast.exit_title" : "cast.add_title", { name });
-  byId("character-start-label").textContent = t(exit ? "cast.exit_at" : "cast.present_since");
-  characterForm.reset();
-  const player = entryLabel(scene.world, "players", scene.player);
-  const options = [new Option(t("common.choose"), "")];
+const exitDialog = byId("exit-dialog");
+let exitingCharacter = null;
+
+/** Offer the two ways an NPC leaves: an exit narrated now, or the narrator message in which they already left. */
+function showExitChoice(scene, character) {
+  exitingCharacter = character;
+  byId("exit-title").textContent = t("cast.exit_title", { name: entryLabel(scene.world, "characters", character) });
+  byId("narrate-exit").hidden = scene.messages.at(-1)?.role !== "assistant";
+  exitDialog.showModal();
+}
+
+// The choice of a message in the chat: from when NPCs were already present, or the narrator reply in which one left.
+let messagePick = null;
+
+function startMessagePick(scene, characters, { exit = false } = {}) {
+  const choosable = new Set();
   for (const [index, message] of scene.messages.entries()) {
     if (!visibleMessage(message) || message.direction || message.out_of_game) continue;
     if (exit && (message.role !== "assistant" || index < scene.character_starts[characters[0]])) continue;
-    const speaker = message.role === "user" ? player : t("stage.narrator");
-    const text = message.content.replace(/\s+/g, " ").trim();
-    options.push(new Option(t("cast.message_option", {
-      number: index + 1, speaker, text: text.length > 75 ? `${text.slice(0, 75)}…` : text,
-    }), index));
+    choosable.add(index);
   }
-  characterStart.replaceChildren(...options);
-  if (exit) characterStart.value = options.at(-1).value;
-  characterDialog.showModal();
+  messagePick = { characters, exit, choosable, chosen: null };
+  renderMessagePick();
 }
 
-async function exitCharacter(scene, character, message) {
+function endMessagePick() {
+  messagePick = null;
+  renderMessagePick();
+}
+
+function markPickableMessages() {
+  const messages = byId("messages");
+  messages.classList.toggle("picking", Boolean(messagePick));
+  for (const item of messages.querySelectorAll(".message")) {
+    const index = Number(item.dataset.index);
+    item.classList.toggle("choosable", Boolean(messagePick?.choosable.has(index)));
+    item.classList.toggle("chosen", messagePick?.chosen === index);
+  }
+}
+
+function renderMessagePick() {
+  byId("message-pick").hidden = !messagePick;
+  markPickableMessages();
+  if (messagePick) {
+    const name = listFormat.format(messagePick.characters.map((id) => entryLabel(state.scene.world, "characters", id)));
+    byId("message-pick-text").textContent = messagePick.chosen === null
+      ? t(messagePick.exit ? "cast.pick_exit" : "cast.pick_present", { name })
+      : t("cast.pick_chosen", { number: messagePick.chosen + 1 });
+    byId("message-pick-confirm").hidden = messagePick.chosen === null;
+  }
+  updateControls();
+}
+
+function exitCharacter(scene, character, message) {
   const name = entryLabel(scene.world, "characters", character);
-  const progress = t("cast.exiting", { name });
-  const header = characterDialog.querySelector(".modal-header");
-  header.inert = true;
-  characterForm.inert = true;
-  byId("character-exit-status").textContent = progress;
-  characterExitVeil.hidden = false;
-  characterExitVeil.focus();
-  try {
-    await perform(progress, async () => {
-      const updated = await api(sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`), {
-        message, expected_message_count: scene.messages.length,
-      });
-      showScene(updated, { collapseTools: false, character });
-      byId("character-panel").open = true;
-      review.show(updated);
-      showSelectedMemories(updated, { analysis: null });
+  void perform(t("cast.exiting", { name }), async () => {
+    const updated = await api(sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`), {
+      message, expected_message_count: scene.messages.length,
     });
-  } finally {
-    characterDialog.close();
-    characterExitVeil.hidden = true;
-    characterForm.inert = false;
-    header.inert = false;
+    showScene(updated, { collapseTools: false, character });
+    byId("character-panel").open = true;
+    review.show(updated);
+    showSelectedMemories(updated, { analysis: null });
+  });
+}
+
+/** Change the cast and show the updated scene; on a conflict the scene changed meanwhile, so reload it. */
+async function changeCast(scene, character, action) {
+  try {
+    const updated = await action();
+    if (updated) showReplyScene(updated, scene, character);
+    else renderScene();
+    return updated;
+  } catch (error) {
+    renderScene();
+    if (error instanceof ApiError && error.status === 409) {
+      showScene(await api(`/api/sessions/${encodeURIComponent(scene.id)}`), { collapseTools: false });
+      void loadLastTurn(state.scene);
+    }
+    throw error;
   }
 }
 
@@ -1143,25 +1195,24 @@ function addCharacters(scene, body) {
   const entering = body.start === undefined;
   const returning = body.characters.filter((character) => hasLeft(scene, character));
   void perform(t(returning.length ? "cast.returning" : entering ? "cast.entering" : "cast.registering"), async () => {
-    try {
+    const updated = await changeCast(scene, body.characters[0], async () => {
       // The turns up to an exit wait for End scene; a returning NPC needs them analyzed before the new entrance.
       for (const character of returning) {
         await requestJson(sceneMemories(scene.id, character, "analyze"), { method: "POST" });
       }
-      const updated = entering
-        ? await narrate(path, body, scene.messages, { discardOnStop: true }) : await api(path, body);
-      if (updated) closeEntrance();
-      if (updated) showReplyScene(updated, scene, body.characters[0]);
-      else renderScene();
-    } catch (error) {
-      renderScene();
-      if (error instanceof ApiError && error.status === 409) {
-        showScene(await api(`/api/sessions/${encodeURIComponent(scene.id)}`), { collapseTools: false });
-        void loadLastTurn(state.scene);
-      }
-      throw error;
-    }
+      return entering ? narrate(path, body, scene.messages, { discardOnStop: true }) : api(path, body);
+    });
+    if (updated) closeEntrance();
   });
+}
+
+/** Have the narrator write the reply in which the NPC leaves; the exit is recorded on that reply. */
+function narrateExit(scene, character) {
+  const path = sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`);
+  const name = entryLabel(scene.world, "characters", character);
+  void perform(t("cast.narrating_exit", { name }), () => changeCast(scene, character, () => narrate(
+    path, { expected_message_count: scene.messages.length }, scene.messages, { discardOnStop: true },
+  )));
 }
 
 byId("scene-character").addEventListener("change", (event) => {
@@ -1172,36 +1223,62 @@ byId("mark-present-characters").addEventListener("click", () => {
   const scene = state.scene;
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
-  showCharacterTiming(scene, characters);
+  closeEntrance();
+  startMessagePick(scene, characters);
 });
 byId("exit-scene-character").addEventListener("click", () => {
   const scene = state.scene;
   const character = state.sidebarCharacter;
   if (!scene || scene.closed || !character || hasLeft(scene, character)) return;
-  showCharacterTiming(scene, [character], { exit: true });
+  showExitChoice(scene, character);
 });
-byId("entrance-toggle").addEventListener("click", (event) => {
-  const open = event.currentTarget.getAttribute("aria-expanded") !== "true";
-  event.currentTarget.setAttribute("aria-expanded", String(open));
-  byId("entrance-list").hidden = !open;
+byId("entrance-toggle").addEventListener("click", () => {
+  const campaign = selectedCampaign();
+  if (!campaign || !state.scene || state.scene.closed) return;
+  openChooser("characters", campaign, (entry) => {
+    entrance.set([entry]);
+    entranceDialog.showModal();
+  }, presentCharacters());
 });
 byId("introduce-characters").addEventListener("click", () => {
   const scene = state.scene;
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
+  closeEntrance();
   addCharacters(scene, { characters, expected_message_count: scene.messages.length });
 });
-characterForm.addEventListener("submit", (event) => {
-  event.preventDefault();
+byId("narrate-exit").addEventListener("click", () => {
   const scene = state.scene;
-  const start = Number(characterStart.value);
-  if (state.busy) return;
-  if (leaving) {
-    void exitCharacter(scene, joiningCharacters[0], start);
+  exitDialog.close();
+  if (!scene || scene.closed || busy()) return;
+  narrateExit(scene, exitingCharacter);
+});
+byId("mark-gone").addEventListener("click", () => {
+  const scene = state.scene;
+  exitDialog.close();
+  if (!scene || scene.closed || busy()) return;
+  startMessagePick(scene, [exitingCharacter], { exit: true });
+});
+byId("messages").addEventListener("click", (event) => {
+  const index = Number(event.target.closest(".message")?.dataset.index);
+  if (!messagePick?.choosable.has(index)) return;
+  messagePick.chosen = index;
+  renderMessagePick();
+});
+byId("message-pick-cancel").addEventListener("click", endMessagePick);
+byId("message-pick-confirm").addEventListener("click", () => {
+  const scene = state.scene;
+  const pick = messagePick;
+  if (!scene || !pick || pick.chosen === null) return;
+  endMessagePick();
+  if (pick.exit) {
+    exitCharacter(scene, pick.characters[0], pick.chosen);
     return;
   }
-  characterDialog.close();
-  addCharacters(scene, { characters: joiningCharacters, expected_message_count: scene.messages.length, start });
+  addCharacters(scene, { characters: pick.characters, expected_message_count: scene.messages.length, start: pick.chosen });
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && messagePick && !document.querySelector("dialog[open]")) endMessagePick();
 });
 fields.worlds.addEventListener("change", () => {
   fillPlayers();
@@ -1418,5 +1495,6 @@ const showModels = setupSettings((profile) => {
   if (!state.library) load();
 });
 setupLanguage();
+setupDataCollection();
 setupOptions({ showModels, showSaves });
 load();

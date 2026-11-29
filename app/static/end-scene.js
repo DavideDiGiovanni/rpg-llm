@@ -93,9 +93,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const reload = () => loadProposals(list, empty, matches);
     byId(list).replaceChildren(...proposalGroups(
       proposals,
-      (proposal, decision) => run(t("common.saving"), async () => {
+      (proposal, decision, reason) => run(t("common.saving"), async () => {
         try {
-          await decideProposal(proposal, decision);
+          await decideProposal(proposal, decision, reason);
         } finally {
           await reload();
         }
@@ -119,7 +119,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const { proposals } = await loadProposals(
       "end-review-list", "end-review-empty", (proposal) => !(mode.steps.includes("profile") && isProfile(proposal)),
     );
-    byId("end-approve-all").hidden = !proposals.length;
+    byId("end-approve-all").hidden = !proposals.length || collectingData();
     return proposals;
   }
 

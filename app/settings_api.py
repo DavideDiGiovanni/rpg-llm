@@ -29,6 +29,12 @@ class LanguageChoice(BaseModel):
     language: Language
 
 
+class DataCollectionChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+
+
 def settings_bytes(path: Path) -> bytes:
     try:
         return path.read_bytes()
@@ -118,6 +124,13 @@ def settings_router(project: Project) -> APIRouter:
         contents = settings_bytes(path)
         updated = load_settings(contents)
         updated.language = choice.language
+        return write(updated, settings_revision(contents))
+
+    @router.put("/data-collection")
+    def put_data_collection(choice: DataCollectionChoice) -> SettingsSnapshot:
+        contents = settings_bytes(path)
+        updated = load_settings(contents)
+        updated.memory_data_collection = choice.enabled
         return write(updated, settings_revision(contents))
 
     @router.put("")

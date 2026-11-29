@@ -7,7 +7,7 @@ from app.i18n import AppError
 from app.main import create_app
 from app.narration import last_turn_lock
 from app.provider import ChatResult, ProviderError, Settings, default_memory_profile
-from app.storage import Message, SceneSelection, Session, TimeAdvance
+from app.storage import Message, SceneSelection, TimeAdvance
 from tests.conftest import FakeProvider
 
 TRANSCRIPT = "*Lia osserva il ponte.* «Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato.»"
@@ -34,21 +34,6 @@ def test_locate_quote_tolerates_a_copying_slip_in_a_long_quote():
     passage = memories.locate_quote("Lia osserva il ponte. Segna l'incrocio, Mila, dice Lia, poi svolta", TRANSCRIPT)
     assert passage.startswith("Lia osserva il ponte") and "svolta" in passage
     assert memories.locate_quote("Lia guarda il fiume e dice a Milo di girare verso la piazza", TRANSCRIPT) is None
-
-
-@pytest.fixture
-def dialogue():
-    return Session(
-        id="check", campaign="c", world="mondo-senza-nome", location="valdombra", character="lia",
-        player="viandante", updated_at="2026-01-01T00:00:00Z",
-        messages=[
-            Message(role="user", content="Chiedo un consiglio."),
-            Message(role="assistant", content=(
-                "*Lia ti guarda.*\n\n«Segui il sentiero lungo il canale,» *dice Lia.*\n\n"
-                "«Io prenderò il traghetto,» *aggiunge Berto.*"
-            )),
-        ],
-    )
 
 
 def proposal(quote, number=2):

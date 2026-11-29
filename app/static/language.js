@@ -1,5 +1,30 @@
 "use strict";
 
+/** Set up the memory training data option, read from the settings, and reload the page once saved. */
+function setupDataCollection() {
+  const checkbox = byId("data-collection");
+  const error = byId("data-collection-error");
+  checkbox.disabled = true;
+  api("/api/settings").then(({ settings }) => {
+    checkbox.checked = settings.memory_data_collection;
+    checkbox.disabled = false;
+  }).catch(() => {});
+
+  checkbox.addEventListener("change", async () => {
+    checkbox.disabled = true;
+    error.hidden = true;
+    try {
+      await api("/api/settings/data-collection", { enabled: checkbox.checked }, "PUT");
+      location.reload();
+    } catch (failure) {
+      error.textContent = failure.message;
+      error.hidden = false;
+      checkbox.checked = !checkbox.checked;
+      checkbox.disabled = false;
+    }
+  });
+}
+
 /** Set up the language preference and reload the page once saved. */
 function setupLanguage() {
   const select = byId("language");

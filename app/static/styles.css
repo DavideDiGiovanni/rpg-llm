@@ -1357,10 +1357,6 @@ select {
   text-align: center;
 }
 
-#entrance-list {
-  margin-block-end: 0.6rem;
-}
-
 #entrance-list > button {
   justify-self: start;
 }
@@ -1368,7 +1364,13 @@ select {
 .entrance-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.entrance-actions > button {
+  margin: 0;
 }
 
 textarea {
@@ -1702,11 +1704,6 @@ textarea::placeholder {
   color: var(--ink);
 }
 
-#character-exit-busy {
-  inset: 0;
-  background: #303030eb;
-}
-
 .spinner {
   width: 2.4rem;
   height: 2.4rem;
@@ -2020,4 +2017,72 @@ textarea::placeholder {
   width: 2.6rem;
   height: 2.6rem;
   font-size: 1.1rem;
+}
+
+.choice-question {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.review-flag {
+  color: var(--accent);
+}
+
+.stage {
+  position: relative;
+}
+
+.memory-veil {
+  inset: 0;
+  background: #30303080;
+}
+
+.message-pick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar);
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 30%);
+}
+
+.message-pick p {
+  margin: 0;
+}
+
+.message-pick-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.message-pick-actions button {
+  min-height: 2.2rem;
+  margin: 0;
+}
+
+#messages.picking .message {
+  opacity: 0.35;
+}
+
+#messages.picking .message.choosable {
+  opacity: 1;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: 0.2rem;
+}
+
+#messages.picking .message.choosable:hover {
+  outline-color: var(--accent);
+}
+
+#messages.picking .message.chosen {
+  outline: 2px solid var(--accent);
 }

@@ -190,7 +190,7 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("memories.reorganizing"), async () => {
       const known = new Set(view.data?.entries.map((entry) => entry.id));
-      view.data = await requestJson(view.path("reorganize/analyze"), { method: "POST" });
+      view.data = await withMemoryModel(() => requestJson(view.path("reorganize/analyze"), { method: "POST" }));
       const merges = view.data.entries.filter((entry) => entry.status === "pending" && !known.has(entry.id)).length;
       const archives = view.data.archived ?? 0;
       const rejected = view.data.rejected_proposals ?? 0;
@@ -206,7 +206,7 @@ function setupMemories(onChanged) {
     const view = panel.current();
     if (!view) return;
     void panel.perform(view, t("memories.rewriting"), async () => {
-      view.data = await requestJson(view.path("rewrites/analyze"), { method: "POST" });
+      view.data = await withMemoryModel(() => requestJson(view.path("rewrites/analyze"), { method: "POST" }));
       const proposed = view.data.entries
         .filter((entry) => entry.status === "pending" && mergeKind(entry) === "review.memory_rewrite").length;
       view.message = proposed === 1 ? t("memories.rewrites.one")
@@ -228,7 +228,7 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("memories.updating_profile"), async () => {
       const known = new Set(view.data?.profile.map((version) => version.id));
-      view.data = await requestJson(view.path("profile/analyze"), { method: "POST" });
+      view.data = await withMemoryModel(() => requestJson(view.path("profile/analyze"), { method: "POST" }));
       const added = view.data.profile.filter((version) => !known.has(version.id)).length;
       const rejected = view.data.rejected_proposals ?? 0;
       view.message = added === 1 ? t("memories.profile_proposals.one")

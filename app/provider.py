@@ -146,6 +146,7 @@ class Settings(BaseModel):
     presets: dict[str, dict[str, ModelPresets]] = Field(default_factory=dict)
     compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
     language: Language = DEFAULT_LANGUAGE
+    memory_data_collection: bool = False
 
     @classmethod
     def read(cls, path: Path):

@@ -44,6 +44,7 @@ from app.storage import (
     Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, intro, without_title, write_atomically,
 )
 from app.tasks import CLAIMS
+from app.training import DismissReason, append_jsonl, append_proposals, append_review, instructions_hash
 
 
 # The stored quote is the transcript passage, which keeps the Markdown and quote marks the model drops.
@@ -57,6 +58,8 @@ FADE_DAYS = {"light": 30, "strong": 120}
 COPIED_WORDS = 12
 # The memories asked of each batch, one per episode; replies with a few more are still read.
 MAX_PROPOSALS = 3
+# The proposals accepted per batch while collecting training data; those after MAX_PROPOSALS are flagged.
+COLLECTION_MAX_PROPOSALS = 5
 
 
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=320)]
@@ -139,6 +142,8 @@ class MemoryEntry(MemoryProposal):
     proposed_text: str | None = None
     # Why Reorganize memories archived the memory; cleared when it is restored.
     archive_reason: str | None = None
+    # The key of the heuristic check the proposal failed, kept while collecting training data.
+    flagged_by: str | None = None
 
 
 class ProfileVersion(BaseModel):
@@ -216,6 +221,7 @@ class MemoryReview(BaseModel):
 class EntryReview(BaseModel):
     status: EntryStatus
     only_pending: bool = False
+    reason: DismissReason | None = None
 
 
 class PinRequest(BaseModel):
@@ -226,14 +232,22 @@ QUOTE_CORRECTION = "Copia un passaggio continuo e identico di un messaggio del n
 
 
 class UnverifiedMemory(Exception):
-    """A rejected proposal; its message goes to the memory log, and the correction to the model's second attempt."""
+    """A rejected proposal; its message goes to the memory log, and the correction to the model's second attempt.
 
-    def __init__(self, message: str, correction: str = QUOTE_CORRECTION) -> None:
+    The check is a stable key that names the failed check in the logs and the training data.
+    """
+
+    def __init__(self, message: str, correction: str = QUOTE_CORRECTION, *, check: str) -> None:
         super().__init__(message)
         self.correction = correction
+        self.check = check
 
 
-class UnsupportedMemory(UnverifiedMemory):
+class HeuristicMemory(UnverifiedMemory):
+    """A proposal failing a check on its wording: discarded in play, flagged while collecting training data."""
+
+
+class UnsupportedMemory(HeuristicMemory):
     pass
 
 
@@ -409,14 +423,7 @@ def memory_log_path(project: Project) -> Path:
 
 
 def append_memory_log(project: Project, record: dict[str, Any]) -> None:
-    path = memory_log_path(project)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-        path.chmod(0o600)
-    except OSError as error:
-        logger.warning("Could not write the memory analysis log. %s", error)
+    append_jsonl(memory_log_path(project), record)
 
 
 def ask_structured[M: BaseModel](
@@ -696,8 +703,20 @@ def memory_id(text: str) -> str:
 
 
 def validate_proposal(
-    proposal: MemoryProposal, session: Session, npc: str, start: int, end: int
+    proposal: MemoryProposal, session: Session, npc: str, start: int, end: int, *, collecting: bool = False,
 ) -> MemoryEntry:
+    """The memory a proposal gives once its evidence checks out.
+
+    A failed heuristic check rejects the proposal; while collecting training data it flags the memory instead.
+    """
+    flagged_by: str | None = None
+
+    def heuristic(error: HeuristicMemory) -> None:
+        nonlocal flagged_by
+        if not collecting:
+            raise error
+        flagged_by = flagged_by or error.check
+
     name = rf"(?<!\w){re.escape(npc)}(?!\w)"
     not_known = name + (
         r"\s+(?:non\s+(?:(?:ha|aveva)\s+)?(?:sent\w*|ud\w*|conosc\w*|sa\b|sap\w*|"
@@ -707,36 +726,46 @@ def validate_proposal(
         r"(?:is|was|remains?|remained)\s+(?:absent|unaware)\b)"
     )
     if SECOND_PERSON.search(proposal.text):
-        raise UnverifiedMemory(
+        heuristic(HeuristicMemory(
             "Il ricordo si rivolge al giocatore in seconda persona.",
             "Al posto di tu, te o ti usa il nome del personaggio del giocatore o una breve descrizione.",
-        )
+            check="second_person",
+        ))
     if NARRATOR_SOURCE.search(proposal.source):
-        raise UnverifiedMemory(
+        heuristic(HeuristicMemory(
             "La fonte deve dire come il PNG ha appreso il fatto, senza il narratore.",
             "In source scrivi come il PNG ha saputo il fatto, per esempio «vissuto in prima persona» o «detto da Milo».",
-        )
+            check="narrator_source",
+        ))
     if len(proposal.evidence) != 1:
-        raise UnverifiedMemory("Ogni ricordo proposto deve avere una sola citazione che lo giustifichi.")
+        raise UnverifiedMemory(
+            "Ogni ricordo proposto deve avere una sola citazione che lo giustifichi.", check="evidence_count",
+        )
     evidence = proposal.evidence[0]
     index = evidence.message_number - 1
     if not start <= index < end or not session.messages[index].narrated:
-        raise UnverifiedMemory("Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore.")
+        raise UnverifiedMemory(
+            "Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore.", check="message_range",
+        )
     found = find_quote(session, evidence.message_number, evidence.quote, start, end)
     if found is None:
-        raise UnverifiedMemory("Il modello Memoria ha citato un passaggio che non coincide con la trascrizione.")
+        raise UnverifiedMemory(
+            "Il modello Memoria ha citato un passaggio che non coincide con la trascrizione.", check="quote_mismatch",
+        )
     index, passage = found
     content = session.messages[index].content
     if re.search(not_known, passage, re.IGNORECASE):
-        raise UnsupportedMemory(
+        heuristic(UnsupportedMemory(
             f"La citazione afferma che {npc} non conosce il fatto.",
             f"Ricorda solo ciò che {npc} ha percepito o vissuto.",
-        )
+            check="not_known",
+        ))
     if copies_words(proposal.text, content):
-        raise UnverifiedMemory(
+        heuristic(HeuristicMemory(
             "Il ricordo ricopia la narrazione invece di riassumere il fatto.",
             "In text riassumi il fatto con parole nuove, in una frase breve al passato prossimo.",
-        )
+            check="copied_words",
+        ))
     return MemoryEntry(
         text=proposal.text,
         source=proposal.source,
@@ -746,6 +775,7 @@ def validate_proposal(
         session=session.id,
         message_numbers=[index + 1],
         story_date=session.date_at(index + 1),
+        flagged_by=flagged_by,
     )
 
 
@@ -798,6 +828,7 @@ def analyze(
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
     *, instructions: str, player_name: str, location: str, others: list[str] | None = None, joined_at: int = 0,
     unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
+    collecting: bool = False,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
@@ -820,7 +851,7 @@ def analyze(
         if estimate_tokens(messages) > min(MAX_BATCH_TOKENS, max_prompt) and batch_end > start:
             batch = extract(
                 profile, provider_factory, session, npc, request(known, start, batch_end, carry), start, batch_end,
-                carry, known_ids, log, unused_players=unused_players,
+                carry, known_ids, log, unused_players=unused_players, collecting=collecting,
             )
             additions.extend(batch.additions)
             yield batch
@@ -836,20 +867,20 @@ def analyze(
     known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
     yield extract(
         profile, provider_factory, session, npc, request(known, start, batch_end, carry), start, batch_end, carry,
-        known_ids, log, unused_players=unused_players,
+        known_ids, log, unused_players=unused_players, collecting=collecting,
     )
 
 
 def extract(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider], session: Session, npc: str,
     messages: list[ChatMessage], start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog,
-    *, unused_players: re.Pattern[str] | None = None,
+    *, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
 ) -> BatchResult:
     numbers = narrator_message_numbers(session, start, end)
     if not numbers:
         return BatchResult(end=end, additions=[], rejected=0)
     schema = deepcopy(ANALYSIS_SCHEMA)
-    schema["properties"]["proposals"]["maxItems"] = MAX_PROPOSALS
+    schema["properties"]["proposals"]["maxItems"] = COLLECTION_MAX_PROPOSALS if collecting else MAX_PROPOSALS
     schema["$defs"]["MemoryProposal"]["properties"]["evidence"]["maxItems"] = 1
     schema["$defs"]["MemoryEvidence"]["properties"]["message_number"]["enum"] = numbers
 
@@ -858,6 +889,7 @@ def extract(
 
     entries, rejections = verified_entries(
         profile, provider_factory, messages, schema, session, npc, start, end, batch_log, 1, unused_players=unused_players,
+        collecting=collecting,
     )
     if not entries and rejections:
         issue = next((error for error in rejections if not isinstance(error, UnsupportedMemory)), rejections[0])
@@ -868,7 +900,7 @@ def extract(
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
         entries, remaining = verified_entries(
             profile, provider_factory, retry, schema, session, npc, start, end, batch_log, 2,
-            unused_players=unused_players,
+            unused_players=unused_players, collecting=collecting,
         )
         if entries or remaining:
             rejections = remaining
@@ -884,9 +916,13 @@ def verified_entries(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
     messages: list[ChatMessage], schema: dict,
     session: Session, npc: str, start: int, end: int, log: MemoryLog, attempt: int,
-    *, unused_players: re.Pattern[str] | None = None,
+    *, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
 ) -> tuple[list[MemoryEntry], list[UnverifiedMemory]]:
-    """Return the proposals whose evidence checks out and the errors of those rejected."""
+    """Return the proposals whose evidence checks out and the errors of those rejected.
+
+    While collecting training data, proposals that fail only heuristic checks are returned flagged, and those past
+    MAX_PROPOSALS are flagged with proposal_limit.
+    """
     result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
     outcomes: list[dict[str, Any]] = []
     try:
@@ -897,24 +933,42 @@ def verified_entries(
         except ValidationError as error:
             if attempt > 1:
                 raise ProviderError(UNREADABLE_ANALYSIS) from error
-            return [], [UnverifiedMemory("Il modello Memoria non ha restituito proposte leggibili.")]
+            return [], [UnverifiedMemory("Il modello Memoria non ha restituito proposte leggibili.", check="unreadable")]
         entries: list[MemoryEntry] = []
         rejections: list[UnverifiedMemory] = []
-        for proposal in analysis.proposals:
+        for position, proposal in enumerate(analysis.proposals):
+            outcome: dict[str, Any] = {"id": memory_id(proposal.text), "text": proposal.text}
             try:
+                flags = []
                 if unused_players and unused_players.search(name_key(f"{proposal.text} {proposal.source}")):
-                    raise UnverifiedMemory(
+                    unused = HeuristicMemory(
                         "Il ricordo nomina un altro personaggio giocante senza riscontro nella scena.",
                         "Usa solo i nomi attestati nei messaggi o nei ricordi.",
+                        check="unused_player",
                     )
-                entries.append(validate_proposal(proposal, session, npc, start, end))
-                outcomes.append({"text": proposal.text, "outcome": "accepted"})
+                    if not collecting:
+                        raise unused
+                    flags.append(unused.check)
+                entry = validate_proposal(proposal, session, npc, start, end, collecting=collecting)
+                if entry.flagged_by:
+                    flags.append(entry.flagged_by)
+                if position >= MAX_PROPOSALS:
+                    flags.append("proposal_limit")
+                entry.flagged_by = flags[0] if flags else None
+                entries.append(entry)
+                outcomes.append(
+                    {**outcome, "outcome": "flagged", "check": entry.flagged_by} if entry.flagged_by
+                    else {**outcome, "outcome": "accepted"}
+                )
             except UnverifiedMemory as error:
                 rejections.append(error)
-                outcomes.append({"text": proposal.text, "outcome": "rejected", "reason": str(error)})
+                outcomes.append({**outcome, "outcome": "rejected", "check": error.check, "reason": str(error)})
         return entries, rejections
     finally:
-        log({"attempt": attempt, "done_reason": result.done_reason, "response": result.content, "proposals": outcomes})
+        log({
+            "attempt": attempt, "done_reason": result.done_reason, "response": result.content, "proposals": outcomes,
+            "prompt": messages, "schema": schema,
+        })
 
 
 @dataclass(frozen=True)
@@ -985,11 +1039,12 @@ def check_repetitions(repetitions: list[Repetition], count: int, first_new: int)
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], character: Slug | None = None,
-    *, player_name: str, language: Language, unused_players: re.Pattern[str] | None = None,
+    *, player_name: str, language: Language, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
-    When the model fails, the proposals stay as the analysis produced them.
+    When the model fails, the proposals stay as the analysis produced them. While collecting training data, each
+    discard or join is a review event made by the app.
     """
     with ARCHIVE_LOCK:
         archive = read_archive(project, session, character)
@@ -1013,6 +1068,7 @@ def unify_memories(
     items = unification.items
     discarded = 0
     outcomes: list[dict[str, Any]] = []
+    app_events: list[dict[str, Any]] = []
     with ARCHIVE_LOCK:
         latest = read_archive(project, session, character)
         by_id = {entry.id: entry for entry in latest.entries}
@@ -1041,6 +1097,12 @@ def unify_memories(
             if reason:
                 outcomes.append({"numbers": [repetition.nuovo, repetition.precedente], "outcome": "rejected", "reason": reason})
                 continue
+            if collecting:
+                app_events.append({
+                    "entry_id": proposal.id, "decision": "dismissed" if repetition.esito == "duplicato" else "edited",
+                    "reason": "duplicate" if repetition.esito == "duplicato" else "integration",
+                    "target": earlier_entry.id, "text": repetition.testo,
+                })
             if repetition.esito == "duplicato":
                 proposal.status = "dismissed"
                 discarded += 1
@@ -1069,14 +1131,19 @@ def unify_memories(
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_archive(project, session, latest, character)
     append_memory_log(project, {**unification.record, "proposals": outcomes})
+    for event in app_events:
+        append_review(project, session=session.id, character=character, by="app", **event)
     return discarded
 
 
 def analyze_scene_memories(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
-    *, language: Language, character: Slug | None = None, message_limit: int | None = None,
+    *, language: Language, character: Slug | None = None, message_limit: int | None = None, collecting: bool = False,
 ) -> MemoryAnalysisResult:
-    """Analyze the scene turns not yet reviewed for the NPC's memories, saving after each batch."""
+    """Analyze the scene turns not yet reviewed for the NPC's memories, saving after each batch.
+
+    While collecting training data, each attempt also goes to the training proposals with its full prompt.
+    """
     session = project.read(session_id)
     character = scene_character(session, character)
     if character is None:
@@ -1109,7 +1176,13 @@ def analyze_scene_memories(
         def log(record: dict[str, Any]) -> None:
             header = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id,
                       "npc": npc, "model": profile.model}
+            prompt, schema = record.pop("prompt", None), record.pop("schema", None)
             append_memory_log(project, {**header, **record})
+            if collecting:
+                append_proposals(project, {
+                    **header, "character": character, "instructions_hash": instructions_hash(instructions),
+                    **record, "prompt": prompt, "schema": schema,
+                })
 
         checkpoint = state.analyzed_messages
         rejected = 0
@@ -1118,6 +1191,7 @@ def analyze_scene_memories(
             session, npc, state, stop, profile, provider_factory, log,
             instructions=instructions, player_name=player_name, location=location, others=others,
             joined_at=joined_at, unused_players=unused_players, exit_message=session.character_exits.get(character),
+            collecting=collecting,
             npc_intro=intro(without_title(project.card(session.world, "characters", character))),
         ):
             with ARCHIVE_LOCK:
@@ -1144,7 +1218,7 @@ def analyze_scene_memories(
             rejected += batch.rejected
         rejected += unify_memories(
             project, latest, npc, added, profile, provider_factory, character,
-            player_name=player_name, language=language, unused_players=unused_players,
+            player_name=player_name, language=language, unused_players=unused_players, collecting=collecting,
         )
         with ARCHIVE_LOCK:
             current = read_archive(project, latest, character)
@@ -1194,6 +1268,18 @@ def memories_router(
     router = APIRouter(prefix="/api/sessions/{session_id}/memories")
     lock = ARCHIVE_LOCK
 
+    def record_review(
+        entry: MemoryEntry, character: Slug, decision: str, reason: DismissReason | None = None,
+    ) -> None:
+        """Write a tester's review of a proposal from the memory analysis, while collecting training data."""
+        if entry.origin != "scene" or not read_settings().memory_data_collection:
+            return
+        append_review(
+            project, session=entry.session, character=character, entry_id=entry.id, by="tester", decision=decision,
+            reason=reason, model_text=entry.proposed_text or entry.text, text=entry.text, source=entry.source,
+            intensity=entry.intensity, flagged_by=entry.flagged_by,
+        )
+
     @router.get("")
     def get_memories(session_id: Slug, character: Slug | None = None) -> MemoryState:
         session = project.read(session_id)
@@ -1213,6 +1299,7 @@ def memories_router(
         settings = read_settings()
         return analyze_scene_memories(
             project, session_id, settings.memory, provider_factory, language=settings.language, character=character,
+            collecting=settings.memory_data_collection,
         )
 
     @router.put("/{entry_id}")
@@ -1229,6 +1316,7 @@ def memories_router(
                     raise AppError("error.memories.already_reviewed", status_code=409)
                 change_status(archive, entry, review.status)
                 save_archive(project, session, archive, character)
+                record_review(entry, character, review.status, review.reason if review.status == "dismissed" else None)
             return scene_view(archive, session)
 
     @router.put("/{entry_id}/pin")
@@ -1266,6 +1354,7 @@ def memories_router(
                 changed = True
             if changed:
                 save_archive(project, session, archive, character)
+                record_review(entry, character, "edited")
             return scene_view(archive, session)
 
     return router

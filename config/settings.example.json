@@ -33,5 +33,6 @@
   },
   "presets": {},
   "compaction_threshold": 0.8,
-  "language": "en"
+  "language": "en",
+  "memory_data_collection": false
 }

@@ -7,6 +7,12 @@ const WORLD_GROUP = { key: "world", name: t("common.world") };
 const PEOPLE_GROUP = { key: "people", name: t("common.characters") };
 // The review groups the player has collapsed, kept while the lists are rebuilt.
 const collapsedGroups = new Set();
+const DISMISS_REASONS = ["wrong_fact", "not_witnessed", "duplicate", "trivial", "wording"];
+
+/** Whether the player collects memory training data, which changes how memory proposals are reviewed. */
+function collectingData() {
+  return Boolean(state.library?.memory_data_collection);
+}
 
 function sceneApi(sceneId, part) {
   return `/api/sessions/${encodeURIComponent(sceneId)}/${part}`;
@@ -73,20 +79,33 @@ function intensityLabel(entry) {
   return t(`memories.intensity_${entry.intensity}`);
 }
 
+/** The note naming the heuristic check a proposal failed, shown while collecting training data. */
+function flagNote(entry) {
+  if (!entry.flagged_by || !collectingData()) return null;
+  const note = document.createElement("p");
+  note.className = "memory-evidence review-flag";
+  note.textContent = t("review.flagged", { check: t(`review.check.${entry.flagged_by}`) });
+  return note;
+}
+
 function memoryProposal(entry, entries) {
+  const extra = document.createDocumentFragment();
+  extra.append(...[flagNote(entry), quoteDetails(entry.evidence)].filter(Boolean));
   return {
     title: t(mergeKind(entry)),
     text: entry.text,
     note: `${entry.source} · ${intensityLabel(entry)}`,
     previous: entry.merged_from.map((id) => entries.find((source) => source.id === id)?.text)
       .filter(Boolean).join("\n") || undefined,
-    extra: quoteDetails(entry.evidence),
+    extra,
     onlyPending: true,
+    fromAnalysis: entry.origin === "scene",
   };
 }
 
-function decideProposal({ path, onlyPending }, status) {
-  return api(path, onlyPending ? { status, only_pending: true } : { status }, "PUT");
+function decideProposal({ path, onlyPending }, status, reason = null) {
+  const body = onlyPending ? { status, only_pending: true } : { status };
+  return api(path, reason ? { ...body, reason } : body, "PUT");
 }
 
 async function pendingNpcProposals(scene, character) {
@@ -189,7 +208,12 @@ function proposalItems(proposals, decide) {
     ...proposal,
     decisions: [
       [t("common.approve"), () => decide(proposal, "approved")],
-      [t("common.dismiss"), () => decide(proposal, "dismissed")],
+      [t("common.dismiss"), proposal.fromAnalysis && collectingData()
+        ? Object.assign([
+          ...DISMISS_REASONS.map((reason) => [t(`review.dismiss_reason.${reason}`), () => decide(proposal, "dismissed", reason)]),
+          [t("review.dismiss_reason.none"), () => decide(proposal, "dismissed")],
+        ], { question: t("review.dismiss_reason.question") })
+        : () => decide(proposal, "dismissed")],
     ],
   }));
 }
@@ -232,6 +256,7 @@ function proposalGroups(proposals, decide, approveAll) {
     approve.className = "secondary";
     approve.textContent = t("review.approve_group", { name: group.name });
     approve.addEventListener("click", () => approveAll(group.proposals));
+    approve.hidden = collectingData() && group.key.startsWith("npc:");
     details.append(summary, list, approve);
     item.append(details);
     return item;
@@ -284,8 +309,8 @@ function setupReview(onChanged) {
     proposals = loaded;
     list.replaceChildren(...proposalGroups(
       proposals,
-      (proposal, decision) => perform(t("common.saving"), async () => {
-        await decideProposal(proposal, decision);
+      (proposal, decision, reason) => perform(t("common.saving"), async () => {
+        await decideProposal(proposal, decision, reason);
       }),
       (group) => perform(t("common.approving"), async () => {
         for (const proposal of group) await decideProposal(proposal, "approved");
@@ -295,13 +320,13 @@ function setupReview(onChanged) {
       ? t("review.title_count", { count: proposals.length })
       : t("review.title");
     byId("review-empty").hidden = Boolean(proposals.length);
-    byId("review-approve-all").hidden = !proposals.length;
+    byId("review-approve-all").hidden = !proposals.length || collectingData();
     setBusy(busy);
   }
 
   byId("update-scene").addEventListener("click", () => perform(t("review.updating"), async () => {
     const before = proposals.length;
-    const rejected = await updateScene(scene);
+    const rejected = await withMemoryModel(() => updateScene(scene));
     await load();
     const added = proposals.length - before;
     let message = added === 1 ? t("review.new_proposals.one")

@@ -6,7 +6,7 @@ from shutil import copy, copytree
 import pytest
 
 from app.provider import ChatResult
-from app.storage import CampaignRequest, Message, Project, SceneSelection
+from app.storage import CampaignRequest, Message, Project, SceneSelection, Session
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 # The example world of the tests, kept apart from the worlds being played.
@@ -86,3 +86,18 @@ def make_scene(project, campaign):
         project.save(scene)
         return scene
     return make
+
+
+@pytest.fixture
+def dialogue():
+    return Session(
+        id="check", campaign="c", world="mondo-senza-nome", location="valdombra", character="lia",
+        player="viandante", updated_at="2026-01-01T00:00:00Z",
+        messages=[
+            Message(role="user", content="Chiedo un consiglio."),
+            Message(role="assistant", content=(
+                "*Lia ti guarda.*\n\n«Segui il sentiero lungo il canale,» *dice Lia.*\n\n"
+                "«Io prenderò il traghetto,» *aggiunge Berto.*"
+            )),
+        ],
+    )

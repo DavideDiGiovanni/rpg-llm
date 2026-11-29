@@ -74,6 +74,15 @@ from app.tasks import CLAIMS, Claim
 # The folder with the game files: config/ and mondi/.
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "static"
+# The browser checks the page and its scripts on every load, so an update never mixes old and new files.
+REVALIDATE = {"Cache-Control": "no-cache"}
+
+
+class RevalidatedStaticFiles(StaticFiles):
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(REVALIDATE)
+        return response
 logger = logging.getLogger(__name__)
 
 OPENING_INSTRUCTIONS = """Scrivi soltanto una breve apertura della scena. Adatta il testo base, se presente,
@@ -119,6 +128,11 @@ e dai fatti già stabiliti. Mostra l'ingresso con un dettaglio osservabile, un g
 Chi entra è stato assente fino a questo momento. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
 La richiesta è fuori gioco. Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
 
+CHARACTER_EXIT_INSTRUCTIONS = """Fai uscire di scena adesso {names}. Riparti dall'ultimo istante narrato
+e dai fatti già stabiliti. Mostra come se ne va con un gesto, una battuta di congedo o un motivo plausibile nella situazione.
+Dopo questa risposta {names} non è più presente: chi resta in scena non gli si rivolge più come se fosse lì.
+La richiesta è fuori gioco. Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
+
 GROUP_INSTRUCTIONS = """ Presentali insieme, nello stesso momento e nella stessa situazione, in modo coerente
 con i loro ruoli e rapporti, senza farli arrivare uno dopo l'altro."""
 
@@ -133,6 +147,7 @@ class Library(BaseModel):
     campaigns: list[Campaign]
     model: str
     num_ctx: int
+    memory_data_collection: bool = False
 
 
 MessageCount = MessageIndex
@@ -156,8 +171,8 @@ class PlayerTurn(BaseModel):
 
 
 class SceneExit(BaseModel):
-    # The narrator message in which the NPC leaves, the last one they live.
-    message: MessageIndex
+    # The narrator message in which the NPC left, the last one they live; without it the narrator narrates the exit.
+    message: MessageIndex | None = None
     expected_message_count: MessageCount
 
 
@@ -262,8 +277,12 @@ def create_app(
                 logger.warning("Could not load %s for scene %s. %s", name, session.id, error)
         return "\n\n".join(section for section in sections if section)
 
-    def scene_prompt(session: Session, recorded: str, settings: Settings, *, entering: list[Slug] | None = None) -> str:
-        return "\n\n".join(part for part in (project.prompt(session, settings.language, entering=entering or ()), recorded) if part)
+    def scene_prompt(
+        session: Session, recorded: str, settings: Settings, *,
+        entering: list[Slug] | None = None, leaving: list[Slug] | None = None,
+    ) -> str:
+        scene = project.prompt(session, settings.language, entering=entering or (), leaving=leaving or ())
+        return "\n\n".join(part for part in (scene, recorded) if part)
 
     def adapt_opening(session: Session, opening: str) -> str:
         settings = read_settings()
@@ -288,7 +307,10 @@ def create_app(
         A failure leaves those turns to the summary, so the turn goes on.
         """
         analysis = [
-            (f"memories of {character}", partial(analyze_scene_memories, language=settings.language, character=character))
+            (f"memories of {character}", partial(
+                analyze_scene_memories, language=settings.language, character=character,
+                collecting=settings.memory_data_collection,
+            ))
             for character in project.read(session_id).characters
         ]
         analysis.append(("world state", partial(analyze_scene_world, language=settings.language)))
@@ -330,7 +352,7 @@ def create_app(
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+        return FileResponse(STATIC / "index.html", headers=REVALIDATE)
 
     @app.get("/i18n.js", include_in_schema=False)
     def interface_texts() -> Response:
@@ -342,12 +364,13 @@ def create_app(
 
     @app.get("/api/library")
     def library() -> Library:
-        game = read_settings().game
+        settings = read_settings()
         return Library(
             worlds=project.worlds(),
             campaigns=project.campaigns(),
-            model=game.model,
-            num_ctx=game.options.num_ctx,
+            model=settings.game.model,
+            num_ctx=settings.game.options.num_ctx,
+            memory_data_collection=settings.memory_data_collection,
         )
 
     @app.post("/api/settings/models")
@@ -448,8 +471,13 @@ def create_app(
         try:
             settings = read_settings()
             recorded = recorded_state(history, settings)
-            system = scene_prompt(history, recorded, settings, entering=turn.character_intros)
-            if turn.character_intros:
+            system = scene_prompt(
+                history, recorded, settings, entering=turn.character_intros, leaving=turn.character_outros,
+            )
+            if turn.character_outros:
+                names = [project.npc_name(history, character) for character in turn.character_outros]
+                system += f"\n\n# Uscita dei PNG\n{group_text(CHARACTER_EXIT_INSTRUCTIONS, names)}"
+            elif turn.character_intros:
                 names = [project.npc_name(history, character) for character in turn.character_intros]
                 system += f"\n\n# Ingresso dei PNG\n{group_text(CHARACTER_ENTRANCE_INSTRUCTIONS, names)}"
             elif turn.opening_pass:
@@ -478,6 +506,8 @@ def create_app(
                 if session.messages:
                     session.messages[-1].drop_variants()
                 session.messages.extend((turn, Message(role="assistant", content=text, out_of_game=turn.out_of_game)))
+                for character in turn.character_outros:
+                    session.character_exits[character] = len(session.messages)
             else:
                 finish(session, text)
             session.compaction = prepared.compaction
@@ -490,7 +520,7 @@ def create_app(
             try:
                 yield from reply_events(
                     pieces, lambda: session_id in stop_requests, save, settings.language,
-                    require_complete=bool(turn.character_intros),
+                    require_complete=bool(turn.character_intros or turn.character_outros),
                 )
             finally:
                 end_turn(claim, session_id)
@@ -553,22 +583,34 @@ def create_app(
             session.add_character(character, len(session.messages) + 1)
         return narrate(claim, session_id, session, session, message)
 
-    @app.post("/api/sessions/{session_id}/characters/{character}/exit")
-    def exit_scene_character(session_id: Slug, character: Slug, request: SceneExit) -> Session:
+    @app.post("/api/sessions/{session_id}/characters/{character}/exit", response_model=None)
+    def exit_scene_character(session_id: Slug, character: Slug, request: SceneExit) -> Session | StreamingResponse:
         claim = scene_turn(session_id)
         try:
             session = open_session(session_id, request.expected_message_count)
             if character not in session.present_characters():
                 raise AppError("error.scene.character_absent", status_code=409)
-            if (request.message >= len(session.messages) or session.messages[request.message].role != "assistant"
-                    or request.message < session.character_starts[character]):
-                raise AppError("error.scene.character_exit_invalid", status_code=422)
-            session.character_exits[character] = request.message + 1
-            session.updated_at = datetime.now(UTC)
-            project.save(session)
-            return session
-        finally:
+            if request.message is not None:
+                if (request.message >= len(session.messages) or session.messages[request.message].role != "assistant"
+                        or request.message < session.character_starts[character]):
+                    raise AppError("error.scene.character_exit_invalid", status_code=422)
+                session.character_exits[character] = request.message + 1
+                session.updated_at = datetime.now(UTC)
+                project.save(session)
+                end_turn(claim, session_id)
+                return session
+            if not session.messages or session.messages[-1].role != "assistant":
+                raise AppError("error.scene.awaiting_reply", status_code=422)
+            name = project.npc_name(session, character)
+        except BaseException:
             end_turn(claim, session_id)
+            raise
+
+        message = Message(
+            role="user", content=f"Richiesta fuori gioco: fai uscire di scena {name}.",
+            opening_pass=True, character_outros=[character],
+        )
+        return narrate(claim, session_id, session, session, message)
 
     @app.post("/api/sessions/{session_id}/regenerate")
     def regenerate(session_id: Slug, request: Regeneration) -> StreamingResponse:
@@ -576,7 +618,7 @@ def create_app(
         try:
             session = editable_session(session_id, request.expected_message_count)
             message = session.messages[-2]
-            if message.character_intros and request.content is not None:
+            if (message.character_intros or message.character_outros) and request.content is not None:
                 raise AppError("error.turn.character_entrance_edit", status_code=409)
         except BaseException:
             claim.release()
@@ -629,7 +671,7 @@ def create_app(
             project.save(session)
             return session
 
-    app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
+    app.mount("/static", RevalidatedStaticFiles(directory=STATIC, check_dir=False), name="static")
     return app
 
 
