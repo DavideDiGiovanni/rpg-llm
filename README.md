@@ -12,13 +12,13 @@ A local web app for playing a scene in Italian with Ollama. The model plays the 
 
 With Python 3.14 or later installed, double-click `rpg.cmd` in the project folder. On the first run it creates a Windows-specific Python environment in `.local/venv-windows`, installs the Python dependencies and creates `config/settings.json` if needed. Once the server is ready, it opens the browser at `http://127.0.0.1:8000`. Press **Ctrl+C** in the launcher window to stop it.
 
-You can set up Ollama and download the models you want separately. To play, connect to a running Ollama instance and choose an installed model in **Options → Models**.
+In **Options → Models**, connect your ChatGPT account or choose a model installed on a running Ollama instance.
 
 To start in LAN mode on another port, run `.\rpg.cmd --lan --port 8010` in PowerShell and open `http://<server-LAN-IP>:8010` on the other devices.
 
 ### Linux
 
-From the project folder, with Python 3.11 or later and Ollama running:
+From the project folder, with Python 3.11 or later:
 
 ```sh
 ./rpg start
@@ -184,11 +184,21 @@ Aliases are saved in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
 
 ## Models
 
-Open ⚙ **Options**, **Models** tab, and choose a model for the **Game** and **Memory** profiles from the list read from Ollama. The first save of a new model sets its **Default** preset. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available. With **Default**, the **Memory** profile uses temperature 0.1, so memory analyses stay stable.
+Open ⚙ **Options → Models** to choose a provider and a model separately for **Game** and **Memory**.
+
+### ChatGPT
+
+Open the game on the server computer at `http://127.0.0.1:8000` or your configured port. Select **ChatGPT**, choose **Continue with ChatGPT**, and authorize the game to use your plan. Then choose a model from your account's catalog and a reasoning level if the model provides one. Save and play a turn. You can start with ChatGPT for Game and Ollama for Memory, then try ChatGPT for Memory with **Update memories**.
+
+Requests send the relevant campaign context to OpenAI and use the connected account's plan. The game uses a local 32,768-token budget to schedule compaction. Use **Manage usage** to review your plan usage. The connection is saved in `.local/chatgpt/` and can be removed from the same tab. ChatGPT features require loopback access.
+
+### Ollama
+
+Choose a model installed on your Ollama server. The first save of a new model sets its **Default** preset. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available. With **Default**, the **Memory** profile uses temperature 0.1, so memory analyses stay stable.
 
 The presets are in `config/settings.json`. To edit a model's baseline by hand, use `presets.ollama.<tag>.default`. To edit a custom preset, use `presets.ollama.<tag>.custom.game` or `presets.ollama.<tag>.custom.memory`. Game settings take effect on the next turn.
 
-The example configuration names no model: choose one for each profile before playing. Until then, starting a scene, playing a turn or running an analysis stops with a message that points to **Options → Models**; the same happens when the chosen model is no longer installed on Ollama. The profiles start with 32,768 tokens and thinking off; Memory uses temperature 0.1. Use `ollama list` to see the installed tags.
+The example configuration names no model: choose one for each profile before playing. Until then, starting a scene, playing a turn or running an analysis stops with a message that points to **Options → Models**; the same happens when the chosen model is no longer installed on Ollama. The Ollama profiles start with 32,768 tokens and thinking off. Memory uses temperature 0.1. Use `ollama list` to see the installed tags.
 
 If Ollama does not answer, the app names the address it tried: start Ollama, then press **Update list** in the **Models** tab.
 

@@ -12,13 +12,13 @@ App web locale per giocare una scena in italiano con Ollama. Il modello interpre
 
 Con Python 3.14 o successivo installato, fai doppio clic su `rpg.cmd` nella cartella del progetto. Al primo avvio crea l'ambiente Python per Windows in `.local/venv-windows`, installa le dipendenze Python e crea `config/settings.json` se manca. Quando il server è pronto, apre il browser su `http://127.0.0.1:8000`. Premi **Ctrl+C** nella finestra del launcher per fermarlo.
 
-Puoi configurare Ollama e scaricare i modelli che preferisci separatamente. Per giocare, collegati a un'istanza di Ollama in esecuzione e scegli un modello già installato in **Opzioni → Modelli**.
+In **Opzioni → Modelli**, collega il tuo account ChatGPT o scegli un modello installato su un'istanza di Ollama in esecuzione.
 
 Per avviare il server in LAN su un'altra porta, esegui `.\rpg.cmd --lan --port 8010` in PowerShell e apri `http://<IP-LAN-del-server>:8010` sugli altri dispositivi.
 
 ### Linux
 
-Dalla cartella del progetto, con Python 3.11 o successivo e Ollama in esecuzione:
+Dalla cartella del progetto, con Python 3.11 o successivo:
 
 ```sh
 ./rpg start
@@ -184,11 +184,21 @@ Gli alias sono salvati in `mondi/<mondo>/campagne/<id-campagna>/alias.json`.
 
 ## Modelli
 
-Apri ⚙ **Opzioni**, scheda **Modelli**, e scegli un modello dall'elenco ricavato da Ollama per i profili **Gioco** e **Memoria**. Il primo salvataggio di un nuovo modello fissa il suo preset **Default**. Il preset **Personalizzato** conserva contesto, parametri di generazione e thinking per il modello e il profilo selezionati. Passa a **Default** e salva per ripristinare i parametri iniziali mantenendo disponibile il preset personalizzato. Con **Default**, il profilo **Memoria** usa temperatura 0.1, così le analisi delle memorie restano stabili.
+Apri ⚙ **Opzioni → Modelli** per scegliere il provider e il modello separatamente per **Gioco** e **Memoria**.
+
+### ChatGPT
+
+Apri il gioco sul computer che esegue il server, all'indirizzo `http://127.0.0.1:8000` o alla porta configurata. Seleziona **ChatGPT**, scegli **Continua con ChatGPT** e autorizza il gioco a usare il tuo piano. Poi scegli un modello dal catalogo del tuo account e un livello di ragionamento, se disponibile per quel modello. Salva e gioca un turno. Puoi partire con ChatGPT per Gioco e Ollama per Memoria, poi provare ChatGPT per Memoria con **Aggiorna memorie**.
+
+Le richieste inviano a OpenAI il contesto pertinente della campagna e usano il piano dell'account collegato. Per decidere quando compattare, il gioco usa un budget interno di 32.768 token. Usa **Gestisci utilizzo** per consultare i consumi del piano. La connessione viene salvata in `.local/chatgpt/` e puoi rimuoverla dalla stessa scheda. Le funzioni di ChatGPT richiedono l'accesso da un indirizzo di loopback.
+
+### Ollama
+
+Scegli un modello installato sul server Ollama. Il primo salvataggio di un nuovo modello fissa il suo preset **Default**. Il preset **Personalizzato** conserva contesto, parametri di generazione e thinking per il modello e il profilo selezionati. Passa a **Default** e salva per ripristinare i parametri iniziali mantenendo disponibile il preset personalizzato. Con **Default**, il profilo **Memoria** usa temperatura 0.1, così le analisi delle memorie restano stabili.
 
 I preset si trovano in `config/settings.json`. Per modificare manualmente il riferimento di un modello usa `presets.ollama.<tag>.default`. Per modificare un preset personalizzato usa `presets.ollama.<tag>.custom.game` o `presets.ollama.<tag>.custom.memory`. Le impostazioni di Gioco entrano in vigore al turno successivo.
 
-La configurazione d'esempio non indica alcun modello: scegline uno per ogni profilo prima di giocare. Fino ad allora, avviare una scena, giocare un turno o lanciare un'analisi si ferma con un messaggio che rimanda a **Opzioni → Modelli**; lo stesso accade quando il modello scelto non è più installato su Ollama. I profili partono con 32.768 token e thinking spento; Memoria usa temperatura 0,1. Usa `ollama list` per consultare i tag installati.
+La configurazione d'esempio non indica alcun modello: scegline uno per ogni profilo prima di giocare. Fino ad allora, avviare una scena, giocare un turno o lanciare un'analisi si ferma con un messaggio che rimanda a **Opzioni → Modelli**; lo stesso accade quando il modello scelto non è più installato su Ollama. I profili Ollama partono con 32.768 token e thinking spento. Memoria usa temperatura 0,1. Usa `ollama list` per consultare i tag installati.
 
 Se Ollama non risponde, l'app indica l'indirizzo provato: avvia Ollama, poi premi **Aggiorna elenco** nella scheda **Modelli**.
 
