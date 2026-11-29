@@ -282,7 +282,7 @@ MESSAGES = {
     "cast.exit": "Esce di scena",
     "cast.exit_title": "{name} esce di scena",
     "cast.exit_at": "Esce in questo messaggio",
-    "cast.exiting": "Uscita e analisi delle memorie…",
+    "cast.exiting": "Aggiornamento delle memorie di {name}…",
     "cast.left_name": "{name} (uscito)",
     "cast.present_since": "Presente da questo messaggio",
     "cast.entering": "Narrazione dell’ingresso…",

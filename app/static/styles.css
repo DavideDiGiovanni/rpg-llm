@@ -1554,6 +1554,11 @@ textarea::placeholder {
   color: var(--ink);
 }
 
+#character-exit-busy {
+  inset: 0;
+  background: #303030eb;
+}
+
 .spinner {
   width: 2.4rem;
   height: 2.4rem;

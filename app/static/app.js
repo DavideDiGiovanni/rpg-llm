@@ -984,7 +984,12 @@ function closeEntrance() {
 }
 
 const characterDialog = byId("add-character-dialog");
+const characterForm = byId("add-character-form");
 const characterStart = byId("character-start");
+const characterExitVeil = byId("character-exit-busy");
+characterDialog.addEventListener("cancel", (event) => {
+  if (!characterExitVeil.hidden) event.preventDefault();
+});
 let joiningCharacters = [];
 let leaving = false;
 
@@ -995,7 +1000,7 @@ function showCharacterTiming(scene, characters, { exit = false } = {}) {
   const name = listFormat.format(characters.map((id) => entryLabel(scene.world, "characters", id)));
   byId("add-character-title").textContent = t(exit ? "cast.exit_title" : "cast.add_title", { name });
   byId("character-start-label").textContent = t(exit ? "cast.exit_at" : "cast.present_since");
-  byId("add-character-form").reset();
+  characterForm.reset();
   const player = entryLabel(scene.world, "players", scene.player);
   const options = [new Option(t("common.choose"), "")];
   for (const [index, message] of scene.messages.entries()) {
@@ -1012,16 +1017,31 @@ function showCharacterTiming(scene, characters, { exit = false } = {}) {
   characterDialog.showModal();
 }
 
-function exitCharacter(scene, character, message) {
-  void perform(t("cast.exiting"), async () => {
-    const updated = await api(sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`), {
-      message, expected_message_count: scene.messages.length,
+async function exitCharacter(scene, character, message) {
+  const name = entryLabel(scene.world, "characters", character);
+  const progress = t("cast.exiting", { name });
+  const header = characterDialog.querySelector(".modal-header");
+  header.inert = true;
+  characterForm.inert = true;
+  byId("character-exit-status").textContent = progress;
+  characterExitVeil.hidden = false;
+  characterExitVeil.focus();
+  try {
+    await perform(progress, async () => {
+      const updated = await api(sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`), {
+        message, expected_message_count: scene.messages.length,
+      });
+      showScene(updated, { collapseTools: false, character });
+      await analyzeReviewPaths([sceneMemories(updated.id, character, "analyze")]);
+      review.show(updated);
+      showSelectedMemories(updated);
     });
-    showScene(updated, { collapseTools: false, character });
-    await analyzeReviewPaths([sceneMemories(updated.id, character, "analyze")]);
-    review.show(updated);
-    showSelectedMemories(updated);
-  });
+  } finally {
+    characterDialog.close();
+    characterExitVeil.hidden = true;
+    characterForm.inert = false;
+    header.inert = false;
+  }
 }
 
 function addCharacters(scene, body) {
@@ -1072,12 +1092,16 @@ byId("introduce-characters").addEventListener("click", () => {
   if (!scene || scene.closed || !characters.length) return;
   addCharacters(scene, { characters, expected_message_count: scene.messages.length });
 });
-byId("add-character-form").addEventListener("submit", (event) => {
+characterForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const scene = state.scene;
   const start = Number(characterStart.value);
+  if (state.busy) return;
+  if (leaving) {
+    void exitCharacter(scene, joiningCharacters[0], start);
+    return;
+  }
   characterDialog.close();
-  if (leaving) return exitCharacter(scene, joiningCharacters[0], start);
   addCharacters(scene, { characters: joiningCharacters, expected_message_count: scene.messages.length, start });
 });
 fields.worlds.addEventListener("change", () => {
