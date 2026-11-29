@@ -126,7 +126,7 @@ class TimeAdvance(BaseModel):
         return date.advance(0, self.moment)
 
 
-TimeNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+TimeNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1200)]
 
 
 class TimeSkip(TimeAdvance):
