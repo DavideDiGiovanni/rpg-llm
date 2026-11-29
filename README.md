@@ -176,6 +176,8 @@ The narrator's reply appears as the model writes it; **Stop** ends it and keeps 
 
 Under the narrator's last reply, **Regenerate** asks for a new version, and the ‹ › arrows browse the versions: the scene uses the one shown, and the others are discarded when you send the next turn. **Edit** on your last message corrects it and, with **Save and regenerate**, asks for a new reply; **Edit** on the narrator's last reply corrects its text. Regenerate and Edit are unavailable once **Update**, **End scene** or compaction has already analysed the last turn; the button tells you why.
 
+**Out of game**, next to **Send**, sends what you wrote to the narrator from you as the player, for example to ask for a clarification or to point out a mistake. The narrator answers briefly, out of game, and the scene stays where it was. The exchange appears in the chat with the "Out of game" label; the narrator keeps it in mind for the following turns of the scene, while memories, world and summaries leave it out. Regenerate and Edit act on the last exchange: to have a narrator reply redone, use them before writing out of game.
+
 ## Scene context
 
 The indicator in the chat shows an estimate of the prompt and the space reserved for the reply. The text you are typing counts once you send it. At the configured threshold, 80% by default, the turn first runs the memory and world update of **Update** on the turns not yet evaluated; then the **Memory** profile summarises the oldest turns without repeating memories and world state already approved. The new proposals stay in the **Pending proposals** box and play continues. **Game** receives the summary and the latest turns in full. The full transcript stays available in the chat.
