@@ -328,7 +328,7 @@ function fillLocations() {
   byId("new-scene-section").hidden = !campaign;
   const kept = state.newLocation?.custom_location && !changedCampaign
     ? state.newLocation
-    : worldList(campaign?.world, "locations").find(({ id }) => id === state.newLocation?.id);
+    : worldList(campaign?.world, "locations").find(({ id, selectable }) => selectable && id === state.newLocation?.id);
   choose("locations", kept ?? null);
   if (campaign) choosePlayerOf(campaign);
 }
@@ -969,8 +969,12 @@ campaignName.addEventListener("input", updateControls);
 const createCard = setupCards();
 const openChooser = setupChooser({
   createCard,
-  onOrdered: (kind, campaign, entries) => {
+  onEntries: (kind, campaign, entries) => {
     state.library.worlds.find(({ id }) => id === campaign.world)[kind] = entries;
+    if (kind === "locations" && campaign.world === selectedCampaign()?.world && state.newLocation?.id) {
+      const current = entries.find(({ id, selectable }) => selectable && id === state.newLocation.id);
+      choose("locations", current ?? null);
+    }
   },
   onCreated: (kind, campaign, entry) => worldList(campaign.world, kind).push(entry),
   openPortraits: (campaign, entry, onChange) => portraits.open(galleryPath(campaign.world, "players", entry.id), entry.name, () => {

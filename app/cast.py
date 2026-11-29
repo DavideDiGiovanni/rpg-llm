@@ -11,7 +11,8 @@ from app.i18n import AppError
 from app.memories import MemoryArchive, ProfileVersion, current_profile
 from app.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
 from app.storage import (
-    CAST, FIRST_HEADING, CastKind, Entry, LibraryEntry, LocationEntry, LocationId, Project, ProjectDataError, Slug,
+    CAST, FIRST_HEADING, CastKind, Entry, LibraryEntry, LocationEntry, LocationId, LocationLabel, Project,
+    ProjectDataError, Slug,
 )
 
 
@@ -44,12 +45,12 @@ class Place(LocationEntry):
     """A location as offered when choosing where a scene of the campaign takes place."""
 
     intro: str
+    description: str
     scenes: int
-    ancestors: list[LocationEntry]
+    ancestors: list[LocationLabel]
 
 
 class PlaceSheet(Place):
-    description: str
     opening: str
 
 
@@ -109,12 +110,11 @@ def cast_router(project: Project) -> APIRouter:
             memories=sum(entry.status == "approved" for entry in archive.entries),
         )
 
-    def place_sheet(world: Slug, location: LocationId, name: str, scenes: Counter[str]) -> PlaceSheet:
-        description = without_title(project.location_card(world, location))
-        return PlaceSheet(
-            id=location, name=name, intro=intro(description), scenes=scenes[location],
-            ancestors=project.location_ancestors(world, location), description=description,
-            opening=project.location_opening(world, location),
+    def place(world: Slug, entry: LocationEntry, scenes: Counter[str]) -> Place:
+        description = without_title(project.location_card(world, entry.id))
+        return Place(
+            **entry.model_dump(), intro=intro(description), scenes=scenes[entry.id],
+            ancestors=project.location_ancestors(world, entry.id), description=description,
         )
 
     def ordered(save: Callable[[list[str]], list[Entry]], order: NewOrder) -> list[Entry]:
@@ -153,16 +153,17 @@ def cast_router(project: Project) -> APIRouter:
 
     @router.get(campaign_route + "/locations")
     def list_places(campaign_id: Slug) -> list[Place]:
-        """The locations of the campaign's world; the response keeps only the fields of Place."""
+        """The locations and descriptions of the campaign's world."""
         world = project.campaign(campaign_id).world
         scenes = scene_counts(campaign_id, "location")
-        return [place_sheet(world, entry.id, entry.name, scenes) for entry in project.locations(world)]
+        return [place(world, entry, scenes) for entry in project.locations(world)]
 
     @router.get(campaign_route + "/locations/{location:path}")
     def show_place(campaign_id: Slug, location: LocationId) -> PlaceSheet:
         world = project.campaign(campaign_id).world
-        name = project.location_name(world, location)
-        return place_sheet(world, location, name, scene_counts(campaign_id, "location"))
+        entry = project.location_entry(world, location)
+        details = place(world, entry, scene_counts(campaign_id, "location"))
+        return PlaceSheet(**details.model_dump(), opening=project.location_opening(world, location) or "")
 
     def order_cast(world: Slug, kind: CastKind, order: NewOrder) -> list[LibraryEntry]:
         project.world_card(world)

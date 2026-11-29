@@ -430,7 +430,7 @@ MESSAGES = {
         "Segui le indicazioni tra parentesi quadre oppure cancella tutto e scrivi a modo tuo. Il primo titolo «# …» è il nome."
     ),
     "cards.card": "Scheda",
-    "cards.opening": "Apertura delle scene, facoltativa",
+    "cards.opening": "Apertura della scena (rende il luogo selezionabile)",
     "cards.create": "Crea",
     "cards.hints_left": "Nel testo restano indicazioni tra parentesi quadre. Salvare comunque?",
     "cards.create_failed": "Impossibile creare la scheda.",

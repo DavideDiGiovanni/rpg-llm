@@ -26,6 +26,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   let offscreenRequest = null;
   let nextPlayer = null;
   let nextLocation = null;
+  let defaultLocationRequest = 0;
   let profileCandidates = [];
   const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign);
 
@@ -203,11 +204,18 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function showNext() {
-    const world = library().worlds.find(({ id }) => id === scene.world);
-    setNextLocation(world?.locations.find(({ id }) => id === scene.location) ?? null);
+    const request = ++defaultLocationRequest;
+    setNextLocation(null);
     nextCast.set(sceneCharacters(scene).map((character) => worldEntry("characters", character)));
     setNextPlayer(worldEntry("players", scene.player));
     show("next");
+    if (scene.location) {
+      void api(campaignLibraryPath(scene.campaign, "locations", scene.location)).then((place) => {
+        if (request === defaultLocationRequest && dialog.open && !nextLocation && place.selectable) {
+          setNextLocation(place);
+        }
+      }).catch(() => {});
+    }
   }
 
   function offscreenItem({ chi, testo, noto_a, situazione }) {
@@ -369,6 +377,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   dialog.addEventListener("close", () => onDone(scene));
 
   return (current, kind = "end") => {
+    defaultLocationRequest += 1;
     scene = current;
     mode = modes[kind];
     byId("end-scene-title").textContent = mode.title;

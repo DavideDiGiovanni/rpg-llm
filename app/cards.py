@@ -11,7 +11,9 @@ from app.storage import (
     WORLD_CARD,
     CardRequest,
     CastKind,
+    Entry,
     LibraryEntry,
+    LocationEntry,
     LocationRequest,
     Project,
     ProjectDataError,
@@ -29,7 +31,7 @@ class Template(BaseModel):
 def cards_router(project: Project) -> APIRouter:
     router = APIRouter()
 
-    def created(create: Callable[[], LibraryEntry]) -> LibraryEntry:
+    def created(create: Callable[[], Entry]) -> Entry:
         try:
             return create()
         except ProjectDataError as error:
@@ -55,7 +57,7 @@ def cards_router(project: Project) -> APIRouter:
         return add_person(world, "players", request)
 
     @router.post("/api/worlds/{world}/locations", status_code=status.HTTP_201_CREATED)
-    def add_location(world: Slug, request: LocationRequest) -> LibraryEntry:
+    def add_location(world: Slug, request: LocationRequest) -> LocationEntry:
         return created(lambda: project.create_location(world, request))
 
     return router

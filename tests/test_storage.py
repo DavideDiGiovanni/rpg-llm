@@ -42,17 +42,26 @@ def test_new_location_is_listed_and_opens_scenes(project, campaign):
     entry = project.create_location("mondo-senza-nome", LocationRequest(
         markdown="# Porto Fumo\n\nUn porto di contrabbandieri.", opening="*La nebbia copre il molo.*",
     ))
-    assert entry.id == "porto-fumo"
+    assert entry.id == "porto-fumo" and entry.selectable
     assert [location.name for location in project.worlds()[0].locations] == ["Porto Fumo", "Valdombra"]
     scene = project.create(SceneSelection(campaign=campaign.id, location="porto-fumo", character="lia"))
     assert scene.messages[0].content == "*La nebbia copre il molo.*"
     assert "# Luogo della scena\n# Porto Fumo\n\nUn porto di contrabbandieri." in project.prompt(scene)
 
 
-def test_location_without_opening_starts_empty(project, campaign):
-    project.create_location("mondo-senza-nome", LocationRequest(markdown="# Città già vista\n\nUna città."))
-    scene = project.create(SceneSelection(campaign=campaign.id, location="citta-gia-vista", character="lia"))
-    assert scene.messages == []
+def test_location_without_opening_is_visible_but_cannot_start_a_scene(project, campaign):
+    entry = project.create_location(campaign.world, LocationRequest(markdown="# Città già vista\n\nUna città."))
+    assert not entry.selectable
+    assert entry in project.worlds()[0].locations
+    selection = SceneSelection(campaign=campaign.id, location=entry.id, character="lia")
+    with pytest.raises(FileNotFoundError):
+        project.create(selection)
+    assert project.summaries() == []
+
+    opening = project.location_dir(campaign.world) / entry.id / "opening.md"
+    opening.touch()
+    assert project.location_entry(campaign.world, entry.id).selectable
+    assert project.create(selection).messages == []
 
 
 def test_duplicate_location_is_refused(project):

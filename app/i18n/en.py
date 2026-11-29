@@ -430,7 +430,7 @@ MESSAGES = {
         "Follow the hints in square brackets, or delete everything and write it your own way. The first heading “# …” is the name."
     ),
     "cards.card": "Card",
-    "cards.opening": "Scene opening, optional",
+    "cards.opening": "Scene opening (makes the location selectable)",
     "cards.create": "Create",
     "cards.hints_left": "The text still has hints in square brackets. Save anyway?",
     "cards.create_failed": "Cannot create the card.",

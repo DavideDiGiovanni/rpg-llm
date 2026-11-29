@@ -1,10 +1,15 @@
 "use strict";
 
+function campaignLibraryPath(campaignId, kind, id) {
+  const base = `/api/campaigns/${encodeURIComponent(campaignId)}/${kind}`;
+  return id ? `${base}/${id.split("/").map(encodeURIComponent).join("/")}` : base;
+}
+
 /**
  * The window for choosing the location of a scene or the NPC to meet: a list the player can reorder,
  * the full sheet of an entry and, for locations, the form that adds one to the campaign's world.
  */
-function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
+function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
   const dialog = byId("chooser-dialog");
   const list = byId("chooser-list");
   const sheet = byId("chooser-sheet");
@@ -30,7 +35,11 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
 
   async function reloadList() {
     const entries = await latest("list", path());
-    if (entries) renderList(entries);
+    if (!entries) return;
+    if (kind === "locations") {
+      onEntries(kind, campaign, entries.map(({ id, name, selectable }) => ({ id, name, selectable })));
+    }
+    renderList(entries);
   }
 
   const plural = (count, key) => t(count === 1 ? `${key}.one` : `${key}.other`, { count });
@@ -78,8 +87,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   };
 
   function path(id) {
-    const base = `/api/campaigns/${encodeURIComponent(campaign.id)}/${kind}`;
-    return id ? `${base}/${id.split("/").map(encodeURIComponent).join("/")}` : base;
+    return campaignLibraryPath(campaign.id, kind, id);
   }
 
   async function load(action, message) {
@@ -106,9 +114,24 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   }
 
   function choose(entry) {
-    if (selected.has(entry.id)) return;
+    if (!canChoose(entry) || selected.has(entry.id)) return;
     dialog.close();
     onChoose(entry);
+  }
+
+  function canChoose(entry) {
+    return kind !== "locations" || Boolean(entry.selectable || entry.custom_location);
+  }
+
+  function chooseButton(entry) {
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.className = "primary";
+    pick.disabled = selected.has(entry.id);
+    pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
+    pick.setAttribute("aria-label", `${pick.textContent} · ${entry.name}`);
+    pick.addEventListener("click", () => choose(entry));
+    return pick;
   }
 
   function dragHandle(name) {
@@ -120,10 +143,11 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     return handle;
   }
 
-  function renderEntry(entry, sortable = true) {
+  function renderEntry(entry) {
     const item = document.createElement("li");
     item.className = "cast-item";
     item.dataset.id = entry.id;
+    if (kind === "locations") item.dataset.place = "";
     const open = document.createElement("button");
     open.type = "button";
     open.className = "cast-open";
@@ -131,24 +155,26 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     text.className = "cast-text";
     const name = document.createElement("strong");
     name.textContent = entry.name;
-    const intro = document.createElement("span");
-    intro.textContent = entry.intro;
-    const status = document.createElement("span");
-    status.className = "cast-meetings";
-    status.textContent = kinds[kind].status(entry);
-    text.append(name, intro, status);
+    text.append(name);
+    if (entry.intro) {
+      const intro = document.createElement("span");
+      intro.textContent = entry.intro;
+      text.append(intro);
+    }
+    if (canChoose(entry) || entry.scenes) text.append(entryStatus(entry));
     if (entry.thumbnail) open.append(thumbnail(entry.thumbnail));
     open.append(text);
     open.addEventListener("click", () => void showSheet(entry.id));
-    const pick = document.createElement("button");
-    pick.type = "button";
-    pick.className = "primary";
-    pick.disabled = selected.has(entry.id);
-    pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
-    pick.addEventListener("click", () => choose(entry));
-    if (sortable) item.append(dragHandle(entry.name));
-    item.append(open, pick);
+    item.append(dragHandle(entry.name), open);
+    if (canChoose(entry)) item.append(chooseButton(entry));
     return item;
+  }
+
+  function entryStatus(entry) {
+    const status = document.createElement("span");
+    status.className = "cast-meetings";
+    status.textContent = kinds[kind].status(entry);
+    return status;
   }
 
   /** Keep folders in the order of their first location in the saved world order. */
@@ -170,26 +196,51 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   function renderLocations(nodes, expanded) {
     return Array.from(nodes.values(), ({ id, name, entry, children }) => {
       if (!children.size) return renderEntry(entry);
+      const title = entry?.name ?? name;
       const item = document.createElement("li");
       item.className = "location-branch";
       item.dataset.id = id;
+      if (entry) item.dataset.place = "";
       const folder = document.createElement("details");
       folder.open = expanded.has(id);
+      item.append(dragHandle(title), folder);
       const label = document.createElement("summary");
-      label.textContent = name;
+      label.textContent = title;
+      if (entry?.intro) {
+        const intro = document.createElement("span");
+        intro.className = "location-intro";
+        intro.textContent = entry.intro;
+        label.append(intro);
+      }
       folder.append(label);
-      if (entry) {
-        const ownCard = document.createElement("ul");
-        ownCard.className = "cast-list location-children";
-        ownCard.append(renderEntry(entry, false));
-        folder.append(ownCard);
+      if (entry?.description) {
+        const description = document.createElement("div");
+        description.className = "markdown-view location-description";
+        renderMarkdown(description, entry.description);
+        folder.append(description);
+      }
+      if (entry?.selectable || entry?.scenes) {
+        const tools = document.createElement("div");
+        tools.className = "location-tools";
+        tools.append(entryStatus(entry));
+        folder.append(tools);
+        if (entry.selectable) {
+          const pick = chooseButton(entry);
+          pick.classList.add("location-branch-pick");
+          item.append(pick);
+          const opening = document.createElement("button");
+          opening.type = "button";
+          opening.className = "secondary";
+          opening.textContent = t("chooser.scene_opening");
+          opening.addEventListener("click", () => void showSheet(entry.id));
+          tools.append(opening);
+        }
       }
       const nested = document.createElement("ul");
       nested.className = "cast-list location-children";
       nested.append(...renderLocations(children, expanded));
       folder.append(nested);
       makeSortable(nested, saveOrder);
-      item.append(dragHandle(name), folder);
       return item;
     });
   }
@@ -237,8 +288,11 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
       if (!entry) return;
       shown = entry;
       byId("sheet-name").textContent = shown.name;
-      byId("sheet-status").textContent = kinds[kind].status(shown);
+      const status = byId("sheet-status");
+      status.hidden = !canChoose(shown) && !shown.scenes;
+      status.textContent = kinds[kind].status(shown);
       const pick = byId("chooser-choose");
+      pick.hidden = !canChoose(shown);
       pick.disabled = selected.has(shown.id);
       pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
       kinds[kind].fill(shown);
@@ -258,11 +312,11 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     const orderedKind = kind;
     const orderedCampaign = campaign;
     const orderedIds = kind === "locations"
-      ? Array.from(list.querySelectorAll(".cast-item[data-id]"), (item) => item.dataset.id)
+      ? Array.from(list.querySelectorAll("[data-place]"), (item) => item.dataset.id)
       : ids;
     void load(async () => {
       try {
-        onOrdered(orderedKind, orderedCampaign, await api(kinds[orderedKind].order(), { ids: orderedIds }, "PUT"));
+        onEntries(orderedKind, orderedCampaign, await api(kinds[orderedKind].order(), { ids: orderedIds }, "PUT"));
       } catch (failure) {
         await reloadList();
         throw failure;
@@ -311,7 +365,8 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     const created = await createCard(kinds[kind].card, campaign.world);
     if (!created) return;
     onCreated(kind, campaign, created);
-    choose(created);
+    if (canChoose(created)) choose(created);
+    else await reloadList();
   }, ""));
 
   return (chosenKind, chosenCampaign, chosen, selectedIds = []) => {

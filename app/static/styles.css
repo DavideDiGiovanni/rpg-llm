@@ -404,7 +404,8 @@ button:disabled, select:disabled {
   min-height: 2.6rem;
 }
 
-.location-branch summary {
+.location-branch > details > summary {
+  min-height: 2.6rem;
   padding: 0.65rem 0.3rem;
   padding-inline-start: 2.15rem;
   border-radius: var(--radius);
@@ -413,8 +414,48 @@ button:disabled, select:disabled {
   cursor: pointer;
 }
 
-.location-branch summary:hover {
+.location-branch > details > summary:hover {
   background: var(--panel);
+}
+
+.location-branch:has(> .location-branch-pick) > details > summary {
+  padding-inline-end: 6.25rem;
+}
+
+.location-branch-pick {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+}
+
+.location-intro {
+  display: block;
+  margin-block-start: 0.25rem;
+  font: 0.88rem/1.4 system-ui, sans-serif;
+}
+
+.location-branch > details[open] > summary .location-intro {
+  display: none;
+}
+
+.location-description,
+.location-tools {
+  padding-inline: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.location-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.45rem;
+}
+
+.location-tools > button {
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
 }
 
 .location-children {

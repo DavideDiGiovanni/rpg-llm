@@ -41,6 +41,7 @@ CAST = {
     "players": ("giocatori", "player.md"),
 }
 LOCATION_CARD = "luogo.md"
+LOCATION_OPENING = "opening.md"
 CAMPAIGN_FILE = "campagna.json"
 # The order chosen by the player for the entries of a folder, as a list of their ids.
 ORDER_FILE = "ordine.json"
@@ -53,8 +54,12 @@ class LibraryEntry(BaseModel):
     name: str
 
 
-class LocationEntry(LibraryEntry):
+class LocationLabel(LibraryEntry):
     id: LocationId
+
+
+class LocationEntry(LocationLabel):
+    selectable: bool
 
 
 Entry = TypeVar("Entry", bound=LibraryEntry)
@@ -429,18 +434,23 @@ class Project:
 
     def locations(self, world: Slug) -> list[LocationEntry]:
         directory = self.location_dir(world)
-        resolved = directory.resolve()
+        locations = {
+            path.parent.relative_to(directory).as_posix()
+            for filename in (LOCATION_CARD, LOCATION_OPENING)
+            for path in directory.rglob(filename)
+        }
         entries = []
-        for card in directory.rglob(LOCATION_CARD):
-            location = card.parent.relative_to(directory).as_posix()
-            if re.fullmatch(LOCATION_ID_PATTERN, location) and card.is_file() and card.resolve().is_relative_to(resolved):
-                entries.append(LocationEntry(id=location, name=self.display_name(card)))
+        for location in locations:
+            try:
+                entries.append(self.location_entry(world, location))
+            except MissingFile:
+                continue
         return self._ordered_entries(directory, entries)
 
     def save_location_order(self, world: Slug, ids: list[LocationId]) -> list[LocationEntry]:
         return self._save_entry_order(self.location_dir(world), self.locations(world), ids)
 
-    def _location_file(self, world: Slug, location: LocationId, filename: str) -> Path:
+    def _location_file(self, world: Slug, location: LocationId, filename: str) -> Path | None:
         directory = self.location_dir(world)
         path = directory / location / filename
         if (
@@ -449,41 +459,47 @@ class Project:
             and path.resolve().is_relative_to(directory.resolve())
         ):
             return path
-        raise MissingFile("error.storage.missing_file", path=f"{location}/{filename}")
+        return None
+
+    @staticmethod
+    def _location_folder_name(location: LocationId) -> str:
+        folder = Path(location).name
+        name = re.sub(r"[-_]+", " ", folder).strip() or folder
+        return name[:1].upper() + name[1:]
+
+    def location_entry(self, world: Slug, location: LocationId) -> LocationEntry:
+        card = self._location_file(world, location, LOCATION_CARD)
+        selectable = self._location_file(world, location, LOCATION_OPENING) is not None
+        if card is None and not selectable:
+            raise MissingFile("error.storage.missing_file", path=f"{location}/{LOCATION_CARD}")
+        name = self.display_name(card) if card is not None else self._location_folder_name(location)
+        return LocationEntry(id=location, name=name, selectable=selectable)
 
     def location_card(self, world: Slug, location: LocationId) -> str:
-        return read_text(self._location_file(world, location, LOCATION_CARD))
+        path = self._location_file(world, location, LOCATION_CARD)
+        return read_text(path) if path is not None else ""
 
     def location_name(self, world: Slug, location: LocationId) -> str:
-        return self.display_name(self._location_file(world, location, LOCATION_CARD))
+        path = self._location_file(world, location, LOCATION_CARD)
+        return self.display_name(path) if path is not None else self._location_folder_name(location)
 
-    def location_opening(self, world: Slug, location: LocationId) -> str:
-        try:
-            return read_text(self._location_file(world, location, "opening.md"))
-        except MissingFile:
-            return ""
+    def location_opening(self, world: Slug, location: LocationId) -> str | None:
+        path = self._location_file(world, location, LOCATION_OPENING)
+        return read_text(path) if path is not None else None
 
-    def location_ancestors(self, world: Slug, location: LocationId) -> list[LocationEntry]:
+    def location_ancestors(self, world: Slug, location: LocationId) -> list[LocationLabel]:
         ancestors = []
-        folder = Path(location)
-        for parent in reversed(folder.parents[:-1]):
-            parent_id = parent.as_posix()
-            try:
-                name = self.location_name(world, parent_id)
-            except MissingFile:
-                label = re.sub(r"[-_]+", " ", parent.name).strip() or parent.name
-                name = label[0].upper() + label[1:]
-            ancestors.append(LocationEntry(id=parent_id, name=name))
+        for path in reversed(Path(location).parents[:-1]):
+            parent = path.as_posix()
+            ancestors.append(LocationLabel(id=parent, name=self.location_name(world, parent)))
         return ancestors
 
     def location_context(self, world: Slug, location: LocationId) -> str:
-        card = self.location_card(world, location)
-        parent_cards = []
-        for parent in reversed(Path(location).parents[:-1]):
-            try:
-                parent_cards.append(self.location_card(world, parent.as_posix()))
-            except MissingFile:
-                continue
+        card = self.location_card(world, location) or f"# {self._location_folder_name(location)}"
+        parent_cards = [
+            description for parent in reversed(Path(location).parents[:-1])
+            if (description := self.location_card(world, parent.as_posix()))
+        ]
         if not parent_cards:
             return card
         return "\n\n".join([card, "# Luoghi che contengono quello della scena", *parent_cards])
@@ -506,10 +522,13 @@ class Project:
                 write_atomically(self.root, folder / filename, f"{text}\n".encode("utf-8"))
         return LibraryEntry(id=slug, name=name)
 
-    def create_location(self, world: Slug, request: LocationRequest) -> LibraryEntry:
+    def create_location(self, world: Slug, request: LocationRequest) -> LocationEntry:
         """Add a location to the world, with an optional opening for its scenes."""
         self.world_card(world)
-        return self.create_card(self.location_dir(world), LOCATION_CARD, request.markdown, {"opening.md": request.opening})
+        entry = self.create_card(
+            self.location_dir(world), LOCATION_CARD, request.markdown, {LOCATION_OPENING: request.opening},
+        )
+        return LocationEntry(**entry.model_dump(), selectable=bool(request.opening))
 
     def campaigns(self) -> list[Campaign]:
         campaigns = []
@@ -687,19 +706,19 @@ class Project:
 
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
-        if selection.location is not None:
-            self.location_card(campaign.world, selection.location)
+        if selection.custom_location is not None:
+            opening = selection.custom_location.introduction
+        else:
+            assert selection.location is not None
+            opening = self.location_opening(campaign.world, selection.location)
+            if opening is None:
+                raise MissingFile("error.storage.missing_file", path=f"{selection.location}/{LOCATION_OPENING}")
         for character in selection.characters:
             self.card(campaign.world, "characters", character)
         player = selection.player or campaign.player
         self.card(campaign.world, "players", player)
         if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):
             raise StoryDateTaken("error.scene.date_taken", date=partial(story_date_text, date=campaign.date))
-        if selection.custom_location is not None:
-            opening = selection.custom_location.introduction
-        else:
-            assert selection.location is not None
-            opening = self.location_opening(campaign.world, selection.location)
         session = Session(
             **selection.model_dump(exclude={"player"}),
             world=campaign.world,
