@@ -218,7 +218,7 @@ MESSAGES = {
     "common.offscreen": "Off screen",
     "common.written_by_hand": "Written by hand",
     "common.no_proposals": "No proposals to review.",
-    "common.rejected_proposals": "Dismissed: {count}, the reason is in the memories log.",
+    "common.rejected_proposals": "Dismissed: {count}.",
     "common.request_failed": "The request failed (HTTP {status}).",
     "common.failed_retry": "Operation failed. Try again.",
     # calendar labels in lists
