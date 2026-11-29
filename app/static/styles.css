@@ -444,24 +444,15 @@ button:disabled, select:disabled {
   display: none;
 }
 
-.location-description,
-.location-tools {
+.location-branch > details > summary > .cast-meetings {
+  display: block;
+  margin-block-start: 0.25rem;
+  font: 0.8rem/1.4 system-ui, sans-serif;
+}
+
+.location-description {
   padding-inline: 0.4rem;
   overflow-wrap: anywhere;
-}
-
-.location-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-  margin-block: 0.45rem;
-}
-
-.location-tools > button {
-  min-height: 2rem;
-  margin: 0;
-  padding: 0.2rem 0.5rem;
 }
 
 .location-children {

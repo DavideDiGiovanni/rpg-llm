@@ -213,6 +213,7 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
         intro.textContent = entry.intro;
         label.append(intro);
       }
+      if (entry?.selectable || entry?.scenes) label.append(entryStatus(entry));
       folder.append(label);
       if (entry?.description) {
         const description = document.createElement("div");
@@ -220,22 +221,10 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
         renderMarkdown(description, entry.description);
         folder.append(description);
       }
-      if (entry?.selectable || entry?.scenes) {
-        const tools = document.createElement("div");
-        tools.className = "location-tools";
-        tools.append(entryStatus(entry));
-        folder.append(tools);
-        if (entry.selectable) {
-          const pick = chooseButton(entry);
-          pick.classList.add("location-branch-pick");
-          item.append(pick);
-          const opening = document.createElement("button");
-          opening.type = "button";
-          opening.className = "secondary";
-          opening.textContent = t("chooser.scene_opening");
-          opening.addEventListener("click", () => void showSheet(entry.id));
-          tools.append(opening);
-        }
+      if (entry?.selectable) {
+        const pick = chooseButton(entry);
+        pick.classList.add("location-branch-pick");
+        item.append(pick);
       }
       const nested = document.createElement("ul");
       nested.className = "cast-list location-children";
