@@ -1291,13 +1291,28 @@ select {
 
 .composer-input {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: end;
   gap: 0.6rem;
   margin-top: 0.42rem;
 }
 
-.composer-input textarea, #pass-turn {
+.composer-input textarea {
+  flex: 1 1 12rem;
   min-inline-size: 0;
+}
+
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.composer-actions > button {
+  margin: 0;
+  white-space: nowrap;
 }
 
 .message[data-out-of-game] {
@@ -1336,17 +1351,6 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-#entrance-toggle {
-  margin: 0;
-  white-space: nowrap;
-}
-
-#pass-turn {
-  max-inline-size: 50%;
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 textarea {
