@@ -28,10 +28,11 @@ MESSAGES = {
     "error.settings.save_failed": "Could not save settings.json.",
     "error.settings.missing_memory_profile": "The Memory profile is missing from the settings.",
     "error.provider.unsupported": "Provider {provider} is not supported.",
+    "error.provider.no_model": "No model chosen for the Game or Memory profile. Choose one in ⚙ Options → Models.",
     # Installed models: ollama_catalog.py.
     "error.ollama_catalog.invalid_url": "Enter an HTTP or HTTPS URL for Ollama.",
     "error.ollama_catalog.url_extra_parts": "The Ollama URL must contain only the address and an optional base path.",
-    "error.ollama_catalog.unreachable": "Could not read the model list from Ollama. Check the URL and try again.",
+    "error.ollama_catalog.unreachable": "Ollama does not answer at {url}. Check that it is running, then press Update list.",
     "error.ollama_catalog.unreadable": "Ollama returned an unreadable model list.",
     "error.ollama_catalog.unexpected": "Ollama returned an unexpected model list.",
     # Model replies: provider.py.
@@ -40,6 +41,8 @@ MESSAGES = {
     "error.ollama.empty": "Ollama returned a reply without text.",
     "error.ollama.interrupted": "The Ollama reply stopped before the end.",
     "error.ollama.http": "Ollama answered with HTTP {code}. {detail}",
+    "error.ollama.model_missing": "The model {model} is not installed on Ollama. Choose an installed model in ⚙ Options → Models.",
+    "error.ollama.unreachable": "Ollama does not answer at {url}. Check that it is running and try again.",
     "error.ollama.request_failed": "Could not complete the request to Ollama. {reason}",
     "error.ollama.unreadable": "Ollama returned an unreadable reply.",
     # Project files and requests: storage.py, main.py.
@@ -576,6 +579,7 @@ MESSAGES = {
     "settings.catalog_ollama_only": "The catalog is available for Ollama.",
     "settings.catalog_refresh": "Update the list for this address.",
     "settings.model_not_listed": "The configured model is not in the list.",
+    "settings.choose_model": "Choose a model",
     "settings.reading_models": "Reading the Ollama models…",
     "settings.no_models": "No models installed on this Ollama server.",
     "settings.first_save_note": "The first save creates the default for this model.",

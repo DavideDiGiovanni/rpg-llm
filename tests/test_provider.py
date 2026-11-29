@@ -1,5 +1,6 @@
 import io
 import json
+from pathlib import Path
 
 import pytest
 
@@ -84,3 +85,37 @@ def test_memory_default_preset_lowers_the_temperature():
     assert settings.memory.options.temperature == provider.MEMORY_TEMPERATURE
     assert settings.memory.preset == "default"
     assert settings.presets["ollama"]["gemma4:e4b"].default.options.temperature == 0.85
+
+
+def test_example_settings_name_no_model():
+    settings = provider.Settings.read(Path(__file__).parents[1] / "config" / "settings.example.json")
+
+    assert (settings.game.model, settings.memory.model, settings.presets) == ("", "", {})
+    with pytest.raises(provider.ProviderError) as raised:
+        provider.create_provider(settings.game)
+    assert raised.value.key == "error.provider.no_model"
+
+
+def test_missing_model_names_the_model(monkeypatch):
+    def urlopen(request, timeout):
+        if isinstance(request, str):
+            return io.BytesIO(b'{"models": []}')
+        body = io.BytesIO(b'{"error": "model \'gemma4:12b\' not found"}')
+        raise provider.HTTPError(request.full_url, 404, "Not Found", {}, body)
+
+    monkeypatch.setattr(provider, "urlopen", urlopen)
+
+    with pytest.raises(provider.ProviderError) as raised:
+        Ollama(profile("gemma4:12b")).chat([{"role": "user", "content": "Ciao"}])
+    assert (raised.value.key, raised.value.params) == ("error.ollama.model_missing", {"model": "gemma4:12b"})
+
+
+def test_unreachable_ollama_names_the_address(monkeypatch):
+    def urlopen(request, timeout):
+        raise provider.URLError(ConnectionRefusedError("Connection refused"))
+
+    monkeypatch.setattr(provider, "urlopen", urlopen)
+
+    with pytest.raises(provider.ProviderError) as raised:
+        Ollama(profile("gemma4:12b")).chat([{"role": "user", "content": "Ciao"}])
+    assert (raised.value.key, raised.value.params) == ("error.ollama.unreachable", {"url": "http://127.0.0.1:11434/"})

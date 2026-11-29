@@ -6,7 +6,7 @@ from http.client import HTTPException as HTTPResponseError
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal, Protocol, TypedDict
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
@@ -116,7 +116,8 @@ def role_default(presets: ModelPresets, role: ProfileRole) -> GenerationParamete
 class GameProfile(GenerationParameters):
     provider: str
     base_url: HttpUrl
-    model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    # Empty until the player chooses an installed model in Options.
+    model: Annotated[str, StringConstraints(strip_whitespace=True)] = ""
     preset: PresetMode = "default"
 
 
@@ -124,7 +125,6 @@ def default_memory_profile() -> GameProfile:
     return GameProfile(
         provider="ollama",
         base_url=HttpUrl("http://127.0.0.1:11434"),
-        model="gemma4-e2b-32k:latest",
         think=False,
         options=GenerationOptions(
             temperature=0.1,
@@ -162,6 +162,8 @@ class Settings(BaseModel):
         updated = self.model_copy(deep=True)
         profiles: dict[ProfileRole, GameProfile] = {"game": game, "memory": memory}
         for role, profile in profiles.items():
+            if not profile.model:
+                continue
             by_model = updated.presets.setdefault(profile.provider, {})
             original = self.presets.get(profile.provider, {}).get(profile.model)
             saved = by_model.get(profile.model)
@@ -251,7 +253,7 @@ class Ollama:
         )
 
     def chat_with_usage(self, messages: list[ChatMessage], *, schema: dict | None = None) -> ChatResult:
-        with MODEL_LOCK, ollama_errors():
+        with MODEL_LOCK, ollama_errors(self.profile):
             self.unload_other_models()
             with urlopen(self.request(messages, stream=False, schema=schema), timeout=300) as response:
                 result = json.load(response)
@@ -260,7 +262,7 @@ class Ollama:
     def stream_chat(self, messages: list[ChatMessage]) -> Iterator[str | ChatResult]:
         """Yield the reply as Ollama writes it, then the complete result."""
         pieces: list[str] = []
-        with MODEL_LOCK, ollama_errors():
+        with MODEL_LOCK, ollama_errors(self.profile):
             self.unload_other_models()
             with urlopen(self.request(messages, stream=True), timeout=300) as response:
                 for line in response:
@@ -286,7 +288,7 @@ class Ollama:
 
 
 @contextmanager
-def ollama_errors() -> Iterator[None]:
+def ollama_errors(profile: GameProfile) -> Iterator[None]:
     """Turn the failures of a request to Ollama into a ProviderError with a readable message."""
     try:
         yield
@@ -297,7 +299,11 @@ def ollama_errors() -> Iterator[None]:
                 detail = body.get("error") if isinstance(body, dict) else None
             except (UnicodeDecodeError, ValueError):
                 detail = None
+        if error.code == 404 and isinstance(detail, str) and "not found" in detail:
+            raise ProviderError("error.ollama.model_missing", model=profile.model) from error
         raise ProviderError("error.ollama.http", code=error.code, detail=detail or error.reason) from error
+    except URLError as error:
+        raise ProviderError("error.ollama.unreachable", url=str(profile.base_url)) from error
     except (OSError, HTTPResponseError) as error:
         raise ProviderError("error.ollama.request_failed", reason=error) from error
     except (UnicodeDecodeError, ValueError) as error:
@@ -331,6 +337,8 @@ def final_result(result: dict, content: str) -> ChatResult:
 
 
 def create_provider(profile: GameProfile) -> ChatProvider:
+    if not profile.model:
+        raise ProviderError("error.provider.no_model", status_code=409)
     if profile.provider == "ollama":
         return Ollama(profile)
     raise ProviderError("error.provider.unsupported", provider=profile.provider)

@@ -23,7 +23,7 @@ def list_ollama_models(base_url: HttpUrl | str) -> list[str]:
         with urlopen(str(base_url).rstrip("/") + "/api/tags", timeout=5) as response:
             payload = json.load(response)
     except (OSError, HTTPException) as error:
-        raise CatalogError("error.ollama_catalog.unreachable") from error
+        raise CatalogError("error.ollama_catalog.unreachable", url=str(base_url)) from error
     except (UnicodeDecodeError, ValueError) as error:
         raise CatalogError("error.ollama_catalog.unreadable") from error
 

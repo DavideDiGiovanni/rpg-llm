@@ -67,7 +67,7 @@ function setupSettings(onSave) {
     const options = models.map((model) => new Option(model, model));
     const currentAvailable = models.includes(current);
     if (!currentAvailable) {
-      const unavailable = new Option(current, current);
+      const unavailable = new Option(current || t("settings.choose_model"), current);
       unavailable.disabled = true;
       options.unshift(unavailable);
     }

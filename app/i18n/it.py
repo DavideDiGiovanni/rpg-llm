@@ -28,10 +28,11 @@ MESSAGES = {
     "error.settings.save_failed": "Impossibile salvare settings.json.",
     "error.settings.missing_memory_profile": "Manca il profilo Memoria nelle impostazioni.",
     "error.provider.unsupported": "Provider {provider} non supportato.",
+    "error.provider.no_model": "Nessun modello scelto per il profilo Gioco o Memoria. Sceglilo in ⚙ Opzioni → Modelli.",
     # Installed models: ollama_catalog.py.
     "error.ollama_catalog.invalid_url": "Indica un URL HTTP o HTTPS per Ollama.",
     "error.ollama_catalog.url_extra_parts": "L'URL di Ollama deve contenere solo l'indirizzo e l'eventuale percorso di base.",
-    "error.ollama_catalog.unreachable": "Impossibile leggere l'elenco dei modelli da Ollama. Controlla l'URL e riprova.",
+    "error.ollama_catalog.unreachable": "Ollama non risponde su {url}. Verifica che sia avviato, poi premi Aggiorna elenco.",
     "error.ollama_catalog.unreadable": "Ollama ha restituito un elenco dei modelli illeggibile.",
     "error.ollama_catalog.unexpected": "Ollama ha restituito un elenco dei modelli inatteso.",
     # Model replies: provider.py.
@@ -40,6 +41,8 @@ MESSAGES = {
     "error.ollama.empty": "Ollama ha restituito una risposta senza testo.",
     "error.ollama.interrupted": "La risposta di Ollama si è interrotta prima della fine.",
     "error.ollama.http": "Ollama ha risposto con HTTP {code}. {detail}",
+    "error.ollama.model_missing": "Il modello {model} non è installato su Ollama. Scegli un modello installato in ⚙ Opzioni → Modelli.",
+    "error.ollama.unreachable": "Ollama non risponde su {url}. Verifica che sia avviato e riprova.",
     "error.ollama.request_failed": "Impossibile completare la richiesta a Ollama. {reason}",
     "error.ollama.unreadable": "Ollama ha restituito una risposta illeggibile.",
     # Project files and requests: storage.py, main.py.
@@ -576,6 +579,7 @@ MESSAGES = {
     "settings.catalog_ollama_only": "Il catalogo è disponibile per Ollama.",
     "settings.catalog_refresh": "Aggiorna l’elenco per questo indirizzo.",
     "settings.model_not_listed": "Il modello configurato non è nell’elenco.",
+    "settings.choose_model": "Scegli un modello",
     "settings.reading_models": "Lettura dei modelli di Ollama…",
     "settings.no_models": "Nessun modello installato su questo server Ollama.",
     "settings.first_save_note": "Il primo salvataggio crea il default di questo modello.",
