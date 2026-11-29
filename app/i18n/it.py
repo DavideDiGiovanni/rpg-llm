@@ -446,7 +446,7 @@ MESSAGES = {
     "chooser.never_met": "Mai incontrato",
     "chooser.never_played": "Mai giocato",
     "chooser.never_visited": "Mai visitato",
-    "chooser.custom_location": "Stanza custom",
+    "chooser.custom_location": "Scena temporanea",
     "chooser.custom_intro": "Breve introduzione",
     "chooser.custom_required": "Compila questo campo.",
     "chooser.scene_opening": "Apertura delle scene",

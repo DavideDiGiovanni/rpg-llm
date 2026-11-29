@@ -161,7 +161,7 @@ class SceneSelection(BaseModel):
     @model_validator(mode="after")
     def validate_location(self) -> Self:
         if (self.location is None) == (self.custom_location is None):
-            raise ValueError("Indica un luogo del mondo oppure una stanza custom.")
+            raise ValueError("Indica un luogo del mondo oppure una scena temporanea.")
         return self
 
     @model_validator(mode="after")

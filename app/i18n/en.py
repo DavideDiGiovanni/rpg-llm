@@ -446,7 +446,7 @@ MESSAGES = {
     "chooser.never_met": "Never met",
     "chooser.never_played": "Never played",
     "chooser.never_visited": "Never visited",
-    "chooser.custom_location": "Custom room",
+    "chooser.custom_location": "Temporary scene",
     "chooser.custom_intro": "Brief introduction",
     "chooser.custom_required": "Fill in this field.",
     "chooser.scene_opening": "Scene opening",
