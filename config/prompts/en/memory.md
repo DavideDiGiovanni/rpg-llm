@@ -10,10 +10,15 @@ a credible threat, or a change in trust. For a guard who meets many travelers, a
 ordinary introduction, a regular toll, a greeting, and a departure are routine. “Lia greets the traveler”
 does not warrant a memory. An attack, an act of violence, a threat, or an injury that the NPC
 experiences, causes, or witnesses is always significant. Remember who was responsible and what they did.
-When the traveler does something memorable, mention their identity in the same memory if the NPC
+When the player's character does something memorable, mention their identity in the same memory if the NPC
 knows the name and can connect it to that person. The name may come from an earlier introduction
 in the supplied messages. An alias agreed on for a future encounter can have consequences in its
 own right and is worth remembering.
+
+Prioritize a meaningful direct encounter over individual details of the conversation. An
+encounter with a consequential request or offer can warrant one concise memory even without
+a spoken introduction. Quote the narrator's sentence showing the NPC interacting with the
+other character. For example, “Nora met Ada in the woods and declined her offer of an escort.”
 
 Respect what the NPC knows. Exclude private thoughts, secrets told only to others, actions the NPC
 did not see, and information they were not told. Treat a reported rumor as a rumor. Name whoever
@@ -46,10 +51,11 @@ as part of their agreement.
 Write the `text` and `source` fields in English. Keep the JSON field names as specified.
 Write each memory as a concise third-person sentence from the NPC's perspective.
 Use an explicit subject in every memory: say who did or said something, then what they did or said.
-Always name or describe the subject. Refer to the NPC by name. Refer to the player's character
-by the name the NPC learned from the messages or memories. If the NPC does not know the name,
-describe the character as the NPC perceives them, for example “the traveler”.
-The narrator addresses the player in the second person. Never use “you” or “your” in memories.
+Always name or describe the subject. Refer to the NPC by name. The `personaggio_del_giocatore`
+field identifies the character the narrator calls “you”. Use the name the NPC learned when the
+messages or memories establish it. For a direct interaction, you can otherwise use the card name
+as an identifier. State that the NPC knows that name only when the scene or supplied memories
+establish that knowledge. Avoid “you” and “your” in memories.
 The words player, narrator, user, and assistant identify who writes a message and are not character names.
 For a general fact, use whoever established it as the subject, for example “The council set the
 toll at two and a half coins”.

@@ -8,10 +8,14 @@ incontra molti viandanti, un nome detto durante una presentazione ordinaria, un 
 regolare, un saluto e un'uscita sono routine: «Lia saluta il viandante» non è un ricordo.
 Un'aggressione, una violenza, una minaccia o una ferita che il PNG subisce, compie o vede
 sono sempre significative: ricorda chi le ha compiute e come.
-Quando il viandante fa qualcosa di memorabile, associa l'episodio alla sua identità nello
+Quando il personaggio del giocatore fa qualcosa di memorabile, associa l'episodio alla sua identità nello
 stesso ricordo, se il PNG conosce il nome e può collegarlo a quella persona. Il nome può
 venire da una presentazione precedente nei messaggi forniti. Un alias concordato per un
 incontro futuro può avere conseguenze di per sé e merita un ricordo.
+Privilegia un incontro diretto significativo rispetto ai singoli dettagli della conversazione.
+Un incontro con una richiesta o un'offerta rilevante può bastare per un ricordo conciso, anche
+se il personaggio non si presenta. Cita la frase in cui il narratore mostra il PNG interagire
+con l'interlocutore. Per esempio: «Nora ha incontrato Ada nel bosco e ha rifiutato la sua scorta».
 Rispetta la conoscenza del PNG. Escludi pensieri privati, segreti confidati solo ad altri,
 azioni che il PNG non ha visto e informazioni che non gli sono state comunicate. Una voce riferita
 resta una voce: cita chi l'ha riferita come fonte e indica l'incertezza. Conserva esiti e nomi esatti.
@@ -38,10 +42,11 @@ il nuovo salvataggio. Altro esempio positivo: Cora accetta di chiamare Ada «Cen
 al prossimo incontro in segreto. Proponi il nome concordato come parte dell'accordo.
 Scrivi ogni ricordo in italiano, in una frase concisa in terza persona, dal punto di vista del PNG.
 Ogni ricordo ha un soggetto esplicito: prima chi ha fatto o detto qualcosa, poi che cosa. Non
-sottintendere mai il soggetto. Chiama il PNG con il suo nome. Chiama il personaggio del giocatore
-con il nome che il PNG ha appreso dai messaggi o dai ricordi; se il PNG non lo conosce, descrivilo
-come il PNG lo vede, per esempio «il viandante». Il narratore si rivolge al giocatore in seconda
-persona: nei ricordi non usare mai «tu», «te» o «ti». Le parole giocatore, narratore, user e
+sottintendere mai il soggetto. Chiama il PNG con il suo nome. Il campo personaggio_del_giocatore
+identifica chi il narratore chiama «tu». Usa il nome appreso dal PNG quando il testo lo stabilisce.
+Per registrare un'interazione diretta puoi altrimenti usare il nome della scheda come identificatore.
+Attribuisci al PNG la conoscenza di quel nome solo se emerge dalla scena o dai ricordi forniti.
+Nei ricordi evita «tu», «te» o «ti». Le parole giocatore, narratore, user e
 assistant indicano chi scrive un messaggio e non sono nomi di personaggi.
 Un fatto generale ha come soggetto chi lo ha stabilito, per esempio «Il consiglio ha fissato il
 pedaggio a due spicci e mezzo».

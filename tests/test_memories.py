@@ -99,9 +99,11 @@ def test_english_speech_addressed_to_the_npc_is_not_their_dialogue(dialogue):
         memories.validate_proposal(proposal(quote), dialogue, "Lia", 0, 2)
 
 
-def test_analysis_labels_roles_for_the_model(project, dialogue):
+def test_analysis_identifies_the_player_character_and_labels_roles(project, dialogue):
     instructions = project.prompt_rules("memory", "it")
-    sources = json.loads(memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions=instructions)[1]["content"])
+    messages = memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions=instructions, player_name="Lasher")
+    sources = json.loads(messages[1]["content"])
+    assert sources["png"] == "Lia" and sources["personaggio_del_giocatore"] == "Lasher"
     assert [message["ruolo"] for message in sources["nuovi_messaggi"]] == ["giocatore", "narratore"]
 
 

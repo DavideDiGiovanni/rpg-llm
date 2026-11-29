@@ -533,7 +533,8 @@ def memory_context(project: Project, session: Session, budget: int) -> str:
 
 
 def analysis_messages(
-    session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int, *, instructions: str,
+    session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
+    *, instructions: str, player_name: str,
 ) -> list[ChatMessage]:
     transcript = [
         {"message_number": index + 1, "ruolo": ROLE_LABELS.get(message.role, message.role), "content": message.content}
@@ -543,6 +544,7 @@ def analysis_messages(
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
     sources = {
         "png": npc,
+        "personaggio_del_giocatore": player_name,
         "ricordi_noti": known_text,
         "numeri_validi_per_evidence": narrator_message_numbers(session, start, end),
         "raccordo": [message for message in transcript if message["message_number"] <= start],
@@ -678,7 +680,8 @@ class BatchResult:
 
 def analyze(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog, *, instructions: str, joined_at: int = 0,
+    provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
+    *, instructions: str, player_name: str, joined_at: int = 0,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
@@ -693,31 +696,35 @@ def analyze(
         if end <= start:
             continue
         known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
-        messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions)
+        messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
         if estimate_tokens(messages) > min(MAX_BATCH_TOKENS, max_prompt) and batch_end > start:
             batch = extract(
-                provider, session, npc, known, start, batch_end, carry, known_ids, log, instructions=instructions,
+                provider, session, npc, known, start, batch_end, carry, known_ids, log,
+                instructions=instructions, player_name=player_name,
             )
             additions.extend(batch.additions)
             yield batch
             carry, start = max(joined_at, batch_end - MEMORY_CARRY_MESSAGES), batch_end
             known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
-            messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions)
+            messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
         if estimate_tokens(messages) > max_prompt and carry < start:
             carry = start
-            messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions)
+            messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
         if estimate_tokens(messages) > max_prompt:
             raise AppError("error.memory_profile.context_too_small", status_code=422)
         batch_end = end
     known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
-    yield extract(provider, session, npc, known, start, batch_end, carry, known_ids, log, instructions=instructions)
+    yield extract(
+        provider, session, npc, known, start, batch_end, carry, known_ids, log,
+        instructions=instructions, player_name=player_name,
+    )
 
 
 def extract(
     provider: ChatProvider, session: Session, npc: str, known: list[MemoryEntry],
-    start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog, *, instructions: str,
+    start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog, *, instructions: str, player_name: str,
 ) -> BatchResult:
-    messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions)
+    messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
     schema = deepcopy(ANALYSIS_SCHEMA)
     schema["$defs"]["MemoryProposal"]["properties"]["evidence"]["maxItems"] = 1
     schema["$defs"]["MemoryEvidence"]["properties"]["message_number"]["enum"] = narrator_message_numbers(
@@ -737,6 +744,8 @@ def extract(
             "e dire positivamente ciò che ha appreso o vissuto. Se la battuta sottintende chi parla, "
             "copia un unico tratto continuo dal nome del PNG fino alla parte rilevante della battuta, "
             "attraversando i paragrafi se necessario. Non aggiungere nomi alla citazione. "
+            "Se invece c'è un incontro significativo, cerca una frase del narratore che nomina il PNG "
+            "mentre interagisce con il personaggio del giocatore, anche se gli si rivolge con «tu». "
             'Se il nuovo narratore non lo conferma, restituisci {"proposals":[]}.'
         )
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
@@ -918,6 +927,8 @@ def analyze_scene_memories(
         if stop <= max(joined_at, state.analyzed_messages):
             return MemoryAnalysisResult(**state.model_dump())
         npc = project.npc_name(session, character)
+        player_card = project.card_path(session.world, "players", session.player)
+        player_name = project.display_name(player_card) if player_card.is_file() else session.player
         instructions = project.prompt_rules("memory", language)
 
         def log(record: dict[str, Any]) -> None:
@@ -929,7 +940,8 @@ def analyze_scene_memories(
         rejected = 0
         added: set[str] = set()
         for batch in analyze(
-            session, npc, state, stop, profile, provider_factory, log, instructions=instructions, joined_at=joined_at,
+            session, npc, state, stop, profile, provider_factory, log,
+            instructions=instructions, player_name=player_name, joined_at=joined_at,
         ):
             with ARCHIVE_LOCK:
                 latest = project.read(session_id)
