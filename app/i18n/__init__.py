@@ -10,6 +10,9 @@ DEFAULT_LANGUAGE: Language = "en"
 CATALOGS: dict[Language, dict[str, str]] = {"en": en.MESSAGES, "it": it.MESSAGES}
 LANGUAGE_NAMES: dict[Language, str] = {"en": en.NAME, "it": it.NAME}
 
+# The language the models write in, as a line of the Italian prompts.
+WRITTEN_IN: dict[Language, str] = {"en": "Scrivi i testi in inglese.", "it": "Scrivi i testi in italiano."}
+
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 

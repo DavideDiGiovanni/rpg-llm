@@ -51,7 +51,7 @@ def test_custom_location_lives_in_the_scene_and_its_checkpoint(project, campaign
     summary, = project.summaries()
     assert summary.custom_location == selection.custom_location
     stored = project.read(scene.id)
-    analysis = world_messages(project, stored, read_world(project, stored), 0, 1)
+    analysis = world_messages(project, stored, read_world(project, stored), 0, 1, language="it")
     assert json.loads(analysis[-1]["content"])["luogo_della_scena"] == custom["name"]
     checkpoint, = list_checkpoints(project, campaign)
     loaded = load_checkpoint(project, campaign, checkpoint.id)
@@ -176,7 +176,7 @@ def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_sce
     assert updated.character_exits == {"lia": 3} and updated.present_characters() == []
     prompt = project.prompt(updated)
     assert "Lia: è uscito di scena al messaggio 3, «Lia annuisce ed esce dalla sala.»" in prompt
-    assert "# NPC principale" not in prompt
+    assert "# PNG principale" not in prompt
     with pytest.raises(AppError) as again:
         leave(scene.id, "lia", SceneExit(message=4, expected_message_count=count))
     assert again.value.status_code == 409

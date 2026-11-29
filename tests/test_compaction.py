@@ -59,7 +59,7 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
     phases = list(dict.fromkeys(provider.tasks))
     assert phases == ["memories", "world", "summary", "game"], provider.tasks
     assert provider.memory_prompts
-    assert all(prompt == project.prompt_rules("memory", "it") for prompt in provider.memory_prompts)
+    assert all(prompt == memories.memory_instructions(project, "it") for prompt in provider.memory_prompts)
     assert "Già registrato, da non ripetere" in provider.summary_requests[0]
     assert "Lia ha chiesto il pedaggio al viandante" in provider.summary_requests[0]
     assert updated.compaction is not None
@@ -91,7 +91,7 @@ def test_summary_retry_preserves_prompt_and_stops_when_context_is_full():
             return ChatResult(content="", prompt_tokens=850, done_reason="length")
 
     with pytest.raises(ContextError) as error:
-        summarize("", ["Lia chiude il ponte."], profile, 128, lambda attempt: Provider(attempt.options))
+        summarize("", ["Lia chiude il ponte."], profile, 128, lambda attempt: Provider(attempt.options), language="it")
 
     assert error.value.key == "error.compaction.truncated"
     assert [(limit, context) for limit, context, _ in requests] == [(128, 1024), (174, 1024)]

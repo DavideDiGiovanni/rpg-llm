@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
 from app.aliases import name_key, player_alias_keys, read_aliases
+from app.i18n import WRITTEN_IN, Language
 from app.memories import (
     ARCHIVE_LOCK,
     ROLE_LABELS,
@@ -45,7 +46,8 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
 - fine_della_scena riporta gli ultimi messaggi della scena giocata prima del salto: le azioni partono
   da com'erano rimasti i personaggi. Il giocatore scrive i messaggi con ruolo giocatore; il narratore
   si rivolge a lui in seconda persona.
-- Proponi un'azione per personaggio, due solo se il tempo trascorso è lungo.
+- Scegli al più massimo_azioni azioni in tutto, per i personaggi a cui il tempo trascorso cambia qualcosa:
+  gli altri non compaiono. Un personaggio ha al più un'azione, due solo se il tempo trascorso è lungo.
 - Fai agire soltanto i personaggi elencati in personaggi. Il personaggio del giocatore, identificato da
   nome_del_personaggio_del_giocatore e descritto in personaggio_del_giocatore, non agisce mai e non
   prende decisioni: le sue azioni le sceglie solo il giocatore. La regola vale anche se compare
@@ -55,10 +57,9 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
   incontri, voci, preparativi, cure. Evita morti, fughe definitive e svolte drastiche, a meno che la
   situazione le renda inevitabili.
 - condizioni_all_arrivo descrive il giorno di arrivo. Tienine conto dove influisce sulle conseguenze.
-- Proponi al massimo il numero di azioni indicato in massimo_azioni, anche nessuna se in questo
-  tempo non accade nulla di rilevante: in quel caso restituisci {"azioni":[]}.
+- Se in questo tempo non accade nulla di rilevante, restituisci {"azioni":[]}.
 - chi: il nome del personaggio, come nell'elenco.
-- testo: una frase in italiano, in terza persona, con un soggetto esplicito, prima chi agisce e poi
+- testo: una frase in terza persona, con un soggetto esplicito, prima chi agisce e poi
   che cosa ha fatto, per esempio «Lia è tornata a casa del padre per curarsi la ferita». Non usare
   mai «tu», «te» o «ti». Per identificare il personaggio del giocatore usa il nome indicato o un alias
   attestato nelle fonti. Attribuisci a un PNG la conoscenza di quel nome soltanto se le fonti lo mostrano.
@@ -110,7 +111,7 @@ def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
 
 
 def offscreen_messages(
-    project: Project, session: Session, since: StoryDate, campaign: Campaign, note: str,
+    project: Project, session: Session, since: StoryDate, campaign: Campaign, note: str, language: Language,
 ) -> list[ChatMessage]:
     until = campaign.date
     world = read_world(project, session)
@@ -148,20 +149,20 @@ def offscreen_messages(
         "massimo_azioni": SAME_DAY_LIMIT if since.ordinal == until.ordinal else DAYS_LIMIT,
     }
     return [
-        {"role": "system", "content": OFFSCREEN_INSTRUCTIONS},
+        {"role": "system", "content": f"{OFFSCREEN_INSTRUCTIONS}\n{WRITTEN_IN[language]}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
     ]
 
 
 def propose_offscreen(
     project: Project, session: Session, request: OffscreenRequest, profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider],
+    provider_factory: Callable[[GameProfile], ChatProvider], *, language: Language,
 ) -> OffscreenPlan:
     campaign = project.campaign(session.campaign)
     until = campaign.date
     if request.since.position >= until.position:
         return OffscreenPlan(azioni=[])
-    messages = offscreen_messages(project, session, request.since, campaign, request.note)
+    messages = offscreen_messages(project, session, request.since, campaign, request.note, language)
     plan, record = ask_structured(
         project, provider_factory, profile, messages, OFFSCREEN_SCHEMA, OffscreenPlan,
         {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
@@ -226,7 +227,10 @@ def offscreen_router(
 
     @router.post("")
     def propose(session_id: Slug, request: OffscreenRequest) -> OffscreenPlan:
-        return propose_offscreen(project, project.read(session_id), request, read_settings().game, provider_factory)
+        settings = read_settings()
+        return propose_offscreen(
+            project, project.read(session_id), request, settings.game, provider_factory, language=settings.language,
+        )
 
     @router.post("/apply")
     def apply(session_id: Slug, plan: OffscreenPlan) -> OffscreenResult:

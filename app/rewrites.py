@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.memories import (
     ARCHIVE_LOCK,
-    WRITING_RULES,
     MemoryAnalysisResult,
     MemoryArchive,
     MemoryEntry,
@@ -14,6 +13,7 @@ from app.memories import (
     MemoryText,
     append_memory_log,
     ask_structured,
+    memory_style,
     read_archive,
     rewrite_entry,
     save_archive,
@@ -51,7 +51,7 @@ Correggi soltanto la forma: non aggiungere né togliere fatti. Correggi anche la
 segue le regole, per esempio quando contiene numeri di messaggio, frasi copiate dalla trascrizione
 o il nome del PNG stesso. Restituisci soltanto i ricordi con testo o fonte da correggere, con il loro
 numero, e ometti quelli già corretti. Se sono tutti corretti, restituisci {"riscritture":[]}.
-""" + WRITING_RULES
+"""
 
 
 def player_context(
@@ -74,7 +74,7 @@ def player_context(
 
 
 def rewrite_messages(
-    project: Project, npc: str, archive: MemoryArchive, character: Slug | None = None,
+    project: Project, npc: str, archive: MemoryArchive, character: Slug | None = None, *, style: str = "",
 ) -> tuple[list[ChatMessage], list[MemoryEntry]]:
     """Build the request and return the memories in the order the model sees them, numbered from 1."""
     examined = set(archive.rewrite_examined)
@@ -94,7 +94,7 @@ def rewrite_messages(
         ],
     }
     messages: list[ChatMessage] = [
-        {"role": "system", "content": REWRITE_INSTRUCTIONS},
+        {"role": "system", "content": f"{REWRITE_INSTRUCTIONS}{style}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
     ]
     return messages, candidates
@@ -117,8 +117,11 @@ def rewrites_router(
             with ARCHIVE_LOCK:
                 archive = read_archive(project, session, character)
             npc = project.npc_name(session, character)
-            profile = read_settings().memory
-            messages, candidates = rewrite_messages(project, npc, archive, character)
+            settings = read_settings()
+            profile = settings.memory
+            messages, candidates = rewrite_messages(
+                project, npc, archive, character, style=memory_style(project, settings.language),
+            )
             if not candidates:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             analysis, record = ask_structured(

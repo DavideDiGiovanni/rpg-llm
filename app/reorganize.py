@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.memories import (
     ARCHIVE_LOCK,
-    WRITING_RULES,
     MemoryAnalysisResult,
     MemoryArchive,
     MemoryEntry,
@@ -16,6 +15,7 @@ from app.memories import (
     ask_structured,
     joined_traits,
     memory_id,
+    memory_style,
     read_archive,
     save_archive,
     scene_character,
@@ -67,12 +67,10 @@ Proponi due tipi di modifiche:
   solo. Il testo fuso conserva tutti i fatti e i nomi dei ricordi d'origine e non aggiunge nulla. La fonte
   unisce le fonti d'origine, per esempio «vissuto in prima persona e detto da Berto».
 - archiviazioni: un ricordo superato da uno più recente, per esempio una posizione o un accordo che
-  un ricordo successivo cambia, oppure un ricordo di routine che non influenzerà incontri futuri. Indica
-  il motivo in una frase.
-Ogni ricordo compare al massimo in una proposta. Non archiviare aggressioni, violenze, minacce, ferite,
-promesse, debiti o cambiamenti di fiducia che restano attuali. Se i ricordi sono già in ordine,
-restituisci {"fusioni":[],"archiviazioni":[]}.
-""" + WRITING_RULES
+  un ricordo successivo cambia. Indica il motivo in una frase. I ricordi lievi sbiadiscono da soli con
+  il tempo: non archiviarli solo perché sono poco importanti.
+Ogni ricordo indica la sua intensità. Ogni ricordo compare al massimo in una proposta. Se i ricordi sono già in ordine, restituisci {"fusioni":[],"archiviazioni":[]}.
+"""
 
 
 def reorganize_candidates(archive: MemoryArchive) -> list[MemoryEntry]:
@@ -87,16 +85,16 @@ def reorganize_candidates(archive: MemoryArchive) -> list[MemoryEntry]:
     return candidates[-REORGANIZE_LIMIT:]
 
 
-def reorganize_messages(npc: str, candidates: list[MemoryEntry]) -> list[ChatMessage]:
+def reorganize_messages(npc: str, candidates: list[MemoryEntry], style: str) -> list[ChatMessage]:
     sources = {
         "png": npc,
         "ricordi": [
-            {"numero": number, "testo": entry.text, "fonte": entry.source}
+            {"numero": number, "testo": entry.text, "fonte": entry.source, "intensita": entry.intensity}
             for number, entry in enumerate(candidates, start=1)
         ],
     }
     return [
-        {"role": "system", "content": REORGANIZE_INSTRUCTIONS},
+        {"role": "system", "content": f"{REORGANIZE_INSTRUCTIONS}{style}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
     ]
 
@@ -169,9 +167,10 @@ def reorganize_router(
             if len(candidates) < 2 or (request and request.automatic and unpinned <= AUTOMATIC_THRESHOLD):
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             npc = project.npc_name(session, character)
-            profile = read_settings().memory
+            settings = read_settings()
+            messages = reorganize_messages(npc, candidates, memory_style(project, settings.language))
             analysis, record = ask_structured(
-                project, provider_factory, profile, reorganize_messages(npc, candidates), REORGANIZE_SCHEMA,
+                project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
                 ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc},
             )
             with ARCHIVE_LOCK:

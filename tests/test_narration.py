@@ -64,7 +64,7 @@ def test_pass_turn_lets_the_scene_go_on_and_can_be_regenerated(project, make_sce
     assert result.messages[-2].opening_pass
     assert result.messages[-2].content == "Il giocatore passa il turno."
     assert result.messages[-1].content.startswith("*Lia solleva")
-    assert "# NPC principale\n# Lia" in provider.requests[0][0]["content"]
+    assert "# PNG principale\n# Lia" in provider.requests[0][0]["content"]
     assert "# Turno passato" in provider.requests[0][0]["content"]
     assert "non parla, non agisce" in provider.requests[0][0]["content"]
     assert scene.messages[0].content in provider.requests[0][0]["content"]

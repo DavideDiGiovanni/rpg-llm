@@ -25,7 +25,7 @@ from app.aliases import (
     save_aliases,
 )
 from app.cast import campaign_archive, intro, without_title
-from app.i18n import AppError
+from app.i18n import WRITTEN_IN, AppError, Language
 from app.memories import MemoryReview, append_memory_log, ask_structured, current_profile
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import CAST, Campaign, Project, Slug
@@ -103,7 +103,7 @@ Per ogni gruppo di nomi che indicano la stessa persona proponi un collegamento:
 - motivo: in una frase, perché i nomi indicano quella persona.
 Il personaggio del giocatore è spesso indicato con una descrizione, come «il viandante», oppure con il nome
 che ha dichiarato. Collega un nome soltanto quando i ricordi o i rapporti lo provano; nel dubbio lascialo
-fuori. Ogni nome compare al massimo in un collegamento. Scrivi in italiano.
+fuori. Ogni nome compare al massimo in un collegamento.
 Se non trovi collegamenti, restituisci {"collegamenti":[]}."""
 
 
@@ -143,7 +143,7 @@ def unlinked_names(names: CampaignNames, people: list[PersonView], archive: Alia
 
 
 def link_messages(
-    people: list[PersonView], names: CampaignNames, keys: list[str], project: Project, world: Slug,
+    people: list[PersonView], names: CampaignNames, keys: list[str], project: Project, world: Slug, language: Language,
 ) -> tuple[list[ChatMessage], list[str]]:
     """Build the request and return the texts of the memories in the order the model sees them, numbered from 1."""
     memory_ids: list[str] = []
@@ -184,7 +184,7 @@ def link_messages(
         ],
     }
     messages: list[ChatMessage] = [
-        {"role": "system", "content": LINK_INSTRUCTIONS},
+        {"role": "system", "content": f"{LINK_INSTRUCTIONS}\n{WRITTEN_IN[language]}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
     ]
     return messages, [names.memories[memory_id][1] for memory_id in memory_ids]
@@ -290,8 +290,9 @@ def aliases_router(
                 keys = unlinked_names(names, people, archive, only_new=not request.all)
             if not keys:
                 return state(campaign, archive)
-            profile = read_settings().memory
-            messages, memory_texts = link_messages(people, names, keys, project, campaign.world)
+            settings = read_settings()
+            profile = settings.memory
+            messages, memory_texts = link_messages(people, names, keys, project, campaign.world, settings.language)
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, LINK_SCHEMA, LinkAnalysis,
                 {"task": "aliases", "campaign": campaign_id},

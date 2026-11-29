@@ -6,7 +6,7 @@ from typing import Annotated, Any, Callable, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.i18n import AppError
+from app.i18n import WRITTEN_IN, AppError, Language
 from app.memories import (
     ARCHIVE_LOCK,
     MemoryAnalysisResult,
@@ -64,14 +64,17 @@ Proponi soltanto le sezioni che i ricordi cambiano davvero, al massimo quattro:
 Ogni proposta riscrive per intero la sezione e sostituisce il testo in vigore: conserva ciò che resta vero.
 In ricordi elenca i numeri dei ricordi che motivano la proposta. Usa solo fatti presenti nei
 ricordi e nella scheda.
-Per ogni persona che compare nei ricordi e non ha ancora un rapporto in vigore, proponi il rapporto.
+Per ogni persona con cui il PNG ha avuto un'interazione significativa nei ricordi e che non ha ancora un
+rapporto in vigore, proponi il rapporto.
 Aggiorna un rapporto in vigore quando nuovi ricordi cambiano ciò che il PNG pensa di quella persona.
 Per chi_e_ora una reazione momentanea non basta: proponilo quando un episodio lascia il segno,
 come un'aggressione, un lutto o un tradimento, oppure quando più ricordi mostrano lo stesso cambiamento.
-Scrivi in italiano, in terza persona, secondo ciò che il PNG sa. Se nulla cambia, restituisci {"proposte":[]}."""
+Scrivi in terza persona, secondo ciò che il PNG sa. Se nulla cambia, restituisci {"proposte":[]}."""
 
 
-def profile_messages(npc: str, sheet: str, archive: MemoryArchive) -> tuple[list[ChatMessage], list[str]]:
+def profile_messages(
+    npc: str, sheet: str, archive: MemoryArchive, language: Language,
+) -> tuple[list[ChatMessage], list[str]]:
     """Build the request and return the memory ids in the order the model sees them, numbered from 1."""
     approved = [entry for entry in archive.entries if entry.status == "approved"][-PROFILE_MEMORY_LIMIT:]
     profile = current_profile(archive)
@@ -88,7 +91,7 @@ def profile_messages(npc: str, sheet: str, archive: MemoryArchive) -> tuple[list
         ],
     }
     messages: list[ChatMessage] = [
-        {"role": "system", "content": PROFILE_INSTRUCTIONS},
+        {"role": "system", "content": f"{PROFILE_INSTRUCTIONS}\n{WRITTEN_IN[language]}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
     ]
     return messages, [entry.id for entry in approved]
@@ -153,8 +156,9 @@ def profiles_router(
             if not any(entry.status == "approved" for entry in archive.entries):
                 raise AppError("error.profile.no_approved_memories", status_code=422)
             npc, sheet = npc_of(session, character)
-            profile = read_settings().memory
-            messages, memory_ids = profile_messages(npc, sheet, archive)
+            settings = read_settings()
+            profile = settings.memory
+            messages, memory_ids = profile_messages(npc, sheet, archive, settings.language)
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, PROFILE_SCHEMA, ProfileAnalysis,
                 {"task": "profile", "session": session_id, "npc": npc},

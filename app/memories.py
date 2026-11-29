@@ -73,10 +73,11 @@ class MemoryEvidence(BaseModel):
 class MemoryProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # The quote comes first: structured output follows this order, so the memory is written from the quote.
+    evidence: Annotated[list[MemoryEvidence], Field(min_length=1, max_length=3)]
     text: MemoryText
     source: MemorySource
     intensity: Intensity
-    evidence: Annotated[list[MemoryEvidence], Field(min_length=1, max_length=3)]
 
 
 class MemoryAnalysis(BaseModel):
@@ -219,8 +220,15 @@ class PinRequest(BaseModel):
     pinned: bool
 
 
+QUOTE_CORRECTION = "Copia un passaggio continuo e identico di un messaggio del narratore e usa il suo message_number."
+
+
 class UnverifiedMemory(Exception):
-    """A rejected proposal; its message goes to the memory log and to the model's correction prompt."""
+    """A rejected proposal; its message goes to the memory log, and the correction to the model's second attempt."""
+
+    def __init__(self, message: str, correction: str = QUOTE_CORRECTION) -> None:
+        super().__init__(message)
+        self.correction = correction
 
 
 class UnsupportedMemory(UnverifiedMemory):
@@ -248,23 +256,6 @@ ANALYSIS_SCHEMA = MemoryAnalysis.model_json_schema()
 UNIFY_SCHEMA = MemoryUnification.model_json_schema()
 UNIFY_LIMIT = 40
 # Style shared by the tasks that edit memories.
-MEMORY_STYLE = """Scrivi ogni ricordo in una frase concisa al passato, in terza persona, dal punto di vista del PNG.
-Ogni ricordo ha un soggetto esplicito: prima chi ha fatto o detto qualcosa, poi che cosa. Non
-sottintendere mai il soggetto. Chiama il PNG con il suo nome. Conserva i nomi e gli alias attestati
-nei ricordi di origine. Se serve identificare la persona a cui il narratore si rivolge con «tu»,
-usa personaggio_del_giocatore quando è fornito. Attribuisci al PNG solo i nomi appresi in gioco.
-Il narratore si rivolge al giocatore in seconda
-persona: nei ricordi non usare mai «tu», «te» o «ti». Le parole giocatore, narratore, user e
-assistant indicano chi scrive un messaggio e non sono nomi di personaggi.
-Un fatto generale ha come soggetto chi lo ha stabilito, per esempio «Il consiglio ha fissato il
-pedaggio a due spicci e mezzo».
-Esempi: «Ha dichiarato di essere un cartografo» diventa «Milo Ferri ha dichiarato di essere
-un cartografo»; «Lia è tornata al banco dopo di te» diventa «Lia è tornata al banco dopo
-Milo Ferri».
-Come fonte indica come il PNG ha appreso il fatto, per esempio «vissuto in prima persona»,
-«detto da Milo Ferri» o «sentito da Berto», senza numeri di messaggio. Il narratore non è mai
-una fonte: il PNG non lo sente."""
-WRITING_RULES = "Scrivi in italiano.\n" + MEMORY_STYLE
 UNIFY_INSTRUCTIONS = """Uniforma i ricordi del PNG indicato, così lo stesso fatto non compare due volte.
 Ricevi i ricordi numerati in ordine: prima quelli già presenti, poi le nuove proposte, a partire dal
 numero primo_nuovo. Le voci indicano la scena e i messaggi di origine, se disponibili. Per ogni nuova
@@ -275,13 +266,23 @@ più basso, indica in nuovo il suo numero e in precedente il numero del ricordo 
   un solo ricordo che conserva i fatti significativi e i nomi, senza aggiungere informazioni.
   In fonte unisci le fonti rilevanti.
 Quando due voci riguardano lo stesso incontro, un saluto o un congedo ordinario appartiene a quel ricordo
-e si può omettere. Esempio nella stessa scena: «Nora osserva Ada allontanarsi» e la nuova proposta
+e si può omettere. Esempio nella stessa scena: «Nora ha osservato Ada allontanarsi» e la nuova proposta
 «Nora ha incontrato Ada nel bosco» si integrano in «Nora ha incontrato Ada nel bosco».
 Un messaggio comune aiuta a riconoscere l'episodio; conserva fatti distinti anche se condividono una fonte.
 Ogni ricordo compare al massimo in un'indicazione. Se nessuna nuova proposta ripete un
 ricordo, restituisci {"ripetizioni":[]}.
-Per un'integrazione, scrivi testo e fonte nella lingua della nuova proposta.
-""" + MEMORY_STYLE
+Per un'integrazione, scrivi testo e fonte secondo queste regole di scrittura.
+"""
+
+
+def memory_style(project: Project, language: Language) -> str:
+    """The writing rules of memories, shared by extraction, unification, rewrites and merges."""
+    return project.prompt_rules("memory_style", language)
+
+
+def memory_instructions(project: Project, language: Language) -> str:
+    """The extraction prompt: the analysis rules followed by the writing rules."""
+    return f"{project.prompt_rules('memory', language)}\n\n{memory_style(project, language)}"
 
 
 def scene_character(session: SessionSummary, character: Slug | None, *, required: bool = False) -> Slug | None:
@@ -699,9 +700,15 @@ def validate_proposal(
         r"(?:is|was|remains?|remained)\s+(?:absent|unaware)\b)"
     )
     if SECOND_PERSON.search(proposal.text):
-        raise UnverifiedMemory("Il ricordo si rivolge al giocatore in seconda persona.")
+        raise UnverifiedMemory(
+            "Il ricordo si rivolge al giocatore in seconda persona.",
+            "Al posto di tu, te o ti usa il nome del personaggio del giocatore o una breve descrizione.",
+        )
     if NARRATOR_SOURCE.search(proposal.source):
-        raise UnverifiedMemory("La fonte deve dire come il PNG ha appreso il fatto, senza il narratore.")
+        raise UnverifiedMemory(
+            "La fonte deve dire come il PNG ha appreso il fatto, senza il narratore.",
+            "In source scrivi come il PNG ha saputo il fatto, per esempio «vissuto in prima persona» o «detto da Milo».",
+        )
     if len(proposal.evidence) != 1:
         raise UnverifiedMemory("Ogni ricordo proposto deve avere una sola citazione che lo giustifichi.")
     evidence = proposal.evidence[0]
@@ -714,9 +721,15 @@ def validate_proposal(
     index, passage = found
     content = session.messages[index].content
     if re.search(not_known, passage, re.IGNORECASE):
-        raise UnsupportedMemory(f"La citazione afferma che {npc} non conosce il fatto.")
+        raise UnsupportedMemory(
+            f"La citazione afferma che {npc} non conosce il fatto.",
+            f"Ricorda solo ciò che {npc} ha percepito o vissuto.",
+        )
     if copies_words(proposal.text, content):
-        raise UnverifiedMemory("Il ricordo ricopia la narrazione invece di riassumere il fatto.")
+        raise UnverifiedMemory(
+            "Il ricordo ricopia la narrazione invece di riassumere il fatto.",
+            "In text riassumi il fatto con parole nuove, in una frase breve al passato prossimo.",
+        )
     return MemoryEntry(
         text=proposal.text,
         source=proposal.source,
@@ -835,9 +848,7 @@ def extract(
     if not entries and rejections:
         issue = next((error for error in rejections if not isinstance(error, UnsupportedMemory)), rejections[0])
         correction = (
-            f"\nUn tentativo ha prodotto questo errore: {issue} "
-            "Copia un passaggio continuo della trascrizione e usa il suo message_number. "
-            f"La citazione deve mostrare ciò che {npc} ha percepito o vissuto. "
+            f"\nUn tentativo ha prodotto questo errore: {issue} {issue.correction} "
             'Se i nuovi messaggi non contengono un episodio da ricordare, restituisci {"proposals":[]}.'
         )
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
@@ -878,7 +889,10 @@ def verified_entries(
         for proposal in analysis.proposals:
             try:
                 if unused_players and unused_players.search(name_key(f"{proposal.text} {proposal.source}")):
-                    raise UnverifiedMemory("Il ricordo nomina un altro personaggio giocante senza riscontro nella scena.")
+                    raise UnverifiedMemory(
+                        "Il ricordo nomina un altro personaggio giocante senza riscontro nella scena.",
+                        "Usa solo i nomi attestati nei messaggi o nei ricordi.",
+                    )
                 entries.append(validate_proposal(proposal, session, npc, start, end))
                 outcomes.append({"text": proposal.text, "outcome": "accepted"})
             except UnverifiedMemory as error:
@@ -957,7 +971,7 @@ def check_repetitions(repetitions: list[Repetition], count: int, first_new: int)
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], character: Slug | None = None,
-    *, player_name: str, unused_players: re.Pattern[str] | None = None,
+    *, player_name: str, language: Language, unused_players: re.Pattern[str] | None = None,
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
@@ -975,8 +989,8 @@ def unify_memories(
         return item
 
     unification = ask_repetitions(
-        project, provider_factory, profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS,
-        {"png": npc, "personaggio_del_giocatore": player_name},
+        project, provider_factory, profile, archive.entries, new_ids,
+        f"{UNIFY_INSTRUCTIONS}\n{memory_style(project, language)}", {"png": npc, "personaggio_del_giocatore": player_name},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
         describe=describe,
     )
@@ -1063,8 +1077,7 @@ def analyze_scene_memories(
         if stop <= max(joined_at, state.analyzed_messages):
             return MemoryAnalysisResult(**state.model_dump())
         npc = project.npc_name(session, character)
-        player_card = project.card_path(session.world, "players", session.player)
-        player_name = project.display_name(player_card) if player_card.is_file() else session.player
+        player_name = project.player_name(session)
         try:
             location = " › ".join(project.scene_location_names(session))
         except FileNotFoundError:
@@ -1074,7 +1087,7 @@ def analyze_scene_memories(
             if other != character and session.character_starts.get(other, 0) < stop
             and session.character_exits.get(other, stop) > joined_at
         ]
-        instructions = project.prompt_rules("memory", language)
+        instructions = memory_instructions(project, language)
         unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
         def log(record: dict[str, Any]) -> None:
@@ -1115,7 +1128,7 @@ def analyze_scene_memories(
             rejected += batch.rejected
         rejected += unify_memories(
             project, latest, npc, added, profile, provider_factory, character,
-            player_name=player_name, unused_players=unused_players,
+            player_name=player_name, language=language, unused_players=unused_players,
         )
         with ARCHIVE_LOCK:
             current = read_archive(project, latest, character)

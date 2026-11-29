@@ -5,7 +5,7 @@ import pytest
 
 from app.i18n import CATALOGS, PLACEHOLDER, AppError, translate
 from app.main import PlayerTurn, create_app
-from app.memories import memories_router
+from app.memories import memories_router, memory_instructions
 from app.provider import ChatResult, Settings
 from app.settings_api import LanguageChoice, settings_router
 from app.storage import SceneSelection
@@ -85,5 +85,5 @@ def test_options_language_selects_narration_and_memory_prompts(project, campaign
     assert "apertura della scena in italiano" not in opening
     assert english_turn.startswith(project.prompt_rules("roleplay", "en"))
     assert italian_turn.startswith(project.prompt_rules("roleplay", "it"))
-    assert english_memory == project.prompt_rules("memory", "en")
-    assert italian_memory == project.prompt_rules("memory", "it")
+    assert english_memory == memory_instructions(project, "en")
+    assert italian_memory == memory_instructions(project, "it")

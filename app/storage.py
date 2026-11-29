@@ -469,6 +469,10 @@ class Project:
             raise AppError("error.scene.no_character", status_code=404)
         return self.display_name(self.card_path(session.world, "characters", character))
 
+    def player_name(self, session: SessionSummary) -> str:
+        card = self.card_path(session.world, "players", session.player)
+        return self.display_name(card) if card.is_file() else session.player
+
     def create_cast_card(self, world: Slug, kind: CastKind, markdown: str) -> LibraryEntry:
         self.world_card(world)
         return self.create_card(self.cast_dir(world, kind), CAST[kind][1], markdown)
@@ -741,7 +745,7 @@ class Project:
             notes = None
         return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
 
-    def prompt_rules(self, name: Literal["roleplay", "memory"], language: Language) -> str:
+    def prompt_rules(self, name: Literal["roleplay", "memory", "memory_style"], language: Language) -> str:
         return read_text(self.config_dir / "prompts" / language / f"{name}.md")
 
     def scene_location_name(self, session: SessionSummary) -> str:
@@ -789,7 +793,7 @@ class Project:
                     "Da allora è assente e non sa cosa succede."
                 )
                 continue
-            heading = "NPC principale" if len(session.present_characters()) == 1 else "PNG della scena"
+            heading = "PNG principale" if len(session.present_characters()) == 1 else "PNG della scena"
             sections.append(f"# {heading}\n{sheet}")
             start = session.character_starts[character]
             if start == 0:

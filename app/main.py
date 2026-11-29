@@ -79,7 +79,8 @@ stagione valgono i dati del giorno. Conserva gli altri fatti dell'apertura e que
 Nomina il momento della giornata nella prosa, per esempio «la luce del mattino». Rendi percepibili il meteo
 e la sensazione di caldo o freddo attraverso i dettagli della scena. Al chiuso usa ciò che si può osservare o sentire da lì.
 Se il testo base è vuoto, descrivi brevemente il luogo e la situazione iniziale a partire dal contesto.
-Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni."""
+Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni.
+Qui sei tu a scrivere l'apertura: la regola che la tratta come già avvenuta vale per i turni successivi."""
 
 PASS_TURN_INSTRUCTIONS = """Il giocatore passa il turno fuori gioco: il suo personaggio resta in scena senza intervenire.
 Riparti dall'ultimo istante narrato e fai proseguire la scena per un breve tratto. I PNG presenti parlano, agiscono
@@ -259,7 +260,7 @@ def create_app(
             (f"memories of {character}", partial(analyze_scene_memories, language=settings.language, character=character))
             for character in project.read(session_id).characters
         ]
-        analysis.append(("world state", analyze_scene_world))
+        analysis.append(("world state", partial(analyze_scene_world, language=settings.language)))
         for name, analyze in analysis:
             try:
                 analyze(project, session_id, settings.memory, provider_factory, message_limit=message_limit)

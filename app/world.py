@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -19,7 +20,7 @@ from pydantic import (
 
 from app.aliases import name_key
 from app.context import cut_points, estimate_tokens
-from app.i18n import AppError
+from app.i18n import WRITTEN_IN, AppError, Language
 from app.memories import (
     ROLE_LABELS,
     STORED_QUOTE_LENGTH,
@@ -125,19 +126,20 @@ MessageNumber = Annotated[int, Field(strict=True, gt=0)]
 class EventProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=300)]
-    noto_a: KnownBy
+    # The quote comes first: structured output follows this order, so the text is written from the quote.
     message_number: MessageNumber
     citazione: Quote
+    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=300)]
+    noto_a: KnownBy
 
 
 class FactProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
     message_number: MessageNumber
     citazione: Quote
+    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
 
 
 class WorldAnalysis(BaseModel):
@@ -172,10 +174,10 @@ Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun pe
   comunità, presenti se lo sanno solo i testimoni, segreto se chi lo sa lo tiene nascosto.
 - personaggi: per ogni personaggio la cui posizione o condizione è cambiata, dove si trova ora e in
   che condizioni: ferite, stato d'animo duraturo, oggetti importanti. In nome usa il nome del
-  personaggio; per il personaggio del giocatore usa il nome con cui si è presentato.
+  personaggio; per il personaggio del giocatore usa il nome in personaggio_del_giocatore.
 - luoghi: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla.
 Ogni voce di personaggi e luoghi riscrive per intero la situazione in vigore: conserva ciò che resta vero.
-Scrivi in italiano, in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
+Scrivi in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
 parole giocatore, narratore, user e assistant indicano chi scrive un messaggio e non sono nomi.
 Per ogni voce copia in citazione un breve frammento letterale di un messaggio del narratore che la
 prova e indica il suo message_number, scelto da numeri_validi.
@@ -317,11 +319,12 @@ def batch_bounds(session: Session, start: int, stop: int) -> list[tuple[int, int
 
 
 def world_messages(
-    project: Project, session: Session, archive: WorldArchive, start: int, end: int,
+    project: Project, session: Session, archive: WorldArchive, start: int, end: int, *, language: Language,
 ) -> list[ChatMessage]:
     facts = facts_in_force(archive)
     carry = max(0, start - CARRY_MESSAGES)
     sources = {
+        "personaggio_del_giocatore": project.player_name(session),
         "luogo_della_scena": project.scene_location_name(session),
         "stato_in_vigore": {
             title.casefold(): {fact.subject: fact.text for fact in facts if fact.kind == kind}
@@ -333,9 +336,18 @@ def world_messages(
         "nuovi_messaggi": transcript(session, start, end),
     }
     return [
-        {"role": "system", "content": WORLD_INSTRUCTIONS},
+        {"role": "system", "content": f"{WORLD_INSTRUCTIONS}\n{WRITTEN_IN[language]}"},
         {"role": "user", "content": json.dumps(sources, ensure_ascii=False)},
     ]
+
+
+def world_schema(session: Session, start: int, end: int) -> dict:
+    """The analysis schema, with the quoted message numbers limited to the narrator messages of the batch."""
+    schema = deepcopy(WORLD_SCHEMA)
+    numbers = [index + 1 for index in range(start, end) if session.messages[index].role == "assistant"]
+    for proposal in ("EventProposal", "FactProposal"):
+        schema["$defs"][proposal]["properties"]["message_number"]["enum"] = numbers
+    return schema
 
 
 def evidence_for(session: Session, start: int, end: int, number: int, quote: str) -> WorldEvidence:
@@ -456,7 +468,7 @@ def unify_events(
 
 def analyze_scene_world(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
-    *, message_limit: int | None = None,
+    *, language: Language, message_limit: int | None = None,
 ) -> WorldState:
     """Analyze the scene turns not yet reviewed for world changes, saving after each batch."""
     session = project.read(session_id)
@@ -471,9 +483,9 @@ def analyze_scene_world(
         rejected = 0
         added: set[str] = set()
         for start, end in batch_bounds(session, checkpoint, stop):
-            messages = world_messages(project, session, archive, start, end)
+            messages = world_messages(project, session, archive, start, end, language=language)
             analysis, record = ask_structured(
-                project, provider_factory, profile, messages, WORLD_SCHEMA, WorldAnalysis,
+                project, provider_factory, profile, messages, world_schema(session, start, end), WorldAnalysis,
                 {"task": "world", "session": session_id, "messages": [start + 1, end]},
             )
             with WORLD_LOCK:
@@ -512,7 +524,8 @@ def world_router(
 
     @router.post("/analyze")
     def analyze_world(session_id: Slug) -> WorldState:
-        return analyze_scene_world(project, session_id, read_settings().memory, provider_factory)
+        settings = read_settings()
+        return analyze_scene_world(project, session_id, settings.memory, provider_factory, language=settings.language)
 
     def review(session_id: Slug, items: Callable[[WorldArchive], list], item_id: Slug, status: Status) -> WorldState:
         session = project.read(session_id)

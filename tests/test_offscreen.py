@@ -48,7 +48,7 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(
         project, project.read(scene.id), OffscreenRequest(since=StoryDate(), note="Il viandante dorme."),
-        game, lambda _profile: provider,
+        game, lambda _profile: provider, language="it",
     )
     assert len(plan.azioni) == 2
     request = provider.requests[0]
@@ -63,7 +63,7 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
 def test_no_proposal_when_no_time_passed(project, make_scene):
     scene = make_scene([])
     provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
-    plan = propose_offscreen(project, scene, OffscreenRequest(since=StoryDate()), None, lambda _profile: provider)
+    plan = propose_offscreen(project, scene, OffscreenRequest(since=StoryDate()), None, lambda _profile: provider, language="it")
     assert plan.azioni == [] and provider.requests == []
 
 
@@ -76,7 +76,7 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
     _, campaign = project.end_scene(scene.id, TimeAdvance(kind="giorni"))
     provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
     game = Settings.read(project.settings_path).game
-    plan = propose_offscreen(project, scene, OffscreenRequest(since=since), game, lambda _profile: provider)
+    plan = propose_offscreen(project, scene, OffscreenRequest(since=since), game, lambda _profile: provider, language="it")
     request, = provider.requests
     assert request["giorni_trascorsi"] == 1 and request["massimo_azioni"] == 5
     assert request["al"] == "Anno 2, primavera, giorno 1, mattina"
