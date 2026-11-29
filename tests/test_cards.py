@@ -2,9 +2,10 @@ from shutil import copytree
 
 import pytest
 
+from app import storage
 from app.cards import cards_router
 from app.i18n import AppError
-from app.storage import CardRequest, LocationRequest
+from app.storage import CardRequest, LocationRequest, MissingFile
 from tests.conftest import REPOSITORY
 
 
@@ -63,3 +64,98 @@ def test_location_route_reports_conflicts(endpoints):
     with pytest.raises(AppError) as error:
         add("mondo-senza-nome", LocationRequest(markdown="# Rocca Serra\n\nUna fortezza."))
     assert error.value.status_code == 409
+
+
+def test_location_route_creates_in_the_selected_folder(project, endpoints):
+    world = "mondo-senza-nome"
+    root = project.location_dir(world)
+    parent = "valdombra/Centro storico"
+    (root / parent).mkdir()
+    add = endpoints[("POST", "/api/worlds/{world}/locations")]
+    folders = endpoints[("GET", "/api/worlds/{world}/location-folders")]
+    request = LocationRequest(markdown="# Rocca Serra\n\nUna fortezza.", opening="Il ponte si abbassa.", parent=parent)
+
+    city, empty = folders(world)
+    assert (city.id, city.has_description, city.selectable) == ("valdombra", True, True)
+    assert (empty.id, empty.has_description, empty.selectable) == (parent, False, False)
+    assert add(world, LocationRequest(markdown=request.markdown)).id == "rocca-serra"
+    entry = add(world, request)
+    assert (entry.id, entry.name, entry.selectable) == (f"{parent}/rocca-serra", "Rocca Serra", True)
+    assert entry in project.locations(world)
+    assert project.location_opening(world, entry.id) == request.opening
+    with pytest.raises(AppError) as error:
+        add(world, request)
+    assert error.value.status_code == 409
+
+
+def test_location_route_adds_files_to_an_existing_folder_without_replacing_them(project, endpoints):
+    world = "mondo-senza-nome"
+    folder = project.location_dir(world) / "valdombra" / "rocca-serra"
+    folder.mkdir()
+    add = endpoints[("POST", "/api/worlds/{world}/locations")]
+    parent = "valdombra/rocca-serra"
+
+    described = add(world, LocationRequest(parent=parent, create_new=False, markdown="Una fortezza.", playable=False))
+    assert (described.id, described.selectable) == (parent, False)
+    assert (folder / "luogo.md").read_text(encoding="utf-8") == "Una fortezza.\n"
+    playable = add(world, LocationRequest(parent=parent, create_new=False, playable=True))
+    assert (playable.id, playable.selectable) == (parent, True)
+    assert (folder / "opening.md").read_bytes() == b""
+
+    with pytest.raises(AppError) as error:
+        add(world, LocationRequest(parent=parent, create_new=False, playable=True, opening="Da sovrascrivere."))
+    assert error.value.status_code == 409
+    assert (folder / "luogo.md").read_text(encoding="utf-8") == "Una fortezza.\n"
+    assert (folder / "opening.md").read_bytes() == b""
+
+
+def test_new_location_can_have_an_empty_opening(project, endpoints):
+    world = "mondo-senza-nome"
+    add = endpoints[("POST", "/api/worlds/{world}/locations")]
+    entry = add(world, LocationRequest(markdown="# Rocca Serra", playable=True))
+    assert entry.selectable
+    assert project.location_opening(world, entry.id) == ""
+
+
+def test_location_route_rolls_back_its_own_files_on_a_late_conflict(project, endpoints, monkeypatch):
+    world = "mondo-senza-nome"
+    folder = project.location_dir(world) / "valdombra" / "rocca-serra"
+    folder.mkdir()
+    original_write = storage.write_atomically
+
+    def create_conflict(root, path, data, **kwargs):
+        if path.name == "opening.md":
+            path.write_bytes(b"Apertura concorrente.")
+        return original_write(root, path, data, **kwargs)
+
+    monkeypatch.setattr(storage, "write_atomically", create_conflict)
+    add = endpoints[("POST", "/api/worlds/{world}/locations")]
+    request = LocationRequest(parent="valdombra/rocca-serra", create_new=False, markdown="Una fortezza.", playable=True)
+    with pytest.raises(AppError) as error:
+        add(world, request)
+    assert error.value.status_code == 409
+    assert not (folder / "luogo.md").exists()
+    assert (folder / "opening.md").read_bytes() == b"Apertura concorrente."
+
+
+def test_location_route_rejects_a_missing_destination(project, endpoints):
+    world = "mondo-senza-nome"
+    add = endpoints[("POST", "/api/worlds/{world}/locations")]
+    with pytest.raises(MissingFile):
+        add(world, LocationRequest(markdown="# Rocca Serra\n\nUna fortezza.", parent="valdombra/perso"))
+    assert not (project.location_dir(world) / "valdombra/perso").exists()
+
+
+def test_location_route_rejects_a_link_outside_the_location_tree(project, endpoints):
+    world = "mondo-senza-nome"
+    root = project.location_dir(world)
+    outside = root.parent / "altro"
+    outside.mkdir()
+    try:
+        (root / "altro").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("Directory symlinks are not available.")
+    add = endpoints[("POST", "/api/worlds/{world}/locations")]
+    with pytest.raises(MissingFile):
+        add(world, LocationRequest(markdown="# Rocca Serra\n\nUna fortezza.", parent="altro"))
+    assert not list(outside.iterdir())

@@ -14,6 +14,7 @@ from app.storage import (
     Entry,
     LibraryEntry,
     LocationEntry,
+    LocationFolder,
     LocationRequest,
     Project,
     ProjectDataError,
@@ -48,6 +49,10 @@ def cards_router(project: Project) -> APIRouter:
     @router.get("/api/worlds/{world}/lore")
     def world_lore(world: Slug) -> WorldLore:
         return WorldLore(markdown=project.world_card(world))
+
+    @router.get("/api/worlds/{world}/location-folders")
+    def location_folders(world: Slug) -> list[LocationFolder]:
+        return project.location_folders(world)
 
     @router.post("/api/worlds", status_code=status.HTTP_201_CREATED)
     def add_world(request: CardRequest) -> LibraryEntry:

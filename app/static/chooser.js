@@ -23,6 +23,7 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
   let shown = null;
   let onChoose = null;
   let selected = new Set();
+  let chooserVersion = 0;
   // Only the latest request for the list and for the card may fill the window: a slower earlier one is ignored.
   const latestRequests = { list: 0, sheet: 0 };
 
@@ -33,13 +34,13 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     return request === latestRequests[part] ? data : null;
   }
 
-  async function reloadList() {
+  async function reloadList(revealId) {
     const entries = await latest("list", path());
     if (!entries) return;
     if (kind === "locations") {
       onEntries(kind, campaign, entries.map(({ id, name, selectable }) => ({ id, name, selectable })));
     }
-    renderList(entries);
+    renderList(entries, revealId);
   }
 
   const plural = (count, key) => t(count === 1 ? `${key}.one` : `${key}.other`, { count });
@@ -245,9 +246,10 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     });
   }
 
-  function renderList(entries) {
+  function renderList(entries, revealId) {
     if (kind === "locations") {
       const expanded = new Set(Array.from(list.querySelectorAll("details[open]"), (folder) => folder.parentElement.dataset.id));
+      for (const { id } of entries.find((entry) => entry.id === revealId)?.ancestors ?? []) expanded.add(id);
       list.replaceChildren(...renderLocations(locationTree(entries), expanded));
     } else {
       list.replaceChildren(...entries.map((entry) => renderEntry(entry)));
@@ -362,14 +364,20 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     if (shown) choose(shown);
   });
   create.addEventListener("click", () => void load(async () => {
-    const created = await createCard(kinds[kind].card, campaign.world);
+    const requestedKind = kind;
+    const requestedCampaign = campaign;
+    const version = chooserVersion;
+    const isCurrent = () => dialog.open && chooserVersion === version;
+    const created = await createCard(kinds[requestedKind].card, requestedCampaign.world, isCurrent);
     if (!created) return;
-    onCreated(kind, campaign, created);
+    onCreated(requestedKind, requestedCampaign, created);
+    if (!isCurrent()) return;
     if (canChoose(created)) choose(created);
-    else await reloadList();
+    else await reloadList(created.id);
   }, ""));
 
   return (chosenKind, chosenCampaign, chosen, selectedIds = []) => {
+    chooserVersion += 1;
     kind = chosenKind;
     campaign = chosenCampaign;
     onChoose = chosen;

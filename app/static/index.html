@@ -345,9 +345,24 @@
     </header>
     <div class="modal-content">
       <form class="campaign-form" id="card-form">
-        <p class="notice" data-i18n="cards.hint"></p>
-        <label for="card-text" data-i18n="cards.card"></label>
-        <textarea id="card-text" rows="18" maxlength="12000" required></textarea>
+        <p class="notice" id="card-hint" data-i18n="cards.hint"></p>
+        <div class="campaign-form" id="card-location-parent-field" hidden>
+          <label class="card-checkbox">
+            <input type="checkbox" id="card-location-create" checked>
+            <span data-i18n="cards.location_create"></span>
+          </label>
+          <label for="card-location-parent" data-i18n="cards.location_parent"></label>
+          <select id="card-location-parent"></select>
+          <label class="card-checkbox">
+            <input type="checkbox" id="card-location-playable" checked>
+            <span data-i18n="cards.location_playable"></span>
+          </label>
+          <p class="notice" id="card-description-existing" data-i18n="cards.location_has_description" hidden></p>
+        </div>
+        <div class="campaign-form" id="card-text-field">
+          <label for="card-text" id="card-text-label" data-i18n="cards.card"></label>
+          <textarea id="card-text" rows="18" maxlength="12000" required></textarea>
+        </div>
         <div class="campaign-form" id="card-opening-field" hidden>
           <label for="card-opening" data-i18n="cards.opening"></label>
           <textarea id="card-opening" rows="4" maxlength="4000"></textarea>

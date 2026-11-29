@@ -304,6 +304,12 @@ button:disabled, select:disabled {
   gap: 0.5rem;
 }
 
+.card-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 #new-scene-section {
   margin-top: 1.65rem;
   padding-top: 1.3rem;

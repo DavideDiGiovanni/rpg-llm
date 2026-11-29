@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from collections.abc import Collection
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -62,6 +63,10 @@ class LocationEntry(LocationLabel):
     selectable: bool
 
 
+class LocationFolder(LocationEntry):
+    has_description: bool
+
+
 Entry = TypeVar("Entry", bound=LibraryEntry)
 
 
@@ -88,7 +93,17 @@ class CardRequest(BaseModel):
 
 
 class LocationRequest(CardRequest):
+    markdown: Annotated[str, StringConstraints(strip_whitespace=True, max_length=12000)] = ""
     opening: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] = ""
+    parent: LocationId | None = None
+    create_new: bool = True
+    playable: bool | None = None
+
+    @model_validator(mode="after")
+    def check_destination(self) -> Self:
+        if not self.create_new and self.parent is None:
+            raise ValueError("Scegli una cartella esistente per il luogo.")
+        return self
 
 
 class TimeAdvance(BaseModel):
@@ -330,7 +345,9 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_name.casefold()).strip("-")
 
 
-def write_atomically(project_root: Path, destination: Path, data: bytes) -> None:
+def write_atomically(
+    project_root: Path, destination: Path, data: bytes, *, overwrite: bool = True,
+) -> os.stat_result | None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_dir = project_root / ".local" / "writes"
     temporary_dir.mkdir(parents=True, exist_ok=True)
@@ -341,9 +358,30 @@ def write_atomically(project_root: Path, destination: Path, data: bytes) -> None
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        temporary.replace(destination)
+        if overwrite:
+            temporary.replace(destination)
+        else:
+            published = temporary.stat()
+            destination.hardlink_to(temporary)
+            return published
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def remove_published_file(path: Path, published: os.stat_result | None) -> None:
+    """Roll back only a file that still matches this request's write."""
+    if published is None:
+        return
+    try:
+        current = path.lstat()
+        if os.path.samestat(current, published) and (current.st_mtime_ns, current.st_size) == (
+            published.st_mtime_ns, published.st_size,
+        ):
+            path.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        logger.warning("Could not roll back creation of %s. %s", path, error)
 
 
 class Project:
@@ -432,6 +470,24 @@ class Project:
     def location_dir(self, world: Slug) -> Path:
         return self.worlds_dir / world / "luoghi"
 
+    def location_folders(self, world: Slug) -> list[LocationFolder]:
+        self.world_card(world)
+        directory = self.location_dir(world)
+        if not directory.is_dir() or directory.resolve() != directory:
+            return []
+        folders = []
+        for path in directory.rglob("*"):
+            location = path.relative_to(directory).as_posix()
+            if not re.fullmatch(LOCATION_ID_PATTERN, location) or not path.is_dir() or path.resolve() != path:
+                continue
+            card = self._location_file(world, location, LOCATION_CARD)
+            folders.append(LocationFolder(
+                id=location, name=self.display_name(card) if card is not None else self._location_folder_name(location),
+                selectable=self._location_file(world, location, LOCATION_OPENING) is not None,
+                has_description=card is not None,
+            ))
+        return sorted(folders, key=lambda folder: (folder.id.casefold(), folder.id))
+
     def locations(self, world: Slug) -> list[LocationEntry]:
         directory = self.location_dir(world)
         locations = {
@@ -514,21 +570,64 @@ class Project:
         if not slug:
             raise ProjectDataError("error.card.invalid_name")
         folder = directory / slug
-        if folder.exists():
-            raise AppError("error.card.exists", status_code=409, name=name)
+        try:
+            folder.mkdir(parents=True)
+        except FileExistsError as error:
+            raise AppError("error.card.exists", status_code=409, name=name) from error
         write_atomically(self.root, folder / card, f"{markdown}\n".encode("utf-8"))
         for filename, text in (extra or {}).items():
-            if text:
-                write_atomically(self.root, folder / filename, f"{text}\n".encode("utf-8"))
+            write_atomically(self.root, folder / filename, f"{text}\n".encode("utf-8") if text else b"")
         return LibraryEntry(id=slug, name=name)
 
     def create_location(self, world: Slug, request: LocationRequest) -> LocationEntry:
-        """Add a location to the world, with an optional opening for its scenes."""
+        """Create a new folder or add the missing files to an existing location folder."""
         self.world_card(world)
+        directory = self.location_dir(world)
+        if directory.resolve() != directory:
+            raise MissingFile("error.storage.missing_file", path="luoghi/")
+        parent = request.parent
+        if parent is not None:
+            directory /= parent
+            # The chooser uses the real folder paths, without following directory links.
+            if (
+                not re.fullmatch(LOCATION_ID_PATTERN, parent)
+                or not directory.is_dir()
+                or directory.resolve() != directory
+            ):
+                raise MissingFile("error.storage.missing_file", path=f"luoghi/{parent}/")
+        playable = request.playable if request.playable is not None else bool(request.opening)
+        if not request.create_new:
+            assert parent is not None
+            return self._add_location_files(world, parent, directory, request, playable)
         entry = self.create_card(
-            self.location_dir(world), LOCATION_CARD, request.markdown, {LOCATION_OPENING: request.opening},
+            directory, LOCATION_CARD, request.markdown, {LOCATION_OPENING: request.opening} if playable else None,
         )
-        return LocationEntry(**entry.model_dump(), selectable=bool(request.opening))
+        location = f"{parent}/{entry.id}" if parent is not None else entry.id
+        return LocationEntry(id=location, name=entry.name, selectable=playable)
+
+    def _add_location_files(
+        self, world: Slug, location: LocationId, directory: Path, request: LocationRequest, playable: bool,
+    ) -> LocationEntry:
+        files: dict[str, str] = {}
+        if request.markdown:
+            files[LOCATION_CARD] = request.markdown
+        if playable and (request.opening or self._location_file(world, location, LOCATION_OPENING) is None):
+            files[LOCATION_OPENING] = request.opening
+        for filename in files:
+            if os.path.lexists(directory / filename):
+                raise AppError("error.card.exists", status_code=409, name=filename)
+        with ExitStack() as rollback:
+            for filename, text in files.items():
+                path = directory / filename
+                data = f"{text}\n".encode("utf-8") if text else b""
+                try:
+                    published = write_atomically(self.root, path, data, overwrite=False)
+                except FileExistsError as error:
+                    raise AppError("error.card.exists", status_code=409, name=filename) from error
+                rollback.callback(remove_published_file, path, published)
+            entry = self.location_entry(world, location)
+            rollback.pop_all()
+            return entry
 
     def campaigns(self) -> list[Campaign]:
         campaigns = []

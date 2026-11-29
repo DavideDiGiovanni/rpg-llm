@@ -1026,7 +1026,12 @@ const openChooser = setupChooser({
       choose("locations", current ?? null);
     }
   },
-  onCreated: (kind, campaign, entry) => worldList(campaign.world, kind).push(entry),
+  onCreated: (kind, campaign, entry) => {
+    const entries = worldList(campaign.world, kind);
+    const index = entries.findIndex(({ id }) => id === entry.id);
+    if (index === -1) entries.push(entry);
+    else entries[index] = entry;
+  },
   openPortraits: (campaign, entry, onChange) => portraits.open(galleryPath(campaign.world, "players", entry.id), entry.name, () => {
     onChange();
     playerPortraitChanged(campaign.world, entry.id);
