@@ -290,6 +290,33 @@ def test_initial_opening_is_evidence_for_a_cast_member(project, make_scene):
     assert [entry.message_numbers for entry in state.entries] == [[1]]
 
 
+def test_extraction_retries_a_player_name_from_an_unused_card(project, make_scene):
+    scene = make_scene([("Le offro una chiave.", "Lia ti guarda mentre le offri la chiave.")])
+    player_card = project.card_path(scene.world, "players", "lasher")
+    player_card.parent.mkdir()
+    player_card.write_text("# Lasher\n")
+    scene.player = "lasher"
+    project.save(scene)
+
+    class Provider:
+        def structured_chat(self, messages, schema):
+            sources = json.loads(messages[1]["content"])
+            assert sources["personaggio_del_giocatore"] == "Lasher"
+            if "citazioni" in sources:
+                evidence_id = next(item["id"] for item in sources["citazioni"] if item["message_number"] == 3)
+                content = json.dumps({"proposals": [{
+                    "text": "Lasher ha offerto una chiave a Lia",
+                    "source": "vissuto in prima persona",
+                    "evidence_id": evidence_id,
+                }]})
+            else:
+                content = reply((3, scene.messages[2].content, "Viandante ha offerto una chiave a Lia"))
+            return ChatResult(content=content, done_reason="stop")
+
+    analyze, _review = endpoints(project, Provider())
+    assert [entry.text for entry in analyze(scene.id).entries] == ["Lasher ha offerto una chiave a Lia"]
+
+
 def test_extraction_allows_a_quote_from_the_named_speaker_into_the_next_paragraph(project, make_scene):
     scene = make_scene([])
     passage = "Lia guarda il ponte. " + FILLER[:205] + '\n\n«Ho nascosto la chiave», *ammette finalmente.*'

@@ -26,7 +26,16 @@ from pydantic import (
     model_validator,
 )
 
-from app.aliases import PersonView, alias_pattern, campaign_people, name_key, plain, present_aliases, read_aliases
+from app.aliases import (
+    PersonView,
+    alias_pattern,
+    campaign_people,
+    name_key,
+    plain,
+    player_alias_keys,
+    present_aliases,
+    read_aliases,
+)
 from app.context import cut_points, estimate_tokens
 from app.i18n import AppError, Language
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
@@ -245,9 +254,10 @@ UNIFY_LIMIT = 40
 # Style shared by the tasks that edit memories.
 MEMORY_STYLE = """Scrivi ogni ricordo in una frase concisa in terza persona, dal punto di vista del PNG.
 Ogni ricordo ha un soggetto esplicito: prima chi ha fatto o detto qualcosa, poi che cosa. Non
-sottintendere mai il soggetto. Chiama il PNG con il suo nome. Chiama il personaggio del giocatore
-con il nome che il PNG ha appreso dai messaggi o dai ricordi; se il PNG non lo conosce, descrivilo
-come il PNG lo vede, per esempio «il viandante». Il narratore si rivolge al giocatore in seconda
+sottintendere mai il soggetto. Chiama il PNG con il suo nome. Conserva i nomi e gli alias attestati
+nei ricordi di origine. Se serve identificare la persona a cui il narratore si rivolge con «tu»,
+usa personaggio_del_giocatore quando è fornito. Attribuisci al PNG solo i nomi appresi in gioco.
+Il narratore si rivolge al giocatore in seconda
 persona: nei ricordi non usare mai «tu», «te» o «ti». Le parole giocatore, narratore, user e
 assistant indicano chi scrive un messaggio e non sono nomi di personaggi.
 Un fatto generale ha come soggetto chi lo ha stabilito, per esempio «Il consiglio ha fissato il
@@ -576,6 +586,28 @@ def narrator_message_numbers(session: Session, start: int, end: int) -> list[int
     return [index + 1 for index in range(start, end) if session.messages[index].role == "assistant"]
 
 
+def unused_player_names(
+    project: Project, session: Session, player_name: str, start: int, end: int, known: list[MemoryEntry],
+) -> re.Pattern[str] | None:
+    """Other player-card names unsupported by the transcript or the NPC's approved memories."""
+    other_names = {name_key(entry.name) for entry in project.cast(session.world, "players") if entry.id != session.player}
+    if not other_names:
+        return None
+    aliases = read_aliases(project, session.world, session.campaign)
+    current = player_alias_keys(aliases, session.player, player_name)
+    observed = " ".join([
+        *current,
+        *(name_key(message.content) for message in session.messages[start:end] if not message.opening_pass),
+        *(name_key(entry.text) for entry in known if entry.status == "approved"),
+    ])
+    unused = []
+    for name in sorted(other_names - current):
+        pattern = alias_pattern([name])
+        if pattern and not pattern.search(observed):
+            unused.append(name)
+    return alias_pattern(unused)
+
+
 def comparable(text: str) -> tuple[str, list[int]]:
     """Reduce text to words and punctuation, ignoring Markdown emphasis, double quotes, case and spacing.
 
@@ -698,12 +730,14 @@ def analyze(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
     *, instructions: str, player_name: str, location_name: str, language: Language, joined_at: int = 0,
+    unused_players: re.Pattern[str] | None = None,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
     boundaries = [*cut_points(session.messages, start, stop), stop]
     additions: list[MemoryEntry] = []
     known_ids = {entry.id for entry in state.entries}
+    known_entries = [entry for entry in state.entries if entry.status in ("approved", "pending")]
     max_prompt = profile.options.num_ctx - profile.options.num_predict - CORRECTION_RESERVE
     carry = max(joined_at, start - MEMORY_CARRY_MESSAGES)
     provider = provider_factory(profile)
@@ -711,18 +745,18 @@ def analyze(
     for end in boundaries:
         if end <= start:
             continue
-        known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
+        known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
         messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
         if estimate_tokens(messages) > min(MAX_BATCH_TOKENS, max_prompt) and batch_end > start:
             batch = extract(
                 provider, session, npc, known, start, batch_end, carry, known_ids, log,
                 instructions=instructions, player_name=player_name, location_name=location_name,
-                language=language, prompt_budget=max_prompt + CORRECTION_RESERVE,
+                language=language, prompt_budget=max_prompt + CORRECTION_RESERVE, unused_players=unused_players,
             )
             additions.extend(batch.additions)
             yield batch
             carry, start = max(joined_at, batch_end - MEMORY_CARRY_MESSAGES), batch_end
-            known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
+            known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
             messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
         if estimate_tokens(messages) > max_prompt and carry < start:
             carry = start
@@ -730,11 +764,11 @@ def analyze(
         if estimate_tokens(messages) > max_prompt:
             raise AppError("error.memory_profile.context_too_small", status_code=422)
         batch_end = end
-    known = state.entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
+    known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
     yield extract(
         provider, session, npc, known, start, batch_end, carry, known_ids, log,
         instructions=instructions, player_name=player_name, location_name=location_name,
-        language=language, prompt_budget=max_prompt + CORRECTION_RESERVE,
+        language=language, prompt_budget=max_prompt + CORRECTION_RESERVE, unused_players=unused_players,
     )
 
 
@@ -790,7 +824,7 @@ def indexed_evidence_request(
 def extract(
     provider: ChatProvider, session: Session, npc: str, known: list[MemoryEntry],
     start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog, *, instructions: str, player_name: str,
-    location_name: str, language: Language, prompt_budget: int,
+    location_name: str, language: Language, prompt_budget: int, unused_players: re.Pattern[str] | None = None,
 ) -> BatchResult:
     messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions, player_name=player_name)
     schema = deepcopy(ANALYSIS_SCHEMA)
@@ -802,7 +836,9 @@ def extract(
     def batch_log(record: dict[str, Any]) -> None:
         log({"messages": [start + 1, end], "context_from": carry + 1, **record})
 
-    entries, rejections = verified_entries(provider, messages, schema, session, npc, start, end, batch_log, 1)
+    entries, rejections = verified_entries(
+        provider, messages, schema, session, npc, start, end, batch_log, 1, unused_players=unused_players,
+    )
     if not entries and rejections:
         candidates = named_evidence(session, npc, start, end)
         if candidates:
@@ -811,7 +847,8 @@ def extract(
                 candidates = {}
         if candidates:
             entries, remaining = verified_entries(
-                provider, retry, indexed_schema, session, npc, start, end, batch_log, 2, candidates=candidates,
+                provider, retry, indexed_schema, session, npc, start, end, batch_log, 2,
+                candidates=candidates, unused_players=unused_players,
             )
         else:
             issue = next((error for error in rejections if not isinstance(error, UnsupportedMemory)), rejections[0])
@@ -823,7 +860,9 @@ def extract(
                 'Se i nuovi messaggi non lo confermano, restituisci {"proposals":[]}.'
             )
             retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
-            entries, remaining = verified_entries(provider, retry, schema, session, npc, start, end, batch_log, 2)
+            entries, remaining = verified_entries(
+                provider, retry, schema, session, npc, start, end, batch_log, 2, unused_players=unused_players,
+            )
         if entries or remaining:
             rejections = remaining
     additions = []
@@ -837,7 +876,7 @@ def extract(
 def verified_entries(
     provider: ChatProvider, messages: list[ChatMessage], schema: dict,
     session: Session, npc: str, start: int, end: int, log: MemoryLog, attempt: int,
-    *, candidates: dict[int, MemoryEvidence] | None = None,
+    *, candidates: dict[int, MemoryEvidence] | None = None, unused_players: re.Pattern[str] | None = None,
 ) -> tuple[list[MemoryEntry], list[UnverifiedMemory]]:
     """Return the proposals whose evidence checks out and the errors of those rejected."""
     result = generate_structured_chat(provider, messages, schema)
@@ -856,6 +895,8 @@ def verified_entries(
         rejections: list[UnverifiedMemory] = []
         for proposal in analysis.proposals:
             try:
+                if unused_players and unused_players.search(name_key(f"{proposal.text} {proposal.source}")):
+                    raise UnverifiedMemory("Il ricordo nomina un altro personaggio giocante senza riscontro nella scena.")
                 if isinstance(proposal, IndexedMemoryProposal):
                     evidence = (candidates or {}).get(proposal.evidence_id)
                     if evidence is None:
@@ -943,6 +984,7 @@ def check_repetitions(repetitions: list[Repetition], count: int, first_new: int)
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], character: Slug | None = None,
+    *, player_name: str, unused_players: re.Pattern[str] | None = None,
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
@@ -960,7 +1002,8 @@ def unify_memories(
         return item
 
     unification = ask_repetitions(
-        project, provider_factory(profile), profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS, {"png": npc},
+        project, provider_factory(profile), profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS,
+        {"png": npc, "personaggio_del_giocatore": player_name},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
         describe=describe,
     )
@@ -984,6 +1027,16 @@ def unify_memories(
                     reason = "Integrazione senza testo o fonte."
                 elif repetition.esito == "integrazione" and earlier_entry.pinned:
                     reason = "Il ricordo precedente è fissato."
+                elif (repetition.esito == "integrazione" and earlier_entry.status == "pending"
+                        and earlier_entry.session != proposal.session and (proposal.evidence or proposal.message_numbers)):
+                    reason = "Le proposte in sospeso hanno riscontri in scene diverse."
+                elif repetition.esito == "integrazione" and unused_players:
+                    old_names = set(unused_players.findall(name_key(
+                        f"{proposal.text} {proposal.source} {earlier_entry.text} {earlier_entry.source}",
+                    )))
+                    new_names = set(unused_players.findall(name_key(f"{repetition.testo} {repetition.fonte}")))
+                    if new_names - old_names:
+                        reason = "L'integrazione introduce un altro personaggio giocante."
             if reason:
                 outcomes.append({"numbers": [repetition.nuovo, repetition.precedente], "outcome": "rejected", "reason": reason})
                 continue
@@ -1038,6 +1091,7 @@ def analyze_scene_memories(
         location_card = project.location_dir(session.world) / session.location / LOCATION_CARD
         location_name = project.display_name(location_card) if location_card.is_file() else session.location
         instructions = project.prompt_rules("memory", language)
+        unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
         def log(record: dict[str, Any]) -> None:
             header = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id,
@@ -1050,7 +1104,7 @@ def analyze_scene_memories(
         for batch in analyze(
             session, npc, state, stop, profile, provider_factory, log,
             instructions=instructions, player_name=player_name, location_name=location_name,
-            language=language, joined_at=joined_at,
+            language=language, joined_at=joined_at, unused_players=unused_players,
         ):
             with ARCHIVE_LOCK:
                 latest = project.read(session_id)
@@ -1072,7 +1126,10 @@ def analyze_scene_memories(
                 current.analyzed[session_id] = checkpoint = batch.end
                 save_archive(project, latest, current, character)
             rejected += batch.rejected
-        rejected += unify_memories(project, latest, npc, added, profile, provider_factory, character)
+        rejected += unify_memories(
+            project, latest, npc, added, profile, provider_factory, character,
+            player_name=player_name, unused_players=unused_players,
+        )
         with ARCHIVE_LOCK:
             current = read_archive(project, latest, character)
         return MemoryAnalysisResult(**scene_view(current, latest).model_dump(), rejected_proposals=rejected)

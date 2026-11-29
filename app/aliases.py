@@ -103,6 +103,15 @@ def unique_names(names: list[str]) -> list[str]:
     return list(keys.values())
 
 
+def player_alias_keys(archive: AliasArchive, player: Slug, official_name: str) -> set[str]:
+    card = CardLink(kind="players", id=player)
+    return {name_key(official_name)} | {
+        name_key(alias.name)
+        for person in archive.people if person.card == card
+        for alias in person.names if alias.status == "approved"
+    }
+
+
 def campaign_people(project: Project, world: Slug, archive: AliasArchive) -> list[PersonView]:
     """Every card of the world, player characters first, then the people without a card."""
     stored = {card_person_id(person.card): person for person in archive.people if person.card}

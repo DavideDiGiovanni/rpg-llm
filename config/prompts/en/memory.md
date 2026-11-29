@@ -6,8 +6,8 @@ and `nuovi_messaggi` for new messages. Under `ruolo`, `giocatore` means player a
 
 Assess the episode from the NPC's perspective and in light of their daily routine. Remember what
 stands out and could influence future encounters: a significant promise, a debt, unexpected help,
-a credible threat, or a change in trust. For a guard who meets many travelers, a name given in an
-ordinary introduction, a regular toll, a greeting, and a departure are routine. “Lia greets the traveler”
+a credible threat, or a change in trust. For a guard who meets many people, a name given in an
+ordinary introduction, a regular toll, a greeting, and a departure are routine. “Lia greets a customer”
 does not warrant a memory. An attack, an act of violence, a threat, or an injury that the NPC
 experiences, causes, or witnesses is always significant. Remember who was responsible and what they did.
 When the player's character does something memorable, mention their identity in the same memory if the NPC
@@ -43,7 +43,7 @@ Before proposing a memory, check whether the episode could change the NPC's beha
 encounter. Omit routine events even when a valid quote is available.
 Negative example: “I’m Matteo,” followed by the guard recording his name, collecting the regular
 toll, and saying goodbye. Return {"proposals":[]}.
-Positive example: Cora the guard knows the traveler's name is Ada. In a new turn Cora sees Ada
+Positive example: Cora the guard knows the person she is talking to is named Ada. In a new turn Cora sees Ada
 rescue her sister. Propose “Ada rescued Cora's sister” and quote the new rescue. Another positive
 example: Cora agrees to call Ada “Ash” in secret the next time they meet. Include the agreed name
 as part of their agreement.
@@ -54,7 +54,8 @@ Use an explicit subject in every memory: say who did or said something, then wha
 Always name or describe the subject. Refer to the NPC by name. The `personaggio_del_giocatore`
 field identifies the character the narrator calls “you”. Use the name the NPC learned when the
 messages or memories establish it. For a direct interaction, you can otherwise use the card name
-as an identifier. State that the NPC knows that name only when the scene or supplied memories
+as an identifier. Use other characters' names only when the messages or memories support them.
+State that the NPC knows the player's name only when the scene or supplied memories
 establish that knowledge. Avoid “you” and “your” in memories.
 The words player, narrator, user, and assistant identify who writes a message and are not character names.
 For a general fact, use whoever established it as the subject, for example “The council set the

@@ -7,6 +7,7 @@ from typing import Annotated, Callable
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
+from app.aliases import name_key, player_alias_keys, read_aliases
 from app.memories import (
     ARCHIVE_LOCK,
     ROLE_LABELS,
@@ -45,10 +46,10 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
   da com'erano rimasti i personaggi. Il giocatore scrive i messaggi con ruolo giocatore; il narratore
   si rivolge a lui in seconda persona.
 - Proponi un'azione per personaggio, due solo se il tempo trascorso è lungo.
-- Fai agire soltanto i personaggi elencati in personaggi. Il personaggio del giocatore, descritto in
-  personaggio_del_giocatore, non agisce mai e non prende decisioni: le sue azioni le sceglie solo il
-  giocatore. Può comparire nello stato del mondo con il nome con cui si è presentato: anche lì non
-  farlo agire. Rispetta la nota_del_giocatore su ciò che è successo nel frattempo.
+- Fai agire soltanto i personaggi elencati in personaggi. Il personaggio del giocatore, identificato da
+  nome_del_personaggio_del_giocatore e descritto in personaggio_del_giocatore, non agisce mai e non
+  prende decisioni: le sue azioni le sceglie solo il giocatore. La regola vale anche se compare
+  nello stato del mondo con un alias. Rispetta la nota_del_giocatore su ciò che è successo nel frattempo.
 - Ogni azione è coerente con la scheda, il profilo e la situazione del personaggio, con gli eventi
   recenti e con il tempo trascorso. Preferisci conseguenze piccole o medie: spostamenti, lavori,
   incontri, voci, preparativi, cure. Evita morti, fughe definitive e svolte drastiche, a meno che la
@@ -59,8 +60,8 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
 - chi: il nome del personaggio, come nell'elenco.
 - testo: una frase in italiano, in terza persona, con un soggetto esplicito, prima chi agisce e poi
   che cosa ha fatto, per esempio «Lia è tornata a casa del padre per curarsi la ferita». Non usare
-  mai «tu», «te» o «ti»: il personaggio del giocatore, se serve, si chiama con il suo nome o con una
-  descrizione come «il viandante».
+  mai «tu», «te» o «ti». Per identificare il personaggio del giocatore usa il nome indicato o un alias
+  attestato nelle fonti. Attribuisci a un PNG la conoscenza di quel nome soltanto se le fonti lo mostrano.
 - noto_a: pubblico se lo sa o lo saprà la comunità, presenti se lo sanno solo i coinvolti, segreto
   se chi agisce lo tiene nascosto.
 - situazione: dove si trova ora il personaggio e in che condizioni, riscritta per intero
@@ -114,16 +115,18 @@ def offscreen_messages(
     until = campaign.date
     world = read_world(project, session)
     facts = facts_in_force(world)
+    player_name = project.display_name(project.card_path(session.world, "players", session.player))
+    player_keys = player_alias_keys(read_aliases(project, session.world, session.campaign), session.player, player_name)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
         archive = read_archive(project, session, character=slug)
         profile = [version.text for version in current_profile(archive) if version.person is None]
         sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", slug), count=1).strip()
         characters.append({"nome": name, "scheda": sheet, "chi_e_ora": profile[0] if profile else ""})
-    listed = {character["nome"].casefold() for character in characters}
+    listed = {name_key(character["nome"]) for character in characters} | player_keys
     characters += [
         {"nome": fact.subject, "situazione": fact.text}
-        for fact in facts if fact.kind == "personaggio" and fact.subject.casefold() not in listed
+        for fact in facts if fact.kind == "personaggio" and name_key(fact.subject) not in listed
     ]
     sources = {
         "lore": project.world_card(session.world),
@@ -135,6 +138,7 @@ def offscreen_messages(
             {"ruolo": ROLE_LABELS[message.role], "content": message.content}
             for message in session.messages[-SCENE_ENDING_MESSAGES:] if not message.opening_pass
         ],
+        "nome_del_personaggio_del_giocatore": player_name,
         "personaggio_del_giocatore": FIRST_HEADING.sub("", project.card(session.world, "players", session.player), count=1).strip(),
         "dal": since.label(),
         "al": until.label(),

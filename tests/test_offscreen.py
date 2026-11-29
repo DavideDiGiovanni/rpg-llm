@@ -54,6 +54,8 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
     request = provider.requests[0]
     assert request["massimo_azioni"] == 2
     assert request["nota_del_giocatore"] == "Il viandante dorme."
+    assert request["nome_del_personaggio_del_giocatore"] == "Viandante"
+    assert request["personaggio_del_giocatore"].startswith("Un mantello cerato")
     assert [character["nome"] for character in request["personaggi"]] == ["Lia"]
     assert (request["dal"], request["al"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
 
