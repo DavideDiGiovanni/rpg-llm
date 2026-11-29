@@ -29,6 +29,28 @@ def test_chatgpt_game_context_loads_from_settings_independently_of_memory():
     assert settings.memory.options.num_ctx == 32768
 
 
+def test_chatgpt_catalog_adds_documented_none_when_the_plan_picker_omits_it(monkeypatch):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    model_ids = ["gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"]
+    body = json.dumps({"models": [
+        {
+            "slug": model_id, "display_name": model_id, "visibility": "list",
+            "supported_reasoning_levels": [{"effort": "low"}, {"effort": "max"}],
+        }
+        for model_id in model_ids
+    ]}).encode()
+    monkeypatch.setattr(chatgpt_provider, "open_request", lambda request, *, timeout: io.BytesIO(body))
+
+    models = chatgpt_provider.list_chatgpt_models(Auth())
+
+    assert [model.reasoning_efforts for model in models] == [
+        ["none", "low", "max"], ["none", "low", "max"], ["low", "max"],
+    ]
+
+
 def test_chatgpt_stream_uses_responses_payload_and_reports_usage(monkeypatch):
     class Auth:
         def access_token(self):

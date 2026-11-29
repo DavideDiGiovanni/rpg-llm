@@ -101,9 +101,14 @@ def list_chatgpt_models(auth: ChatGPTAuth) -> list[ChatGPTModel]:
         if not isinstance(model, str) or not model or not isinstance(name, str):
             continue
         levels = item.get("supported_reasoning_levels")
-        supported = [
+        documented = DOCUMENTED_EFFORTS.get(model, ())
+        supported = {
             entry.get("effort") for entry in levels if isinstance(entry, dict)
-        ] if isinstance(levels, list) else DOCUMENTED_EFFORTS.get(model, ())
+            and isinstance(entry.get("effort"), str)
+        } if isinstance(levels, list) else set(documented)
+        # The plan picker can omit the documented way to disable reasoning.
+        if "none" in documented:
+            supported.add("none")
         models[model] = ChatGPTModel(
             id=model, name=name or model, reasoning_efforts=[effort for effort in EFFORTS if effort in supported],
         )
