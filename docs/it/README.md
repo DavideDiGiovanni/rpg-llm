@@ -190,7 +190,7 @@ Apri ⚙ **Opzioni → Modelli** per scegliere il provider e il modello separata
 
 Apri il gioco sul computer che esegue il server, all'indirizzo `http://127.0.0.1:8000` o alla porta configurata. Seleziona **ChatGPT**, scegli **Continua con ChatGPT** e autorizza il gioco a usare il tuo piano. Poi scegli un modello dal catalogo del tuo account e un livello di ragionamento, se disponibile per quel modello. Salva e gioca un turno. Puoi partire con ChatGPT per Gioco e Ollama per Memoria, poi provare ChatGPT per Memoria con **Aggiorna memorie**.
 
-Le richieste inviano a OpenAI il contesto pertinente della campagna e usano il piano dell'account collegato. Per decidere quando compattare, il gioco usa un budget interno di 32.768 token. Usa **Gestisci utilizzo** per consultare i consumi del piano. La connessione viene salvata in `.local/chatgpt/` e puoi rimuoverla dalla stessa scheda. Le funzioni di ChatGPT richiedono l'accesso da un indirizzo di loopback.
+Le richieste inviano a OpenAI il contesto pertinente della campagna e usano il piano dell'account collegato. Quando il profilo Gioco usa ChatGPT, il budget di contesto per la narrazione parte da 65.536 token. Puoi modificarlo in **Opzioni → Modelli → Gioco** o con `chatgpt_game_context` in `config/settings.json`. Con la soglia predefinita dell’80% la compattazione scatta a circa 52.429 token, inclusa la riserva per la risposta. Usa **Gestisci utilizzo** per consultare i consumi del piano. La connessione viene salvata in `.local/chatgpt/` e puoi rimuoverla dalla stessa scheda. Le funzioni di ChatGPT richiedono l'accesso da un indirizzo di loopback.
 
 ### Ollama
 

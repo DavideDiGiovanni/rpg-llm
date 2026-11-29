@@ -190,7 +190,7 @@ Open ⚙ **Options → Models** to choose a provider and a model separately for 
 
 Open the game on the server computer at `http://127.0.0.1:8000` or your configured port. Select **ChatGPT**, choose **Continue with ChatGPT**, and authorize the game to use your plan. Then choose a model from your account's catalog and a reasoning level if the model provides one. Save and play a turn. You can start with ChatGPT for Game and Ollama for Memory, then try ChatGPT for Memory with **Update memories**.
 
-Requests send the relevant campaign context to OpenAI and use the connected account's plan. The game uses a local 32,768-token budget to schedule compaction. Use **Manage usage** to review your plan usage. The connection is saved in `.local/chatgpt/` and can be removed from the same tab. ChatGPT features require loopback access.
+Requests send the relevant campaign context to OpenAI and use the connected account's plan. When Game uses ChatGPT, its narration context budget defaults to 65,536 tokens. Change it in **Options → Models → Game** or set `chatgpt_game_context` in `config/settings.json`. The default 80% threshold triggers compaction at about 52,429 tokens, including the reply reserve. Use **Manage usage** to review your plan usage. The connection is saved in `.local/chatgpt/` and can be removed from the same tab. ChatGPT features require loopback access.
 
 ### Ollama
 
