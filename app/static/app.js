@@ -625,11 +625,14 @@ function addTurnTools(list) {
       ["›", () => chooseVariant((current + 1) % versions), t("turn.next_version")],
     ] : []),
     [t("turn.regenerate"), () => regenerate()],
-    [t("turn.regenerate_with_direction"), () => editMessage(replyItem, "", t("turn.regenerate"),
-      (direction) => regenerate(null, direction), { placeholder: t("turn.direction_placeholder"), keepText: true })],
-    [t("common.edit"), () => editMessage(replyItem, reply.content, t("common.save"), (content) => saveReply(content))],
+    // An out-of-game answer can only be asked again.
+    ...(reply.out_of_game ? [] : [
+      [t("turn.regenerate_with_direction"), () => editMessage(replyItem, "", t("turn.regenerate"),
+        (direction) => regenerate(null, direction), { placeholder: t("turn.direction_placeholder"), keepText: true })],
+      [t("common.edit"), () => editMessage(replyItem, reply.content, t("common.save"), (content) => saveReply(content))],
+    ]),
   ]));
-  if (visibleMessage(user) && !user.direction) {
+  if (visibleMessage(user) && !user.direction && !user.out_of_game) {
     const userItem = replyItem.previousElementSibling;
     userItem.append(tools([
       [t("common.edit"), () => editMessage(userItem, user.content, t("turn.save_and_regenerate"), (content) => regenerate(content))],
