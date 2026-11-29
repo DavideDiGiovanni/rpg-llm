@@ -1351,6 +1351,12 @@ textarea::placeholder {
   display: none;
 }
 
+.preset-action {
+  align-self: end;
+  justify-self: start;
+  margin: 0;
+}
+
 .generation-fields:disabled :is(input, select) {
   color: var(--muted);
   cursor: default;

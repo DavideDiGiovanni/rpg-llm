@@ -11,6 +11,8 @@ function setupSettings(onSave) {
   const progress = byId("settings-progress");
   const save = byId("save-settings");
   const reload = byId("reload-settings");
+  const presetNote = byId("preset-note");
+  const customizePreset = byId("customize-preset");
   const refreshModels = byId("refresh-models");
   const modelStatus = byId("model-catalog-status");
   const control = (name) => form.elements.namedItem(name);
@@ -109,8 +111,8 @@ function setupSettings(onSave) {
     preset.value = hasDefault ? current.preset : "initial";
     preset.disabled = !hasDefault;
     generationFields.disabled = hasDefault && current.preset === "default";
-    byId("preset-note").textContent = !hasDefault ? t("settings.first_save_note")
-      : generationFields.disabled ? t("settings.edit_default_note") : "";
+    presetNote.textContent = hasDefault ? "" : t("settings.first_save_note");
+    customizePreset.hidden = !generationFields.disabled;
     control("think_level").value = typeof current.think === "string" ? current.think : "";
     control("think_mode").value = typeof current.think === "string" ? "custom"
       : current.think === true ? "on" : current.think === false ? "off" : "auto";
@@ -217,6 +219,11 @@ function setupSettings(onSave) {
     const next = event.target.value;
     keepProfile();
     selectPreset(next);
+  });
+  customizePreset.addEventListener("click", () => {
+    keepProfile();
+    selectPreset("custom");
+    control("think_mode").focus();
   });
   picker.addEventListener("change", () => {
     if (!form.reportValidity()) {

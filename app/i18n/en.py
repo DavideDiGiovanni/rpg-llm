@@ -557,7 +557,7 @@ MESSAGES = {
     "settings.reading_models": "Reading the Ollama models…",
     "settings.no_models": "No models installed on this Ollama server.",
     "settings.first_save_note": "The first save creates the default for this model.",
-    "settings.edit_default_note": "You can edit the default in settings.json.",
+    "settings.customize_preset": "Customize parameters",
     # saves
     "saves.no_campaign": "Create or import a campaign to save and export it.",
     "saves.game": "Game",
