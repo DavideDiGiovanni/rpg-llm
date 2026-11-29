@@ -161,13 +161,15 @@
           <div class="composer-input">
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
             <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
-            <div class="composer-actions">
+          </div>
+          <div class="composer-actions">
+            <div class="composer-secondary">
               <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>
               <button class="secondary" id="out-of-game" type="button" data-i18n="stage.out_of_game"></button>
               <button class="secondary" id="entrance-toggle" type="button" aria-expanded="false" aria-controls="entrance-list" hidden data-i18n="cast.entrance_toggle"></button>
-              <button class="primary" id="send" type="submit" data-i18n="stage.send"></button>
-              <button class="secondary" id="stop" type="button" hidden data-i18n="stage.stop"></button>
             </div>
+            <button class="primary" id="send" type="submit" data-i18n="stage.send"></button>
+            <button class="secondary" id="stop" type="button" hidden data-i18n="stage.stop"></button>
           </div>
         </form>
         <details class="scene-context" id="scene-context" hidden>

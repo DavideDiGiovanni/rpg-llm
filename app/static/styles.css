@@ -1291,28 +1291,44 @@ select {
 
 .composer-input {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: end;
   gap: 0.6rem;
   margin-top: 0.42rem;
 }
 
 .composer-input textarea {
-  flex: 1 1 12rem;
+  flex: 1;
   min-inline-size: 0;
 }
 
 .composer-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
-.composer-actions > button {
+.composer-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-inline-end: auto;
+}
+
+.composer-actions button {
   margin: 0;
   white-space: nowrap;
+}
+
+.composer-secondary button {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.9em;
+}
+
+#send, #stop {
+  margin-inline-start: auto;
 }
 
 .message[data-out-of-game] {
@@ -1591,6 +1607,11 @@ textarea::placeholder {
 }
 
 @media (max-width: 45rem) {
+  .composer-secondary button {
+    padding-inline: 0.5rem;
+    font-size: 0.85em;
+  }
+
   .layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "scenes" "chat";
