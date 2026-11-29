@@ -135,6 +135,27 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - **Propose profile** and **Improve memories** work on the approved memories and ignore the archived ones.
 - The narrator addresses the player's character in the second person, so its name rarely appears in the last messages. For this reason the player character is always present in the scene, and the memories that contain one of its aliases are relevant, as described in [Campaign aliases and characters](#campaign-aliases-and-characters).
 
+#### Training data for the Memory model
+
+The goal is a dataset to fine-tune a small Memory model, collected by testers during normal play and reviewed by them.
+
+- The **memory data collection** option in `config/settings.json` is off by default. It changes only the memory analysis of **Update memories**; world, profile, alias and off-screen analyses work as usual.
+- The app checks every proposal as usual and keeps two kinds of checks apart:
+  - the evidence checks: the quote reproduces the transcript and the message is among the new narrator turns. A proposal that fails them is discarded, as in normal play, and stays in the dataset as a negative example labeled by the app;
+  - the heuristic checks: second person, a source that names the narrator, words copied from the narration, a quote saying the NPC does not know the fact, a player character not attested in the scene, and the limit of three proposals per batch. With collection on, a proposal that fails them reaches the review box with the name of the check it failed, and the tester decides. Comparing the tester's decisions with the checks measures how reliable each check is.
+- The second attempt with the correction runs as usual; the dataset keeps both attempts.
+- With collection on, the review records:
+  - an explicit decision for each proposal: approved, edited or discarded. A proposal left pending carries no label;
+  - the edited text next to the model's text;
+  - an optional reason for discarding, chosen among wrong fact, the NPC did not witness it, duplicate, trivial, and wording;
+  - the memories the tester adds by hand for a batch, which the model missed.
+- The data lives in `.local/training/` in the project root, outside git and the synchronization, in two append-only JSONL files:
+  - `proposals.jsonl`, one record per analysis attempt: time, model, a hash of the instructions, the full prompt and schema, the reply, and the outcome of each check for each proposal, with its id;
+  - `reviews.jsonl`, one record per review event, with the proposal id, the decision, the edited text, the reason and the memories added by hand.
+  A script joins the two files into the training examples: the reviewed memories as targets, and approved and discarded proposals of the same batch as preferred and rejected pairs.
+- The instructions hash separates the examples of each prompt version, so a change to the prompt can set older examples aside.
+- Testers know that their scenes go into the dataset, and follow a short review guide in the README on what makes a good memory. They send the `.local/training/` folder as a zip archive.
+
 ### Campaign world state
 
 - The world state records what really happened in the campaign and what the world is like now, even when no character knows it. NPC memories stay subjective, so a fact can be known to the town and reach an NPC only as a rumor.
@@ -298,12 +319,13 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 19. **Done.** Out-of-game channel. **Out of game**, next to **Send** and **Pass turn**, sends the text of the input box as a question to the narrator, who answers briefly as the narrator without advancing the scene. The exchange appears in the chat with its own style and stays in the narrator's history until compaction; the memory, world, alias and off-screen analyses and the summary ignore it. **Regenerate** accepts a direction, as **Pass turn** does: the direction belongs to the version it produces, appears with it when browsing the versions, and the analyses ignore it.
 20. Portrait focal point. A click on a portrait sets the point that its thumbnail and the main portrait keep in view, saved with the image. The **Portraits** window recommends a portrait or square format.
 21. Lasting directions for the narrator: a campaign text, edited by hand, that always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
+22. Training data for the Memory model, as described in [Training data for the Memory model](#training-data-for-the-memory-model): the collection option, heuristic checks shown in the review box, explicit decisions with reasons and memories added by hand, the two files in `.local/training/`, the join script and the review guide for testers.
 
 To evaluate:
 
 - A **Story** mode next to the current free play. Before the first scene the player gives an outline, picks archetypes from the world's documents, or leaves the narrator free. The narrator writes a plot outline hidden from the player and follows it, bringing in characters and locations where the story needs them.
 - Keep the model loaded during play: send `keep_alive` with every request, for example 30 minutes and configurable in `config/settings.json`, so a pause longer than Ollama's default 5 minutes does not reload the model. The cost is the video memory held for that time.
-- Collect the data for fine-tuning a small Memory model: for each memory analysis, a local file keeps the prompt sent, the model's reply and the outcome of the review (approved, edited or discarded). With a few hundred reviewed examples and stable prompts, train the small model with LoRA on the replies of a larger teacher model and on the reviewed outcomes, and compare it with the memory regression check before and after.
+- Fine-tune the small Memory model once the collection of step 22 holds a few hundred reviewed examples with stable prompts: LoRA on the reviewed memories and on the preferred and rejected pairs, compared with the memory regression check before and after.
 - Last in the list: graphic themes selectable in **Options**, built on the color variables of the stylesheet.
 
 ### End-to-end test

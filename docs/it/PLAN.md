@@ -135,6 +135,27 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 - **Proponi profilo** e **Migliora ricordi** lavorano sui ricordi approvati e ignorano quelli archiviati.
 - Il narratore chiama il personaggio del giocatore in seconda persona, quindi il suo nome compare di rado negli ultimi messaggi. Per questo il personaggio giocante è sempre presente nella scena e i ricordi che contengono un suo alias sono pertinenti, come descritto in [Alias e personaggi della campagna](#alias-e-personaggi-della-campagna).
 
+#### Dati di addestramento per il modello Memoria
+
+L'obiettivo è un dataset per il fine-tuning di un modello Memoria piccolo, raccolto dai tester durante il gioco normale e rivisto da loro.
+
+- L'opzione **raccolta dati delle memorie** in `config/settings.json` è spenta di default. Cambia solo l'analisi delle memorie di **Aggiorna memorie**; le analisi di mondo, profilo, alias e fuori scena funzionano come sempre.
+- L'app controlla ogni proposta come sempre e tiene separati due tipi di controlli:
+  - i controlli sulla citazione: la citazione riproduce la trascrizione e il messaggio è tra i nuovi turni del narratore. Una proposta che non li supera viene scartata, come nel gioco normale, e resta nel dataset come esempio negativo etichettato dall'app;
+  - i controlli euristici: seconda persona, una fonte che nomina il narratore, parole ricopiate dalla narrazione, una citazione che dice che il PNG non conosce il fatto, un personaggio giocante non attestato nella scena e il limite di tre proposte per blocco. Con la raccolta attiva, una proposta che non li supera arriva nel riquadro di revisione con il nome del controllo fallito, e decide il tester. Il confronto tra le decisioni del tester e i controlli misura l'affidabilità di ciascun controllo.
+- Il secondo tentativo con la correzione si esegue come sempre; il dataset conserva entrambi i tentativi.
+- Con la raccolta attiva, la revisione registra:
+  - una decisione esplicita per ogni proposta: approvata, modificata o scartata. Una proposta rimasta in attesa non ha etichetta;
+  - il testo modificato accanto a quello del modello;
+  - un motivo facoltativo dello scarto, scelto tra fatto sbagliato, il PNG non era presente, duplicato, banale e formulazione;
+  - i ricordi che il tester aggiunge a mano per un blocco, sfuggiti al modello.
+- I dati stanno in `.local/training/` nella radice del progetto, fuori da git e dalla sincronizzazione, in due file JSONL in sola aggiunta:
+  - `proposals.jsonl`, un record per tentativo di analisi: ora, modello, un hash delle istruzioni, il prompt completo e lo schema, la risposta e l'esito di ogni controllo per ogni proposta, con il suo id;
+  - `reviews.jsonl`, un record per evento di revisione, con l'id della proposta, la decisione, il testo modificato, il motivo e i ricordi aggiunti a mano.
+  Uno script unisce i due file negli esempi di addestramento: i ricordi rivisti come bersagli, e le proposte approvate e scartate dello stesso blocco come coppie preferita e rifiutata.
+- L'hash delle istruzioni separa gli esempi di ogni versione del prompt, così una modifica al prompt può mettere da parte gli esempi precedenti.
+- I tester sanno che le loro scene entrano nel dataset e seguono una breve guida alla revisione nel README su cosa rende buono un ricordo. Inviano la cartella `.local/training/` come archivio zip.
+
 ### Stato del mondo della campagna
 
 - Lo stato del mondo registra ciò che è davvero accaduto nella campagna e com'è il mondo adesso, anche quando nessun personaggio lo sa. Le memorie dei PNG restano soggettive, così un fatto può essere noto alla città e giungere a un PNG solo come voce.
@@ -298,12 +319,13 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 19. **Completato.** Canale fuori gioco. **Fuori gioco**, accanto a **Invia** e **Passa il turno**, manda il testo della casella come domanda al narratore, che risponde in breve come narratore senza far avanzare la scena. Lo scambio compare nella chat con uno stile proprio e resta nella cronologia del narratore fino alla compattazione; le analisi di memorie, mondo, alias e azioni fuori scena e il riassunto lo ignorano. **Rigenera** accetta un'indicazione, come **Passa il turno**: l'indicazione appartiene alla versione che produce, compare con essa scorrendo le versioni e le analisi la ignorano.
 20. Punto focale dei ritratti. Un clic su un ritratto fissa il punto che la sua miniatura e il ritratto principale tengono in vista, salvato con l'immagine. La finestra **Ritratti** consiglia un formato verticale o quadrato.
 21. Indicazioni durature per il narratore: un testo della campagna, modificato a mano, che entra sempre nel prompt del narratore. Da valutare in seguito: il narratore propone un'indicazione dopo una correzione fuori gioco, approvata come le altre proposte.
+22. Dati di addestramento per il modello Memoria, come descritto in [Dati di addestramento per il modello Memoria](#dati-di-addestramento-per-il-modello-memoria): l'opzione di raccolta, i controlli euristici mostrati nel riquadro di revisione, le decisioni esplicite con i motivi e i ricordi aggiunti a mano, i due file in `.local/training/`, lo script di unione e la guida alla revisione per i tester.
 
 Da valutare:
 
 - Una modalità **Storia** accanto al gioco libero attuale. Prima della prima scena il giocatore dà una traccia, sceglie archetipi dai documenti del mondo o lascia libero il narratore. Il narratore scrive una traccia di trama nascosta al giocatore e la segue, facendo entrare personaggi e luoghi dove la storia lo richiede.
 - Tenere caricato il modello durante il gioco: mandare `keep_alive` in ogni richiesta, per esempio 30 minuti e configurabile in `config/settings.json`, così una pausa più lunga dei 5 minuti predefiniti di Ollama non ricarica il modello. Il costo è la memoria video occupata per quel tempo.
-- Raccogliere i dati per il fine-tuning di un modello Memoria piccolo: per ogni analisi delle memorie, un file locale conserva il prompt inviato, la risposta del modello e l'esito della revisione (approvata, modificata o scartata). Con qualche centinaio di esempi rivisti e prompt stabili, addestrare il modello piccolo con LoRA sulle risposte di un modello insegnante più grande e sugli esiti rivisti, e confrontarlo con il controllo di regressione delle memorie prima e dopo.
+- Fare il fine-tuning del modello Memoria piccolo quando la raccolta del passo 22 contiene qualche centinaio di esempi rivisti con prompt stabili: LoRA sui ricordi rivisti e sulle coppie preferita e rifiutata, confrontato con il controllo di regressione delle memorie prima e dopo.
 - In fondo all'elenco: temi grafici selezionabili in **Opzioni**, costruiti sulle variabili di colore del foglio di stile.
 
 ### Prova end-to-end
