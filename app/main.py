@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from functools import partial
@@ -92,9 +93,26 @@ non parla, non agisce e non ha pensieri o reazioni narrate. Chiudi in un punto n
 
 OUT_OF_GAME_INSTRUCTIONS = f"""Il giocatore ti scrive fuori gioco, come persona e non come il suo personaggio: una domanda,
 un chiarimento o un'osservazione sul racconto. I messaggi segnati con {OUT_OF_GAME_TAG} sono scambi fuori gioco.
-Rispondi in breve come narratore, fuori dalla finzione e senza etichette iniziali. Non far avanzare la scena:
-i PNG, il mondo e il personaggio del giocatore restano fermi. Se il giocatore segnala un errore, riconoscilo
-e tienine conto nei turni successivi. Rivela lo stato nascosto solo se il giocatore lo chiede esplicitamente."""
+Rispondi come un master che parla al tavolo con il giocatore. Per questa risposta non valgono le regole di stile
+della narrazione: scrivi testo semplice, senza corsivo, senza virgolette di dialogo e senza descrizioni d'atmosfera,
+in una o due frasi dirette. Non far avanzare la scena: i PNG, il mondo e il personaggio del giocatore restano fermi.
+Se il giocatore segnala un errore, riconoscilo e tienine conto nei turni successivi. Rivela lo stato nascosto solo se
+il giocatore lo chiede esplicitamente. Per data, momento della giornata e meteo usa i dati della scena.
+Dopo la risposta fermati: niente narrazione. Esempio: alla domanda «Quanto dista il villaggio?» rispondi
+«Circa mezza giornata a piedi lungo la strada principale.»"""
+
+OUT_OF_GAME_REMINDER = (
+    "(Rispondi fuori gioco, come il master al tavolo: testo semplice, senza corsivo, una o due frasi, poi fermati.)"
+)
+
+def out_of_game_answer(text: str) -> str:
+    """The first paragraph of the narrator's out-of-game answer.
+
+    The answer is one or two sentences: a small model sometimes appends narration or repeats its instructions after it.
+    """
+    first = re.split(r"\n\s*\n", text.removeprefix(OUT_OF_GAME_TAG).strip(), maxsplit=1)[0].strip()
+    return text if first.startswith("*") else first
+
 
 CHARACTER_ENTRANCE_INSTRUCTIONS = """Fai entrare in scena adesso {names}. Riparti dall'ultimo istante narrato
 e dai fatti già stabiliti. Mostra l'ingresso con un dettaglio osservabile, un gesto o una battuta adatta alla situazione.{together}
@@ -443,6 +461,8 @@ def create_app(
             if direction:
                 system += f"\n\n# Regia per questa versione\nRiscrivi la risposta seguendo questa indicazione del giocatore: {direction}"
             content = model_content(turn)
+            if turn.out_of_game:
+                content += f"\n\n{OUT_OF_GAME_REMINDER}"
             if needs_compaction(system, history, content, settings):
                 consolidate_scene(session_id, settings, len(history.messages))
             prepared = prepare_turn(system, history, content, settings, provider_factory, recorded)
@@ -453,7 +473,7 @@ def create_app(
 
         def save(text: str, prompt_tokens: int | None) -> Session:
             if turn.out_of_game:
-                text = text.removeprefix(OUT_OF_GAME_TAG).strip() or text
+                text = out_of_game_answer(text)
             if finish is None:
                 if session.messages:
                     session.messages[-1].drop_variants()

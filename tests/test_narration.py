@@ -4,7 +4,7 @@ import app.memories as memories
 import app.world as world
 from app.context import compact_prefix
 from app.i18n import AppError
-from app.main import PlayerTurn, Regeneration, ReplyEdit, VariantChoice, create_app
+from app.main import PlayerTurn, Regeneration, ReplyEdit, VariantChoice, create_app, out_of_game_answer
 from app.provider import ChatResult, ProviderError, Settings
 from app.storage import Session
 from tests.conftest import drain
@@ -180,7 +180,7 @@ def test_out_of_game_exchange_is_marked_for_the_narrator(project, make_scene):
     assert question.out_of_game and answer.out_of_game
     assert answer.content == "Sì, Lia ti conosce di vista."
     assert "# Fuori gioco" in provider.requests[0][0]["content"]
-    assert provider.requests[0][-1]["content"] == "[Fuori gioco] Lia mi conosce già?"
+    assert provider.requests[0][-1]["content"].startswith("[Fuori gioco] Lia mi conosce già?\n\n(Rispondi fuori gioco")
 
     result = saved(drain(turn(scene.id, PlayerTurn(content="Saluto Lia con un cenno."))))
     assert not result.messages[-1].out_of_game
@@ -240,3 +240,10 @@ def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene
 
     result = saved(drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto."))))
     assert (result.messages[-3].variants, result.messages[-3].variant_directions) == ([], [])
+
+
+def test_out_of_game_answer_drops_the_narration_after_it():
+    answer = "No, non lo sa.\n\n*I passi si avvicinano.*\n\n*Due guardie compaiono.*"
+    assert out_of_game_answer(answer) == "No, non lo sa."
+    assert out_of_game_answer("[Fuori gioco] Sì.\n\nNon far avanzare la scena.") == "Sì."
+    assert out_of_game_answer("*Il sole cala.*\n\nÈ sera.") == "*Il sole cala.*\n\nÈ sera."
