@@ -291,7 +291,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       await loadProfile();
     }
   }));
-  // New names in the relations just approved are linked to their person; the proposals wait in To review.
+  // New names in the relations just approved are linked to their person; the proposals wait in the pending proposals box.
   byId("end-to-time").addEventListener("click", () => run(t("end_scene.linking_names"), async () => {
     try {
       await api(`${aliasesPath(scene.campaign)}/link`, { all: false });

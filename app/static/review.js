@@ -1,6 +1,6 @@
 "use strict";
 
-// Every proposal of a scene that waits for review, shared by the To review box and by the end of scene.
+// Every proposal of a scene that waits for review, shared by the pending proposals box and by the end of scene.
 
 const KNOWN_BY = Object.fromEntries(["pubblico", "presenti", "segreto"].map((code) => [code, t(`known_by.${code}`)]));
 const WORLD_GROUP = { key: "world", name: t("common.world") };
@@ -233,7 +233,7 @@ function proposalGroups(proposals, decide, approveAll) {
   });
 }
 
-/** The To review box above the side panels, with Update and Approve all. */
+/** The pending proposals box above the side panels, with Update and Approve all. */
 function setupReview(onChanged) {
   const box = byId("review-box");
   const list = byId("review-list");
