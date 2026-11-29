@@ -39,7 +39,7 @@ from app.aliases import (
 from app.context import cut_points, estimate_tokens
 from app.i18n import AppError, Language
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
-from app.storage import LOCATION_CARD, Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
+from app.storage import Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
 from app.tasks import CLAIMS
 
 
@@ -522,7 +522,7 @@ def memory_context(project: Project, session: Session, budget: int) -> str:
     """Choose from all present NPCs' distinct archives under one context budget."""
     if not session.characters:
         return ""
-    location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
+    location = project.scene_location_name(session)
     people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
     contexts = []
     for character in session.present_characters():
@@ -1088,8 +1088,10 @@ def analyze_scene_memories(
         npc = project.npc_name(session, character)
         player_card = project.card_path(session.world, "players", session.player)
         player_name = project.display_name(player_card) if player_card.is_file() else session.player
-        location_card = project.location_dir(session.world) / session.location / LOCATION_CARD
-        location_name = project.display_name(location_card) if location_card.is_file() else session.location
+        try:
+            location_name = project.scene_location_name(session)
+        except FileNotFoundError:
+            location_name = session.location or ""
         instructions = project.prompt_rules("memory", language)
         unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 

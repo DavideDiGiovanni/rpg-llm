@@ -77,7 +77,6 @@
                 <span class="scene-choice-action" data-i18n="common.choose_your_character"></span>
               </button>
               <span class="field-label" data-i18n="common.location"></span>
-              <input type="hidden" id="location" name="location">
               <button class="secondary scene-choice" type="button" id="choose-location" aria-haspopup="dialog" disabled>
                 <span class="scene-choice-value" hidden><span class="scene-choice-name"></span></span>
                 <span class="scene-choice-action" data-i18n="common.choose_location"></span>
@@ -356,6 +355,22 @@
       <p class="error" id="chooser-error" role="alert" hidden></p>
       <ul class="cast-list" id="chooser-list"></ul>
       <button class="secondary" type="button" id="chooser-new" data-i18n="chooser.new"></button>
+      <div class="cast-item" id="chooser-custom" hidden>
+        <span class="cast-text"><strong id="chooser-custom-title" data-i18n="chooser.custom_location"></strong></span>
+        <button class="primary" type="button" id="chooser-custom-open" aria-describedby="chooser-custom-title"
+          data-i18n="common.choose"></button>
+      </div>
+      <form class="campaign-form" id="chooser-custom-form" hidden>
+        <h3 data-i18n="chooser.custom_location"></h3>
+        <label for="chooser-custom-name" data-i18n="common.name"></label>
+        <input type="text" id="chooser-custom-name" maxlength="100" required>
+        <label for="chooser-custom-intro" data-i18n="chooser.custom_intro"></label>
+        <textarea id="chooser-custom-intro" rows="2" maxlength="1000" required></textarea>
+        <div class="modal-actions">
+          <button class="primary" type="submit" data-i18n="common.choose"></button>
+          <button class="secondary" type="button" id="chooser-custom-back" data-i18n="common.back"></button>
+        </div>
+      </form>
       <article class="cast-sheet" id="chooser-sheet" hidden>
         <div class="cast-sheet-top">
           <img class="cast-portrait" id="sheet-portrait" alt="" hidden>

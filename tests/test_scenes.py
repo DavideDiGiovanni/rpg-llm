@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pydantic import ValidationError
 
 from app.checkpoints import list_checkpoints, load_checkpoint
 from app.i18n import AppError
@@ -11,7 +12,7 @@ from app.storage import (
     Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session, StoryDate,
     StoryDateTaken, TimeAdvance, TimeSkip,
 )
-from app.world import read_world
+from app.world import read_world, world_messages
 from tests.conftest import drain
 
 
@@ -28,6 +29,43 @@ def test_scene_starts_at_the_campaign_date(project, campaign):
     assert "# Momento della storia\nAnno 1, primavera, giorno 1, mattina. Prima di questa scena: Sono passate tre settimane." in (
         project.prompt(scene)
     )
+
+
+def test_custom_location_lives_in_the_scene_and_its_checkpoint(project, campaign):
+    requests = []
+
+    class Narrator:
+        def chat(self, messages):
+            requests.append(messages)
+            return "*Una candela arde accanto al portone.*"
+
+    places = project.worlds()[0].locations
+    custom = {"name": "Casa di Ada", "introduction": "Una candela arde vicino all'ingresso.\nFuori piove."}
+    selection = SceneSelection(campaign=campaign.id, custom_location=custom, characters=["lia"])
+    scene = routes(project, Narrator())["/api/sessions"](selection)
+
+    assert scene.location is None
+    assert custom["name"] in requests[0][0]["content"]
+    assert custom["introduction"] in requests[0][-1]["content"]
+    assert project.worlds()[0].locations == places
+    summary, = project.summaries()
+    assert summary.custom_location == selection.custom_location
+    stored = project.read(scene.id)
+    analysis = world_messages(project, stored, read_world(project, stored), 0, 1)
+    assert json.loads(analysis[-1]["content"])["luogo_della_scena"] == custom["name"]
+    checkpoint, = list_checkpoints(project, campaign)
+    loaded = load_checkpoint(project, campaign, checkpoint.id)
+    assert loaded.session.custom_location == selection.custom_location
+
+
+@pytest.mark.parametrize("selection", [
+    {},
+    {"location": "valdombra", "custom_location": {"name": "Casa di Ada", "introduction": "Un portone."}},
+    {"custom_location": {"name": "Casa di Ada", "introduction": "  "}},
+])
+def test_scene_requires_exactly_one_valid_location(campaign, selection):
+    with pytest.raises(ValidationError):
+        SceneSelection(campaign=campaign.id, **selection)
 
 
 @pytest.mark.parametrize("characters", [[], ["lia"], ["berto", "lia"]])

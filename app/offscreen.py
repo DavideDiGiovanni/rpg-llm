@@ -130,7 +130,7 @@ def offscreen_messages(
     ]
     sources = {
         "lore": project.world_card(session.world),
-        "luoghi": [entry.name for entry in project.entries(project.location_dir(session.world), "luogo.md")],
+        "luoghi": [entry.name for entry in project.locations(session.world)],
         "personaggi": characters,
         "luoghi_in_vigore": {fact.subject: fact.text for fact in facts if fact.kind == "luogo"},
         "eventi_recenti": [event.text for event in world.events if event.status == "approved"][-RECENT_EVENTS:],

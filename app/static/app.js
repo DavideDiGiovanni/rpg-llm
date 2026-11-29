@@ -7,7 +7,6 @@ const fields = {
 };
 const campaignField = byId("campaign");
 const campaignForm = byId("campaign-form");
-const locationField = byId("location");
 const playerField = byId("chosen-player");
 const campaignName = byId("campaign-name");
 const campaignSeason = byId("campaign-season");
@@ -34,6 +33,7 @@ const state = {
   scene: null,
   sidebarCharacter: null,
   castCampaign: null,
+  newLocation: null,
   busy: false,
   stopRequested: false,
   nearThreshold: false,
@@ -98,6 +98,14 @@ function entryLabel(world, kind, id) {
   return worldList(world, kind).find((entry) => entry.id === id)?.name ?? id;
 }
 
+function sceneLocationLabel(scene) {
+  return scene.custom_location?.name ?? entryLabel(scene.world, "locations", scene.location);
+}
+
+function locationSelection(entry) {
+  return entry.custom_location ? { custom_location: entry.custom_location } : { location: entry.id };
+}
+
 function sceneCharacters(scene) {
   return scene?.characters ?? (scene?.character ? [scene.character] : []);
 }
@@ -153,8 +161,7 @@ function updateControls() {
   byId("entrance-toggle").disabled = state.busy;
   updateEntranceControls();
   byId("exit-scene-character").disabled = state.busy || hasLeft(state.scene, state.sidebarCharacter);
-  const required = [campaignField, playerField, locationField];
-  byId("start").disabled = state.busy || required.some((field) => !field.value.trim());
+  byId("start").disabled = state.busy || !state.newLocation || !campaignField.value || !playerField.value;
   byId("end-scene").disabled = state.busy;
   byId("pass-time").disabled = state.busy;
   byId("retry").disabled = state.busy;
@@ -236,14 +243,15 @@ const choices = {
     choose: "common.choose_your_character", change: "scenes.change_player",
   },
   locations: {
-    field: locationField, button: byId("choose-location"),
+    button: byId("choose-location"),
     choose: "common.choose_location", change: "scenes.change_location",
   },
 };
 
 function choose(kind, entry) {
   const { field, button, choose: chooseKey, change: changeKey } = choices[kind];
-  field.value = entry?.id ?? "";
+  if (field) field.value = entry?.id ?? "";
+  else state.newLocation = entry;
   button.querySelector(".scene-choice-value").hidden = !entry;
   button.querySelector(".scene-choice-name").textContent = entry?.name ?? "";
   button.querySelector(".scene-choice-action").textContent = t(entry ? changeKey : chooseKey);
@@ -309,15 +317,18 @@ function playerPortraitChanged(world, player) {
   if (campaign?.world === world && playerField.value === player) choosePlayerOf(campaign, player);
 }
 
-/** Show the new scene form for the selected campaign, keeping the chosen location if it is in its world. */
+/** Show the new scene form for the selected campaign, keeping a valid location choice. */
 function fillLocations() {
   const campaign = selectedCampaign();
-  if (state.castCampaign !== campaign?.id) {
+  const changedCampaign = state.castCampaign !== campaign?.id;
+  if (changedCampaign) {
     newCast.set([]);
     state.castCampaign = campaign?.id;
   }
   byId("new-scene-section").hidden = !campaign;
-  const kept = worldList(campaign?.world, "locations").find(({ id }) => id === locationField.value);
+  const kept = state.newLocation?.custom_location && !changedCampaign
+    ? state.newLocation
+    : worldList(campaign?.world, "locations").find(({ id }) => id === state.newLocation?.id);
   choose("locations", kept ?? null);
   if (campaign) choosePlayerOf(campaign);
 }
@@ -342,7 +353,7 @@ function sceneLabel(sessionId) {
   const scene = state.sessions.find(({ id }) => id === sessionId);
   if (!scene) return "";
   const character = sceneCastNames(scene);
-  const location = entryLabel(scene.world, "locations", scene.location);
+  const location = sceneLocationLabel(scene);
   return character ? t("scenes.character_at_location", { character, location }) : location;
 }
 
@@ -387,7 +398,7 @@ function renderSavedScenes() {
   notice.textContent = t("scenes.none_in_campaign");
 
   for (const scene of scenes.toSorted(byStoryDate)) {
-    const { id, world, location, player, closed, date: storyDate, updated_at: updatedAt } = scene;
+    const { id, world, player, closed, date: storyDate, updated_at: updatedAt } = scene;
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -397,7 +408,7 @@ function renderSavedScenes() {
 
     const name = document.createElement("span");
     name.className = "saved-scene-name";
-    name.textContent = [sceneCastNames(scene), entryLabel(world, "locations", location)].filter(Boolean).join(" · ");
+    name.textContent = [sceneCastNames(scene), sceneLocationLabel(scene)].filter(Boolean).join(" · ");
 
     const meta = document.createElement("span");
     meta.className = "saved-scene-meta";
@@ -723,7 +734,7 @@ function renderScene(visibleMessages = state.scene.messages) {
   byId("scene-title").textContent = labelFor("worlds", scene.world);
   const meta = byId("scene-meta");
   meta.textContent = [
-    entryLabel(scene.world, "locations", scene.location),
+    sceneLocationLabel(scene),
     scene.date ? storyDateLabel(scene.date) : "",
     scene.weather && t(`weather.${scene.weather.condition}`),
     labelFor("campaigns", scene.campaign),
@@ -927,8 +938,10 @@ function startCampaignScene() {
     start.textContent = t("scenes.preparing");
     try {
       const scene = await api("/api/sessions", {
-        campaign: campaign.id, player: playerField.value, location: locationField.value, characters: newCast.ids(),
+        campaign: campaign.id, player: playerField.value, characters: newCast.ids(),
+        ...locationSelection(state.newLocation),
       });
+      if (scene.custom_location) choose("locations", null);
       updateCampaign({ ...campaign, player: scene.player });
       showScene(scene);
     } finally {

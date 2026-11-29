@@ -19,9 +19,10 @@ function makeSortable(list, onReorder) {
 
   list.addEventListener("pointerdown", (event) => {
     const handle = event.target.closest(".drag-handle");
-    if (!handle || event.button !== 0) return;
+    const item = handle?.closest("li");
+    if (item?.parentElement !== list || event.button !== 0) return;
     event.preventDefault();
-    dragged = handle.closest("li");
+    dragged = item;
     before = order().join();
     dragged.classList.add("dragging");
     handle.setPointerCapture(event.pointerId);
@@ -42,9 +43,9 @@ function makeSortable(list, onReorder) {
 
   list.addEventListener("keydown", (event) => {
     const handle = event.target.closest(".drag-handle");
-    if (!handle || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const item = handle?.closest("li");
+    if (item?.parentElement !== list || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
     event.preventDefault();
-    const item = handle.closest("li");
     const target = event.key === "ArrowUp" ? item.previousElementSibling : item.nextElementSibling?.nextElementSibling;
     if (event.key === "ArrowUp" && !target) return;
     if (event.key === "ArrowDown" && !item.nextElementSibling) return;

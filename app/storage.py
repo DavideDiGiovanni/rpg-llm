@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Annotated, Any, Callable, Literal, Self
+from typing import Annotated, Any, Callable, Literal, Self, TypeVar
 from unicodedata import normalize
 from uuid import uuid4
 
@@ -27,6 +27,9 @@ from app.story_time import MOMENTS, DailyWeather, Moment, Season, StoryDate, dai
 
 SLUG_PATTERN = r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
+LOCATION_SEGMENT = r"\w(?:[\w '-]*[\w'-])?"
+LOCATION_ID_PATTERN = rf"^{LOCATION_SEGMENT}(?:/{LOCATION_SEGMENT})*$"
+LocationId = Annotated[str, StringConstraints(pattern=LOCATION_ID_PATTERN)]
 MessageIndex = Annotated[int, Field(ge=0, strict=True)]
 FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
@@ -50,8 +53,15 @@ class LibraryEntry(BaseModel):
     name: str
 
 
+class LocationEntry(LibraryEntry):
+    id: LocationId
+
+
+Entry = TypeVar("Entry", bound=LibraryEntry)
+
+
 class WorldEntry(LibraryEntry):
-    locations: list[LibraryEntry]
+    locations: list[LocationEntry]
     characters: list[LibraryEntry]
     players: list[LibraryEntry]
 
@@ -127,15 +137,27 @@ class Campaign(CampaignRequest):
         return daily_weather(self.weather_seed or self.id, date)
 
 
+class CustomLocation(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\r\n]+$")]
+    introduction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
 class SceneSelection(BaseModel):
     campaign: Slug
-    location: Slug
+    location: LocationId | None = None
+    custom_location: CustomLocation | None = None
     character: Slug | None = None
     characters: list[Slug] = Field(default_factory=list)
     # The player character of the scene; without one, the last one used in the campaign.
     player: Slug | None = None
     # What happened in the story time before this scene, written by the player when the previous one ended.
     time_note: TimeNote = ""
+
+    @model_validator(mode="after")
+    def validate_location(self) -> Self:
+        if (self.location is None) == (self.custom_location is None):
+            raise ValueError("Indica un luogo del mondo oppure una stanza custom.")
+        return self
 
     @model_validator(mode="after")
     def normalize_cast(self) -> Self:
@@ -335,8 +357,11 @@ class Project:
             for path in directory.glob(f"*/{card}")
             if re.fullmatch(SLUG_PATTERN, path.parent.name) and path.is_file()
         ]
+        return self._ordered_entries(directory, found)
+
+    def _ordered_entries(self, directory: Path, entries: list[Entry]) -> list[Entry]:
         rank = {slug: index for index, slug in enumerate(self.read_order(directory))}
-        return sorted(found, key=lambda entry: (rank.get(entry.id, len(rank)), entry.name.casefold()))
+        return sorted(entries, key=lambda entry: (rank.get(entry.id, len(rank)), entry.name.casefold(), entry.id))
 
     def read_order(self, directory: Path) -> list[str]:
         try:
@@ -349,17 +374,20 @@ class Project:
 
     def save_order(self, directory: Path, card: str, ids: list[str]) -> list[LibraryEntry]:
         """Save a new order of all the entries of a folder."""
-        known = {entry.id for entry in self.entries(directory, card)}
+        return self._save_entry_order(directory, self.entries(directory, card), ids)
+
+    def _save_entry_order(self, directory: Path, entries: list[Entry], ids: list[str]) -> list[Entry]:
+        known = {entry.id: entry for entry in entries}
         if sorted(ids) != sorted(known):
             raise ProjectDataError("error.order.invalid")
         write_atomically(self.root, directory / ORDER_FILE, ORDER_ADAPTER.dump_json(ids, indent=2) + b"\n")
-        return self.entries(directory, card)
+        return [known[entry_id] for entry_id in ids]
 
     def worlds(self) -> list[WorldEntry]:
         return [
             WorldEntry(
                 **world.model_dump(),
-                locations=self.entries(self.location_dir(world.id), LOCATION_CARD),
+                locations=self.locations(world.id),
                 characters=self.cast(world.id, "characters"),
                 players=self.cast(world.id, "players"),
             )
@@ -399,11 +427,66 @@ class Project:
     def location_dir(self, world: Slug) -> Path:
         return self.worlds_dir / world / "luoghi"
 
-    def location_card(self, world: Slug, location: Slug) -> str:
-        return read_text(self.location_dir(world) / location / LOCATION_CARD)
+    def locations(self, world: Slug) -> list[LocationEntry]:
+        directory = self.location_dir(world)
+        resolved = directory.resolve()
+        entries = []
+        for card in directory.rglob(LOCATION_CARD):
+            location = card.parent.relative_to(directory).as_posix()
+            if re.fullmatch(LOCATION_ID_PATTERN, location) and card.is_file() and card.resolve().is_relative_to(resolved):
+                entries.append(LocationEntry(id=location, name=self.display_name(card)))
+        return self._ordered_entries(directory, entries)
 
-    def location_name(self, world: Slug, location: Slug) -> str:
-        return self.display_name(self.location_dir(world) / location / LOCATION_CARD)
+    def save_location_order(self, world: Slug, ids: list[LocationId]) -> list[LocationEntry]:
+        return self._save_entry_order(self.location_dir(world), self.locations(world), ids)
+
+    def _location_file(self, world: Slug, location: LocationId, filename: str) -> Path:
+        directory = self.location_dir(world)
+        path = directory / location / filename
+        if (
+            re.fullmatch(LOCATION_ID_PATTERN, location)
+            and path.is_file()
+            and path.resolve().is_relative_to(directory.resolve())
+        ):
+            return path
+        raise MissingFile("error.storage.missing_file", path=f"{location}/{filename}")
+
+    def location_card(self, world: Slug, location: LocationId) -> str:
+        return read_text(self._location_file(world, location, LOCATION_CARD))
+
+    def location_name(self, world: Slug, location: LocationId) -> str:
+        return self.display_name(self._location_file(world, location, LOCATION_CARD))
+
+    def location_opening(self, world: Slug, location: LocationId) -> str:
+        try:
+            return read_text(self._location_file(world, location, "opening.md"))
+        except MissingFile:
+            return ""
+
+    def location_ancestors(self, world: Slug, location: LocationId) -> list[LocationEntry]:
+        ancestors = []
+        folder = Path(location)
+        for parent in reversed(folder.parents[:-1]):
+            parent_id = parent.as_posix()
+            try:
+                name = self.location_name(world, parent_id)
+            except MissingFile:
+                label = re.sub(r"[-_]+", " ", parent.name).strip() or parent.name
+                name = label[0].upper() + label[1:]
+            ancestors.append(LocationEntry(id=parent_id, name=name))
+        return ancestors
+
+    def location_context(self, world: Slug, location: LocationId) -> str:
+        card = self.location_card(world, location)
+        parent_cards = []
+        for parent in reversed(Path(location).parents[:-1]):
+            try:
+                parent_cards.append(self.location_card(world, parent.as_posix()))
+            except MissingFile:
+                continue
+        if not parent_cards:
+            return card
+        return "\n\n".join([card, "# Luoghi che contengono quello della scena", *parent_cards])
 
     def create_card(self, directory: Path, card: str, markdown: str, extra: dict[str, str] | None = None) -> LibraryEntry:
         """Add a card in a new folder named after its first heading, with optional extra files."""
@@ -527,12 +610,23 @@ class Project:
     def prompt_rules(self, name: Literal["roleplay", "memory"], language: Language) -> str:
         return read_text(self.config_dir / "prompts" / language / f"{name}.md")
 
+    def scene_location_name(self, session: SessionSummary) -> str:
+        if session.custom_location is not None:
+            return session.custom_location.name
+        assert session.location is not None
+        return self.location_name(session.world, session.location)
+
     def prompt(
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),
     ) -> str:
         rules = self.prompt_rules("roleplay", language)
         world = self.world_card(session.world)
-        location = self.location_card(session.world, session.location)
+        if session.custom_location is not None:
+            custom = session.custom_location
+            location = f"## {custom.name}\n\n{custom.introduction}"
+        else:
+            assert session.location is not None
+            location = self.location_context(session.world, session.location)
         player = self.card(session.world, "players", session.player)
         # The first heading is library metadata, which may identify an otherwise unknown player.
         player = FIRST_HEADING.sub("", player, count=1).strip()
@@ -593,15 +687,19 @@ class Project:
 
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
-        self.location_card(campaign.world, selection.location)
+        if selection.location is not None:
+            self.location_card(campaign.world, selection.location)
         for character in selection.characters:
             self.card(campaign.world, "characters", character)
         player = selection.player or campaign.player
         self.card(campaign.world, "players", player)
         if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):
             raise StoryDateTaken("error.scene.date_taken", date=partial(story_date_text, date=campaign.date))
-        opening_path = self.location_dir(campaign.world) / selection.location / "opening.md"
-        opening = read_text(opening_path) if opening_path.is_file() else ""
+        if selection.custom_location is not None:
+            opening = selection.custom_location.introduction
+        else:
+            assert selection.location is not None
+            opening = self.location_opening(campaign.world, selection.location)
         session = Session(
             **selection.model_dump(exclude={"player"}),
             world=campaign.world,

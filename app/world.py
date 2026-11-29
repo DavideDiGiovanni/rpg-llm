@@ -36,7 +36,6 @@ from app.memories import (
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import (
-    LOCATION_CARD,
     Project,
     ProjectDataError,
     Session,
@@ -269,7 +268,7 @@ def world_context(project: Project, session: Session, budget: int) -> str:
     archive = read_world(project, session)
     facts = facts_in_force(archive)
     events = [event for event in archive.events if event.status == "approved"]
-    location = project.display_name(project.location_dir(session.world) / session.location / LOCATION_CARD)
+    location = project.scene_location_name(session)
     focus = scene_focus(project, session, location)
     scene_subjects = {name_key(location), *(name_key(project.npc_name(session, npc)) for npc in session.characters)}
 
@@ -319,7 +318,7 @@ def world_messages(
     facts = facts_in_force(archive)
     carry = max(0, start - CARRY_MESSAGES)
     sources = {
-        "luogo_della_scena": project.location_name(session.world, session.location),
+        "luogo_della_scena": project.scene_location_name(session),
         "stato_in_vigore": {
             title.casefold(): {fact.subject: fact.text for fact in facts if fact.kind == kind}
             for kind, title in SECTIONS.items()

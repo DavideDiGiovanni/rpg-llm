@@ -10,7 +10,9 @@ from pydantic import BaseModel, ValidationError
 from app.i18n import AppError
 from app.memories import MemoryArchive, ProfileVersion, current_profile
 from app.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
-from app.storage import CAST, FIRST_HEADING, LOCATION_CARD, CastKind, LibraryEntry, Project, ProjectDataError, Slug, read_text
+from app.storage import (
+    CAST, FIRST_HEADING, CastKind, Entry, LibraryEntry, LocationEntry, LocationId, Project, ProjectDataError, Slug,
+)
 
 
 class Hero(BaseModel):
@@ -38,13 +40,12 @@ class CastSheet(CastMember, HeroSheet):
     profile: list[ProfileVersion]
 
 
-class Place(BaseModel):
+class Place(LocationEntry):
     """A location as offered when choosing where a scene of the campaign takes place."""
 
-    id: Slug
-    name: str
     intro: str
     scenes: int
+    ancestors: list[LocationEntry]
 
 
 class PlaceSheet(Place):
@@ -54,6 +55,10 @@ class PlaceSheet(Place):
 
 class NewOrder(BaseModel):
     ids: list[Slug]
+
+
+class NewLocationOrder(NewOrder):
+    ids: list[LocationId]
 
 
 def without_title(card: str) -> str:
@@ -104,16 +109,15 @@ def cast_router(project: Project) -> APIRouter:
             memories=sum(entry.status == "approved" for entry in archive.entries),
         )
 
-    def place_sheet(world: str, location: str, name: str, scenes: Counter[str]) -> PlaceSheet:
-        folder = project.location_dir(world) / location
-        description = without_title(read_text(folder / LOCATION_CARD))
-        opening = read_text(folder / "opening.md") if (folder / "opening.md").is_file() else ""
+    def place_sheet(world: Slug, location: LocationId, name: str, scenes: Counter[str]) -> PlaceSheet:
+        description = without_title(project.location_card(world, location))
         return PlaceSheet(
             id=location, name=name, intro=intro(description), scenes=scenes[location],
-            description=description, opening=opening,
+            ancestors=project.location_ancestors(world, location), description=description,
+            opening=project.location_opening(world, location),
         )
 
-    def ordered(save: Callable[[list[str]], list[LibraryEntry]], order: NewOrder) -> list[LibraryEntry]:
+    def ordered(save: Callable[[list[str]], list[Entry]], order: NewOrder) -> list[Entry]:
         try:
             return save(order.ids)
         except ProjectDataError as error:
@@ -152,11 +156,10 @@ def cast_router(project: Project) -> APIRouter:
         """The locations of the campaign's world; the response keeps only the fields of Place."""
         world = project.campaign(campaign_id).world
         scenes = scene_counts(campaign_id, "location")
-        locations = project.entries(project.location_dir(world), LOCATION_CARD)
-        return [place_sheet(world, entry.id, entry.name, scenes) for entry in locations]
+        return [place_sheet(world, entry.id, entry.name, scenes) for entry in project.locations(world)]
 
-    @router.get(campaign_route + "/locations/{location}")
-    def show_place(campaign_id: Slug, location: Slug) -> PlaceSheet:
+    @router.get(campaign_route + "/locations/{location:path}")
+    def show_place(campaign_id: Slug, location: LocationId) -> PlaceSheet:
         world = project.campaign(campaign_id).world
         name = project.location_name(world, location)
         return place_sheet(world, location, name, scene_counts(campaign_id, "location"))
@@ -175,9 +178,8 @@ def cast_router(project: Project) -> APIRouter:
         return order_cast(world, "players", order)
 
     @router.put("/api/worlds/{world}/locations/order")
-    def order_locations(world: Slug, order: NewOrder) -> list[LibraryEntry]:
+    def order_locations(world: Slug, order: NewLocationOrder) -> list[LocationEntry]:
         project.world_card(world)
-        folder = project.location_dir(world)
-        return ordered(lambda ids: project.save_order(folder, LOCATION_CARD, ids), order)
+        return ordered(lambda ids: project.save_location_order(world, ids), order)
 
     return router

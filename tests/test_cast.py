@@ -2,7 +2,7 @@ import pytest
 from PIL import Image
 
 import app.memories as memories
-from app.cast import NewOrder, cast_router, intro
+from app.cast import NewLocationOrder, NewOrder, cast_router, intro
 from app.i18n import AppError
 from app.portraits import portraits_router
 from app.storage import LocationRequest, SceneSelection, TimeAdvance
@@ -92,15 +92,46 @@ def test_locations_list_scenes_and_opening(project, campaign, make_scene):
     places = endpoints[("GET", "/api/campaigns/{campaign_id}/locations")](campaign.id)
     assert [(place.id, place.scenes) for place in places] == [("valdombra", 1)]
     assert places[0].intro.startswith("Valdombra è una cittadina")
-    sheet = endpoints[("GET", "/api/campaigns/{campaign_id}/locations/{location}")](campaign.id, "valdombra")
+    sheet = endpoints[("GET", "/api/campaigns/{campaign_id}/locations/{location:path}")](campaign.id, "valdombra")
     assert sheet.opening.startswith("*Sotto la tettoia")
+
+
+def test_nested_locations_use_folder_paths_and_optional_ancestor_cards(project, campaign):
+    location = "valdombra/Città alta/giardino"
+    folder = project.location_dir(campaign.world) / location
+    folder.mkdir(parents=True)
+    (folder / "luogo.md").write_text("# Giardino\n\nAccanto alla torre crescono rose.", encoding="utf-8")
+    (folder / "opening.md").write_text("*Il cancello è aperto.*", encoding="utf-8")
+    scene = project.create(SceneSelection(campaign=campaign.id, location=location))
+    assert scene.messages[0].content == "*Il cancello è aperto.*"
+    assert project.read(scene.id).location == location
+    prompt = project.prompt(scene)
+    assert "# Giardino" in prompt
+    assert prompt.count("# Valdombra") == 1
+    assert {entry.id for entry in project.worlds()[0].locations} == {"valdombra", location}
+
+    endpoints = all_routes(project)
+    list_places = endpoints[("GET", "/api/campaigns/{campaign_id}/locations")]
+    order = endpoints[("PUT", "/api/worlds/{world}/locations/order")]
+    assert [entry.id for entry in order(campaign.world, NewLocationOrder(ids=["valdombra", location]))] == [
+        "valdombra", location,
+    ]
+    valdombra, garden = list_places(campaign.id)
+    assert valdombra.ancestors == [] and valdombra.scenes == 0
+    assert garden.id == location and garden.scenes == 1
+    assert [(ancestor.id, ancestor.name) for ancestor in garden.ancestors] == [
+        ("valdombra", "Valdombra"),
+        ("valdombra/Città alta", "Città alta"),
+    ]
+    sheet = endpoints[("GET", "/api/campaigns/{campaign_id}/locations/{location:path}")](campaign.id, location)
+    assert sheet.opening == scene.messages[0].content
 
 
 def test_saved_order_comes_first_and_new_entries_follow_by_name(project):
     for name in ("Borgo", "Abbazia"):
         add_location(project, name)
     order = all_routes(project)[("PUT", "/api/worlds/{world}/locations/order")]
-    saved = order("mondo-senza-nome", NewOrder(ids=["valdombra", "borgo", "abbazia"]))
+    saved = order("mondo-senza-nome", NewLocationOrder(ids=["valdombra", "borgo", "abbazia"]))
     assert [entry.id for entry in saved] == ["valdombra", "borgo", "abbazia"]
     add_location(project, "Castello")
     folder = project.location_dir("mondo-senza-nome")

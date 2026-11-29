@@ -77,7 +77,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     error.hidden = false;
   }
 
-  /** The entry of the scene's world with the given id, among its locations, NPCs or player characters. */
+  /** A character of the scene's world with the given id. */
   function worldEntry(kind, id) {
     const entries = library().worlds.find(({ id: world }) => world === scene.world)?.[kind] ?? [];
     return entries.find((entry) => entry.id === id) ?? { id, name: id };
@@ -191,8 +191,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function setNextLocation(place) {
-    nextLocation = place.id;
-    showPick("end-location", place);
+    nextLocation = place;
+    byId("end-location-name").hidden = !place;
+    showPick("end-location", place ?? { name: "" });
+    byId("end-open-next").disabled = !place;
   }
 
   function setNextPlayer(hero) {
@@ -201,7 +203,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function showNext() {
-    setNextLocation(worldEntry("locations", scene.location));
+    const world = library().worlds.find(({ id }) => id === scene.world);
+    setNextLocation(world?.locations.find(({ id }) => id === scene.location) ?? null);
     nextCast.set(sceneCharacters(scene).map((character) => worldEntry("characters", character)));
     setNextPlayer(worldEntry("players", scene.player));
     show("next");
@@ -350,7 +353,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const next = await api("/api/sessions", {
       campaign: scene.campaign,
       player: nextPlayer,
-      location: nextLocation,
+      ...locationSelection(nextLocation),
       characters: nextCast.ids(),
       time_note: byId("end-note").value.trim(),
     });

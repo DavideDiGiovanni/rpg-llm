@@ -9,6 +9,10 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   const list = byId("chooser-list");
   const sheet = byId("chooser-sheet");
   const create = byId("chooser-new");
+  const custom = byId("chooser-custom");
+  const customForm = byId("chooser-custom-form");
+  const customName = byId("chooser-custom-name");
+  const customIntro = byId("chooser-custom-intro");
   let kind = null;
   let campaign = null;
   let shown = null;
@@ -75,7 +79,7 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
 
   function path(id) {
     const base = `/api/campaigns/${encodeURIComponent(campaign.id)}/${kind}`;
-    return id ? `${base}/${encodeURIComponent(id)}` : base;
+    return id ? `${base}/${id.split("/").map(encodeURIComponent).join("/")}` : base;
   }
 
   async function load(action, message) {
@@ -107,41 +111,96 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     onChoose(entry);
   }
 
-  function renderList(entries) {
-    list.replaceChildren(...entries.map((entry) => {
+  function dragHandle(name) {
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "drag-handle";
+    handle.textContent = "⠿";
+    handle.setAttribute("aria-label", t("chooser.move", { name }));
+    return handle;
+  }
+
+  function renderEntry(entry, sortable = true) {
+    const item = document.createElement("li");
+    item.className = "cast-item";
+    item.dataset.id = entry.id;
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "cast-open";
+    const text = document.createElement("span");
+    text.className = "cast-text";
+    const name = document.createElement("strong");
+    name.textContent = entry.name;
+    const intro = document.createElement("span");
+    intro.textContent = entry.intro;
+    const status = document.createElement("span");
+    status.className = "cast-meetings";
+    status.textContent = kinds[kind].status(entry);
+    text.append(name, intro, status);
+    if (entry.thumbnail) open.append(thumbnail(entry.thumbnail));
+    open.append(text);
+    open.addEventListener("click", () => void showSheet(entry.id));
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.className = "primary";
+    pick.disabled = selected.has(entry.id);
+    pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
+    pick.addEventListener("click", () => choose(entry));
+    if (sortable) item.append(dragHandle(entry.name));
+    item.append(open, pick);
+    return item;
+  }
+
+  /** Keep folders in the order of their first location in the saved world order. */
+  function locationTree(entries) {
+    const roots = new Map();
+    for (const entry of entries) {
+      let siblings = roots;
+      for (const location of [...entry.ancestors, entry]) {
+        const { id, name } = location;
+        if (!siblings.has(id)) siblings.set(id, { id, name, children: new Map() });
+        const node = siblings.get(id);
+        if (location === entry) node.entry = entry;
+        siblings = node.children;
+      }
+    }
+    return roots;
+  }
+
+  function renderLocations(nodes, expanded) {
+    return Array.from(nodes.values(), ({ id, name, entry, children }) => {
+      if (!children.size) return renderEntry(entry);
       const item = document.createElement("li");
-      item.className = "cast-item";
-      item.dataset.id = entry.id;
-      const handle = document.createElement("button");
-      handle.type = "button";
-      handle.className = "drag-handle";
-      handle.textContent = "⠿";
-      handle.setAttribute("aria-label", t("chooser.move", { name: entry.name }));
-      const open = document.createElement("button");
-      open.type = "button";
-      open.className = "cast-open";
-      const text = document.createElement("span");
-      text.className = "cast-text";
-      const name = document.createElement("strong");
-      name.textContent = entry.name;
-      const intro = document.createElement("span");
-      intro.textContent = entry.intro;
-      const status = document.createElement("span");
-      status.className = "cast-meetings";
-      status.textContent = kinds[kind].status(entry);
-      text.append(name, intro, status);
-      if (entry.thumbnail) open.append(thumbnail(entry.thumbnail));
-      open.append(text);
-      open.addEventListener("click", () => void showSheet(entry.id));
-      const pick = document.createElement("button");
-      pick.type = "button";
-      pick.className = "primary";
-      pick.disabled = selected.has(entry.id);
-      pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
-      pick.addEventListener("click", () => choose(entry));
-      item.append(handle, open, pick);
+      item.className = "location-branch";
+      item.dataset.id = id;
+      const folder = document.createElement("details");
+      folder.open = expanded.has(id);
+      const label = document.createElement("summary");
+      label.textContent = name;
+      folder.append(label);
+      if (entry) {
+        const ownCard = document.createElement("ul");
+        ownCard.className = "cast-list location-children";
+        ownCard.append(renderEntry(entry, false));
+        folder.append(ownCard);
+      }
+      const nested = document.createElement("ul");
+      nested.className = "cast-list location-children";
+      nested.append(...renderLocations(children, expanded));
+      folder.append(nested);
+      makeSortable(nested, saveOrder);
+      item.append(dragHandle(name), folder);
       return item;
-    }));
+    });
+  }
+
+  function renderList(entries) {
+    if (kind === "locations") {
+      const expanded = new Set(Array.from(list.querySelectorAll("details[open]"), (folder) => folder.parentElement.dataset.id));
+      list.replaceChildren(...renderLocations(locationTree(entries), expanded));
+    } else {
+      list.replaceChildren(...entries.map((entry) => renderEntry(entry)));
+    }
   }
 
   function showPortraits(gallery) {
@@ -189,17 +248,21 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
   }
 
   function showPart(part) {
-    for (const element of [list, sheet]) element.hidden = element !== part;
+    for (const element of [list, sheet, customForm]) element.hidden = element !== part;
     create.hidden = part !== list;
+    custom.hidden = part !== list || kind !== "locations";
     dialog.scrollTop = 0;
   }
 
   function saveOrder(ids) {
     const orderedKind = kind;
     const orderedCampaign = campaign;
+    const orderedIds = kind === "locations"
+      ? Array.from(list.querySelectorAll(".cast-item[data-id]"), (item) => item.dataset.id)
+      : ids;
     void load(async () => {
       try {
-        onOrdered(orderedKind, orderedCampaign, await api(kinds[orderedKind].order(), { ids }, "PUT"));
+        onOrdered(orderedKind, orderedCampaign, await api(kinds[orderedKind].order(), { ids: orderedIds }, "PUT"));
       } catch (failure) {
         await reloadList();
         throw failure;
@@ -209,6 +272,30 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
 
   makeSortable(list, saveOrder);
   byId("chooser-back").addEventListener("click", () => showPart(list));
+  byId("chooser-custom-open").addEventListener("click", () => {
+    latestRequests.sheet += 1;
+    showPart(customForm);
+    customName.focus();
+  });
+  byId("chooser-custom-back").addEventListener("click", () => {
+    showPart(list);
+    byId("chooser-custom-open").focus();
+  });
+  for (const field of [customName, customIntro]) {
+    field.addEventListener("input", () => field.setCustomValidity(""));
+  }
+  customForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = customName.value.trim();
+    const introduction = customIntro.value.trim();
+    if (!name || !introduction) {
+      const field = !name ? customName : customIntro;
+      field.setCustomValidity(t("chooser.custom_required"));
+      field.reportValidity();
+      return;
+    }
+    choose({ id: "", name, custom_location: { name, introduction } });
+  });
   byId("chooser-portraits").addEventListener("click", () => {
     if (!shown) return;
     const entry = shown;
@@ -233,6 +320,9 @@ function setupChooser({ onOrdered, onCreated, createCard, openPortraits }) {
     onChoose = chosen;
     selected = new Set(selectedIds);
     shown = null;
+    customForm.reset();
+    customName.setCustomValidity("");
+    customIntro.setCustomValidity("");
     byId("chooser-title").textContent = kinds[kind].title;
     create.textContent = kinds[kind].create;
     list.replaceChildren();
