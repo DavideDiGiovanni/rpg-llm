@@ -1105,18 +1105,8 @@ async function exitCharacter(scene, character, message) {
       });
       showScene(updated, { collapseTools: false, character });
       byId("character-panel").open = true;
-      let analysis = null;
-      try {
-        const data = await requestJson(sceneMemories(updated.id, character, "analyze"), { method: "POST" });
-        let message = data.entries.some(({ status }) => status === "pending") ? "" : t("review.no_new_proposals");
-        if (data.rejected_proposals) {
-          message = [message, t("common.rejected_proposals", { count: data.rejected_proposals })].filter(Boolean).join(" ");
-        }
-        analysis = { data, message };
-      } finally {
-        review.show(updated);
-        showSelectedMemories(updated, { analysis });
-      }
+      review.show(updated);
+      showSelectedMemories(updated, { analysis: null });
     });
   } finally {
     characterDialog.close();
@@ -1129,8 +1119,13 @@ async function exitCharacter(scene, character, message) {
 function addCharacters(scene, body) {
   const path = sceneApi(scene.id, "characters");
   const entering = body.start === undefined;
-  void perform(t(entering ? "cast.entering" : "cast.registering"), async () => {
+  const returning = body.characters.filter((character) => hasLeft(scene, character));
+  void perform(t(returning.length ? "cast.returning" : entering ? "cast.entering" : "cast.registering"), async () => {
     try {
+      // The turns up to an exit wait for End scene; a returning NPC needs them analyzed before the new entrance.
+      for (const character of returning) {
+        await requestJson(sceneMemories(scene.id, character, "analyze"), { method: "POST" });
+      }
       const updated = entering
         ? await narrate(path, body, scene.messages, { discardOnStop: true }) : await api(path, body);
       if (updated) closeEntrance();
