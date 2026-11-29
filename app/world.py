@@ -263,21 +263,25 @@ def world_context(project: Project, session: Session, budget: int) -> str:
     """The world state as in stato.md, filling the budget in order of priority.
 
     First the facts about the location, the cast, the player character and the people in the scene,
-    then the approved events, recent first, then the other facts. The text keeps the order of stato.md.
+    then those about the locations containing the scene's location, then the approved events, recent first,
+    then the other facts. The text keeps the order of stato.md.
     """
     archive = read_world(project, session)
     facts = facts_in_force(archive)
     events = [event for event in archive.events if event.status == "approved"]
-    location = project.scene_location_name(session)
+    location, *containing = project.scene_location_names(session)
     focus = scene_focus(project, session, location)
     scene_subjects = {name_key(location), *(name_key(project.npc_name(session, npc)) for npc in session.characters)}
+    containing_subjects = {name_key(name) for name in containing}
 
     def rank(item: WorldFact | WorldEvent) -> int:
         if isinstance(item, WorldEvent):
-            return 2
+            return 3
         if name_key(item.subject) in scene_subjects:
             return 0
-        return 1 if focus.mentions(item.subject) else 3
+        if focus.mentions(item.subject):
+            return 1
+        return 2 if name_key(item.subject) in containing_subjects else 4
 
     def render(items: list[WorldFact | WorldEvent]) -> str:
         ids = {item.id for item in items}

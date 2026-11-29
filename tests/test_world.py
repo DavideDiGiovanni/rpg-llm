@@ -130,6 +130,19 @@ def test_world_context_includes_the_location_and_all_cast_members(project, campa
         assert "Persona0" not in context
 
 
+def test_world_context_follows_with_the_locations_containing_the_scene(project, campaign):
+    castle = project.location_dir(campaign.world) / "valcrest" / "castello"
+    castle.mkdir(parents=True)
+    (castle / "opening.md").write_text("*Le torri.*", encoding="utf-8")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valcrest/castello"))
+    city = fact("city", "Valcrest", "Le porte sono chiuse.").model_copy(update={"kind": "luogo"})
+    distant = [fact(f"f{index}", f"Persona{index}", "Vive lontano dal ponte. " * 18) for index in range(10)]
+    world.save_world(project, scene, world.WorldArchive(facts=[*distant, city]))
+    context = world.world_context(project, scene, 135)
+    assert "Le porte sono chiuse." in context
+    assert "Persona0" not in context
+
+
 def test_manual_fact_and_undo(project, make_scene):
     scene = make_scene([WAREHOUSE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis()))

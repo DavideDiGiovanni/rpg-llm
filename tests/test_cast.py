@@ -112,8 +112,11 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     assert scene.messages[0].content == "*Il cancello è aperto.*"
     assert project.read(scene.id).location == garden
     prompt = project.prompt(scene)
-    assert "# Luogo della scena\n# Giardino" in prompt
-    assert prompt.count("# Città alta") == prompt.count("# Castello reale") == 1
+    assert (
+        "# Luogo della scena\nCollocazione, dal più interno al più esterno: Giardino › Castello reale › Città alta."
+        "\n\n## Giardino\n\n## Luoghi che contengono quello della scena"
+        "\n\n### Città alta\n\nLe mura dominano la vallata.\n\n### Castello reale\n\nLe torri sono di pietra."
+    ) in prompt
     assert "Il ponte levatoio scende" not in prompt
     assert {entry.id: entry.selectable for entry in project.worlds()[0].locations} == {
         "valdombra": True, city: False, castle: True, garden: True,
@@ -139,7 +142,7 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     assert sheet(campaign.id, garden).opening == scene.messages[0].content
 
     (folder / "opening.md").unlink()
-    assert "# Luogo della scena\n# Giardino" in project.prompt(project.read(scene.id))
+    assert "\n\n## Giardino\n\n" in project.prompt(project.read(scene.id))
 
 
 def test_saved_order_comes_first_and_new_entries_follow_by_name(project):

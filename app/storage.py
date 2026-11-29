@@ -34,6 +34,7 @@ LocationId = Annotated[str, StringConstraints(pattern=LOCATION_ID_PATTERN)]
 MessageIndex = Annotated[int, Field(ge=0, strict=True)]
 FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
+HEADING_MARKS = re.compile(r"^#{1,6}(?=[ \t])", re.MULTILINE)
 WORLD_CARD = "lore.md"
 # The people of a world: the NPCs and the player characters, each with its folder and card.
 CastKind = Literal["characters", "players"]
@@ -331,6 +332,11 @@ class SceneClosed(AppError):
     status_code = 409
 
 
+def demote_headings(markdown: str, levels: int) -> str:
+    """Move every Markdown heading down by the given number of levels, up to the sixth."""
+    return HEADING_MARKS.sub(lambda marks: "#" * min(6, len(marks[0]) + levels), markdown)
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8").strip()
@@ -550,15 +556,25 @@ class Project:
             ancestors.append(LocationLabel(id=parent, name=self.location_name(world, parent)))
         return ancestors
 
+    def location_names(self, world: Slug, location: LocationId) -> list[str]:
+        """The location's name followed by those of the locations containing it, innermost first."""
+        ancestors = reversed(self.location_ancestors(world, location))
+        return [self.location_name(world, location), *(ancestor.name for ancestor in ancestors)]
+
     def location_context(self, world: Slug, location: LocationId) -> str:
-        card = self.location_card(world, location) or f"# {self._location_folder_name(location)}"
-        parent_cards = [
-            description for parent in reversed(Path(location).parents[:-1])
-            if (description := self.location_card(world, parent.as_posix()))
-        ]
-        if not parent_cards:
+        """The card under the scene heading, with its placement and the cards of the locations containing it."""
+        card = demote_headings(self.location_card(world, location) or f"# {self._location_folder_name(location)}", 1)
+        names = self.location_names(world, location)
+        if len(names) == 1:
             return card
-        return "\n\n".join([card, "# Luoghi che contengono quello della scena", *parent_cards])
+        sections = [f"Collocazione, dal più interno al più esterno: {' › '.join(names)}.", card]
+        parent_cards = [
+            demote_headings(description, 2) for ancestor in self.location_ancestors(world, location)
+            if (description := self.location_card(world, ancestor.id))
+        ]
+        if parent_cards:
+            sections += ["## Luoghi che contengono quello della scena", *parent_cards]
+        return "\n\n".join(sections)
 
     def create_card(self, directory: Path, card: str, markdown: str, extra: dict[str, str] | None = None) -> LibraryEntry:
         """Add a card in a new folder named after its first heading, with optional extra files."""
@@ -733,6 +749,13 @@ class Project:
             return session.custom_location.name
         assert session.location is not None
         return self.location_name(session.world, session.location)
+
+    def scene_location_names(self, session: SessionSummary) -> list[str]:
+        """The scene's location name followed by those of the locations containing it, innermost first."""
+        if session.custom_location is not None:
+            return [session.custom_location.name]
+        assert session.location is not None
+        return self.location_names(session.world, session.location)
 
     def prompt(
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),

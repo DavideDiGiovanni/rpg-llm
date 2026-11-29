@@ -30,7 +30,8 @@ def test_scene_takes_world_and_player_from_campaign(project, campaign):
     assert scene.messages[0].role == "assistant"
     prompt = project.prompt(scene)
     assert "# Lore del mondo\n# Mondo senza nome" in prompt
-    assert "# Luogo della scena\n# Valdombra" in prompt
+    assert "# Luogo della scena\n## Valdombra" in prompt
+    assert "Collocazione" not in prompt
 
 
 def test_unknown_campaign_is_not_found(project):
@@ -46,7 +47,20 @@ def test_new_location_is_listed_and_opens_scenes(project, campaign):
     assert [location.name for location in project.worlds()[0].locations] == ["Porto Fumo", "Valdombra"]
     scene = project.create(SceneSelection(campaign=campaign.id, location="porto-fumo", character="lia"))
     assert scene.messages[0].content == "*La nebbia copre il molo.*"
-    assert "# Luogo della scena\n# Porto Fumo\n\nUn porto di contrabbandieri." in project.prompt(scene)
+    assert "# Luogo della scena\n## Porto Fumo\n\nUn porto di contrabbandieri." in project.prompt(scene)
+
+
+def test_nested_location_lists_ancestors_without_cards_and_demotes_headings(project, campaign):
+    locations = project.location_dir(campaign.world)
+    (locations / "regno" / "porto").mkdir(parents=True)
+    (locations / "regno" / "porto" / "luogo.md").write_text("# Porto\n\nIl molo.\n\n## Usanze\n\nSi paga.", encoding="utf-8")
+    (locations / "regno" / "porto" / "opening.md").write_text("*Le navi.*", encoding="utf-8")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="regno/porto"))
+    assert project.scene_location_names(scene) == ["Porto", "Regno"]
+    prompt = project.prompt(scene)
+    assert "# Luogo della scena\nCollocazione, dal più interno al più esterno: Porto › Regno.\n\n## Porto" in prompt
+    assert "### Usanze" in prompt
+    assert "Luoghi che contengono" not in prompt
 
 
 def test_location_without_opening_is_visible_but_cannot_start_a_scene(project, campaign):
