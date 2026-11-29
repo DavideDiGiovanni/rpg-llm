@@ -218,7 +218,7 @@ mondi/<mondo>/
   mappe/             mappe del mondo, come materiale di consultazione
   luoghi/<luogo>/    luogo.md e opening.md
   personaggi/<png>/  character.md, images/, portraits.json
-  giocatori/<id>/    player.md, images/, portraits.json, private.md
+  giocatori/<id>/    player.md, images/, portraits.json, private.md, reputation.md
   campagne/<id>/
     campagna.json    nome, mondo, ultimo personaggio giocante e calendario
     stato.json       stato del mondo nella campagna, con stato.md generato
@@ -234,7 +234,7 @@ tests/               test, con il mondo d'esempio in tests/fixtures/mondi/
 - PNG e personaggi giocanti appartengono a un mondo. Per usarne uno in un altro mondo copia la sua cartella: da lì le due schede evolvono separate.
 - Il file facoltativo `luogo.md` fornisce il nome e la descrizione del luogo. `opening.md` rende il luogo selezionabile e contiene la situazione di partenza che il narratore adatta per il primo messaggio della scena.
 - Un luogo può contenerne altri, come sottocartelle, per esempio `citta/castello/giardino/`. Il narratore riceve il luogo della scena con una riga di collocazione, come «Giardino › Castello › Città», e le schede dei luoghi che lo contengono. Nel `luogo.md` di un luogo annidato descrivi la sua posizione dentro il luogo che lo contiene, per esempio «nell'ala nord», senza ripetere i luoghi più esterni.
-- `character.md` contiene l'identità e i tratti di base dell'NPC; `player.md` la descrizione del personaggio giocante utilizzabile dal narratore. Puoi tenere eventuali segreti del personaggio giocante in un `private.md` separato, escluso dal prompt.
+- `character.md` contiene l'identità e i tratti di base dell'NPC; `player.md` la descrizione del personaggio giocante utilizzabile dal narratore. Puoi tenere eventuali segreti del personaggio giocante in un `private.md` separato, escluso dal prompt. Il file facoltativo `reputation.md` dice cosa si sa del personaggio giocante e presso chi, per esempio «A corte, tra i nobili e le guardie del castello di Valcrest, tutti sanno che è il consigliere personale del re; il popolo lo conosce di nome». Il narratore lo usa per i PNG di quell'ambiente ovunque si svolga la scena, e l'analisi delle memorie non propone come nuovo ciò che quei PNG sapevano già.
 - I ritratti stanno in `images/`, con il principale scelto in `portraits.json`.
 - `ordine.json` in `luoghi/`, `personaggi/` e `giocatori/` conserva l'ordine scelto nelle finestre di scelta.
 

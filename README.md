@@ -218,7 +218,7 @@ mondi/<mondo>/
   mappe/             world maps, as reference material
   luoghi/<luogo>/    luogo.md and opening.md
   personaggi/<png>/  character.md, images/, portraits.json
-  giocatori/<id>/    player.md, images/, portraits.json, private.md
+  giocatori/<id>/    player.md, images/, portraits.json, private.md, reputation.md
   campagne/<id>/
     campagna.json    name, world, last player character and calendar
     stato.json       world state in the campaign, with the generated stato.md
@@ -234,7 +234,7 @@ tests/               tests, with the sample world in tests/fixtures/mondi/
 - NPCs and player characters belong to a world. To use one in another world, copy their folder: from then on the two cards evolve separately.
 - The optional `luogo.md` supplies the location's name and description. `opening.md` makes the location selectable and holds the starting situation that the narrator adapts for the scene's first message.
 - A location can contain others, as subfolders such as `citta/castello/giardino/`. The narrator receives the scene's location with a placement line, such as «Giardino › Castello › Città», and the cards of the locations that contain it. In a nested location's `luogo.md`, describe its position inside the location that contains it, such as «in the north wing», without repeating the outer locations.
-- `character.md` holds the NPC's identity and basic traits; `player.md` holds the description of the player character that the narrator can use. You can keep any secrets of the player character in a separate `private.md`, which is left out of the prompt.
+- `character.md` holds the NPC's identity and basic traits; `player.md` holds the description of the player character that the narrator can use. You can keep any secrets of the player character in a separate `private.md`, which is left out of the prompt. The optional `reputation.md` says what is known about the player character and among whom, for example «At court, among the nobles and the castle guards of Valcrest, everyone knows he is the king's personal counselor; the common folk know him by name». The narrator uses it for the NPCs of that circle wherever the scene takes place, and the memory analysis does not propose as new what those NPCs already knew.
 - Portraits are in `images/`, with the main one set in `portraits.json`.
 - `ordine.json` in `luoghi/`, `personaggi/` and `giocatori/` keeps the order chosen in the selection windows.
 
