@@ -42,6 +42,11 @@ CAST = {
     "characters": ("personaggi", "character.md"),
     "players": ("giocatori", "player.md"),
 }
+PLAYER_REPUTATION = "reputation.md"
+REPUTATION_RULE = (
+    "È ciò che si sa del personaggio del giocatore e presso chi. Un PNG lo conosce se appartiene all'ambiente "
+    "indicato, ovunque si svolga la scena; altrimenti al massimo ne ha sentito parlare vagamente."
+)
 LOCATION_CARD = "luogo.md"
 LOCATION_OPENING = "opening.md"
 CAMPAIGN_FILE = "campagna.json"
@@ -499,6 +504,11 @@ class Project:
         """The card text with each Markdown link reduced to its text: links connect the files, models need the names."""
         return MARKDOWN_LINK.sub(r"\1", read_text(self.card_path(world, kind, slug)))
 
+    def player_reputation(self, world: Slug, player: Slug) -> str:
+        """What is known about the player character and among whom, from the optional reputation.md."""
+        path = self.card_path(world, "players", player).with_name(PLAYER_REPUTATION)
+        return MARKDOWN_LINK.sub(r"\1", read_text(path)) if path.is_file() else ""
+
     def npc_name(self, session: SessionSummary, character: Slug | None = None) -> str:
         character = character or session.character
         if character is None:
@@ -866,6 +876,8 @@ class Project:
         else:
             sections.append("# Presenza dei PNG\nNessun PNG assegnato. Interpreta il mondo e chi emerge dalla situazione.")
         sections.append(f"# Personaggio del giocatore: dettagli osservabili\n{player}")
+        if reputation := self.player_reputation(session.world, session.player):
+            sections.append(f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{reputation}")
         if session.date:
             moment = f"# Momento della storia\n{session.date.label()}."
             if session.time_note:

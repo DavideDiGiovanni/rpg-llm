@@ -592,7 +592,7 @@ def memory_context(project: Project, session: Session, budget: int) -> str:
 def analysis_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
-    npc_intro: str = "", exit_message: int | None = None,
+    npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
 ) -> list[ChatMessage]:
     transcript = [
         {"message_number": index + 1, "ruolo": ROLE_LABELS.get(message.role, message.role), "content": message.content}
@@ -605,6 +605,7 @@ def analysis_messages(
         "chi_e_il_png": npc_intro,
         **({"esce_al_messaggio": exit_message} if exit_message and start < exit_message <= end else {}),
         "personaggio_del_giocatore": player_name,
+        **({"reputazione_del_giocatore": player_reputation} if player_reputation else {}),
         "luogo_della_scena": location,
         "altri_png_presenti": others or [],
         "ricordi_noti": known_text,
@@ -828,7 +829,7 @@ def analyze(
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
     *, instructions: str, player_name: str, location: str, others: list[str] | None = None, joined_at: int = 0,
     unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
-    collecting: bool = False,
+    player_reputation: str = "", collecting: bool = False,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
@@ -841,7 +842,7 @@ def analyze(
     batch_end = start
     request = partial(
         analysis_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
-        others=others, npc_intro=npc_intro, exit_message=exit_message,
+        others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
     )
     for end in boundaries:
         if end <= start:
@@ -1191,7 +1192,7 @@ def analyze_scene_memories(
             session, npc, state, stop, profile, provider_factory, log,
             instructions=instructions, player_name=player_name, location=location, others=others,
             joined_at=joined_at, unused_players=unused_players, exit_message=session.character_exits.get(character),
-            collecting=collecting,
+            collecting=collecting, player_reputation=project.player_reputation(session.world, session.player),
             npc_intro=intro(without_title(project.card(session.world, "characters", character))),
         ):
             with ARCHIVE_LOCK:

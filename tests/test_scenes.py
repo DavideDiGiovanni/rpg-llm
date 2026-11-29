@@ -6,11 +6,11 @@ from pydantic import ValidationError
 from app.checkpoints import list_checkpoints, load_checkpoint
 from app.i18n import AppError
 from app.main import STATIC, PlayerTurn, Regeneration, RevalidatedStaticFiles, SceneCharacters, SceneExit, create_app
-from app.memories import memories_router, read_memories
+from app.memories import analysis_messages, memories_router, read_memories
 from app.provider import ChatResult, ProviderError, Settings
 from app.storage import (
-    Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session, StoryDate,
-    StoryDateTaken, TimeAdvance, TimeSkip,
+    REPUTATION_RULE, Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session,
+    StoryDate, StoryDateTaken, TimeAdvance, TimeSkip,
 )
 from app.world import read_world, world_messages
 from tests.conftest import drain
@@ -410,3 +410,16 @@ def test_static_scripts_are_revalidated_on_every_load():
         path, path.stat(), {"type": "http", "method": "GET", "headers": []},
     )
     assert response.headers["cache-control"] == "no-cache"
+
+
+def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+    assert "# Reputazione del personaggio del giocatore" not in project.prompt(scene)
+    reputation = "A corte tutti sanno che è il consigliere del re."
+    project.card_path(scene.world, "players", scene.player).with_name("reputation.md").write_text(reputation)
+    assert f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{reputation}" in project.prompt(scene)
+    messages = analysis_messages(
+        scene, "Lia", [], 0, 1, 0, instructions="Estrai", player_name="Viandante",
+        player_reputation=project.player_reputation(scene.world, scene.player),
+    )
+    assert json.loads(messages[1]["content"])["reputazione_del_giocatore"] == reputation
