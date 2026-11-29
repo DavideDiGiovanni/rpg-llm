@@ -30,6 +30,9 @@ shows what the NPC learned, perceived, or did. The quote must either name the NP
 spoken by them in a paragraph that attributes it to them, for example “Lia says”. The same quote
 must establish the proposed fact. A reference to a different episode or to an absent, unaware, or
 excluded NPC does not count.
+If the narrator names the NPC and then leaves the speaker implicit, quote one continuous passage
+from the name through the relevant part of the line, across paragraphs if needed, when the text
+clearly identifies who is speaking.
 
 Before proposing a memory, check whether the episode could change the NPC's behavior in a future
 encounter. Omit routine events even when a valid quote is available.

@@ -26,6 +26,8 @@ Il testo citato deve apparire identico nella fonte del narratore e contenere una
 che il PNG ha appreso, percepito o fatto. Deve includere il nome esatto del PNG, oppure essere
 una sua battuta in un paragrafo che la attribuisce a lui, come «dice Lia». La stessa citazione deve includere
 il fatto proposto: un riferimento a un episodio diverso o a un PNG assente, ignaro o escluso non vale.
+Se il narratore nomina il PNG e poi sottintende chi parla, puoi citare un unico passaggio continuo dal nome
+alla parte rilevante della battuta, anche attraverso più paragrafi, se il testo identifica chiaramente chi parla.
 Prima di proporre un ricordo, verifica che l'episodio possa cambiare il comportamento del PNG
 in un incontro futuro. Ometti resoconti di routine anche quando c'è una citazione valida.
 Esempio negativo: «Sono Matteo», poi la guardia registra il nome, incassa il pedaggio regolare

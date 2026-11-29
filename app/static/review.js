@@ -68,6 +68,22 @@ function mergeKind(entry) {
   return entry.origin === "merge" && entry.merged_from.length === 1 ? "review.memory_rewrite" : "review.memory_merge";
 }
 
+function memoryProposal(entry, entries) {
+  return {
+    title: t(mergeKind(entry)),
+    text: entry.text,
+    note: entry.source,
+    previous: entry.merged_from.map((id) => entries.find((source) => source.id === id)?.text)
+      .filter(Boolean).join("\n") || undefined,
+    extra: quoteDetails(entry.evidence),
+    onlyPending: true,
+  };
+}
+
+function decideProposal({ path, onlyPending }, status) {
+  return api(path, onlyPending ? { status, only_pending: true } : { status }, "PUT");
+}
+
 async function pendingNpcProposals(scene, character) {
   const memories = (part) => sceneMemories(scene.id, character, part);
   const portraits = galleryPath(scene.world, "characters", character);
@@ -77,16 +93,11 @@ async function pendingNpcProposals(scene, character) {
   const profileInForce = inForce(memoryState.profile, (version) => version.person);
   const thumbnail = gallery?.primary ? `${portraits}/${encodeURIComponent(gallery.primary)}/thumbnail` : null;
   const group = { key: `npc:${character}`, name: entryLabel(scene.world, "characters", character), thumbnail };
-  const textOf = new Map(memoryState.entries.map((entry) => [entry.id, entry.text]));
   const proposals = [
     ...memoryState.entries.filter(({ status }) => status === "pending").map((entry) => ({
+      ...memoryProposal(entry, memoryState.entries),
       group,
       path: memories(encodeURIComponent(entry.id)),
-      title: t(mergeKind(entry)),
-      text: entry.text,
-      note: entry.source,
-      previous: entry.merged_from.map((id) => textOf.get(id)).filter(Boolean).join("\n") || undefined,
-      extra: quoteDetails(entry.evidence),
     })),
     ...memoryState.profile.filter(({ status }) => status === "pending").map((version) => ({
       group,
@@ -269,10 +280,10 @@ function setupReview(onChanged) {
     list.replaceChildren(...proposalGroups(
       proposals,
       (proposal, decision) => perform(t("common.saving"), async () => {
-        await api(proposal.path, { status: decision }, "PUT");
+        await decideProposal(proposal, decision);
       }),
       (group) => perform(t("common.approving"), async () => {
-        for (const { path } of group) await api(path, { status: "approved" }, "PUT");
+        for (const proposal of group) await decideProposal(proposal, "approved");
       }),
     ));
     byId("review-title").textContent = proposals.length
@@ -294,7 +305,7 @@ function setupReview(onChanged) {
     return message;
   }));
   byId("review-approve-all").addEventListener("click", () => perform(t("common.approving"), async () => {
-    for (const { path } of proposals) await api(path, { status: "approved" }, "PUT");
+    for (const proposal of proposals) await decideProposal(proposal, "approved");
   }));
 
   return {

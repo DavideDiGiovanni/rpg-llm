@@ -147,9 +147,18 @@ function setupMemories(onChanged) {
   function render(view) {
     const entries = view.data?.entries ?? [];
     const approved = entries.filter(({ status }) => status === "approved");
+    const pending = entries.filter(({ status }) => status === "pending");
+    fillSection(byId("pending-memories"), proposalItems(pending.map((entry) => ({
+      ...memoryProposal(entry, entries),
+      path: view.path(encodeURIComponent(entry.id)),
+    })), (proposal, decision) => panel.perform(view, t("common.saving"), async () => {
+      view.data = await decideProposal(proposal, decision);
+      view.message = "";
+      onChanged(view.id);
+    })));
     fillSection(byId("pinned-memories"), approved.filter(({ pinned }) => pinned).map((entry) => memoryItem(view, entry)));
     fillSection(byId("approved-memories"), approved.filter(({ pinned }) => !pinned).map((entry) => memoryItem(view, entry)));
-    byId("memory-empty").hidden = !view.data || Boolean(approved.length);
+    byId("memory-empty").hidden = !view.data || Boolean(approved.length || pending.length);
     fillGroup(byId("archived-memories"), entries.filter(({ status }) => status === "archived")
       .map((entry) => memoryItem(view, entry)));
     renderProfile(view);
@@ -265,11 +274,11 @@ function setupMemories(onChanged) {
 
 
   /** Show the scene's panel; a refresh after a change elsewhere keeps the editors open. */
-  return (scene, character, { refresh = false } = {}) => {
+  return (scene, character, { refresh = false, analysis = null } = {}) => {
     if (!refresh) {
       editor.hidden = true;
       memoryEditor.hidden = true;
     }
-    panel.open({ id: scene.id, character }, t("memories.loading"));
+    panel.open({ id: scene.id, character }, t("memories.loading"), analysis);
   };
 }

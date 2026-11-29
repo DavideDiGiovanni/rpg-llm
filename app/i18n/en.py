@@ -138,6 +138,7 @@ MESSAGES = {
     "error.memories.unreadable_npc": "The memory archive of {character} is unreadable.",
     "error.memories.ahead_of_scene": "The memory archive goes beyond the scene transcript.",
     "error.memories.analysis_running": "A memory analysis is already in progress for this scene.",
+    "error.memories.already_reviewed": "This memory has already been reviewed.",
     "error.memories.scene_changed": "The scene has changed. Start the analysis again.",
     "error.memories.not_found": "Memory not found.",
     "error.memories.archive_only_approved": "Only approved memories can be archived.",

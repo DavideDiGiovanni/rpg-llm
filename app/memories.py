@@ -34,7 +34,6 @@ from app.storage import LOCATION_CARD, Project, ProjectDataError, Session, Sessi
 from app.tasks import CLAIMS
 
 
-MODEL_QUOTE_LENGTH = 220
 # The stored quote is the transcript passage, which keeps the Markdown and quote marks the model drops.
 STORED_QUOTE_LENGTH = 320
 # Long quotes may differ from the transcript by a few copying slips, such as one changed word.
@@ -189,6 +188,7 @@ class MemoryReview(BaseModel):
 
 class EntryReview(BaseModel):
     status: EntryStatus
+    only_pending: bool = False
 
 
 class PinRequest(BaseModel):
@@ -720,7 +720,6 @@ def extract(
     messages = analysis_messages(session, npc, known, start, end, carry, instructions=instructions)
     schema = deepcopy(ANALYSIS_SCHEMA)
     schema["$defs"]["MemoryProposal"]["properties"]["evidence"]["maxItems"] = 1
-    schema["$defs"]["MemoryEvidence"]["properties"]["quote"]["maxLength"] = MODEL_QUOTE_LENGTH
     schema["$defs"]["MemoryEvidence"]["properties"]["message_number"]["enum"] = narrator_message_numbers(
         session, start, end,
     )
@@ -735,7 +734,9 @@ def extract(
             f"\nUn tentativo ha prodotto questo errore: {issue} "
             "Ricontrolla parola per parola le citazioni e usa il campo message_number scritto nella fonte. "
             f"Una citazione deve nominare {npc}, o essere una sua battuta attribuita nel paragrafo, "
-            "e dire positivamente ciò che ha appreso o vissuto. "
+            "e dire positivamente ciò che ha appreso o vissuto. Se la battuta sottintende chi parla, "
+            "copia un unico tratto continuo dal nome del PNG fino alla parte rilevante della battuta, "
+            "attraversando i paragrafi se necessario. Non aggiungere nomi alla citazione. "
             'Se il nuovo narratore non lo conferma, restituisci {"proposals":[]}.'
         )
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
@@ -1030,6 +1031,8 @@ def memories_router(
             archive = read_archive(project, session, character)
             entry = find_entry(archive, entry_id)
             if entry.status != review.status:
+                if review.only_pending and entry.status != "pending":
+                    raise AppError("error.memories.already_reviewed", status_code=409)
                 change_status(archive, entry, review.status)
                 save_archive(project, session, archive, character)
             return scene_view(archive, session)

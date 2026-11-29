@@ -91,12 +91,18 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     byId(list).replaceChildren(...proposalGroups(
       proposals,
       (proposal, decision) => run(t("common.saving"), async () => {
-        await api(proposal.path, { status: decision }, "PUT");
-        await reload();
+        try {
+          await decideProposal(proposal, decision);
+        } finally {
+          await reload();
+        }
       }),
       (group) => run(t("common.approving"), async () => {
-        for (const { path } of group) await api(path, { status: "approved" }, "PUT");
-        await reload();
+        try {
+          for (const proposal of group) await decideProposal(proposal, "approved");
+        } finally {
+          await reload();
+        }
       }),
     ));
     byId(empty).hidden = Boolean(proposals.length);
@@ -271,8 +277,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     show("review");
   }));
   byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
-    for (const { path } of await loadReview()) await api(path, { status: "approved" }, "PUT");
-    await loadReview();
+    try {
+      for (const proposal of await loadReview()) await decideProposal(proposal, "approved");
+    } finally {
+      await loadReview();
+    }
   }));
   byId("end-to-profile").addEventListener("click", afterReview);
   byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {

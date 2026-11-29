@@ -183,21 +183,25 @@ function reviewPanel({ path, key = (scene) => scene.id, render, updateStatus, fa
       view.message = "";
       view.error = failure instanceof ApiError ? failure.message : fallbackError;
     } finally {
-      requests.delete(view.key);
+      if (requests.get(view.key) === view) requests.delete(view.key);
       view.busy = false;
+      view.loading = false;
       if (current === view) render(view);
     }
   }
 
-  function open(scene, loadingMessage) {
+  function open(scene, loadingMessage, loaded = null) {
     const owner = key(scene);
     const pending = requests.get(owner);
-    const view = pending ?? {
-      id: scene.id, key: owner, path: (part) => path(scene, part), busy: false, message: "", error: "", data: null,
+    if (loaded && pending?.loading) requests.delete(owner);
+    const view = requests.get(owner) ?? {
+      id: scene.id, key: owner, path: (part) => path(scene, part), busy: false,
+      message: loaded?.message ?? "", error: "", data: loaded?.data ?? null,
     };
     current = view;
     render(view);
-    if (pending) return;
+    if (view.busy || loaded) return;
+    view.loading = true;
     void perform(view, loadingMessage, async () => {
       view.data = await api(view.path());
       view.message = "";

@@ -138,6 +138,7 @@ MESSAGES = {
     "error.memories.unreadable_npc": "L'archivio delle memorie di {character} è illeggibile.",
     "error.memories.ahead_of_scene": "L'archivio delle memorie supera la trascrizione della scena.",
     "error.memories.analysis_running": "Un'analisi delle memorie è già in corso per questa scena.",
+    "error.memories.already_reviewed": "Questa memoria è già stata esaminata.",
     "error.memories.scene_changed": "La scena è cambiata. Avvia nuovamente l'analisi.",
     "error.memories.not_found": "Memoria non trovata.",
     "error.memories.archive_only_approved": "Si archiviano soltanto i ricordi approvati.",

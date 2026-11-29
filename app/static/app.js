@@ -1032,9 +1032,19 @@ async function exitCharacter(scene, character, message) {
         message, expected_message_count: scene.messages.length,
       });
       showScene(updated, { collapseTools: false, character });
-      await analyzeReviewPaths([sceneMemories(updated.id, character, "analyze")]);
-      review.show(updated);
-      showSelectedMemories(updated);
+      byId("character-panel").open = true;
+      let analysis = null;
+      try {
+        const data = await requestJson(sceneMemories(updated.id, character, "analyze"), { method: "POST" });
+        let message = data.entries.some(({ status }) => status === "pending") ? "" : t("review.no_new_proposals");
+        if (data.rejected_proposals) {
+          message = [message, t("common.rejected_proposals", { count: data.rejected_proposals })].filter(Boolean).join(" ");
+        }
+        analysis = { data, message };
+      } finally {
+        review.show(updated);
+        showSelectedMemories(updated, { analysis });
+      }
     });
   } finally {
     characterDialog.close();

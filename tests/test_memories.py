@@ -152,7 +152,7 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     scene = make_scene(LONG_SCENE)
     analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
-    review(scene.id, entry.id, memories.MemoryReview(status="approved"))
+    review(scene.id, entry.id, memories.EntryReview(status="approved"))
     folder = memories.memory_dir(project, scene)
     assert f"\n{entry.text}.\n" in (folder / "memorie.md").read_text()
     (folder / "appunti.md").write_text("Lia ha una sorella al mulino.")
@@ -244,6 +244,24 @@ def test_initial_opening_is_evidence_for_a_cast_member(project, make_scene):
     assert [entry.message_numbers for entry in state.entries] == [[1]]
 
 
+def test_extraction_allows_a_quote_from_the_named_speaker_into_the_next_paragraph(project, make_scene):
+    scene = make_scene([])
+    passage = "Lia guarda il ponte. " + FILLER[:205] + '\n\n«Ho nascosto la chiave», *ammette finalmente.*'
+    scene.messages[0].content = passage
+    project.save(scene)
+
+    class Provider(FakeProvider):
+        def structured_chat(self, messages, schema):
+            if "MemoryEvidence" in schema.get("$defs", {}):
+                limit = schema["$defs"]["MemoryEvidence"]["properties"]["quote"]["maxLength"]
+                assert 220 < len(passage) <= limit
+            return super().structured_chat(messages, schema)
+
+    analyze, _review = endpoints(project, Provider(lambda _: reply((1, passage, "Lia ha nascosto la chiave"))))
+    state = analyze(scene.id, character="lia")
+    assert [entry.text for entry in state.entries] == ["Lia ha nascosto la chiave"]
+
+
 def test_optional_character_is_a_query_parameter_for_memory_routes(project):
     routes = create_app(project.root).openapi()["paths"]
     for path, method in [
@@ -261,16 +279,29 @@ def test_dismissed_memory_cannot_be_restored(project, make_scene):
     scene = make_scene(LONG_SCENE)
     analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
-    review(scene.id, entry.id, memories.MemoryReview(status="dismissed"))
+    review(scene.id, entry.id, memories.EntryReview(status="dismissed"))
     with pytest.raises(AppError):
-        review(scene.id, entry.id, memories.MemoryReview(status="approved"))
+        review(scene.id, entry.id, memories.EntryReview(status="approved"))
+
+
+def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    entry = analyze(scene.id).entries[0]
+    approve = memories.EntryReview(status="approved", only_pending=True)
+    review(scene.id, entry.id, approve)
+    assert review(scene.id, entry.id, approve).entries[0].status == "approved"
+    with pytest.raises(AppError) as error:
+        review(scene.id, entry.id, memories.EntryReview(status="dismissed", only_pending=True))
+    assert error.value.status_code == 409
+    assert memories.read_memories(project, project.read(scene.id)).entries[0].status == "approved"
 
 
 def test_memory_can_be_rewritten(project, make_scene):
     scene = make_scene(LONG_SCENE)
     analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
-    review(scene.id, entry.id, memories.MemoryReview(status="approved"))
+    review(scene.id, entry.id, memories.EntryReview(status="approved"))
     settings = Settings.read(project.settings_path)
     router = memories.memories_router(project, lambda: settings, lambda _profile: None)
     rewrite = next(route.endpoint for route in router.routes if route.path.endswith("/text"))
@@ -278,7 +309,7 @@ def test_memory_can_be_rewritten(project, make_scene):
     state = rewrite(scene.id, entry.id, memories.MemoryEdit(text=text, source="detto da Lia"))
     assert (state.entries[0].text, state.entries[0].proposed_text) == (text, entry.text)
     assert f"\n{text}\n" in (memories.memory_dir(project, scene) / "memorie.md").read_text()
-    review(scene.id, entry.id, memories.MemoryReview(status="dismissed"))
+    review(scene.id, entry.id, memories.EntryReview(status="dismissed"))
     with pytest.raises(AppError):
         rewrite(scene.id, entry.id, memories.MemoryEdit(text=text, source="detto da Lia"))
 
