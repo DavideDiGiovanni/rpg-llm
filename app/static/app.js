@@ -227,7 +227,7 @@ function updateControls() {
   entrance.setDisabled(busy());
   byId("entrance-toggle").disabled = busy();
   updateEntranceControls();
-  byId("exit-scene-character").disabled = busy() || hasLeft(state.scene, state.sidebarCharacter);
+  byId("exit-scene-character").disabled = busy() || !state.sidebarCharacter || hasLeft(state.scene, state.sidebarCharacter);
   byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playerField.value;
   byId("end-scene").disabled = busy();
   byId("pass-time").disabled = busy();
@@ -912,27 +912,43 @@ function showSidebarCharacter(character) {
   const name = entryLabel(scene.world, "characters", character);
   state.sidebarCharacter = character;
   byId("scene-character").value = character;
+  byId("character-panel").hidden = false;
   byId("character-name").textContent = name;
   portraits.showScene(galleryPath(scene.world, "characters", character), name);
   void loadCharacterNotes(scene, character);
   showSelectedMemories(scene);
-  byId("exit-scene-character").disabled = busy() || hasLeft(scene, character);
+  const exit = byId("exit-scene-character");
+  exit.hidden = scene.closed;
+  exit.disabled = busy() || hasLeft(scene, character);
 }
 
-function renderSceneCast(scene, characters, character, changedScene) {
+function renderSceneCast(scene, characters, character, previousScene) {
+  const changedScene = previousScene?.id !== scene.id;
+  const previous = changedScene ? null : state.sidebarCharacter;
+  // Keep a historical selection made by hand, but follow the active cast when the selected NPC leaves.
+  const selectedLeft = hasLeft(scene, previous) && !hasLeft(previousScene, previous);
+  const selected = character ?? (characters.includes(previous) && !selectedLeft
+    ? previous : characters.find((id) => !hasLeft(scene, id)));
   const select = byId("scene-character");
   select.replaceChildren(...characters.map((id) => {
     const name = entryLabel(scene.world, "characters", id);
     return new Option(hasLeft(scene, id) ? t("cast.left_name", { name }) : name, id);
   }));
-  select.hidden = characters.length < 2;
+  if (!selected && characters.length) {
+    const empty = new Option(t("cast.no_present_characters"), "");
+    empty.disabled = true;
+    select.prepend(empty);
+  }
+  select.hidden = characters.length === 0 || (characters.length === 1 && Boolean(selected));
   byId("scene-cast-empty").hidden = Boolean(characters.length);
-  byId("character-panel").hidden = !characters.length;
-  const previous = changedScene ? null : state.sidebarCharacter;
-  const selected = character ?? (characters.includes(previous) ? previous : characters[0]);
+  byId("character-panel").hidden = !selected;
   if (selected && (changedScene || selected !== state.sidebarCharacter)) showSidebarCharacter(selected);
   else if (selected) select.value = selected;
-  else state.sidebarCharacter = null;
+  else {
+    select.value = "";
+    state.sidebarCharacter = null;
+    characterNotesRequest?.abort();
+  }
 }
 
 function showScene(scene, { collapseTools = true, character = null } = {}) {
@@ -960,10 +976,10 @@ function showScene(scene, { collapseTools = true, character = null } = {}) {
     showWorld(scene);
   }
   if (changedScene || changedCast) {
-    renderSceneCast(scene, characters, character, changedScene);
+    renderSceneCast(scene, characters, character, previous);
     review.show(scene);
   }
-  byId("exit-scene-character").hidden = scene.closed;
+  byId("exit-scene-character").hidden = scene.closed || !state.sidebarCharacter;
   renderScene();
   renderSavedScenes();
   loadContextUsage(scene, { reset: changedScene });
@@ -1172,7 +1188,7 @@ function exitCharacter(scene, character, message) {
     const updated = await api(sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`), {
       message, expected_message_count: scene.messages.length,
     });
-    showScene(updated, { collapseTools: false, character });
+    showScene(updated, { collapseTools: false });
     byId("character-panel").open = true;
     review.show(updated);
     showSelectedMemories(updated, { analysis: null });
@@ -1216,7 +1232,7 @@ function addCharacters(scene, body) {
 function narrateExit(scene, character) {
   const path = sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`);
   const name = entryLabel(scene.world, "characters", character);
-  void perform(t("cast.narrating_exit", { name }), () => changeCast(scene, character, () => narrate(
+  void perform(t("cast.narrating_exit", { name }), () => changeCast(scene, null, () => narrate(
     path, { expected_message_count: scene.messages.length }, scene.messages, { discardOnStop: true },
   )));
 }

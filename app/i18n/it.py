@@ -300,6 +300,7 @@ MESSAGES = {
     "scene.end_scene": "Fine scena",
     "cast.in_scene": "Personaggi in scena",
     "cast.no_characters": "Nessun personaggio selezionato",
+    "cast.no_present_characters": "Nessun personaggio ancora in scena",
     "cast.selected": "In scena",
     "cast.add_character": "Aggiungi personaggio",
     "cast.remove_character": "Rimuovi {name}",
