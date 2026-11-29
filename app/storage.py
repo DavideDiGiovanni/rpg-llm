@@ -337,6 +337,16 @@ def demote_headings(markdown: str, levels: int) -> str:
     return HEADING_MARKS.sub(lambda marks: "#" * min(6, len(marks[0]) + levels), markdown)
 
 
+def without_title(card: str) -> str:
+    return FIRST_HEADING.sub("", card, count=1).strip()
+
+
+def intro(body: str) -> str:
+    """The first paragraph of a card after its title."""
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", body)]
+    return next((block for block in blocks if block and not block.startswith("#")), "")
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8").strip()

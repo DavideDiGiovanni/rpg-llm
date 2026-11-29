@@ -1,6 +1,5 @@
 """What the player sees when choosing whom to play, whom to meet and where, and the order of those lists."""
 
-import re
 from collections import Counter
 from collections.abc import Callable
 
@@ -11,8 +10,8 @@ from app.i18n import AppError
 from app.memories import MemoryArchive, ProfileVersion, current_profile
 from app.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
 from app.storage import (
-    CAST, FIRST_HEADING, CastKind, Entry, LibraryEntry, LocationEntry, LocationId, LocationLabel, Project,
-    ProjectDataError, Slug,
+    CAST, CastKind, Entry, LibraryEntry, LocationEntry, LocationId, LocationLabel, Project,
+    ProjectDataError, Slug, intro, without_title,
 )
 
 
@@ -60,16 +59,6 @@ class NewOrder(BaseModel):
 
 class NewLocationOrder(NewOrder):
     ids: list[LocationId]
-
-
-def without_title(card: str) -> str:
-    return FIRST_HEADING.sub("", card, count=1).strip()
-
-
-def intro(body: str) -> str:
-    """The first paragraph of a card after its title."""
-    blocks = [block.strip() for block in re.split(r"\n\s*\n", body)]
-    return next((block for block in blocks if block and not block.startswith("#")), "")
 
 
 def campaign_archive(project: Project, world: str, campaign: str, character: str) -> MemoryArchive:

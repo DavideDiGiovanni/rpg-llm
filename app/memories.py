@@ -40,7 +40,9 @@ from app.aliases import (
 from app.context import cut_points, estimate_tokens, generate_with_output_retry
 from app.i18n import AppError, Language
 from app.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_structured_chat
-from app.storage import Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, write_atomically
+from app.storage import (
+    Project, ProjectDataError, Session, SessionSummary, Slug, StoryDate, intro, without_title, write_atomically,
+)
 from app.tasks import CLAIMS
 
 
@@ -581,6 +583,7 @@ def memory_context(project: Project, session: Session, budget: int) -> str:
 def analysis_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
+    npc_intro: str = "", exit_message: int | None = None,
 ) -> list[ChatMessage]:
     transcript = [
         {"message_number": index + 1, "ruolo": ROLE_LABELS.get(message.role, message.role), "content": message.content}
@@ -590,6 +593,8 @@ def analysis_messages(
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
     sources = {
         "png": npc,
+        "chi_e_il_png": npc_intro,
+        **({"esce_al_messaggio": exit_message} if exit_message and start < exit_message <= end else {}),
         "personaggio_del_giocatore": player_name,
         "luogo_della_scena": location,
         "altri_png_presenti": others or [],
@@ -758,11 +763,17 @@ def find_quote(session: Session, number: int, quote: str, start: int, end: int) 
 
 
 def copied_source(entry: MemoryEntry, session: Session) -> bool:
-    """Whether the source is a piece of narration: written in parentheses or found in the quoted message."""
+    """Whether the source is a piece of narration: in parentheses, naming a message or found in the quoted message."""
     source = entry.source.strip()
-    if source.startswith("(") and source.endswith(")"):
+    if (source.startswith("(") and source.endswith(")")) or re.search(r"\d|messagg|message", source, re.IGNORECASE):
         return True
     return any(locate_quote(source, session.messages[number - 1].content) for number in entry.message_numbers)
+
+
+def plain_source(entry: MemoryEntry, session: Session, language: Language) -> None:
+    """Replace a source copied from the narration, or naming a message, with the firsthand source."""
+    if copied_source(entry, session):
+        entry.source = FIRSTHAND[language]
 
 
 def copies_words(text: str, passage: str) -> bool:
@@ -784,7 +795,7 @@ def analyze(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
     *, instructions: str, player_name: str, location: str, others: list[str] | None = None, joined_at: int = 0,
-    unused_players: re.Pattern[str] | None = None,
+    unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
@@ -797,7 +808,7 @@ def analyze(
     batch_end = start
     request = partial(
         analysis_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
-        others=others,
+        others=others, npc_intro=npc_intro, exit_message=exit_message,
     )
     for end in boundaries:
         if end <= start:
@@ -1040,6 +1051,7 @@ def unify_memories(
                 earlier_entry.message_numbers = sorted({*earlier_entry.message_numbers, *proposal.message_numbers})
                 for field, value in joined_traits([earlier_entry, proposal]).items():
                     setattr(earlier_entry, field, value)
+                plain_source(earlier_entry, session, language)
                 proposal.status = "dismissed"
                 discarded += 1
             else:
@@ -1048,6 +1060,7 @@ def unify_memories(
                 proposal.merged_from = [earlier_entry.id]
                 for field, value in joined_traits([earlier_entry, proposal]).items():
                     setattr(proposal, field, value)
+                plain_source(proposal, session, language)
             outcomes.append({"numbers": [repetition.nuovo, repetition.precedente], "kind": repetition.esito,
                              "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
@@ -1101,7 +1114,8 @@ def analyze_scene_memories(
         for batch in analyze(
             session, npc, state, stop, profile, provider_factory, log,
             instructions=instructions, player_name=player_name, location=location, others=others,
-            joined_at=joined_at, unused_players=unused_players,
+            joined_at=joined_at, unused_players=unused_players, exit_message=session.character_exits.get(character),
+            npc_intro=intro(without_title(project.card(session.world, "characters", character))),
         ):
             with ARCHIVE_LOCK:
                 latest = project.read(session_id)
@@ -1119,8 +1133,7 @@ def analyze_scene_memories(
                 known_ids = {entry.id for entry in current.entries}
                 fresh = [entry for entry in batch.additions if entry.id not in known_ids]
                 for entry in fresh:
-                    if copied_source(entry, latest):
-                        entry.source = FIRSTHAND[language]
+                    plain_source(entry, latest, language)
                 current.entries.extend(fresh)
                 added.update(entry.id for entry in fresh)
                 current.analyzed[session_id] = checkpoint = batch.end
