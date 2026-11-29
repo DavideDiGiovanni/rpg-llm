@@ -298,6 +298,8 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 Da valutare:
 
 - Una modalità **Storia** accanto al gioco libero attuale. Prima della prima scena il giocatore dà una traccia, sceglie archetipi dai documenti del mondo o lascia libero il narratore. Il narratore scrive una traccia di trama nascosta al giocatore e la segue, facendo entrare personaggi e luoghi dove la storia lo richiede.
+- Tenere caricato il modello durante il gioco: mandare `keep_alive` in ogni richiesta, per esempio 30 minuti e configurabile in `config/settings.json`, così una pausa più lunga dei 5 minuti predefiniti di Ollama non ricarica il modello. Il costo è la memoria video occupata per quel tempo.
+- Raccogliere i dati per il fine-tuning di un modello Memoria piccolo: per ogni analisi delle memorie, un file locale conserva il prompt inviato, la risposta del modello e l'esito della revisione (approvata, modificata o scartata). Con qualche centinaio di esempi rivisti e prompt stabili, addestrare il modello piccolo con LoRA sulle risposte di un modello insegnante più grande e sugli esiti rivisti, e confrontarlo con il controllo di regressione delle memorie prima e dopo.
 - In fondo all'elenco: temi grafici selezionabili in **Opzioni**, costruiti sulle variabili di colore del foglio di stile.
 
 ### Prova end-to-end

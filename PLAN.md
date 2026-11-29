@@ -298,6 +298,8 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 To evaluate:
 
 - A **Story** mode next to the current free play. Before the first scene the player gives an outline, picks archetypes from the world's documents, or leaves the narrator free. The narrator writes a plot outline hidden from the player and follows it, bringing in characters and locations where the story needs them.
+- Keep the model loaded during play: send `keep_alive` with every request, for example 30 minutes and configurable in `config/settings.json`, so a pause longer than Ollama's default 5 minutes does not reload the model. The cost is the video memory held for that time.
+- Collect the data for fine-tuning a small Memory model: for each memory analysis, a local file keeps the prompt sent, the model's reply and the outcome of the review (approved, edited or discarded). With a few hundred reviewed examples and stable prompts, train the small model with LoRA on the replies of a larger teacher model and on the reviewed outcomes, and compare it with the memory regression check before and after.
 - Last in the list: graphic themes selectable in **Options**, built on the color variables of the stylesheet.
 
 ### End-to-end test
