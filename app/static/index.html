@@ -655,12 +655,24 @@
                 Provider
                 <select name="provider" required>
                   <option value="ollama">Ollama</option>
+                  <option value="chatgpt">ChatGPT</option>
                 </select>
               </label>
-              <label class="form-field">
+              <label class="form-field" id="provider-url-field">
                 <span data-i18n="settings.provider_url"></span>
                 <input name="base_url" type="url" required autocomplete="off" spellcheck="false">
               </label>
+              <div class="form-wide" id="chatgpt-connection" hidden>
+                <p class="notice" data-i18n="settings.chatgpt_plan_note"></p>
+                <p class="notice" id="chatgpt-connection-status" role="status"></p>
+                <p class="notice" id="chatgpt-connection-error" role="alert" hidden></p>
+                <div class="modal-actions">
+                  <button class="secondary" id="connect-chatgpt" type="button" data-i18n="settings.chatgpt_connect"></button>
+                  <button class="secondary" id="disconnect-chatgpt" type="button" hidden data-i18n="settings.chatgpt_disconnect"></button>
+                  <a id="chatgpt-sign-in-link" target="_blank" rel="noopener noreferrer" hidden data-i18n="settings.chatgpt_open_sign_in"></a>
+                  <a id="chatgpt-usage-link" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer" hidden data-i18n="settings.chatgpt_usage"></a>
+                </div>
+              </div>
               <div class="form-wide">
                 <div class="model-picker">
                   <label class="form-field">
@@ -671,7 +683,11 @@
                 </div>
                 <p class="notice" id="model-catalog-status" role="status" hidden></p>
               </div>
-              <label class="form-field">
+              <label class="form-field" id="chatgpt-reasoning-field" hidden>
+                <span data-i18n="settings.chatgpt_reasoning"></span>
+                <select name="reasoning_effort" disabled></select>
+              </label>
+              <label class="form-field" id="preset-field">
                 Preset
                 <select name="preset" aria-describedby="preset-note">
                   <option value="default">Default</option>

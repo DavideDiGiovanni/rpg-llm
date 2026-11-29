@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated, Callable
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,6 +17,8 @@ from app.alias_links import aliases_router
 from app.cards import cards_router
 from app.checkpoints import checkpoints_router, save_checkpoint
 from app.cast import cast_router
+from app.chatgpt_auth import ChatGPTAuth
+from app.chatgpt_provider import ChatGPT
 from app.context import (
     ContextError,
     ContextUsage,
@@ -48,7 +50,9 @@ from app.provider import (
     generate_chat,
     stream_chat,
 )
-from app.settings_api import interface_language, load_settings, settings_bytes, settings_router
+from app.settings_api import (
+    chatgpt_local, chatgpt_request_scope, chatgpt_router, interface_language, load_settings, settings_bytes, settings_router,
+)
 from app.transfer import transfer_router
 from app.world import analyze_scene_world, world_context, world_router
 from app.storage import (
@@ -234,13 +238,24 @@ class ModelCatalog(BaseModel):
 
 def create_app(
     root: Path = ROOT,
-    provider_factory: Callable[[GameProfile], ChatProvider] = create_provider,
+    provider_factory: Callable[[GameProfile], ChatProvider] | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="RPG LLM")
+    app = FastAPI(title="RPG LLM", dependencies=[Depends(chatgpt_request_scope)])
     project = Project(root)
+    chatgpt_auth = ChatGPTAuth(project.root)
+
+    def project_provider(profile: GameProfile) -> ChatProvider:
+        if profile.provider == "chatgpt" and profile.model:
+            if not chatgpt_local.get():
+                raise ProviderError("error.chatgpt.local_only", status_code=403)
+            return ChatGPT(profile, chatgpt_auth)
+        return create_provider(profile)
+
+    provider_factory = provider_factory or project_provider
     app.include_router(portraits_router(project, "characters"))
     app.include_router(portraits_router(project, "players"))
-    app.include_router(settings_router(project))
+    app.include_router(settings_router(project, chatgpt_auth))
+    app.include_router(chatgpt_router(project, chatgpt_auth))
     app.include_router(cast_router(project))
     app.include_router(people_router(project))
     app.include_router(cards_router(project))

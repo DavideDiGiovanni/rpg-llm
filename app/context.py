@@ -77,7 +77,7 @@ def generate_with_output_retry(
     for attempt in range(OUTPUT_RETRIES + 1):
         provider = provider_factory(profile)
         result = generate_chat(provider, messages) if schema is None else generate_structured_chat(provider, messages, schema)
-        if result.done_reason != "length" or attempt == OUTPUT_RETRIES:
+        if result.done_reason != "length" or attempt == OUTPUT_RETRIES or profile.provider == "chatgpt":
             break
         prompt_tokens = max(prompt_tokens, result.prompt_tokens or 0)
         next_limit = min(output_limit * 2, options.num_ctx - prompt_tokens)

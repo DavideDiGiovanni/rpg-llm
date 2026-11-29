@@ -402,10 +402,10 @@ function fillLocations() {
   if (campaign) choosePlayerOf(campaign);
 }
 
-function renderConnection(profile) {
+function renderConnection(profile, contextLimit) {
   const library = state.library;
   const model = profile?.model ?? library?.model;
-  const context = profile?.options.num_ctx ?? library?.num_ctx;
+  const context = contextLimit ?? library?.num_ctx;
   const connection = byId("connection-label");
   byId("connection-dot").dataset.ready = Boolean(model);
   if (model) {
@@ -1497,12 +1497,12 @@ scrollToBottom.addEventListener("click", () => {
   positionTranscript();
 });
 new ResizeObserver(positionTranscript).observe(transcript);
-const showModels = setupSettings((profile) => {
+const showModels = setupSettings((profile, contextLimit) => {
   if (state.library) {
     state.library.model = profile.model;
-    state.library.num_ctx = profile.options.num_ctx;
+    state.library.num_ctx = contextLimit;
   }
-  renderConnection(profile);
+  renderConnection(profile, contextLimit);
   if (state.scene) loadContextUsage(state.scene);
   if (!state.library) load();
 });

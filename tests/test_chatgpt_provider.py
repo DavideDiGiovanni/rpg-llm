@@ -1,0 +1,48 @@
+import io
+import json
+
+from app import chatgpt_provider
+from app.provider import ChatResult, GameProfile, Settings, default_ollama_profile
+
+
+def test_chatgpt_profile_saves_without_ollama_fields():
+    game = default_ollama_profile("game").model_copy(update={"model": "gemma4:e4b"})
+    current = Settings(game=game).with_profiles(game, default_ollama_profile("memory"))
+    cloud = GameProfile(provider="chatgpt", model="gpt-6.1-terra", reasoning_effort="none")
+    updated = current.with_profiles(cloud, current.memory)
+    saved = updated.model_dump(mode="json")
+
+    assert saved["game"] == {"provider": "chatgpt", "model": "gpt-6.1-terra", "reasoning_effort": "none"}
+    assert saved["ollama_profiles"]["game"]["base_url"] == str(game.base_url)
+    restored = Settings.from_file_contents(updated.model_dump_json().encode())
+    assert restored.game.options.num_ctx == 32768
+    assert restored.ollama_profiles["game"] == current.game
+
+
+def test_chatgpt_stream_uses_responses_payload_and_reports_usage(monkeypatch):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    def fake_response(request, *, timeout):
+        assert request.full_url == "https://api.openai.com/v1/responses"
+        assert request.get_header("Authorization") == "Bearer local-test-token"
+        assert json.loads(request.data) == {
+            "model": "gpt-6.1-terra",
+            "input": [{"role": "developer", "content": "Narrate."}, {"role": "user", "content": "I wait."}],
+            "store": False,
+            "stream": True,
+            "reasoning": {"effort": "none"},
+        }
+        return io.BytesIO(
+            b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"She listens."}\n\n'
+            b'data: {"type":"response.completed","response":{"usage":{"input_tokens":25}}}\n\n'
+        )
+
+    monkeypatch.setattr(chatgpt_provider, "open_request", fake_response)
+    cloud = GameProfile(provider="chatgpt", model="gpt-6.1-terra", reasoning_effort="none")
+    provider = chatgpt_provider.ChatGPT(cloud, Auth())
+
+    assert list(provider.stream_chat([
+        {"role": "system", "content": "Narrate."}, {"role": "user", "content": "I wait."},
+    ])) == ["She listens.", ChatResult("She listens.", 25, "stop")]

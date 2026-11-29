@@ -9,7 +9,7 @@ from typing import Annotated, Literal, Protocol, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_serializer, model_validator
 
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language
 
@@ -92,6 +92,7 @@ class GenerationParameters(BaseModel):
 
 ProfileRole = Literal["game", "memory"]
 PresetMode = Literal["default", "custom"]
+ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 
 class ModelPresets(BaseModel):
@@ -115,19 +116,46 @@ def role_default(presets: ModelPresets, role: ProfileRole) -> GenerationParamete
 
 class GameProfile(GenerationParameters):
     provider: str
-    base_url: HttpUrl
-    # Empty until the player chooses an installed model in Options.
+    base_url: HttpUrl | None = None
+    # Empty until the player chooses a model in Options.
     model: Annotated[str, StringConstraints(strip_whitespace=True)] = ""
     preset: PresetMode = "default"
+    reasoning_effort: ReasoningEffort | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def resolve_chatgpt_profile(cls, data):
+        if isinstance(data, dict) and data.get("provider") == "chatgpt":
+            # The game uses a conservative local compaction budget for cloud models.
+            # This budget is independent of the parameters sent to the provider.
+            return {
+                **data, "base_url": None, "think": None, "preset": "default",
+                "options": default_ollama_profile("game").options,
+            }
+        return data
+
+    @model_validator(mode="after")
+    def require_ollama_address(self):
+        if self.provider != "chatgpt" and self.base_url is None:
+            raise ValueError("base_url is required for this provider")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize_profile(self, handler):
+        data = handler(self)
+        if self.provider == "chatgpt":
+            return {key: data[key] for key in ("provider", "model", "reasoning_effort") if key in data}
+        data.pop("reasoning_effort", None)
+        return data
 
 
-def default_memory_profile() -> GameProfile:
+def default_ollama_profile(role: ProfileRole) -> GameProfile:
     return GameProfile(
         provider="ollama",
         base_url=HttpUrl("http://127.0.0.1:11434"),
         think=False,
         options=GenerationOptions(
-            temperature=0.1,
+            temperature=0.85 if role == "game" else MEMORY_TEMPERATURE,
             top_p=0.95,
             top_k=40,
             min_p=0.05,
@@ -138,12 +166,17 @@ def default_memory_profile() -> GameProfile:
     )
 
 
+def default_memory_profile() -> GameProfile:
+    return default_ollama_profile("memory")
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     game: GameProfile
     memory: GameProfile = Field(default_factory=default_memory_profile)
     presets: dict[str, dict[str, ModelPresets]] = Field(default_factory=dict)
+    ollama_profiles: dict[ProfileRole, GameProfile] = Field(default_factory=dict)
     compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
     language: Language = DEFAULT_LANGUAGE
     memory_data_collection: bool = False
@@ -163,6 +196,13 @@ class Settings(BaseModel):
         updated = self.model_copy(deep=True)
         profiles: dict[ProfileRole, GameProfile] = {"game": game, "memory": memory}
         for role, profile in profiles.items():
+            if profile.provider == "chatgpt":
+                previous = getattr(self, role)
+                if previous.provider == "ollama":
+                    updated.ollama_profiles[role] = previous
+                continue
+            if profile.provider == "ollama":
+                updated.ollama_profiles.pop(role, None)
             if not profile.model:
                 continue
             by_model = updated.presets.setdefault(profile.provider, {})

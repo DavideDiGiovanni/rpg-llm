@@ -15,24 +15,36 @@ function setupSettings(onSave) {
   const customizePreset = byId("customize-preset");
   const refreshModels = byId("refresh-models");
   const modelStatus = byId("model-catalog-status");
+  const connectChatGPT = byId("connect-chatgpt");
+  const disconnectChatGPT = byId("disconnect-chatgpt");
+  const chatGPTSignIn = byId("chatgpt-sign-in-link");
   const control = (name) => form.elements.namedItem(name);
   const threshold = control("compaction_threshold");
   const optionNames = ["num_ctx", "num_predict", "temperature", "top_p", "top_k", "min_p", "repeat_penalty"];
+  const effortOrder = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
   let draft = null;
   let activeProfile = "game";
   let busy = false;
   let reloadAvailable = false;
   let catalog;
   let initialParameters;
+  let chatGPTConnection = null;
+  let connectionAction = false;
+  let connectionVersion = 0;
+  let connectionTimer;
   const customEdits = new Map();
   const selectedModes = new Map();
+  const providerDrafts = new Map();
+  const reasoningEdits = new Map();
 
   const profile = () => draft.settings[activeProfile];
   const archive = ({ provider, model }) => draft.settings.presets?.[provider]?.[model];
   const modelKey = ({ provider, model }) => JSON.stringify([activeProfile, provider, model]);
   const parameters = ({ think, options }) => ({ think, options });
+  const usesChatGPT = () => profile().provider === "chatgpt";
 
   function connectionKey() {
+    if (usesChatGPT()) return "chatgpt";
     return JSON.stringify([control("provider").value, control("base_url").value.trim()]);
   }
 
@@ -60,12 +72,29 @@ function setupSettings(onSave) {
     threshold.setCustomValidity(threshold.valueAsNumber === 0 ? t("settings.threshold_positive") : "");
   }
 
+  function renderReasoning(models) {
+    const select = control("reasoning_effort");
+    const current = profile();
+    const model = usesChatGPT() ? models.find(({ id }) => id === current.model) : null;
+    byId("chatgpt-reasoning-field").hidden = !model;
+    const supported = effortOrder.filter((effort) => model?.reasoning_efforts?.includes(effort));
+    select.disabled = !supported.length;
+    if (!model) return;
+    const choices = supported.length ? supported : [""];
+    select.replaceChildren(...choices.map((effort) => new Option(t(`settings.effort_${effort || "default"}`), effort)));
+    const preferred = reasoningEdits.get(modelKey(current)) ?? current.reasoning_effort;
+    const effort = supported.includes(preferred) ? preferred : supported[0];
+    select.value = effort ?? "";
+    current.reasoning_effort = effort ?? null;
+  }
+
   function renderModelOptions() {
+    const chatgpt = usesChatGPT();
     const current = profile().model;
     const related = catalog?.key === connectionKey() ? catalog : null;
     const models = related?.models ?? [];
-    const options = models.map((model) => new Option(model, model));
-    const currentAvailable = models.includes(current);
+    const options = models.map(({ id, name }) => new Option(name, id));
+    const currentAvailable = models.some(({ id }) => id === current);
     if (!currentAvailable) {
       const unavailable = new Option(current || t("settings.choose_model"), current);
       unavailable.disabled = true;
@@ -75,33 +104,128 @@ function setupSettings(onSave) {
     select.replaceChildren(...options);
     select.value = current;
     select.disabled = !models.length;
-    const supported = control("provider").value === "ollama";
+    const supported = chatgpt ? !!chatGPTConnection?.connected : control("provider").value === "ollama";
     refreshModels.disabled = !supported || !!related?.loading;
-    modelStatus.textContent = !supported ? t("settings.catalog_ollama_only")
-      : !related ? t("settings.catalog_refresh")
-      : related.status || (!currentAvailable && models.length ? t("settings.model_not_listed") : "");
+    modelStatus.textContent = related?.status || (!currentAvailable && models.length ? t("settings.model_not_listed") : "");
+    if (!chatgpt && !related) {
+      modelStatus.textContent = t(supported ? "settings.catalog_refresh" : "settings.catalog_ollama_only");
+    }
     modelStatus.hidden = !modelStatus.textContent;
+    renderReasoning(models);
   }
 
   async function loadModels() {
+    const chatgpt = usesChatGPT();
     const baseUrl = control("base_url");
-    if (control("provider").value !== "ollama" || !baseUrl.value.trim() || !baseUrl.checkValidity()) {
+    const canLoad = chatgpt ? chatGPTConnection?.connected
+      : control("provider").value === "ollama" && baseUrl.value.trim() && baseUrl.checkValidity();
+    if (!canLoad) {
       renderModelOptions();
       return;
     }
-    const request = { key: connectionKey(), loading: true, status: t("settings.reading_models") };
+    const request = {
+      key: connectionKey(), loading: true, status: t(chatgpt ? "settings.chatgpt_reading_models" : "settings.reading_models"),
+    };
     catalog = request;
     renderModelOptions();
     try {
-      const { models } = await api("/api/settings/models", { base_url: baseUrl.value.trim() });
-      request.models = models;
-      request.status = models.length ? "" : t("settings.no_models");
+      const { models } = chatgpt ? await api("/api/chatgpt/models")
+        : await api("/api/settings/models", { base_url: baseUrl.value.trim() });
+      request.models = chatgpt ? models : models.map((id) => ({ id, name: id }));
+      request.status = models.length ? "" : t(chatgpt ? "settings.chatgpt_no_models" : "settings.no_models");
     } catch (error) {
       request.status = error.message;
+      if (chatgpt && dialog.open && catalog === request && error instanceof ApiError && error.status === 401) {
+        checkChatGPTConnection();
+      }
     } finally {
       request.loading = false;
       if (catalog === request && draft && request.key === connectionKey()) renderModelOptions();
     }
+  }
+
+  function renderChatGPTConnection() {
+    const connected = chatGPTConnection?.connected;
+    const pending = chatGPTConnection?.pending;
+    const account = chatGPTConnection?.account;
+    const status = !chatGPTConnection ? "checking" : connected ? "connected" : pending ? "pending" : "disconnected";
+    byId("chatgpt-connection-status").textContent = connected && account
+      ? t("settings.chatgpt_connected_account", { account }) : t(`settings.chatgpt_${status}`);
+    const error = byId("chatgpt-connection-error");
+    error.textContent = chatGPTConnection?.error ?? "";
+    error.hidden = !error.textContent;
+    connectChatGPT.hidden = !!connected;
+    connectChatGPT.disabled = !chatGPTConnection || connectionAction;
+    connectChatGPT.textContent = t(pending ? "settings.chatgpt_restart" : "settings.chatgpt_connect");
+    disconnectChatGPT.hidden = !connected;
+    disconnectChatGPT.disabled = connectionAction;
+    chatGPTSignIn.hidden = !pending || !chatGPTSignIn.hasAttribute("href");
+    byId("chatgpt-usage-link").hidden = !connected;
+  }
+
+  function updateChatGPTConnection(status) {
+    const connectionChanged = !!chatGPTConnection?.connected !== status.connected
+      || (status.connected && chatGPTConnection?.account !== status.account);
+    chatGPTConnection = status;
+    if (connectionChanged && catalog?.key === "chatgpt") catalog = null;
+    if (!status.pending) chatGPTSignIn.removeAttribute("href");
+    renderChatGPTConnection();
+    if (draft && usesChatGPT()) {
+      if (connectionChanged && status.connected) loadModels();
+      else renderModelOptions();
+    }
+    clearTimeout(connectionTimer);
+    if (status.pending) connectionTimer = setTimeout(checkChatGPTConnection, 1000);
+  }
+
+  async function checkChatGPTConnection() {
+    if (connectionAction) return;
+    clearTimeout(connectionTimer);
+    const version = ++connectionVersion;
+    let status;
+    try {
+      status = await api("/api/chatgpt/status");
+    } catch (error) {
+      status = { connected: false, pending: false, ...chatGPTConnection, error: error.message };
+    }
+    if (dialog.open && version === connectionVersion) updateChatGPTConnection(status);
+  }
+
+  async function changeChatGPTConnection(connect) {
+    if (connectionAction) return;
+    connectionAction = true;
+    const version = ++connectionVersion;
+    clearTimeout(connectionTimer);
+    const popup = connect ? window.open("about:blank", "_blank") : null;
+    if (popup) popup.opener = null;
+    renderChatGPTConnection();
+    let status;
+    try {
+      if (connect) {
+        const { url } = await api("/api/chatgpt/connect", {});
+        const destination = new URL(url);
+        if (destination.origin !== "https://auth.openai.com") throw new Error(t("error.chatgpt.auth_failed"));
+        chatGPTSignIn.href = destination.href;
+        if (popup && !popup.closed) popup.location.replace(destination.href);
+        status = { connected: false, pending: true };
+      } else {
+        status = await api("/api/chatgpt/disconnect", {});
+      }
+    } catch (error) {
+      popup?.close();
+      if (!connect) {
+        try {
+          status = await api("/api/chatgpt/status");
+        } catch {
+          // Keep the last known status if the local app is unavailable.
+        }
+      }
+      status = { connected: false, pending: false, ...(status ?? chatGPTConnection), error: error.message };
+    } finally {
+      connectionAction = false;
+    }
+    if (dialog.open && version === connectionVersion) updateChatGPTConnection(status);
+    else if (dialog.open && draft && usesChatGPT()) checkChatGPTConnection();
   }
 
   function fillParameters() {
@@ -123,21 +247,38 @@ function setupSettings(onSave) {
   function fillProfile() {
     const current = profile();
     picker.value = activeProfile;
-    byId("memory-note").hidden = activeProfile !== "memory";
+    const chatgpt = usesChatGPT();
+    const memoryNote = byId("memory-note");
+    memoryNote.hidden = activeProfile !== "memory";
+    memoryNote.textContent = t(chatgpt ? "settings.chatgpt_memory_note" : "settings.memory_note");
     const provider = control("provider");
     if (!Array.from(provider.options).some(({ value }) => value === current.provider)) {
       provider.add(new Option(current.provider, current.provider));
     }
     provider.value = current.provider;
-    control("base_url").value = current.base_url;
-    fillParameters();
+    byId("provider-url-field").hidden = chatgpt;
+    control("base_url").disabled = chatgpt;
+    control("base_url").value = current.base_url ?? "";
+    byId("chatgpt-connection").hidden = !chatgpt;
+    byId("preset-field").hidden = chatgpt;
+    presetNote.hidden = chatgpt;
+    generationFields.hidden = chatgpt;
+    if (chatgpt) {
+      control("preset").disabled = true;
+      customizePreset.hidden = true;
+      generationFields.disabled = true;
+      renderChatGPTConnection();
+      checkChatGPTConnection();
+    } else {
+      fillParameters();
+    }
     if (catalog?.key === connectionKey()) renderModelOptions();
     else loadModels();
   }
 
   function keepProfile() {
     const current = profile();
-    current.provider = control("provider").value;
+    if (usesChatGPT()) return;
     current.base_url = control("base_url").value.trim();
     const key = modelKey(current);
     selectedModes.set(key, current.preset);
@@ -196,14 +337,30 @@ function setupSettings(onSave) {
       catalog = null;
       customEdits.clear();
       selectedModes.clear();
-      initialParameters = { game: parameters(updated.settings.game), memory: parameters(updated.settings.memory) };
+      providerDrafts.clear();
+      reasoningEdits.clear();
+      initialParameters = Object.fromEntries(["game", "memory"].map((role) => [role, parameters(
+        updated.settings[role].provider === "chatgpt" ? updated.ollama_defaults[role] : updated.settings[role],
+      )]));
       fillProfile();
     });
   }
 
   reload.addEventListener("click", loadSettings);
   refreshModels.addEventListener("click", loadModels);
-  control("provider").addEventListener("change", loadModels);
+  connectChatGPT.addEventListener("click", () => changeChatGPTConnection(true));
+  disconnectChatGPT.addEventListener("click", () => changeChatGPTConnection(false));
+  control("provider").addEventListener("change", (event) => {
+    const next = event.target.value;
+    const current = profile();
+    keepProfile();
+    providerDrafts.set(`${activeProfile}:${current.provider}`, current);
+    const previous = providerDrafts.get(`${activeProfile}:${next}`);
+    draft.settings[activeProfile] = previous ?? (next === "chatgpt"
+      ? { provider: "chatgpt", model: "", reasoning_effort: null }
+      : { ...draft.ollama_defaults[activeProfile], provider: next });
+    fillProfile();
+  });
   control("base_url").addEventListener("input", renderModelOptions);
   control("base_url").addEventListener("change", loadModels);
   control("think_mode").addEventListener("change", showThinkLevel);
@@ -211,15 +368,26 @@ function setupSettings(onSave) {
   control("model").addEventListener("change", (event) => {
     const next = event.target.value;
     const current = profile();
-    if (catalog?.key !== connectionKey() || !catalog.models?.includes(next) || !form.reportValidity()) {
+    if (catalog?.key !== connectionKey() || !catalog.models?.some(({ id }) => id === next) || !form.reportValidity()) {
       event.target.value = current.model;
       return;
     }
     keepProfile();
+    if (usesChatGPT() && current.model) reasoningEdits.set(modelKey(current), current.reasoning_effort);
     current.model = next;
+    if (usesChatGPT()) {
+      current.reasoning_effort = reasoningEdits.get(modelKey(current)) ?? null;
+      renderReasoning(catalog.models);
+      return;
+    }
     const available = archive(current);
     const mode = selectedModes.get(modelKey(current)) ?? (available && !available.custom?.[activeProfile] ? "default" : "custom");
     selectPreset(mode);
+  });
+  control("reasoning_effort").addEventListener("change", (event) => {
+    const current = profile();
+    current.reasoning_effort = event.target.value || null;
+    reasoningEdits.set(modelKey(current), current.reasoning_effort);
   });
   control("preset").addEventListener("change", (event) => {
     const next = event.target.value;
@@ -244,12 +412,26 @@ function setupSettings(onSave) {
     event.preventDefault();
     if (!draft || busy || reloadAvailable) return;
     keepProfile();
+    if ([draft.settings.game, draft.settings.memory].some(({ provider, model }) => provider === "chatgpt" && !model)) {
+      showError(new Error(t("settings.chatgpt_choose_model")));
+      return;
+    }
     draft.settings.compaction_threshold = threshold.valueAsNumber / 100;
     performSettings(t("common.saving"), async () => {
-      const updated = await api("/api/settings", draft, "PUT");
-      onSave(updated.settings.game);
+      const settings = { ...draft.settings };
+      for (const role of ["game", "memory"]) {
+        const { provider, model, reasoning_effort } = settings[role];
+        if (provider === "chatgpt") settings[role] = { provider, model, reasoning_effort };
+      }
+      const updated = await api("/api/settings", { settings, revision: draft.revision }, "PUT");
+      onSave(updated.settings.game, updated.game_context_limit);
       dialog.close();
     });
+  });
+
+  dialog.addEventListener("close", () => {
+    ++connectionVersion;
+    clearTimeout(connectionTimer);
   });
 
   return function open() {
@@ -257,6 +439,7 @@ function setupSettings(onSave) {
     draft = null;
     activeProfile = "game";
     reloadAvailable = false;
+    chatGPTConnection = null;
     loadSettings();
   };
 }

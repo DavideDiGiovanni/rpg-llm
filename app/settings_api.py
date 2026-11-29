@@ -1,17 +1,23 @@
 import hashlib
 import os
+from contextvars import ContextVar
+from ipaddress import ip_address
 from pathlib import Path
 from stat import S_IMODE
 from tempfile import NamedTemporaryFile
 from threading import Lock
 
-from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, ValidationError
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.i18n import DEFAULT_LANGUAGE, AppError, Language
+from app.chatgpt_auth import ChatGPTAuth
+from app.chatgpt_provider import list_chatgpt_models
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language, translate
 from app.ollama_catalog import list_ollama_models
-from app.provider import MEMORY_TEMPERATURE, Settings
+from app.provider import MEMORY_TEMPERATURE, GameProfile, ProfileRole, Settings, default_ollama_profile
 from app.storage import Project
+
+chatgpt_local = ContextVar("chatgpt_local", default=False)
 
 
 class SettingsSnapshot(BaseModel):
@@ -21,6 +27,18 @@ class SettingsSnapshot(BaseModel):
     revision: str
     # The temperature of the Memory profile's Default preset, which the page shows for that preset.
     memory_temperature: float = MEMORY_TEMPERATURE
+    game_context_limit: int | None = None
+    ollama_defaults: dict[ProfileRole, GameProfile] = Field(default_factory=dict)
+
+    @classmethod
+    def from_settings(cls, settings: Settings, contents: bytes):
+        return cls(
+            settings=settings, revision=settings_revision(contents), game_context_limit=settings.game.options.num_ctx,
+            ollama_defaults={
+                "game": settings.ollama_profiles.get("game") or default_ollama_profile("game"),
+                "memory": settings.ollama_profiles.get("memory") or default_ollama_profile("memory"),
+            },
+        )
 
 
 class LanguageChoice(BaseModel):
@@ -86,9 +104,25 @@ def load_settings(contents: bytes) -> Settings:
         raise AppError("error.settings.invalid", status_code=500, field=field, issue=issue["msg"]) from error
 
 
-def validate_model_changes(current: Settings, submitted: Settings) -> None:
+def validate_model_changes(current: Settings, submitted: Settings, auth: ChatGPTAuth) -> None:
     catalogs: dict[str, list[str]] = {}
+    chatgpt_models = None
     for before, after in ((current.game, submitted.game), (current.memory, submitted.memory)):
+        if after.provider == "chatgpt":
+            if (before.provider, before.model, before.reasoning_effort) == (
+                after.provider, after.model, after.reasoning_effort,
+            ):
+                continue
+            if not chatgpt_local.get():
+                raise AppError("error.chatgpt.local_only", status_code=403)
+            if chatgpt_models is None:
+                chatgpt_models = {model.id: model for model in list_chatgpt_models(auth)}
+            model = chatgpt_models.get(after.model)
+            if model is None:
+                raise AppError("error.chatgpt.model_unavailable", status_code=422, model=after.model)
+            if after.reasoning_effort is not None and after.reasoning_effort not in model.reasoning_efforts:
+                raise AppError("error.chatgpt.effort_unavailable", status_code=422)
+            continue
         address = str(after.base_url)
         if (before.provider, before.base_url, before.model) == (after.provider, after.base_url, after.model):
             continue
@@ -100,7 +134,9 @@ def validate_model_changes(current: Settings, submitted: Settings) -> None:
             raise AppError("error.settings.model_not_installed", status_code=422, model=after.model)
 
 
-def settings_router(project: Project) -> APIRouter:
+def settings_router(project: Project, auth: ChatGPTAuth | None = None) -> APIRouter:
+    if auth is None:
+        auth = ChatGPTAuth(project.root)
     path = project.settings_path
     router = APIRouter(prefix="/api/settings")
     write_lock = Lock()
@@ -108,7 +144,7 @@ def settings_router(project: Project) -> APIRouter:
     @router.get("")
     def get_settings() -> SettingsSnapshot:
         contents = settings_bytes(path)
-        return SettingsSnapshot(settings=load_settings(contents), revision=settings_revision(contents))
+        return SettingsSnapshot.from_settings(load_settings(contents), contents)
 
     def write(updated: Settings, revision: str) -> SettingsSnapshot:
         contents = (updated.model_dump_json(indent=2) + "\n").encode("utf-8")
@@ -117,7 +153,7 @@ def settings_router(project: Project) -> APIRouter:
                 save_settings(path, project.root / ".local" / "settings-writes", contents, revision)
         except OSError as error:
             raise AppError("error.settings.save_failed", status_code=500) from error
-        return SettingsSnapshot(settings=updated, revision=settings_revision(contents))
+        return SettingsSnapshot.from_settings(updated, contents)
 
     @router.put("/language")
     def put_language(choice: LanguageChoice) -> SettingsSnapshot:
@@ -140,10 +176,65 @@ def settings_router(project: Project) -> APIRouter:
         current_contents = settings_bytes(path)
         require_revision(current_contents, snapshot.revision)
         current = load_settings(current_contents)
-        validate_model_changes(current, snapshot.settings)
+        validate_model_changes(current, snapshot.settings, auth)
         updated = current.with_profiles(snapshot.settings.game, snapshot.settings.memory)
         if "compaction_threshold" in snapshot.settings.model_fields_set:
             updated.compaction_threshold = snapshot.settings.compaction_threshold
         return write(updated, snapshot.revision)
+
+    return router
+
+
+def is_local_chatgpt_request(request: Request) -> bool:
+    try:
+        local_client = request.client is not None and ip_address(request.client.host).is_loopback
+        host = request.url.hostname
+        local_host = host == "localhost" or (host is not None and ip_address(host).is_loopback)
+    except ValueError:
+        local_client = local_host = False
+    origin = request.headers.get("origin")
+    return bool(
+        local_client and local_host
+        and request.headers.get("sec-fetch-site") in (None, "none", "same-origin")
+        and (origin is None or origin == f"{request.url.scheme}://{request.url.netloc}")
+    )
+
+
+async def chatgpt_request_scope(request: Request):
+    token = chatgpt_local.set(is_local_chatgpt_request(request))
+    try:
+        yield
+    finally:
+        chatgpt_local.reset(token)
+
+
+def local_chatgpt_request(response: Response) -> None:
+    if not chatgpt_local.get():
+        raise AppError("error.chatgpt.local_only", status_code=403)
+    response.headers["Cache-Control"] = "no-store"
+
+
+def chatgpt_router(project: Project, auth: ChatGPTAuth) -> APIRouter:
+    router = APIRouter(prefix="/api/chatgpt", dependencies=[Depends(local_chatgpt_request)])
+
+    @router.get("/status")
+    def status():
+        connection = auth.status()
+        if connection.get("error"):
+            connection["error"] = translate(interface_language(project.settings_path), connection["error"])
+        return connection
+
+    @router.post("/connect")
+    def connect():
+        return {"url": auth.connect()}
+
+    @router.get("/models")
+    def models():
+        return {"models": list_chatgpt_models(auth)}
+
+    @router.post("/disconnect")
+    def disconnect():
+        auth.disconnect()
+        return status()
 
     return router
