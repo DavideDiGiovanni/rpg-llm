@@ -3,7 +3,7 @@ import logging
 import re
 from difflib import SequenceMatcher
 from functools import partial
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -128,7 +128,7 @@ class MemoryEntry(MemoryProposal):
     evidence: Annotated[list[MemoryEvidence], Field(max_length=3)]
     session: Slug
     message_numbers: list[int]
-    origin: Literal["scene", "offscreen", "merge"] = "scene"
+    origin: Literal["scene", "offscreen", "merge", "manual"] = "scene"
     # Memories from before intensities, and off-screen actions, never fade.
     intensity: Intensity = "indelible"
     # The ordinal day is kept for older archives and clients.
@@ -222,6 +222,16 @@ class EntryReview(BaseModel):
     status: EntryStatus
     only_pending: bool = False
     reason: DismissReason | None = None
+
+
+class ManualMemory(BaseModel):
+    """A memory the player adds by hand, with a quote from the narrator reply in which the NPC lives the fact."""
+
+    message: NonNegativeInt
+    quote: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=STORED_QUOTE_LENGTH)]
+    text: MemoryText
+    source: MemorySource
+    intensity: Intensity
 
 
 class PinRequest(BaseModel):
@@ -890,7 +900,7 @@ def extract(
 
     entries, rejections = verified_entries(
         profile, provider_factory, messages, schema, session, npc, start, end, batch_log, 1, unused_players=unused_players,
-        collecting=collecting,
+        collecting=collecting, known_ids=known_ids,
     )
     if not entries and rejections:
         issue = next((error for error in rejections if not isinstance(error, UnsupportedMemory)), rejections[0])
@@ -901,7 +911,7 @@ def extract(
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
         entries, remaining = verified_entries(
             profile, provider_factory, retry, schema, session, npc, start, end, batch_log, 2,
-            unused_players=unused_players, collecting=collecting,
+            unused_players=unused_players, collecting=collecting, known_ids=known_ids,
         )
         if entries or remaining:
             rejections = remaining
@@ -917,12 +927,13 @@ def verified_entries(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
     messages: list[ChatMessage], schema: dict,
     session: Session, npc: str, start: int, end: int, log: MemoryLog, attempt: int,
-    *, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
+    *, unused_players: re.Pattern[str] | None = None, collecting: bool = False, known_ids: Collection[str] = (),
 ) -> tuple[list[MemoryEntry], list[UnverifiedMemory]]:
     """Return the proposals whose evidence checks out and the errors of those rejected.
 
     While collecting training data, proposals that fail only heuristic checks are returned flagged, and those past
-    MAX_PROPOSALS are flagged with proposal_limit.
+    MAX_PROPOSALS are flagged with proposal_limit. The log marks as known the proposals that repeat a memory already
+    in the archive, which the caller drops.
     """
     result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
     outcomes: list[dict[str, Any]] = []
@@ -957,10 +968,12 @@ def verified_entries(
                     flags.append("proposal_limit")
                 entry.flagged_by = flags[0] if flags else None
                 entries.append(entry)
-                outcomes.append(
-                    {**outcome, "outcome": "flagged", "check": entry.flagged_by} if entry.flagged_by
-                    else {**outcome, "outcome": "accepted"}
-                )
+                if entry.id in known_ids:
+                    outcomes.append({**outcome, "outcome": "known"})
+                elif entry.flagged_by:
+                    outcomes.append({**outcome, "outcome": "flagged", "check": entry.flagged_by})
+                else:
+                    outcomes.append({**outcome, "outcome": "accepted"})
             except UnverifiedMemory as error:
                 rejections.append(error)
                 outcomes.append({**outcome, "outcome": "rejected", "check": error.check, "reason": str(error)})
@@ -1053,7 +1066,7 @@ def unify_memories(
 
     def describe(entry: MemoryEntry) -> dict[str, Any]:
         item: dict[str, Any] = {"testo": entry.text}
-        if entry.origin == "scene" and entry.message_numbers:
+        if entry.origin in ("scene", "manual") and entry.message_numbers:
             item["scena"] = scene_numbers.setdefault(entry.session, len(scene_numbers) + 1)
             item["messaggi"] = entry.message_numbers
         return item
@@ -1318,6 +1331,37 @@ def memories_router(
                 change_status(archive, entry, review.status)
                 save_archive(project, session, archive, character)
                 record_review(entry, character, review.status, review.reason if review.status == "dismissed" else None)
+            return scene_view(archive, session)
+
+    @router.post("/manual")
+    def add_memory(session_id: Slug, memory: ManualMemory, character: Slug | None = None) -> MemoryState:
+        with lock:
+            session = project.read(session_id)
+            character = scene_character(session, character, required=True)
+            start = session.character_starts.get(character, 0)
+            end = session.character_exits.get(character, len(session.messages))
+            if not start <= memory.message < end or not session.messages[memory.message].narrated:
+                raise AppError("error.memories.manual_message", status_code=422)
+            passage = locate_quote(memory.quote, session.messages[memory.message].content)
+            if passage is None:
+                raise AppError("error.memories.manual_quote", status_code=422)
+            archive = read_archive(project, session, character)
+            entry = MemoryEntry(
+                text=memory.text, source=memory.source, intensity=memory.intensity,
+                evidence=[MemoryEvidence(message_number=memory.message + 1, quote=passage[:STORED_QUOTE_LENGTH])],
+                id=memory_id(memory.text), session=session.id, message_numbers=[memory.message + 1],
+                story_date=session.date_at(memory.message + 1), origin="manual", status="approved",
+            )
+            if any(existing.id == entry.id for existing in archive.entries):
+                raise AppError("error.memories.manual_duplicate", status_code=409)
+            archive.entries.append(entry)
+            save_archive(project, session, archive, character)
+            if read_settings().memory_data_collection:
+                append_review(
+                    project, session=session.id, character=character, entry_id=entry.id, by="tester",
+                    decision="added", message_number=memory.message + 1, quote=entry.evidence[0].quote,
+                    text=entry.text, source=entry.source, intensity=entry.intensity,
+                )
             return scene_view(archive, session)
 
     @router.put("/{entry_id}/pin")

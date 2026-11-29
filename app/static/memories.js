@@ -9,7 +9,10 @@ function setupMemories(onChanged) {
   const editorPerson = byId("profile-person");
   const editorText = byId("profile-text");
   const memoryEditor = byId("memory-editor");
+  const quoteFields = byId("memory-quote-fields");
   let editedMemory = null;
+  // The narrator reply chosen for a memory added by hand, while the editor adds one.
+  let addedReply = null;
   const panel = reviewPanel({
     path: ({ id, character }, part) => sceneMemories(id, character, part),
     key: ({ id, character }) => `${id}:${character}`,
@@ -25,6 +28,7 @@ function setupMemories(onChanged) {
     writeProfile.disabled = view.busy || !view.data;
     byId("rewrite-memories").disabled = view.busy || !approvedCount;
     byId("reorganize-memories").disabled = view.busy || approvedCount < 2;
+    byId("add-memory").disabled = view.busy || !view.data;
     status.textContent = view.message;
     error.textContent = view.error;
     error.hidden = !view.error;
@@ -69,11 +73,22 @@ function setupMemories(onChanged) {
     editorText.focus();
   }
 
-  function openMemoryEditor(entry) {
+  /** Open the memory editor on a memory, or empty with the quote fields for one added by hand on a reply. */
+  function openMemoryEditor(entry, reply = null) {
     editedMemory = entry;
-    byId("memory-text").value = entry.text;
-    byId("memory-source").value = entry.source;
-    byId("memory-intensity").value = entry.intensity;
+    addedReply = reply;
+    quoteFields.hidden = reply === null;
+    byId("memory-quote").required = reply !== null;
+    if (reply !== null) {
+      const text = state.scene.messages[reply].content.replace(/\s+/g, " ").trim();
+      byId("memory-reply").textContent = t("memories.reply_excerpt", {
+        number: reply + 1, text: text.length > 400 ? `${text.slice(0, 400)}…` : text,
+      });
+      byId("memory-quote").value = "";
+    }
+    byId("memory-text").value = entry?.text ?? "";
+    byId("memory-source").value = entry?.source ?? t("memories.firsthand");
+    byId("memory-intensity").value = entry?.intensity ?? "strong";
     memoryEditor.hidden = false;
     memoryEditor.scrollIntoView({ block: "nearest" });
     byId("memory-text").focus();
@@ -120,7 +135,8 @@ function setupMemories(onChanged) {
     const excerpt = references.length === 1
       ? t("common.message", { number: references[0] })
       : t("memories.messages", { numbers: references.join(", ") });
-    return entry.session === view.id ? excerpt : t("memories.other_scene", { excerpt: excerpt.toLowerCase() });
+    const place = entry.session === view.id ? excerpt : t("memories.other_scene", { excerpt: excerpt.toLowerCase() });
+    return entry.origin === "manual" ? `${t("memories.origin_manual")} · ${place}` : place;
   }
 
   function memoryActions(view, entry) {
@@ -245,16 +261,33 @@ function setupMemories(onChanged) {
     event.preventDefault();
     const view = panel.current();
     const entry = editedMemory;
-    if (!view || !entry) return;
+    const reply = addedReply;
+    if (!view || (!entry && reply === null)) return;
+    const memory = {
+      text: byId("memory-text").value.trim(), source: byId("memory-source").value.trim(),
+      intensity: byId("memory-intensity").value,
+    };
     void panel.perform(view, t("common.saving"), async () => {
-      const path = view.path(`${encodeURIComponent(entry.id)}/text`);
-      view.data = await api(path, {
-        text: byId("memory-text").value.trim(), source: byId("memory-source").value.trim(),
-        intensity: byId("memory-intensity").value,
-      }, "PUT");
+      if (entry) {
+        view.data = await api(view.path(`${encodeURIComponent(entry.id)}/text`), memory, "PUT");
+      } else {
+        view.data = await api(view.path("manual"), { ...memory, message: reply, quote: byId("memory-quote").value.trim() });
+      }
       if (panel.current() === view) memoryEditor.hidden = true;
-      view.message = t("memories.edited");
-      if (entry.status === "approved") onChanged(view.id);
+      view.message = t(entry ? "memories.edited" : "memories.added");
+      if (!entry || entry.status === "approved") onChanged(view.id);
+    });
+  });
+
+  byId("add-memory").addEventListener("click", () => {
+    const scene = state.scene;
+    const character = state.sidebarCharacter;
+    if (!scene || !character || busy()) return;
+    byId("character-panel").querySelector(".panel-tools").open = false;
+    startMessagePick(scene, {
+      choosable: (message, index) => livedReply(scene, character, message, index),
+      prompt: t("memories.pick_reply", { name: entryLabel(scene.world, "characters", character) }),
+      onConfirm: (reply) => openMemoryEditor(null, reply),
     });
   });
 

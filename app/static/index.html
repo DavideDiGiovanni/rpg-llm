@@ -253,6 +253,7 @@
             <button type="button" id="rewrite-memories" disabled data-i18n="character.rewrite_memories"></button>
             <button type="button" id="reorganize-memories" disabled data-i18n="character.reorganize_memories"></button>
             <button type="button" id="write-profile" disabled data-i18n="common.add_manually"></button>
+            <button type="button" id="add-memory" disabled data-i18n="memories.add"></button>
           </div>
         </details>
         <div class="character-details">
@@ -284,6 +285,11 @@
             </div>
           </form>
           <form class="profile-editor" id="memory-editor" hidden>
+            <div class="profile-editor" id="memory-quote-fields" hidden>
+              <p class="memory-evidence" id="memory-reply"></p>
+              <label for="memory-quote" data-i18n="memories.quote"></label>
+              <textarea id="memory-quote" rows="2" minlength="8" maxlength="320"></textarea>
+            </div>
             <label for="memory-text" data-i18n="common.memory"></label>
             <textarea id="memory-text" rows="3" minlength="8" maxlength="320" required></textarea>
             <label for="memory-source" data-i18n="character.memory_source"></label>

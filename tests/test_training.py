@@ -5,7 +5,9 @@ import pytest
 import app.memories as memories
 from app.provider import ChatResult, Settings, default_memory_profile
 from app.settings_api import DataCollectionChoice, settings_router
+from app.i18n import AppError
 from app.training import training_dir
+from app.training_export import export
 from tests.conftest import FakeProvider
 from tests.test_memories import LONG_SCENE, first_batch_valid, proposal, reply
 
@@ -18,7 +20,7 @@ def endpoints(project, provider, collecting):
     settings = Settings.read(project.settings_path).model_copy(update={"memory_data_collection": collecting})
     router = memories.memories_router(project, lambda: settings, lambda _profile: provider)
     routes = {route.path.rsplit("/", 1)[-1]: route.endpoint for route in router.routes}
-    return routes["analyze"], routes["{entry_id}"], routes["text"]
+    return routes["analyze"], routes["{entry_id}"], routes["text"], routes["manual"]
 
 
 @pytest.mark.parametrize(("text", "source", "check"), [
@@ -74,7 +76,7 @@ def test_collecting_flags_proposals_past_the_limit_without_a_second_attempt(dial
 
 def test_collection_off_writes_no_training_data(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review, _edit = endpoints(project, FakeProvider(first_batch_valid), collecting=False)
+    analyze, review, _edit, _add = endpoints(project, FakeProvider(first_batch_valid), collecting=False)
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="dismissed", reason="trivial"))
     assert not training_dir(project).exists()
@@ -90,7 +92,7 @@ def two_valid_proposals(first_new):
 
 def test_collection_on_writes_attempts_and_reviews(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review, edit = endpoints(project, FakeProvider(two_valid_proposals), collecting=True)
+    analyze, review, edit, _add = endpoints(project, FakeProvider(two_valid_proposals), collecting=True)
     first, second = analyze(scene.id).entries
     review(scene.id, first.id, memories.EntryReview(status="dismissed", reason="trivial"))
     edit(scene.id, second.id, memories.MemoryEdit(text="Lia ha detto il suo nome", source="detto da Lia"))
@@ -116,3 +118,44 @@ def test_data_collection_option_is_saved(project):
     snapshot = routes["/api/settings/data-collection"](DataCollectionChoice(enabled=True))
     assert snapshot.settings.memory_data_collection
     assert Settings.read(project.settings_path).memory_data_collection
+
+
+def manual(message=2, quote="Vai alla Taverna del Falco", text="Lia ha indicato al viandante la Taverna del Falco"):
+    return memories.ManualMemory(message=message, quote=quote, text=text, source="detto da Lia", intensity="strong")
+
+
+def test_memory_added_by_hand_is_approved_and_recorded(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    _analyze, _review, _edit, add = endpoints(project, FakeProvider(first_batch_valid), collecting=True)
+    entry, = add(scene.id, manual()).entries
+    assert (entry.status, entry.origin, entry.message_numbers) == ("approved", "manual", [3])
+    for wrong, status in ((manual(message=1), 422), (manual(quote="Lia canta una ballata."), 422), (manual(), 409)):
+        with pytest.raises(AppError) as error:
+            add(scene.id, wrong)
+        assert error.value.status_code == status
+    added, = records(training_dir(project) / "reviews.jsonl")
+    assert (added["decision"], added["message_number"], added["quote"]) == ("added", 3, "Vai alla Taverna del Falco")
+
+
+def test_export_joins_reviews_and_memories_added_by_hand(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    analyze, review, edit, add = endpoints(project, FakeProvider(two_valid_proposals), collecting=True)
+    first, second = analyze(scene.id).entries
+    assert export(project.root)["left out: pending decisions"] == 1
+
+    review(scene.id, first.id, memories.EntryReview(status="dismissed", reason="trivial"))
+    edit(scene.id, second.id, memories.MemoryEdit(text="Lia ha sorriso a Lasher", source="vissuto in prima persona"))
+    review(scene.id, second.id, memories.EntryReview(status="approved"))
+    add(scene.id, manual())
+    counts = export(project.root)
+    assert (counts["used"], counts["preference pairs"]) == (2, 1)
+
+    examples = records(training_dir(project) / "export" / "sft.jsonl")
+    expected = [json.loads(example["messages"][-1]["content"])["proposals"] for example in examples]
+    assert [[memory["text"] for memory in batch] for batch in expected] == [
+        ["Lia ha sorriso a Lasher", "Lia ha indicato al viandante la Taverna del Falco"], [],
+    ]
+    assert examples[0]["messages"][0]["role"] == "system" and examples[0]["message_range"] == [1, 3]
+    pair, = records(training_dir(project) / "export" / "dpo.jsonl")
+    assert "Lia ha consigliato la Taverna del Falco" in pair["rejected"]
+    assert export(project.root, model="altro-modello")["used"] == 0

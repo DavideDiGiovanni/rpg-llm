@@ -1118,17 +1118,25 @@ function showExitChoice(scene, character) {
   exitDialog.showModal();
 }
 
-// The choice of a message in the chat: from when NPCs were already present, or the narrator reply in which one left.
+// The choice of a message in the chat, such as the reply from which NPCs were already present.
 let messagePick = null;
 
-function startMessagePick(scene, characters, { exit = false } = {}) {
-  const choosable = new Set();
-  for (const [index, message] of scene.messages.entries()) {
-    if (!visibleMessage(message) || message.direction || message.out_of_game) continue;
-    if (exit && (message.role !== "assistant" || index < scene.character_starts[characters[0]])) continue;
-    choosable.add(index);
-  }
-  messagePick = { characters, exit, choosable, chosen: null };
+/** A message of the story told, the player's or the narrator's, that a choice in the chat can offer. */
+function storyMessage(message) {
+  return visibleMessage(message) && !message.direction && !message.out_of_game;
+}
+
+/** A narrator reply that an NPC lives: from their entrance and before their exit. */
+function livedReply(scene, character, message, index) {
+  const end = scene.character_exits?.[character] ?? scene.messages.length;
+  return storyMessage(message) && message.role === "assistant" && index >= scene.character_starts[character] && index < end;
+}
+
+/** Ask to click a message in the chat; onConfirm receives its index once the player confirms it. */
+function startMessagePick(scene, { choosable, prompt, onConfirm }) {
+  const indexes = new Set([...scene.messages.entries()]
+    .filter(([index, message]) => choosable(message, index)).map(([index]) => index));
+  messagePick = { choosable: indexes, prompt, onConfirm, chosen: null };
   renderMessagePick();
 }
 
@@ -1151,10 +1159,8 @@ function renderMessagePick() {
   byId("message-pick").hidden = !messagePick;
   markPickableMessages();
   if (messagePick) {
-    const name = listFormat.format(messagePick.characters.map((id) => entryLabel(state.scene.world, "characters", id)));
     byId("message-pick-text").textContent = messagePick.chosen === null
-      ? t(messagePick.exit ? "cast.pick_exit" : "cast.pick_present", { name })
-      : t("cast.pick_chosen", { number: messagePick.chosen + 1 });
+      ? messagePick.prompt : t("cast.pick_chosen", { number: messagePick.chosen + 1 });
     byId("message-pick-confirm").hidden = messagePick.chosen === null;
   }
   updateControls();
@@ -1224,7 +1230,12 @@ byId("mark-present-characters").addEventListener("click", () => {
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
   closeEntrance();
-  startMessagePick(scene, characters);
+  const name = listFormat.format(characters.map((id) => entryLabel(scene.world, "characters", id)));
+  startMessagePick(scene, {
+    choosable: storyMessage,
+    prompt: t("cast.pick_present", { name }),
+    onConfirm: (start) => addCharacters(scene, { characters, expected_message_count: scene.messages.length, start }),
+  });
 });
 byId("exit-scene-character").addEventListener("click", () => {
   const scene = state.scene;
@@ -1257,7 +1268,12 @@ byId("mark-gone").addEventListener("click", () => {
   const scene = state.scene;
   exitDialog.close();
   if (!scene || scene.closed || busy()) return;
-  startMessagePick(scene, [exitingCharacter], { exit: true });
+  const character = exitingCharacter;
+  startMessagePick(scene, {
+    choosable: (message, index) => livedReply(scene, character, message, index),
+    prompt: t("cast.pick_exit", { name: entryLabel(scene.world, "characters", character) }),
+    onConfirm: (message) => exitCharacter(scene, character, message),
+  });
 });
 byId("messages").addEventListener("click", (event) => {
   const index = Number(event.target.closest(".message")?.dataset.index);
@@ -1271,11 +1287,7 @@ byId("message-pick-confirm").addEventListener("click", () => {
   const pick = messagePick;
   if (!scene || !pick || pick.chosen === null) return;
   endMessagePick();
-  if (pick.exit) {
-    exitCharacter(scene, pick.characters[0], pick.chosen);
-    return;
-  }
-  addCharacters(scene, { characters: pick.characters, expected_message_count: scene.messages.length, start: pick.chosen });
+  pick.onConfirm(pick.chosen);
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && messagePick && !document.querySelector("dialog[open]")) endMessagePick();

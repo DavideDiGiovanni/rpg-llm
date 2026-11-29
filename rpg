@@ -20,6 +20,8 @@ Usage: ./rpg <command>
   status          shows the running server's bind address and port
   logs [-f]      shows the last lines of the server log (-f follows it)
   test [args]    runs the tests, for example ./rpg test tests/test_world.py
+  training-export [--model M] [--since DATE]
+                  turns the memory training data into examples in .local/training/export/
 
   The default port is 8000. To change it, use PORT=8010 ./rpg start --lan.
 TEXT
@@ -118,5 +120,6 @@ case "${1:-}" in
   status) status ;;
   logs) shift; tail -n 50 "$@" "$LOG" ;;
   test) shift; setup; exec "$PYTHON" -m pytest -q "$@" ;;
+  training-export) shift; setup; exec "$PYTHON" -m app.training_export "$@" ;;
   *) usage; [[ -z ${1:-} ]] || exit 1 ;;
 esac
