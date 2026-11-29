@@ -114,6 +114,42 @@ def reply(*proposals):
     ]})
 
 
+@pytest.mark.parametrize("evidence_id", [1, 9])
+def test_retry_can_select_literal_evidence_without_copying_it(dialogue, evidence_id):
+    dialogue.messages[1].content = (
+        '*Lia ti osserva mentre porgi il braccio.*\n\n"Non posso abbandonare il ponte", *ammette infine.*'
+    )
+    dialogue.messages.append(Message(role="assistant", content="Lia lascia il ponte."))
+    records = []
+
+    class Provider:
+        def structured_chat(self, messages, schema):
+            sources = json.loads(messages[1]["content"])
+            if "citazioni" not in sources:
+                content = reply((2, "Non posso abbandonare il ponte", "Lia è rimasta al ponte"))
+            else:
+                assert [item["message_number"] for item in sources["citazioni"]] == [2]
+                assert schema["$defs"]["IndexedMemoryProposal"]["properties"]["evidence_id"]["enum"] == [1]
+                content = json.dumps({"proposals": [{
+                    "text": "Lia ha incontrato Ada al ponte", "source": "vissuto in prima persona",
+                    "evidence_id": evidence_id,
+                }]})
+            return ChatResult(content=content, done_reason="stop")
+
+    batch = memories.extract(
+        Provider(), dialogue, "Lia", [], 1, 2, 1, set(), records.append,
+        instructions="Estrai le memorie", player_name="Ada", location_name="Ponte", language="it", prompt_budget=4096,
+    )
+    assert [record["attempt"] for record in records] == [1, 2]
+    if evidence_id == 1:
+        assert batch.rejected == 0
+        entry, = batch.additions
+        assert entry.text == "Lia ha incontrato Ada al ponte"
+        assert entry.evidence[0].quote == "Lia ti osserva mentre porgi il braccio"
+    else:
+        assert batch.rejected == 1 and not batch.additions
+
+
 def first_batch_valid(first_new):
     if first_new == 1:
         return reply((3, "«Vai alla Taverna del Falco,» dice Lia.", "Lia ha consigliato la Taverna del Falco"),
@@ -130,7 +166,15 @@ def endpoints(project, provider):
 
 def test_invalid_quotes_are_dropped_and_progress_is_saved(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    provider = FakeProvider(first_batch_valid)
+
+    class Provider(FakeProvider):
+        def structured_chat(self, messages, schema):
+            result = super().structured_chat(messages, schema)
+            if "IndexedMemoryProposal" in schema.get("$defs", {}):
+                return ChatResult(content=reply(), done_reason="stop")
+            return result
+
+    provider = Provider(first_batch_valid)
     analyze, _review = endpoints(project, provider)
     result = analyze(scene.id)
     assert provider.batches == [1, 4, 4]
