@@ -1041,11 +1041,13 @@ function createCampaign() {
 }
 
 function startCampaignScene() {
-  return perform(t("scenes.preparing_opening"), async () => {
+  return perform("", async () => {
     const campaign = selectedCampaign();
     const start = byId("start");
+    const veil = byId("scene-preparation-veil");
     const label = start.textContent;
     start.textContent = t("scenes.preparing");
+    veil.hidden = false;
     try {
       const scene = await api("/api/sessions", {
         campaign: campaign.id, player: playerField.value, characters: newCast.ids(),
@@ -1055,6 +1057,7 @@ function startCampaignScene() {
       updateCampaign({ ...campaign, player: scene.player });
       showScene(scene);
     } finally {
+      veil.hidden = true;
       start.textContent = label;
     }
   });

@@ -109,9 +109,13 @@
     </aside>
 
     <main class="stage" aria-labelledby="scene-title">
-      <div class="busy-veil memory-veil" id="memory-veil" hidden>
+      <div class="busy-veil stage-veil" id="memory-veil" hidden>
         <span class="spinner" aria-hidden="true"></span>
         <p class="notice" role="status" data-i18n="stage.memory_working"></p>
+      </div>
+      <div class="busy-veil stage-veil" id="scene-preparation-veil" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <p class="notice" role="status" data-i18n="scenes.preparing_opening"></p>
       </div>
       <header class="scene-header">
         <button class="menu-toggle" id="toggle-scenes" type="button" aria-pressed="true" data-i18n-aria-label="stage.scenes_column" data-i18n-title="stage.toggle_scenes">☰</button>

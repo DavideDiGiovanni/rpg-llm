@@ -55,9 +55,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     veil.hidden = !message;
   }
 
-  async function run(message, action) {
+  async function run(message, action, { preparingScene = false } = {}) {
     if (busy) return;
     busy = true;
+    veil.classList.toggle("scene-preparation-veil", preparingScene);
     showVeil(message);
     error.hidden = true;
     // Closing the window mid-request would lose the request's next step, so Close and Esc wait too.
@@ -372,7 +373,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     });
     dialog.close();
     onOpened(next);
-  }));
+  }, { preparingScene: true }));
   byId("end-choose-player").addEventListener("click", () => choose("players", campaign(), setNextPlayer));
   byId("end-choose-location").addEventListener("click", () => choose("locations", campaign(), setNextLocation));
   byId("end-not-now").addEventListener("click", () => dialog.close());
