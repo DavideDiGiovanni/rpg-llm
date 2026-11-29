@@ -121,6 +121,13 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - Every version of a section stays in the archive with status, origin (model or manual edit), quoted memories and date. The version in force is the last approved version of each section. Undoing an approval brings the previous version back into force. A manual correction from the box becomes a new approved version.
 - Hand-written notes live in `appunti.md` in the same folder and also enter the NPC's context.
 
+#### Linking people mentioned in a memory
+
+- Planned. A memory can link each mention to a person in the campaign, using the person's identifier. The app generates a Markdown link to the character card, when available, using the name or description in the memory as its label. For example, Eleonora's «Nessel» and «the master merchant» can both open Borwick's `character.md`. The text keeps Eleonora's wording and point of view.
+- Link unambiguous approved aliases automatically. In the review and editing views for pending and approved memories, show **Person referred to** for each mention. Suggest Borwick when «Nessel» is a unique surname match. The player can confirm the suggestion, choose another person or leave the mention unresolved, with the source quote visible.
+- Use confirmed links to prioritize memories about a person who returns to the scene. A confirmation applies to the specific mention. The player can also choose to add its wording as a campaign alias. An old memory can be linked when opened.
+- Start with automatic alias matches, surname suggestions and the review control. Then evaluate whether the Memory model should propose links for descriptions such as «the master merchant» from the scene context.
+
 #### Memories in a long campaign
 
 - **Pin** marks an approved memory as important and **Unlock** removes the mark. Pinned memories are in `memorie.md` under **Key memories** and enter the context first.

@@ -121,6 +121,13 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 - Ogni versione di una sezione resta nell'archivio con stato, origine (modello o modifica a mano), ricordi citati e data. In vigore c'è l'ultima versione approvata di ogni sezione. Annullare un'approvazione riporta in vigore la versione precedente. Una correzione a mano dal riquadro diventa una nuova versione approvata.
 - Gli appunti scritti a mano stanno in `appunti.md` nella stessa cartella ed entrano anch'essi nel contesto del PNG.
 
+#### Collegare le persone menzionate nei ricordi
+
+- Da implementare. In ogni ricordo, l'app può collegare ciascuna menzione a una persona della campagna tramite il suo identificativo. Quando esiste una scheda, l'app genera un link Markdown usando come etichetta il nome o la descrizione del ricordo. Per esempio, «Nessel» e «il mastro mercante» nei ricordi di Eleonora possono entrambi aprire il `character.md` di Borwick. Il testo conserva le parole e il punto di vista di Eleonora.
+- Collegare automaticamente gli alias approvati e univoci. Nella revisione e nella modifica dei ricordi, sia in attesa sia approvati, mostrare **Persona a cui si riferisce** per ogni menzione. Per «Nessel», proporre Borwick quando il cognome individua una sola persona. Il giocatore vede la citazione originale e può confermare, scegliere un'altra persona o lasciare la menzione irrisolta.
+- Usare i collegamenti confermati per dare priorità ai ricordi quando la persona torna in scena. La conferma vale per la singola menzione. Il giocatore può anche aggiungere quel nome come alias della campagna. I ricordi già salvati si possono collegare quando vengono aperti.
+- Partire dagli alias univoci, dai suggerimenti per cognome e dalla scelta in revisione. Poi valutare se far proporre al modello Memoria i collegamenti per descrizioni come «il mastro mercante», usando il contesto della scena.
+
 #### Ricordi in una campagna lunga
 
 - **Fissa** segna un ricordo approvato come importante e **Sblocca** toglie il segno. I ricordi fissati stanno in `memorie.md` sotto **Ricordi importanti** ed entrano per primi nel contesto.
