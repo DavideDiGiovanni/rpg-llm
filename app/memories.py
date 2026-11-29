@@ -261,16 +261,18 @@ una fonte: il PNG non lo sente."""
 WRITING_RULES = "Scrivi in italiano.\n" + MEMORY_STYLE
 UNIFY_INSTRUCTIONS = """Uniforma i ricordi del PNG indicato, così lo stesso fatto non compare due volte.
 Ricevi i ricordi numerati in ordine: prima quelli già presenti, poi le nuove proposte, a partire dal
-numero primo_nuovo. Per ogni nuova proposta che racconta lo stesso fatto di un ricordo con un numero
+numero primo_nuovo. Le voci indicano la scena e i messaggi di origine, se disponibili. Per ogni nuova
+proposta che racconta lo stesso episodio di un ricordo con un numero
 più basso, indica in nuovo il suo numero e in precedente il numero del ricordo che ripete, con l'esito:
 - duplicato, se la nuova proposta non aggiunge nulla al ricordo precedente;
-- integrazione, se aggiunge dettagli: in testo scrivi un ricordo solo che conserva tutti i fatti e i
-  nomi dei due e non aggiunge nulla, e in fonte unisci le fonti, per esempio «vissuto in prima persona
-  e detto da Berto».
-Esempio: «Il viandante ha insultato il re» e la nuova proposta «Il viandante ha alzato la voce
-insultando il re» sono lo stesso fatto: integrazione con testo «Il viandante ha alzato la voce
-insultando il re». Ricordi su fatti diversi restano separati, anche quando riguardano le stesse
-persone. Ogni ricordo compare al massimo in un'indicazione. Se nessuna nuova proposta ripete un
+- integrazione, se aggiunge dettagli importanti o racconta meglio il fatto principale: in testo scrivi
+  un solo ricordo che conserva i fatti significativi e i nomi, senza aggiungere informazioni.
+  In fonte unisci le fonti rilevanti.
+Quando due voci riguardano lo stesso incontro, un saluto o un congedo ordinario appartiene a quel ricordo
+e si può omettere. Esempio nella stessa scena: «Nora osserva Ada allontanarsi» e la nuova proposta
+«Nora ha incontrato Ada nel bosco» si integrano in «Nora ha incontrato Ada nel bosco».
+Un messaggio comune aiuta a riconoscere l'episodio; conserva fatti distinti anche se condividono una fonte.
+Ogni ricordo compare al massimo in un'indicazione. Se nessuna nuova proposta ripete un
 ricordo, restituisci {"ripetizioni":[]}.
 Per un'integrazione, scrivi testo e fonte nella lingua della nuova proposta.
 """ + MEMORY_STYLE
@@ -887,6 +889,7 @@ class Unification[T, M]:
 def ask_repetitions[T, M: BaseModel](
     project: Project, provider: ChatProvider, profile: GameProfile, collection: list[T], new_ids: set[str],
     instructions: str, subject: dict[str, str], schema: dict, model: type[M], record: dict[str, Any],
+    *, describe: Callable[[T], dict[str, Any]] | None = None,
 ) -> Unification[T, M] | None:
     """Ask which new pending items repeat an earlier one, pending or approved, among the most recent.
 
@@ -898,7 +901,8 @@ def ask_repetitions[T, M: BaseModel](
     if not new or len(items) < 2:
         return None
     first_new = len(items) - len(new) + 1
-    messages = unification_messages(instructions, subject, [item.text for item in items], first_new)
+    descriptions = [describe(item) if describe else {"testo": item.text} for item in items]
+    messages = unification_messages(instructions, subject, descriptions, first_new)
     try:
         reply, record = ask_structured(project, provider, profile, messages, schema, model, record)
     except AppError:
@@ -906,11 +910,13 @@ def ask_repetitions[T, M: BaseModel](
     return Unification(items, first_new, reply, record)
 
 
-def unification_messages(instructions: str, subject: dict[str, str], items: list[str], first_new: int) -> list[ChatMessage]:
+def unification_messages(
+    instructions: str, subject: dict[str, str], items: list[dict[str, Any]], first_new: int,
+) -> list[ChatMessage]:
     sources = {
         **subject,
         "primo_nuovo": first_new,
-        "voci": [{"numero": number, "testo": text} for number, text in enumerate(items, start=1)],
+        "voci": [{"numero": number, **item} for number, item in enumerate(items, start=1)],
     }
     return [
         {"role": "system", "content": instructions},
@@ -944,9 +950,19 @@ def unify_memories(
     """
     with ARCHIVE_LOCK:
         archive = read_archive(project, session, character)
+    scene_numbers: dict[str, int] = {}
+
+    def describe(entry: MemoryEntry) -> dict[str, Any]:
+        item: dict[str, Any] = {"testo": entry.text}
+        if entry.origin == "scene" and entry.message_numbers:
+            item["scena"] = scene_numbers.setdefault(entry.session, len(scene_numbers) + 1)
+            item["messaggi"] = entry.message_numbers
+        return item
+
     unification = ask_repetitions(
         project, provider_factory(profile), profile, archive.entries, new_ids, UNIFY_INSTRUCTIONS, {"png": npc},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
+        describe=describe,
     )
     if unification is None:
         return 0
@@ -961,7 +977,8 @@ def unify_memories(
             if reason is None:
                 original, target = items[repetition.nuovo - 1], items[repetition.precedente - 1]
                 proposal, earlier_entry = by_id.get(original.id), by_id.get(target.id)
-                if not proposal or not earlier_entry or proposal.status != "pending" or earlier_entry.status != target.status:
+                if (not proposal or not earlier_entry or proposal.status != "pending" or earlier_entry.status != target.status
+                        or proposal.text != original.text or earlier_entry.text != target.text):
                     reason = "La voce è cambiata nel frattempo."
                 elif repetition.esito == "integrazione" and not (repetition.testo and repetition.fonte):
                     reason = "Integrazione senza testo o fonte."
@@ -976,7 +993,10 @@ def unify_memories(
             elif earlier_entry.status == "pending":
                 earlier_entry.proposed_text = earlier_entry.proposed_text or earlier_entry.text
                 earlier_entry.text, earlier_entry.source = repetition.testo, repetition.fonte
-                earlier_entry.evidence = (earlier_entry.evidence + proposal.evidence)[:3]
+                quotes = earlier_entry.evidence + proposal.evidence
+                if earlier_entry.session == proposal.session:
+                    quotes = list({(evidence.message_number, evidence.quote): evidence for evidence in quotes}.values())
+                earlier_entry.evidence = quotes[:3]
                 earlier_entry.message_numbers = sorted({*earlier_entry.message_numbers, *proposal.message_numbers})
                 proposal.status = "dismissed"
                 discarded += 1

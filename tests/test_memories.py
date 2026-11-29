@@ -397,6 +397,8 @@ def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
     result = analyze(scene.id)
     assert [item["numero"] for item in provider.unify_requests[0]["voci"]] == [1, 2, 3, 4, 5, 6]
     assert provider.unify_requests[0]["primo_nuovo"] == 3
+    assert provider.unify_requests[0]["voci"][2]["scena"] == provider.unify_requests[0]["voci"][3]["scena"]
+    assert provider.unify_requests[0]["voci"][2]["messaggi"] == [3]
     pending = [entry for entry in result.entries if entry.status == "pending"]
     assert [(entry.text, entry.merged_from) for entry in pending] == [
         ("Il viandante ha alzato la voce insultando il re", ["insulto"]),
