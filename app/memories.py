@@ -462,6 +462,8 @@ def scene_names(session: Session, location: str, npc: str) -> set[str]:
     """
     names = {word for word in re.findall(r"\w+", location) if word[0].isupper()}
     for message in session.messages[-RELEVANCE_MESSAGES:]:
+        if not message.in_story:
+            continue
         for clause in re.split(r"[.!?…:;«»\"“”—\n]+", message.content):
             names.update(word for word in re.findall(r"\w+", clause)[1:] if word[0].isupper())
     return names - set(re.findall(r"\w+", npc))
@@ -484,7 +486,7 @@ def scene_focus(
 ) -> SceneFocus:
     if people is None:
         people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
-    recent = [location, *(message.content for message in session.messages[-RELEVANCE_MESSAGES:])]
+    recent = [location, *(message.content for message in session.messages[-RELEVANCE_MESSAGES:] if message.in_story)]
     keys = present_aliases(people, recent, session.player, character)
     other_cast = set(session.characters) - {character}
     for person in people:
@@ -588,7 +590,7 @@ def analysis_messages(
     transcript = [
         {"message_number": index + 1, "ruolo": ROLE_LABELS.get(message.role, message.role), "content": message.content}
         for index, message in enumerate(session.messages[carry:end], start=carry)
-        if not message.opening_pass
+        if message.in_story
     ]
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
     sources = {
@@ -610,7 +612,7 @@ def analysis_messages(
 
 
 def narrator_message_numbers(session: Session, start: int, end: int) -> list[int]:
-    return [index + 1 for index in range(start, end) if session.messages[index].role == "assistant"]
+    return [index + 1 for index in range(start, end) if session.messages[index].narrated]
 
 
 def unused_player_names(
@@ -624,7 +626,7 @@ def unused_player_names(
     current = player_alias_keys(aliases, session.player, player_name)
     observed = " ".join([
         *current,
-        *(name_key(message.content) for message in session.messages[start:end] if not message.opening_pass),
+        *(name_key(message.content) for message in session.messages[start:end] if message.in_story),
         *(name_key(entry.text) for entry in known if entry.status == "approved"),
     ])
     unused = []
@@ -718,7 +720,7 @@ def validate_proposal(
         raise UnverifiedMemory("Ogni ricordo proposto deve avere una sola citazione che lo giustifichi.")
     evidence = proposal.evidence[0]
     index = evidence.message_number - 1
-    if not start <= index < end or session.messages[index].role != "assistant":
+    if not start <= index < end or not session.messages[index].narrated:
         raise UnverifiedMemory("Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore.")
     found = find_quote(session, evidence.message_number, evidence.quote, start, end)
     if found is None:
@@ -754,7 +756,7 @@ def find_quote(session: Session, number: int, quote: str, start: int, end: int) 
     gives the number of a nearby one.
     """
     first = number - 1
-    others = [index for index in range(start, end) if index != first and session.messages[index].role == "assistant"]
+    others = [index for index in range(start, end) if index != first and session.messages[index].narrated]
     for index in [first, *others]:
         passage = locate_quote(quote, session.messages[index].content)
         if passage is not None:
@@ -843,12 +845,13 @@ def extract(
     messages: list[ChatMessage], start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog,
     *, unused_players: re.Pattern[str] | None = None,
 ) -> BatchResult:
+    numbers = narrator_message_numbers(session, start, end)
+    if not numbers:
+        return BatchResult(end=end, additions=[], rejected=0)
     schema = deepcopy(ANALYSIS_SCHEMA)
     schema["properties"]["proposals"]["maxItems"] = MAX_PROPOSALS
     schema["$defs"]["MemoryProposal"]["properties"]["evidence"]["maxItems"] = 1
-    schema["$defs"]["MemoryEvidence"]["properties"]["message_number"]["enum"] = narrator_message_numbers(
-        session, start, end,
-    )
+    schema["$defs"]["MemoryEvidence"]["properties"]["message_number"]["enum"] = numbers
 
     def batch_log(record: dict[str, Any]) -> None:
         log({"messages": [start + 1, end], "context_from": carry + 1, **record})

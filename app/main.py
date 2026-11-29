@@ -19,8 +19,10 @@ from app.cast import cast_router
 from app.context import (
     ContextError,
     ContextUsage,
+    OUT_OF_GAME_TAG,
     context_usage,
     estimate_tokens,
+    model_content,
     needs_compaction,
     prepare_turn,
     record_prompt_usage,
@@ -88,6 +90,12 @@ e reagiscono tra loro o verso il personaggio del giocatore secondo i loro obiett
 fai andare avanti il mondo con un evento o un cambiamento coerente con la situazione. Il personaggio del giocatore
 non parla, non agisce e non ha pensieri o reazioni narrate. Chiudi in un punto naturale in cui il giocatore può intervenire."""
 
+OUT_OF_GAME_INSTRUCTIONS = f"""Il giocatore ti scrive fuori gioco, come persona e non come il suo personaggio: una domanda,
+un chiarimento o un'osservazione sul racconto. I messaggi segnati con {OUT_OF_GAME_TAG} sono scambi fuori gioco.
+Rispondi in breve come narratore, fuori dalla finzione e senza etichette iniziali. Non far avanzare la scena:
+i PNG, il mondo e il personaggio del giocatore restano fermi. Se il giocatore segnala un errore, riconoscilo
+e tienine conto nei turni successivi. Rivela lo stato nascosto solo se il giocatore lo chiede esplicitamente."""
+
 CHARACTER_ENTRANCE_INSTRUCTIONS = """Fai entrare in scena adesso {names}. Riparti dall'ultimo istante narrato
 e dai fatti già stabiliti. Mostra l'ingresso con un dettaglio osservabile, un gesto o una battuta adatta alla situazione.{together}
 Chi entra è stato assente fino a questo momento. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
@@ -118,11 +126,14 @@ class PlayerTurn(BaseModel):
     content: TurnText | None = None
     expected_message_count: MessageCount | None = None
     pass_turn: bool = False
+    out_of_game: bool = False
 
     @model_validator(mode="after")
     def check_turn(self) -> "PlayerTurn":
         if not self.pass_turn and self.content is None:
             raise ValueError("Scrivi un turno oppure cedilo al narratore.")
+        if self.pass_turn and self.out_of_game:
+            raise ValueError("Un turno passato non può essere fuori gioco.")
         return self
 
 
@@ -425,19 +436,24 @@ def create_app(
                 system += f"\n\n# Turno passato\n{PASS_TURN_INSTRUCTIONS}"
                 if turn.direction:
                     system += f"\nIndicazione del giocatore per questo tratto: {turn.direction}"
-            if needs_compaction(system, history, turn.content, settings):
+            elif turn.out_of_game:
+                system += f"\n\n# Fuori gioco\n{OUT_OF_GAME_INSTRUCTIONS}"
+            content = model_content(turn)
+            if needs_compaction(system, history, content, settings):
                 consolidate_scene(session_id, settings, len(history.messages))
-            prepared = prepare_turn(system, history, turn.content, settings, provider_factory, recorded)
+            prepared = prepare_turn(system, history, content, settings, provider_factory, recorded)
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
         except BaseException:
             end_turn(claim, session_id)
             raise
 
         def save(text: str, prompt_tokens: int | None) -> Session:
+            if turn.out_of_game:
+                text = text.removeprefix(OUT_OF_GAME_TAG).strip() or text
             if finish is None:
                 if session.messages:
                     session.messages[-1].variants = []
-                session.messages.extend((turn, Message(role="assistant", content=text)))
+                session.messages.extend((turn, Message(role="assistant", content=text, out_of_game=turn.out_of_game)))
             else:
                 finish(session, text)
             session.compaction = prepared.compaction
@@ -471,7 +487,7 @@ def create_app(
         if turn.pass_turn:
             message = Message(role="user", content="Il giocatore passa il turno.", opening_pass=True, direction=turn.content)
         else:
-            message = Message(role="user", content=turn.content)
+            message = Message(role="user", content=turn.content, out_of_game=turn.out_of_game)
         return narrate(claim, session_id, session, session, message)
 
     @app.post("/api/sessions/{session_id}/characters", response_model=None)

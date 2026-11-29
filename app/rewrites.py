@@ -70,7 +70,7 @@ def player_context(
     if character is not None and index < scene.character_starts.get(character, 0):
         return ""
     message = scene.messages[index]
-    return message.content[:CONTEXT_CHARACTERS] if message.role == "user" and not message.opening_pass else ""
+    return message.content[:CONTEXT_CHARACTERS] if message.role == "user" and message.in_story else ""
 
 
 def rewrite_messages(

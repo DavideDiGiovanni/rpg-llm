@@ -1,9 +1,11 @@
 import pytest
 
 import app.memories as memories
+import app.world as world
+from app.context import compact_prefix
 from app.i18n import AppError
 from app.main import PlayerTurn, Regeneration, ReplyEdit, VariantChoice, create_app
-from app.provider import ChatResult, ProviderError
+from app.provider import ChatResult, ProviderError, Settings
 from app.storage import Session
 from tests.conftest import drain
 
@@ -148,3 +150,67 @@ def test_failed_reply_leaves_the_scene_unchanged(project, make_scene):
     events = drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto Lia.")))
     assert events[-1] == {"error": "The Ollama reply stopped before the end."}
     assert project.read(scene.id).messages == scene.messages
+
+
+def out_of_game_scene(project, make_scene):
+    """A scene with a story turn, an out-of-game exchange and another story turn."""
+    scene = make_scene([("Saluto Lia.", "Lia alza la lanterna."), ("Lia mi conosce?", "Sì, di vista."),
+                        ("Entro nella locanda.", "La locanda è piena.")])
+    for message in scene.messages[3:5]:
+        message.out_of_game = True
+    project.save(scene)
+    return scene
+
+
+def test_out_of_game_exchange_is_marked_for_the_narrator(project, make_scene):
+    scene = make_scene([("Saluto Lia.", "Lia alza la lanterna.")])
+
+    class Recorder:
+        def __init__(self):
+            self.requests = []
+
+        def chat(self, messages):
+            self.requests.append(messages)
+            return ["[Fuori gioco] Sì, Lia ti conosce di vista.", "*Lia annuisce.*"][len(self.requests) - 1]
+
+    provider = Recorder()
+    turn = endpoints(project, provider)[("POST", "/api/sessions/{session_id}/turn")]
+    result = saved(drain(turn(scene.id, PlayerTurn(content="Lia mi conosce già?", out_of_game=True))))
+    question, answer = result.messages[-2:]
+    assert question.out_of_game and answer.out_of_game
+    assert answer.content == "Sì, Lia ti conosce di vista."
+    assert "# Fuori gioco" in provider.requests[0][0]["content"]
+    assert provider.requests[0][-1]["content"] == "[Fuori gioco] Lia mi conosce già?"
+
+    result = saved(drain(turn(scene.id, PlayerTurn(content="Saluto Lia con un cenno."))))
+    assert not result.messages[-1].out_of_game
+    assert "# Fuori gioco" not in provider.requests[1][0]["content"]
+    assert [message["content"] for message in provider.requests[1][-3:-1]] == [
+        "[Fuori gioco] Lia mi conosce già?", "[Fuori gioco] Sì, Lia ti conosce di vista.",
+    ]
+
+
+def test_analyses_leave_out_the_out_of_game_exchange(project, make_scene):
+    scene = out_of_game_scene(project, make_scene)
+    end = len(scene.messages)
+    assert memories.narrator_message_numbers(scene, 0, end) == [1, 3, 7]
+    request = memories.analysis_messages(scene, "Lia", [], 0, end, 0, instructions="", player_name="Viandante")
+    assert "Lia mi conosce?" not in request[1]["content"] and "Sì, di vista." not in request[1]["content"]
+    assert [entry["message_number"] for entry in world.transcript(scene, 0, end)] == [1, 2, 3, 6, 7]
+    assert world.narrated_numbers(scene, 3, 5) == []
+
+
+def test_summary_leaves_out_the_out_of_game_exchange(project, make_scene):
+    scene = out_of_game_scene(project, make_scene)
+    requests = []
+
+    class Summarizer:
+        def chat_with_usage(self, messages):
+            requests.append(messages)
+            return ChatResult(content="Il viandante entra nella locanda.", done_reason="stop")
+
+    settings = Settings.read(project.settings_path)
+    compact_prefix(scene.messages, 0, len(scene.messages), "", settings, 200, lambda _profile: Summarizer())
+    sent = "".join(message["content"] for request in requests for message in request)
+    assert "Entro nella locanda." in sent
+    assert "Lia mi conosce?" not in sent and "Sì, di vista." not in sent

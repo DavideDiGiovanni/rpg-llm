@@ -114,6 +114,14 @@ def record_prompt_usage(
     )
 
 
+OUT_OF_GAME_TAG = "[Fuori gioco]"
+
+
+def model_content(message: Message) -> str:
+    """The text the narrator receives for a message, with the out-of-game exchanges marked."""
+    return f"{OUT_OF_GAME_TAG} {message.content}" if message.out_of_game else message.content
+
+
 def game_messages(
     system: str, history: list[Message], content: str | None, cut: int, summary: str | None
 ) -> list[ChatMessage]:
@@ -128,7 +136,7 @@ def game_messages(
         system = f"{system}\n\n# Apertura già avvenuta\n{history[0].content}"
         cut = 1
     messages: list[ChatMessage] = [{"role": "system", "content": system}]
-    messages.extend({"role": message.role, "content": message.content} for message in history[cut:])
+    messages.extend({"role": message.role, "content": model_content(message)} for message in history[cut:])
     if content is not None:
         messages.append({"role": "user", "content": content})
     return messages
@@ -206,7 +214,8 @@ def compact_prefix(
     source_tokens = 0
     for end in [*cut_points(history, start, stop), stop]:
         unit = "\n".join(
-            json.dumps(message.model_dump(include={"role", "content"}), ensure_ascii=False) for message in history[start:end]
+            json.dumps(message.model_dump(include={"role", "content"}), ensure_ascii=False)
+            for message in history[start:end] if not message.out_of_game
         )
         candidate = [*batch, unit]
         prompt = memory_messages("", candidate, max(8, budget // 4), recorded, language=settings.language)

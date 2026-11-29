@@ -1300,6 +1300,23 @@ select {
   min-inline-size: 0;
 }
 
+.message[data-out-of-game] {
+  padding: 0.75rem 0.95rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.message[data-out-of-game] .message-body {
+  color: var(--muted);
+}
+
+.out-of-game-tag {
+  margin-inline-start: 0.5em;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: normal;
+}
+
 .direction-note {
   color: var(--muted);
   font-size: 0.9em;

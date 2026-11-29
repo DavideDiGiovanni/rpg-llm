@@ -147,7 +147,7 @@ def offscreen_messages(
         "eventi_recenti": [event.text for event in world.events if event.status == "approved"][-RECENT_EVENTS:],
         "fine_della_scena": [
             {"ruolo": ROLE_LABELS[message.role], "content": message.content}
-            for message in session.messages[-SCENE_ENDING_MESSAGES:] if not message.opening_pass
+            for message in session.messages[-SCENE_ENDING_MESSAGES:] if message.in_story
         ],
         "nome_del_personaggio_del_giocatore": player_name,
         "personaggio_del_giocatore": FIRST_HEADING.sub("", project.card(session.world, "players", session.player), count=1).strip(),

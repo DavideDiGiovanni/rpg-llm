@@ -298,8 +298,12 @@ def transcript(session: Session, start: int, end: int) -> list[dict[str, Any]]:
     return [
         {"message_number": index + 1, "ruolo": ROLE_LABELS[message.role], "content": message.content}
         for index, message in enumerate(session.messages[start:end], start=start)
-        if not message.opening_pass
+        if message.in_story
     ]
+
+
+def narrated_numbers(session: Session, start: int, end: int) -> list[int]:
+    return [index + 1 for index in range(start, end) if session.messages[index].narrated]
 
 
 def batch_bounds(session: Session, start: int, stop: int) -> list[tuple[int, int]]:
@@ -332,7 +336,7 @@ def world_messages(
             for kind, title in SECTIONS.items()
         },
         "eventi_recenti": [event.text for event in archive.events if event.status != "dismissed"][-RECENT_EVENTS:],
-        "numeri_validi": [index + 1 for index in range(start, end) if session.messages[index].role == "assistant"],
+        "numeri_validi": narrated_numbers(session, start, end),
         "raccordo": transcript(session, carry, start),
         "nuovi_messaggi": transcript(session, start, end),
     }
@@ -345,7 +349,7 @@ def world_messages(
 def world_schema(session: Session, start: int, end: int) -> dict:
     """The analysis schema, with the quoted message numbers limited to the narrator messages of the batch."""
     schema = deepcopy(WORLD_SCHEMA)
-    numbers = [index + 1 for index in range(start, end) if session.messages[index].role == "assistant"]
+    numbers = narrated_numbers(session, start, end)
     for proposal in ("EventProposal", "FactProposal"):
         schema["$defs"][proposal]["properties"]["message_number"]["enum"] = numbers
     return schema
@@ -353,7 +357,7 @@ def world_schema(session: Session, start: int, end: int) -> dict:
 
 def evidence_for(session: Session, start: int, end: int, number: int, quote: str) -> WorldEvidence:
     index = number - 1
-    if not start <= index < end or session.messages[index].role != "assistant":
+    if not start <= index < end or not session.messages[index].narrated:
         raise ValueError("La citazione non viene da un nuovo messaggio del narratore.")
     found = find_quote(session, number, quote, start, end)
     if found is None:
@@ -484,18 +488,21 @@ def analyze_scene_world(
         rejected = 0
         added: set[str] = set()
         for start, end in batch_bounds(session, checkpoint, stop):
-            messages = world_messages(project, session, archive, start, end, language=language)
-            analysis, record = ask_structured(
-                project, provider_factory, profile, messages, world_schema(session, start, end), WorldAnalysis,
-                {"task": "world", "session": session_id, "messages": [start + 1, end]},
-            )
+            analysis, record = WorldAnalysis(eventi=[], personaggi=[], luoghi=[]), None
+            if narrated_numbers(session, start, end):
+                messages = world_messages(project, session, archive, start, end, language=language)
+                analysis, record = ask_structured(
+                    project, provider_factory, profile, messages, world_schema(session, start, end), WorldAnalysis,
+                    {"task": "world", "session": session_id, "messages": [start + 1, end]},
+                )
             with WORLD_LOCK:
                 latest = project.read(session_id)
                 archive = read_world(project, latest)
                 if latest.messages[:stop] != session.messages[:stop] or archive.analyzed.get(session_id, 0) != start:
                     raise AppError("error.world.scene_changed", status_code=409)
                 events, facts, outcomes = world_updates(analysis, session, archive, start, end)
-                append_memory_log(project, {**record, "proposals": outcomes})
+                if record is not None:
+                    append_memory_log(project, {**record, "proposals": outcomes})
                 archive.events.extend(events)
                 archive.facts.extend(facts)
                 archive.analyzed[session_id] = end

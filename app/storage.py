@@ -202,6 +202,8 @@ class Message(BaseModel):
     character_intros: list[Slug] = Field(default_factory=list)
     # The player's out-of-game direction for a passed turn.
     direction: str | None = None
+    # On both messages of an out-of-game exchange between the player and the narrator.
+    out_of_game: bool = False
     # The versions of the last narrator reply, while the player can still choose among them.
     variants: list[str] = Field(default_factory=list)
     # Set on the transcript marker when time passes inside an open scene.
@@ -216,6 +218,16 @@ class Message(BaseModel):
             if intro is not None:
                 data.setdefault("character_intros", [intro])
         return data
+
+    @property
+    def in_story(self) -> bool:
+        """Whether the message belongs to the story told: analyses and summaries read only these."""
+        return not (self.opening_pass or self.out_of_game)
+
+    @property
+    def narrated(self) -> bool:
+        """Whether the message is narration that memories and world updates can quote."""
+        return self.role == "assistant" and not self.out_of_game
 
 
 class SessionSummary(SceneSelection):

@@ -213,6 +213,7 @@ function updateControls() {
   byId("message").readOnly = state.busy;
   byId("send").disabled = state.busy || !byId("message").value.trim();
   byId("pass-turn").disabled = state.busy;
+  byId("out-of-game").disabled = byId("send").disabled;
   for (const button of byId("messages").querySelectorAll(".turn-tools button, .message-editor textarea")) {
     button.disabled = state.busy;
   }
@@ -821,6 +822,13 @@ function renderScene(visibleMessages = state.scene.messages) {
     else speaker.textContent = t("stage.narrator");
     const body = document.createElement("p");
     body.className = "message-body";
+    if (message.out_of_game) {
+      item.dataset.outOfGame = "";
+      const tag = document.createElement("span");
+      tag.className = "out-of-game-tag";
+      tag.textContent = t("stage.out_of_game");
+      speaker.append(tag);
+    }
     putText(body, content);
     item.append(speaker, body);
     messages.append(item);
@@ -1076,7 +1084,7 @@ function showCharacterTiming(scene, characters, { exit = false } = {}) {
   const player = entryLabel(scene.world, "players", scene.player);
   const options = [new Option(t("common.choose"), "")];
   for (const [index, message] of scene.messages.entries()) {
-    if (!visibleMessage(message) || message.direction) continue;
+    if (!visibleMessage(message) || message.direction || message.out_of_game) continue;
     if (exit && (message.role !== "assistant" || index < scene.character_starts[characters[0]])) continue;
     const speaker = message.role === "user" ? player : t("stage.narrator");
     const text = message.content.replace(/\s+/g, " ").trim();
@@ -1294,17 +1302,22 @@ byId("message").addEventListener("keydown", (event) => {
   if (!event.repeat && !byId("send").disabled) byId("turn").requestSubmit();
 });
 
-function sendPlayerTurn(passTurn = false) {
+/** Send the input box as a story turn, a passed turn ("pass") or an out-of-game message ("out_of_game"). */
+function sendPlayerTurn(kind = "story") {
   const scene = state.scene;
   const message = byId("message");
   const draft = message.value;
   const content = draft.trim();
+  const passTurn = kind === "pass";
+  const outOfGame = kind === "out_of_game";
   if (!scene || (!passTurn && !content)) return;
-  const turn = passTurn ? { pass_turn: true, content: content || undefined } : { content };
-  const pending = passTurn ? { role: "user", opening_pass: true, direction: content } : { role: "user", content };
+  const turn = passTurn ? { pass_turn: true, content: content || undefined } : { content, out_of_game: outOfGame };
+  const pending = passTurn
+    ? { role: "user", opening_pass: true, direction: content }
+    : { role: "user", content, out_of_game: outOfGame };
   const progress = state.nearThreshold
     ? t("turn.compacting")
-    : t(passTurn ? "turn.passing" : "turn.replying");
+    : t(passTurn ? "turn.passing" : outOfGame ? "turn.answering_out_of_game" : "turn.replying");
   perform(progress, async () => {
     message.value = "";
     const path = `/api/sessions/${encodeURIComponent(scene.id)}`;
@@ -1330,7 +1343,8 @@ byId("turn").addEventListener("submit", (event) => {
   event.preventDefault();
   sendPlayerTurn();
 });
-byId("pass-turn").addEventListener("click", () => sendPlayerTurn(true));
+byId("pass-turn").addEventListener("click", () => sendPlayerTurn("pass"));
+byId("out-of-game").addEventListener("click", () => sendPlayerTurn("out_of_game"));
 
 const portraits = setupPortraits();
 byId("composer-portrait").addEventListener("click", openPlayerPortraits);

@@ -319,6 +319,7 @@ MESSAGES = {
     "stage.stop": "Ferma",
     "stage.direction": "Regia: {text}",
     "stage.pass_turn": "Passa il turno",
+    "stage.out_of_game": "Fuori gioco",
     "stage.narrator": "Narratore",
     # context
     "context.meter": "Occupazione stimata del contesto",
@@ -344,6 +345,7 @@ MESSAGES = {
     "turn.reply_interrupted": "La risposta del narratore si è interrotta.",
     "turn.compacting": "Aggiornamento di memorie e mondo, compattazione della scena e risposta del narratore…",
     "turn.passing": "Gli altri personaggi agiscono…",
+    "turn.answering_out_of_game": "Il narratore risponde fuori gioco…",
     "turn.replying": "Il narratore sta rispondendo…",
     "turn.updating_scene": "Aggiornamento della scena…",
     "turn.check_last_turns": "{message} Controlla gli ultimi turni prima di inviare di nuovo.",

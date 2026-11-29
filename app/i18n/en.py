@@ -319,6 +319,7 @@ MESSAGES = {
     "stage.stop": "Stop",
     "stage.direction": "Direction: {text}",
     "stage.pass_turn": "Pass turn",
+    "stage.out_of_game": "Out of game",
     "stage.narrator": "Narrator",
     # context
     "context.meter": "Estimated context usage",
@@ -344,6 +345,7 @@ MESSAGES = {
     "turn.reply_interrupted": "The narrator’s reply was interrupted.",
     "turn.compacting": "Updating memories and world, compacting the scene and writing the narrator’s reply…",
     "turn.passing": "The other characters are acting…",
+    "turn.answering_out_of_game": "The narrator is answering out of game…",
     "turn.replying": "The narrator is replying…",
     "turn.updating_scene": "Updating the scene…",
     "turn.check_last_turns": "{message} Check the last turns before sending again.",

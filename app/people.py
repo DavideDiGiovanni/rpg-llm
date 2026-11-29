@@ -164,7 +164,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
             )
 
     corpus = plain("\n".join([
-        *(message.content for scene in scenes for message in scene.messages if not message.opening_pass),
+        *(message.content for scene in scenes for message in scene.messages if message.in_story),
         *(text for _npc, text in names.memories.values()),
         *(found.text for mentions in names.mentions.values() for found in mentions),
         *(names.spelling.values()),
