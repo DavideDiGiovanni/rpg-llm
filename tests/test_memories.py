@@ -164,17 +164,19 @@ def endpoints(project, provider):
     return routes["analyze"], routes["{entry_id}"]
 
 
+class NoIndexedProposals(FakeProvider):
+    """Answers the retry with numbered evidence with no proposals."""
+
+    def structured_chat(self, messages, schema):
+        result = super().structured_chat(messages, schema)
+        if "IndexedMemoryProposal" in schema.get("$defs", {}):
+            return ChatResult(content=reply(), done_reason="stop")
+        return result
+
+
 def test_invalid_quotes_are_dropped_and_progress_is_saved(project, make_scene):
     scene = make_scene(LONG_SCENE)
-
-    class Provider(FakeProvider):
-        def structured_chat(self, messages, schema):
-            result = super().structured_chat(messages, schema)
-            if "IndexedMemoryProposal" in schema.get("$defs", {}):
-                return ChatResult(content=reply(), done_reason="stop")
-            return result
-
-    provider = Provider(first_batch_valid)
+    provider = NoIndexedProposals(first_batch_valid)
     analyze, _review = endpoints(project, provider)
     result = analyze(scene.id)
     assert provider.batches == [1, 4, 4]
@@ -225,7 +227,7 @@ def test_truncated_memory_batch_retries_with_more_output_tokens(project, make_sc
 
 def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="approved"))
     folder = memories.memory_dir(project, scene)
@@ -379,7 +381,7 @@ def test_optional_character_is_a_query_parameter_for_memory_routes(project):
 
 def test_dismissed_memory_cannot_be_restored(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="dismissed"))
     with pytest.raises(AppError):
@@ -388,7 +390,7 @@ def test_dismissed_memory_cannot_be_restored(project, make_scene):
 
 def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     approve = memories.EntryReview(status="approved", only_pending=True)
     review(scene.id, entry.id, approve)
@@ -401,7 +403,7 @@ def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project,
 
 def test_memory_can_be_rewritten(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="approved"))
     settings = Settings.read(project.settings_path)
