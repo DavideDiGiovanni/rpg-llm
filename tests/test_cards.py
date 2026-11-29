@@ -19,6 +19,15 @@ def test_templates_are_served(endpoints):
     assert template.markdown.startswith("# [Nome con cui il narratore lo chiama]")
 
 
+def test_world_lore_reads_the_requested_world(endpoints):
+    created = endpoints[("POST", "/api/worlds")](CardRequest(markdown="# Terre Grigie\n\nUn mondo."))
+    lore = endpoints[("GET", "/api/worlds/{world}/lore")]
+    assert lore(created.id).markdown == "# Terre Grigie\n\nUn mondo."
+    assert "# Terre Grigie" not in lore("mondo-senza-nome").markdown
+    with pytest.raises(FileNotFoundError):
+        lore("missing")
+
+
 def test_new_character_is_named_after_its_title(project, endpoints):
     entry = endpoints[("POST", "/api/worlds/{world}/characters")](
         "mondo-senza-nome", CardRequest(markdown="# Brenna\n\nLocandiera del Cervo."),

@@ -17,6 +17,7 @@ const scrollToBottom = byId("scroll-to-bottom");
 let followTranscript = true;
 let characterNotesRequest;
 let contextRequest;
+let worldInfoRequest;
 const locale = document.documentElement.lang;
 const dateFormat = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
@@ -120,6 +121,50 @@ function sceneCastNames(scene) {
 
 function selectedCampaign() {
   return state.library?.campaigns.find(({ id }) => id === campaignField.value) ?? null;
+}
+
+function stageWorld() {
+  return state.scene?.world ?? selectedCampaign()?.world;
+}
+
+function renderStageTitle() {
+  const world = stageWorld();
+  const title = byId("open-world-info");
+  title.hidden = !world;
+  title.textContent = world ? labelFor("worlds", world) : "";
+  byId("no-scene-title").hidden = Boolean(world);
+}
+
+async function openWorldInfo() {
+  const world = stageWorld();
+  if (!world) return;
+  const dialog = byId("world-info-dialog");
+  const status = byId("world-info-status");
+  const error = byId("world-info-error");
+  const content = byId("world-info-content");
+  worldInfoRequest?.abort();
+  const request = new AbortController();
+  worldInfoRequest = request;
+  byId("world-info-title").textContent = labelFor("worlds", world);
+  status.textContent = t("common.loading");
+  status.hidden = false;
+  error.hidden = true;
+  content.replaceChildren();
+  dialog.showModal();
+  dialog.scrollTop = 0;
+
+  try {
+    const { markdown } = await requestJson(`/api/worlds/${encodeURIComponent(world)}/lore`, { signal: request.signal });
+    if (request.signal.aborted || !dialog.open) return;
+    renderMarkdown(content, markdown);
+    status.hidden = content.hasChildNodes();
+    status.textContent = t("stage.world_info_empty");
+  } catch (failure) {
+    if (request.signal.aborted || !dialog.open) return;
+    status.hidden = true;
+    error.textContent = failure instanceof ApiError ? failure.message : t("stage.world_info_failed");
+    error.hidden = false;
+  }
 }
 
 function lastSceneId() {
@@ -320,6 +365,7 @@ function playerPortraitChanged(world, player) {
 /** Show the new scene form for the selected campaign, keeping a valid location choice. */
 function fillLocations() {
   const campaign = selectedCampaign();
+  renderStageTitle();
   const changedCampaign = state.castCampaign !== campaign?.id;
   if (changedCampaign) {
     newCast.set([]);
@@ -731,7 +777,7 @@ function renderScene(visibleMessages = state.scene.messages) {
   const scene = state.scene;
   const player = entryLabel(scene.world, "players", scene.player);
   const previousTop = transcript.scrollTop;
-  byId("scene-title").textContent = labelFor("worlds", scene.world);
+  renderStageTitle();
   const meta = byId("scene-meta");
   meta.textContent = [
     sceneLocationLabel(scene),
@@ -793,7 +839,7 @@ function closeScene() {
   state.sidebarCharacter = null;
   contextRequest?.abort();
   characterNotesRequest?.abort();
-  byId("scene-title").textContent = t("stage.no_scene");
+  renderStageTitle();
   for (const id of ["scene-meta", "pass-time", "end-scene", "messages", "turn", "closed-notice", "scene-context",
     "character-sidebar"]) {
     byId(id).hidden = true;
@@ -951,6 +997,10 @@ function startCampaignScene() {
 }
 
 byId("retry").addEventListener("click", load);
+byId("open-world-info").addEventListener("click", openWorldInfo);
+byId("world-info-dialog").addEventListener("close", (event) => {
+  if (!event.currentTarget.open) worldInfoRequest?.abort();
+});
 byId("new-scene").addEventListener("submit", (event) => {
   event.preventDefault();
   startCampaignScene();

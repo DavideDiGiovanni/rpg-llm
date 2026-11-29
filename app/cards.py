@@ -1,4 +1,4 @@
-"""The templates of new cards and the creation of characters, locations, worlds and player characters."""
+"""Card templates, world descriptions and creation of world content."""
 
 from collections.abc import Callable
 from typing import Literal
@@ -28,6 +28,10 @@ class Template(BaseModel):
     markdown: str
 
 
+class WorldLore(BaseModel):
+    markdown: str
+
+
 def cards_router(project: Project) -> APIRouter:
     router = APIRouter()
 
@@ -40,6 +44,10 @@ def cards_router(project: Project) -> APIRouter:
     @router.get("/api/templates/{kind}")
     def template(kind: TemplateKind) -> Template:
         return Template(markdown=read_text(project.config_dir / "templates" / f"{kind}.md"))
+
+    @router.get("/api/worlds/{world}/lore")
+    def world_lore(world: Slug) -> WorldLore:
+        return WorldLore(markdown=project.world_card(world))
 
     @router.post("/api/worlds", status_code=status.HTTP_201_CREATED)
     def add_world(request: CardRequest) -> LibraryEntry:

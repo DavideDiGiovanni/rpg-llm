@@ -745,6 +745,24 @@ select {
   font: 500 clamp(1.2rem, 2.6vw, 1.55rem)/1.15 Georgia, serif;
 }
 
+.world-title-button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.18em;
+  overflow-wrap: anywhere;
+}
+
+.world-title-button:hover, .world-title-button:focus-visible {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
 .scene-heading {
   flex: 1 1 14rem;
   min-width: 0;

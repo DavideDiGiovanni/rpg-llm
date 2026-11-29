@@ -113,7 +113,11 @@
         <button class="menu-toggle" id="toggle-scenes" type="button" aria-pressed="true" data-i18n-aria-label="stage.scenes_column" data-i18n-title="stage.toggle_scenes">☰</button>
         <div class="scene-header-main">
           <div class="scene-heading">
-            <h1 id="scene-title" data-i18n="stage.no_scene"></h1>
+            <h1 id="scene-title">
+              <span id="no-scene-title" data-i18n="stage.no_scene"></span>
+              <button class="world-title-button" id="open-world-info" type="button" aria-haspopup="dialog"
+                aria-controls="world-info-dialog" data-i18n-title="stage.world_info" hidden></button>
+            </h1>
             <p class="scene-meta" id="scene-meta" hidden></p>
           </div>
           <div class="scene-actions">
@@ -310,6 +314,20 @@
     <div class="column-resizer" id="resize-scenes" role="separator" aria-orientation="vertical" data-i18n-aria-label="stage.scenes_column_width" tabindex="0"></div>
     <div class="column-resizer" id="resize-character" role="separator" aria-orientation="vertical" data-i18n-aria-label="stage.panel_width" tabindex="0"></div>
   </div>
+
+  <dialog class="modal" id="world-info-dialog" aria-labelledby="world-info-title">
+    <header class="modal-header">
+      <h2 id="world-info-title"></h2>
+      <form method="dialog">
+        <button class="secondary" type="submit" data-i18n="common.close"></button>
+      </form>
+    </header>
+    <div class="modal-content">
+      <p class="notice" id="world-info-status" role="status" hidden></p>
+      <p class="error" id="world-info-error" role="alert" hidden></p>
+      <div class="markdown-view" id="world-info-content"></div>
+    </div>
+  </dialog>
 
   <dialog class="modal" id="campaign-dialog" aria-labelledby="campaign-dialog-title">
     <header class="modal-header">
