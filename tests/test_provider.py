@@ -70,3 +70,17 @@ def test_chat_exposes_truncation_even_without_visible_text(monkeypatch, reason):
     else:
         with pytest.raises(provider.ProviderError):
             ollama.chat_with_usage(messages)
+
+
+def test_memory_default_preset_lowers_the_temperature():
+    game = GameProfile(
+        provider="ollama", base_url="http://127.0.0.1:11434", model="gemma4:e4b", think=False,
+        options=GenerationOptions(
+            temperature=0.85, top_p=0.95, top_k=40, min_p=0.05, repeat_penalty=1.05, num_ctx=32768, num_predict=1024,
+        ),
+    )
+    settings = provider.Settings(game=game, memory=game).with_profiles(game, game)
+    assert settings.game.options.temperature == 0.85 and settings.game.preset == "default"
+    assert settings.memory.options.temperature == provider.MEMORY_TEMPERATURE
+    assert settings.memory.preset == "default"
+    assert settings.presets["ollama"]["gemma4:e4b"].default.options.temperature == 0.85

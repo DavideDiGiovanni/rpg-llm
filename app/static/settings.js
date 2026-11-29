@@ -151,13 +151,19 @@ function setupSettings(onSave) {
     customEdits.set(key, values);
   }
 
+  /** The Default preset of a model for the active profile: Memory lowers the temperature. */
+  function roleDefault(values) {
+    if (activeProfile !== "memory") return values;
+    return { ...values, options: { ...values.options, temperature: draft.memory_temperature } };
+  }
+
   function selectPreset(mode) {
     const current = profile();
     const available = archive(current);
     const key = modelKey(current);
     current.preset = mode;
     const tuned = customEdits.get(key) ?? available?.custom?.[activeProfile];
-    const values = mode === "default" ? available.default : tuned ?? available?.default ?? initialParameters[activeProfile];
+    const values = mode === "default" ? roleDefault(available.default) : tuned ?? available?.default ?? initialParameters[activeProfile];
     Object.assign(current, values);
     fillParameters();
   }

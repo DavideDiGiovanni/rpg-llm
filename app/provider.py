@@ -101,6 +101,18 @@ class ModelPresets(BaseModel):
     custom: dict[ProfileRole, GenerationParameters] = Field(default_factory=dict)
 
 
+# Memory analyses need stable answers: the Memory profile's Default preset lowers the model's temperature.
+MEMORY_TEMPERATURE = 0.1
+
+
+def role_default(presets: ModelPresets, role: ProfileRole) -> GenerationParameters:
+    """The Default preset of a model for one profile."""
+    if role == "game":
+        return presets.default
+    options = presets.default.options.model_copy(update={"temperature": MEMORY_TEMPERATURE})
+    return presets.default.model_copy(update={"options": options})
+
+
 class GameProfile(GenerationParameters):
     provider: str
     base_url: HttpUrl
@@ -161,12 +173,12 @@ class Settings(BaseModel):
                 mode = "default"
             elif original is None:
                 # A second profile can select the same new model with different settings.
-                mode = "default" if submitted == saved.default else "custom"
+                mode = "default" if submitted in (saved.default, role_default(saved, role)) else "custom"
 
-            parameters = saved.default
+            parameters = role_default(saved, role)
             if mode == "custom":
                 if use_saved_custom and original is not None:
-                    parameters = saved.custom.get(role, saved.default)
+                    parameters = saved.custom.get(role, parameters)
                 else:
                     parameters = submitted
                 saved.custom[role] = parameters

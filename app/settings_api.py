@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language
 from app.ollama_catalog import list_ollama_models
-from app.provider import Settings
+from app.provider import MEMORY_TEMPERATURE, Settings
 from app.storage import Project
 
 
@@ -19,6 +19,8 @@ class SettingsSnapshot(BaseModel):
 
     settings: Settings
     revision: str
+    # The temperature of the Memory profile's Default preset, which the page shows for that preset.
+    memory_temperature: float = MEMORY_TEMPERATURE
 
 
 class LanguageChoice(BaseModel):
