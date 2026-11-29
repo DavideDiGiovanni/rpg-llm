@@ -53,7 +53,7 @@ def dialogue():
 
 def proposal(quote, number=2):
     return memories.MemoryProposal(
-        text="Lia ha dato un consiglio al viandante", source="detto da Lia",
+        text="Lia ha dato un consiglio al viandante", source="detto da Lia", intensity="strong",
         evidence=[memories.MemoryEvidence(message_number=number, quote=quote)],
     )
 
@@ -73,9 +73,23 @@ def test_line_attributed_to_the_npc_is_evidence(dialogue):
     assert entry.session == "check"
 
 
-def test_line_of_another_npc_is_not_evidence(dialogue):
-    with pytest.raises(memories.UnsupportedMemory):
-        memories.validate_proposal(proposal("Io prenderò il traghetto"), dialogue, "Lia", 0, 2)
+def test_line_with_an_implied_subject_is_evidence(dialogue):
+    dialogue.messages[1].content = '*Lia ti osserva.*\n\n"Non posso abbandonare il ponte", *ammette infine.*'
+    entry = memories.validate_proposal(proposal("Non posso abbandonare il ponte"), dialogue, "Lia", 0, 2)
+    assert entry.evidence[0].quote == "Non posso abbandonare il ponte"
+    assert entry.intensity == "strong" and entry.story_date == dialogue.date_at(2)
+
+
+@pytest.mark.parametrize(("text", "source"), [
+    ("Lia ti ha dato un consiglio", "detto da Lia"),
+    ("Lia ha dato un consiglio al viandante", "sentito dal narratore"),
+    ("Lia ha detto segui il sentiero lungo il canale e poi gira a destra verso il mercato", "detto da Lia"),
+])
+def test_second_person_narrator_sources_and_copied_narration_are_rejected(dialogue, text, source):
+    dialogue.messages[1].content = "«Segui il sentiero lungo il canale e poi gira a destra verso il mercato,» *dice Lia.*"
+    rejected = proposal("Segui il sentiero lungo il canale").model_copy(update={"text": text, "source": source})
+    with pytest.raises(memories.UnverifiedMemory):
+        memories.validate_proposal(rejected, dialogue, "Lia", 0, 2)
 
 
 @pytest.mark.parametrize("attribution", ["Lia says", "says Lia"])
@@ -92,62 +106,43 @@ def test_english_quote_that_excludes_the_npc_is_not_evidence(dialogue, negation)
         memories.validate_proposal(proposal(dialogue.messages[1].content), dialogue, "Lia", 0, 2)
 
 
-def test_english_speech_addressed_to_the_npc_is_not_their_dialogue(dialogue):
-    quote = "Where did you hide the missing key?"
-    dialogue.messages[1].content = f'*Berto asks Lia,* “{quote}”'
-    with pytest.raises(memories.UnsupportedMemory):
-        memories.validate_proposal(proposal(quote), dialogue, "Lia", 0, 2)
-
-
 def test_analysis_identifies_the_player_character_and_labels_roles(project, dialogue):
     instructions = project.prompt_rules("memory", "it")
-    messages = memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions=instructions, player_name="Lasher")
+    messages = memories.analysis_messages(
+        dialogue, "Lia", [], 0, 2, 0, instructions=instructions, player_name="Lasher", location="Ponte › Valdombra",
+        others=["Berto"],
+    )
     sources = json.loads(messages[1]["content"])
     assert sources["png"] == "Lia" and sources["personaggio_del_giocatore"] == "Lasher"
+    assert sources["luogo_della_scena"] == "Ponte › Valdombra" and sources["altri_png_presenti"] == ["Berto"]
     assert [message["ruolo"] for message in sources["nuovi_messaggi"]] == ["giocatore", "narratore"]
 
 
 def reply(*proposals):
     return json.dumps({"proposals": [
-        {"text": text, "source": "vissuto in prima persona", "evidence": [{"message_number": number, "quote": quote}]}
+        {"text": text, "source": "vissuto in prima persona", "intensity": "strong",
+         "evidence": [{"message_number": number, "quote": quote}]}
         for number, quote, text in proposals
     ]})
 
 
-@pytest.mark.parametrize("evidence_id", [1, 9])
-def test_retry_can_select_literal_evidence_without_copying_it(dialogue, evidence_id):
-    dialogue.messages[1].content = (
-        '*Lia ti osserva mentre porgi il braccio.*\n\n"Non posso abbandonare il ponte", *ammette infine.*'
-    )
-    dialogue.messages.append(Message(role="assistant", content="Lia lascia il ponte."))
-    records = []
+def test_rejected_batch_gets_a_second_attempt_with_the_error(dialogue):
+    records, requests = [], []
 
     class Provider:
         def structured_chat(self, messages, schema):
-            sources = json.loads(messages[1]["content"])
-            if "citazioni" not in sources:
-                content = reply((2, "Non posso abbandonare il ponte", "Lia è rimasta al ponte"))
-            else:
-                assert [item["message_number"] for item in sources["citazioni"]] == [2]
-                assert schema["$defs"]["IndexedMemoryProposal"]["properties"]["evidence_id"]["enum"] == [1]
-                content = json.dumps({"proposals": [{
-                    "text": "Lia ha incontrato Ada al ponte", "source": "vissuto in prima persona",
-                    "evidence_id": evidence_id,
-                }]})
-            return ChatResult(content=content, done_reason="stop")
+            requests.append(messages[0]["content"])
+            text = "Lia ti ha dato un consiglio" if len(requests) == 1 else "Lia ha consigliato il sentiero del canale"
+            return ChatResult(content=reply((2, "Segui il sentiero lungo il canale", text)), done_reason="stop")
 
+    messages = memories.analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", player_name="Ada")
     batch = memories.extract(
-        default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", [], 1, 2, 1, set(), records.append,
-        instructions="Estrai le memorie", player_name="Ada", location_name="Ponte", language="it", prompt_budget=4096,
+        default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", messages, 0, 2, 0, set(), records.append,
     )
     assert [record["attempt"] for record in records] == [1, 2]
-    if evidence_id == 1:
-        assert batch.rejected == 0
-        entry, = batch.additions
-        assert entry.text == "Lia ha incontrato Ada al ponte"
-        assert entry.evidence[0].quote == "Lia ti osserva mentre porgi il braccio"
-    else:
-        assert batch.rejected == 1 and not batch.additions
+    assert "seconda persona" in requests[1]
+    entry, = batch.additions
+    assert entry.text == "Lia ha consigliato il sentiero del canale" and entry.intensity == "strong"
 
 
 def first_batch_valid(first_new):
@@ -164,19 +159,9 @@ def endpoints(project, provider):
     return routes["analyze"], routes["{entry_id}"]
 
 
-class NoIndexedProposals(FakeProvider):
-    """Answers the retry with numbered evidence with no proposals."""
-
-    def structured_chat(self, messages, schema):
-        result = super().structured_chat(messages, schema)
-        if "IndexedMemoryProposal" in schema.get("$defs", {}):
-            return ChatResult(content=reply(), done_reason="stop")
-        return result
-
-
 def test_invalid_quotes_are_dropped_and_progress_is_saved(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    provider = NoIndexedProposals(first_batch_valid)
+    provider = FakeProvider(first_batch_valid)
     analyze, _review = endpoints(project, provider)
     result = analyze(scene.id)
     assert provider.batches == [1, 4, 4]
@@ -227,7 +212,7 @@ def test_truncated_memory_batch_retries_with_more_output_tokens(project, make_sc
 
 def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="approved"))
     folder = memories.memory_dir(project, scene)
@@ -333,15 +318,9 @@ def test_extraction_retries_a_player_name_from_an_unused_card(project, make_scen
         def structured_chat(self, messages, schema):
             sources = json.loads(messages[1]["content"])
             assert sources["personaggio_del_giocatore"] == "Lasher"
-            if "citazioni" in sources:
-                evidence_id = next(item["id"] for item in sources["citazioni"] if item["message_number"] == 3)
-                content = json.dumps({"proposals": [{
-                    "text": "Lasher ha offerto una chiave a Lia",
-                    "source": "vissuto in prima persona",
-                    "evidence_id": evidence_id,
-                }]})
-            else:
-                content = reply((3, scene.messages[2].content, "Viandante ha offerto una chiave a Lia"))
+            retry = "Un tentativo ha prodotto questo errore" in messages[0]["content"]
+            name = "Lasher" if retry else "Viandante"
+            content = reply((3, scene.messages[2].content, f"{name} ha offerto una chiave a Lia"))
             return ChatResult(content=content, done_reason="stop")
 
     analyze, _review = endpoints(project, Provider())
@@ -381,7 +360,7 @@ def test_optional_character_is_a_query_parameter_for_memory_routes(project):
 
 def test_dismissed_memory_cannot_be_restored(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="dismissed"))
     with pytest.raises(AppError):
@@ -390,7 +369,7 @@ def test_dismissed_memory_cannot_be_restored(project, make_scene):
 
 def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     approve = memories.EntryReview(status="approved", only_pending=True)
     review(scene.id, entry.id, approve)
@@ -403,7 +382,7 @@ def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project,
 
 def test_memory_can_be_rewritten(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, NoIndexedProposals(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, memories.EntryReview(status="approved"))
     settings = Settings.read(project.settings_path)

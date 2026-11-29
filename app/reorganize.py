@@ -14,6 +14,7 @@ from app.memories import (
     MemoryText,
     append_memory_log,
     ask_structured,
+    joined_traits,
     memory_id,
     read_archive,
     save_archive,
@@ -125,9 +126,10 @@ def apply_proposals(
             outcomes.append({"kind": "merge", "numbers": merge.numeri, "outcome": "rejected", "reason": reason})
             continue
         used.update(merge.numeri)
+        sources = [candidates[number - 1] for number in merge.numeri]
         entry = MemoryEntry(
             id=memory_id(merge.testo), text=merge.testo, source=merge.fonte, evidence=[], session=session_id,
-            message_numbers=[], origin="merge", merged_from=[candidates[number - 1].id for number in merge.numeri],
+            message_numbers=[], origin="merge", merged_from=[source.id for source in sources], **joined_traits(sources),
         )
         archive.entries.append(entry)
         by_id[entry.id] = entry

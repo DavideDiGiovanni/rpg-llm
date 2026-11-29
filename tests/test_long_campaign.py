@@ -7,7 +7,7 @@ from app.context import estimate_tokens
 from app.i18n import AppError
 from app.provider import Settings
 from app.reorganize import ReorganizeRequest, reorganize_router
-from app.storage import SceneSelection
+from app.storage import SceneSelection, StoryDate
 from tests.conftest import JsonProvider
 
 
@@ -45,6 +45,32 @@ def test_pinned_memories_have_their_own_section(scene):
         entry("b", "Il consiglio ha fissato il pedaggio", scene),
     ])
     assert text.index("## Ricordi importanti\n\nMilo Ferri ha risarcito Lia.") < text.index("## Ricordi\n\nIl consiglio")
+
+
+def test_light_and_strong_memories_fade_unless_pinned(project, scene):
+    then = StoryDate(year=1, season="primavera", day=1)
+    archive = memories.MemoryArchive(entries=[
+        entry("light", "Berto ha incontrato Lia nel bosco", scene, intensity="light", story_date=then),
+        entry("strong", "Berto ha litigato con Lia al mercato", scene, intensity="strong", story_date=then),
+        entry("pinned", "Berto ha regalato a Lia un fischietto", scene, intensity="light", story_date=then, pinned=True),
+        entry("indelible", "Berto ha colpito Lia al volto", scene, intensity="indelible", story_date=then),
+    ])
+    memories.save_archive(project, scene, archive)
+    session = project.read(scene.id)
+    session.date = then.advance(40, "sera")
+    context = memories.memory_context(project, session, 1024)
+    assert "nel bosco" not in context
+    assert all(text in context for text in ("litigato", "fischietto", "colpito"))
+    assert memories.scene_view(archive, session).faded == ["light"]
+
+
+def test_joined_memory_takes_the_strongest_intensity_and_the_latest_date(scene):
+    early, late = StoryDate(day=1), StoryDate(day=9)
+    joined = memories.joined_traits([
+        entry("a", "Berto ha incontrato Lia", scene, intensity="light", story_date=late),
+        entry("b", "Berto ha litigato con Lia", scene, intensity="strong", story_date=early),
+    ])
+    assert joined == {"intensity": "strong", "story_date": late}
 
 
 def test_context_prefers_pinned_then_pertinent_memories(project, scene):

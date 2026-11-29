@@ -73,6 +73,7 @@ function setupMemories(onChanged) {
     editedMemory = entry;
     byId("memory-text").value = entry.text;
     byId("memory-source").value = entry.source;
+    byId("memory-intensity").value = entry.intensity;
     memoryEditor.hidden = false;
     memoryEditor.scrollIntoView({ block: "nearest" });
     byId("memory-text").focus();
@@ -135,10 +136,11 @@ function setupMemories(onChanged) {
   }
 
   function memoryItem(view, entry) {
+    const faded = view.data.faded.includes(entry.id) ? ` · ${t("memories.faded")}` : "";
     const marks = entry.proposed_text ? ` · ${t("memories.edited_by_hand")}` : "";
     return panelItem({
       text: entry.text,
-      note: `${entry.source} · ${memoryOrigin(view, entry)}${marks}`,
+      note: `${entry.source} · ${intensityLabel(entry)}${faded} · ${memoryOrigin(view, entry)}${marks}`,
       extra: entry.origin === "merge" ? mergedSources(view, entry) : citations(entry),
       actions: memoryActions(view, entry),
     });
@@ -248,6 +250,7 @@ function setupMemories(onChanged) {
       const path = view.path(`${encodeURIComponent(entry.id)}/text`);
       view.data = await api(path, {
         text: byId("memory-text").value.trim(), source: byId("memory-source").value.trim(),
+        intensity: byId("memory-intensity").value,
       }, "PUT");
       if (panel.current() === view) memoryEditor.hidden = true;
       view.message = t("memories.edited");

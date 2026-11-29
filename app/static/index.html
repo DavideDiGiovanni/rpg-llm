@@ -282,6 +282,12 @@
             <textarea id="memory-text" rows="3" minlength="8" maxlength="320" required></textarea>
             <label for="memory-source" data-i18n="character.memory_source"></label>
             <input type="text" id="memory-source" minlength="5" maxlength="180" required autocomplete="off">
+            <label for="memory-intensity" data-i18n="memories.intensity"></label>
+            <select id="memory-intensity">
+              <option value="light" data-i18n="memories.intensity_light"></option>
+              <option value="strong" data-i18n="memories.intensity_strong"></option>
+              <option value="indelible" data-i18n="memories.intensity_indelible"></option>
+            </select>
             <div class="memory-actions">
               <button class="primary" type="submit" data-i18n="common.save"></button>
               <button class="secondary" type="button" id="cancel-memory" data-i18n="common.cancel"></button>

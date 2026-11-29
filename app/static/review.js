@@ -68,11 +68,16 @@ function mergeKind(entry) {
   return entry.origin === "merge" && entry.merged_from.length === 1 ? "review.memory_rewrite" : "review.memory_merge";
 }
 
+/** The translated intensity of a memory, which says how long it stays in the narrator's context. */
+function intensityLabel(entry) {
+  return t(`memories.intensity_${entry.intensity}`);
+}
+
 function memoryProposal(entry, entries) {
   return {
     title: t(mergeKind(entry)),
     text: entry.text,
-    note: entry.source,
+    note: `${entry.source} · ${intensityLabel(entry)}`,
     previous: entry.merged_from.map((id) => entries.find((source) => source.id === id)?.text)
       .filter(Boolean).join("\n") || undefined,
     extra: quoteDetails(entry.evidence),
