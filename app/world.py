@@ -167,8 +167,9 @@ restituisci {"ripetizioni":[]}."""
 WORLD_INSTRUCTIONS = """Aggiorna lo stato del mondo di una campagna di gioco di ruolo a partire dai nuovi turni di una scena.
 Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun personaggio lo sa.
 - eventi: fatti nuovi e durevoli che contano per il seguito della campagna, come violenze, accordi,
-  scoperte, ferite, morti, spostamenti importanti e cambiamenti di potere. Ometti saluti, convenevoli
-  e dettagli di routine. In noto_a indica chi ne è a conoscenza: pubblico se lo sa o lo saprà la
+  scoperte, ferite, morti, spostamenti importanti e cambiamenti di potere. Ometti saluti, convenevoli,
+  dettagli di routine, rumori isolati e altri indizi il cui significato resta da chiarire.
+  In noto_a indica chi ne è a conoscenza: pubblico se lo sa o lo saprà la
   comunità, presenti se lo sanno solo i testimoni, segreto se chi lo sa lo tiene nascosto.
 - personaggi: per ogni personaggio la cui posizione o condizione è cambiata, dove si trova ora e in
   che condizioni: ferite, stato d'animo duraturo, oggetti importanti. In nome usa il nome del
