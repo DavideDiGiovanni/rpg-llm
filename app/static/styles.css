@@ -1307,6 +1307,8 @@ select {
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
+  /* Starts where the input box starts, past the portrait (avatar, its border and the gap). */
+  padding-inline-start: calc(2.6rem + 4px + 0.6rem);
 }
 
 .composer-secondary {
