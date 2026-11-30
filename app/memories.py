@@ -62,7 +62,7 @@ MAX_PROPOSALS = 3
 COLLECTION_MAX_PROPOSALS = 5
 
 
-MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=320)]
+MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
 MemorySource = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=180)]
 Intensity = Literal["light", "strong", "indelible"]
 INTENSITIES: tuple[Intensity, ...] = ("light", "strong", "indelible")

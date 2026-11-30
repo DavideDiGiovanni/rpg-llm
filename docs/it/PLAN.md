@@ -115,7 +115,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
   - **Chi è ora**: il profilo evolutivo del PNG nella campagna, aggiornato di rado e con approvazione.
   - **Cosa pensa di…**: un paragrafo per ogni persona che conosce, con il nome con cui la conosce, oppure con una descrizione quando non ne conosce il nome.
   - **Ricordi importanti**: i ricordi fissati.
-  - **Ricordi**: gli altri episodi, una frase per ricordo. Fonte e citazione restano nell'archivio e nel riquadro di revisione.
+  - **Ricordi**: gli altri episodi, una frase per ricordo. Il testo del ricordo ha un limite di 500 caratteri. Fonte e citazione restano nell'archivio e nel riquadro di revisione.
 - Profilo e rapporti entrano sempre nel contesto. I ricordi occupano lo spazio che resta entro il limite della sezione memorie. Il contesto indica che il profilo vale sulla scheda di base quando i due descrivono lo stesso aspetto; `character.md` resta la personalità di partenza.
 - Il pulsante **Proponi profilo** chiede al profilo Memoria di rivedere Chi è ora e i rapporti a partire dalla scheda di base, dal profilo approvato e dai ricordi approvati. Ogni proposta riguarda una sezione, il profilo o il rapporto con una persona, e cita i ricordi che la motivano. L'app scarta le proposte senza ricordi validi o identiche al testo in vigore e registra la risposta nel log delle memorie.
 - Ogni versione di una sezione resta nell'archivio con stato, origine (modello o modifica a mano), ricordi citati e data. In vigore c'è l'ultima versione approvata di ogni sezione. Annullare un'approvazione riporta in vigore la versione precedente. Una correzione a mano dal riquadro diventa una nuova versione approvata.

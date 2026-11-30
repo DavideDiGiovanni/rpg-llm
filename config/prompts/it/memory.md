@@ -16,7 +16,7 @@ Ogni ricordo ha questi campi, in quest'ordine:
   messaggi (quote), con il numero di quel messaggio (message_number) scelto da
   numeri_validi_per_evidence. Il frammento può sottintendere il soggetto: «ammette finalmente» va
   bene quando il paragrafo parla del PNG.
-- text: il ricordo, scritto con parole nuove secondo le regole di scrittura in fondo.
+- text: il ricordo, scritto con parole nuove secondo le regole di scrittura in fondo, in al massimo 500 caratteri.
 - source: come il PNG ha saputo il fatto.
 - intensity: quanto il ricordo resterà impresso al PNG.
 

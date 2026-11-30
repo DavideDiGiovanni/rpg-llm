@@ -16,7 +16,7 @@ Each memory has these fields, in this order:
   in its original language, with that message's number (`message_number`) chosen from
   `numeri_validi_per_evidence`. The passage may leave the subject implicit: "ammette finalmente" is
   fine when the paragraph is about the NPC.
-- text: the memory, written in new words following the writing rules at the end.
+- text: the memory, written in new words following the writing rules at the end, in at most 500 characters.
 - source: how the NPC learned the fact.
 - intensity: how deeply the memory marks the NPC.
 

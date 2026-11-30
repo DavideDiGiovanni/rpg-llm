@@ -115,7 +115,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
   - **Who they are now**: the NPC's evolving profile in the campaign, updated rarely and with approval.
   - **What they think of…**: one paragraph for each person the NPC knows, under the name the NPC knows them by, or with a description when the NPC does not know their name.
   - **Key memories**: the pinned memories.
-  - **Memories**: the other episodes, one sentence per memory. Source and quote stay in the archive and in the review box.
+  - **Memories**: the other episodes, one sentence per memory. Memory text has a limit of 500 characters. Source and quote stay in the archive and in the review box.
 - Profile and relationships always enter the context. Memories take the space left within the limit of the memories section. The context states that the profile prevails over the base card when the two describe the same aspect; `character.md` remains the starting personality.
 - The **Propose profile** button asks the Memory profile to review Who they are now and the relationships, starting from the base card, the approved profile and the approved memories. Each proposal concerns one section, the profile or the relationship with one person, and quotes the memories that motivate it. The app discards proposals without valid memories or identical to the text in force, and logs the response in the memory log.
 - Every version of a section stays in the archive with status, origin (model or manual edit), quoted memories and date. The version in force is the last approved version of each section. Undoing an approval brings the previous version back into force. A manual correction from the box becomes a new approved version.
