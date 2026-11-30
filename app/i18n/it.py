@@ -778,7 +778,7 @@ MESSAGES = {
     "people.merging": "Unione in corso…",
     "people.other_names": "Altri nomi: {names}",
     "people.thinks_of_others": "Cosa pensa degli altri",
-    "people.others_think": "Cosa pensano di lui",
+    "people.others_think": "Cosa ne pensano gli altri",
     "people.unlinked.one": (
         "Un nome dei rapporti non è collegato a una persona: usa Collega nomi nel menu ⋯ oppure il menu della voce."
     ),
