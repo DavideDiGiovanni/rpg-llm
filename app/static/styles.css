@@ -264,6 +264,13 @@ button:disabled, select:disabled {
   width: 100%;
   margin-top: 0.35rem;
 }
+.offscreen-action textarea {
+  resize: vertical;
+  overflow-y: hidden;
+}
+#end-scene-dialog {
+  width: min(56rem, calc(100% - 2rem));
+}
 .offscreen-heading {
   display: flex;
   align-items: center;

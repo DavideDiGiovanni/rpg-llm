@@ -444,7 +444,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     text.rows = 2;
     text.maxLength = 500;
     text.value = testo;
-    text.addEventListener("input", () => changeOffscreen(action, "testo", text.value));
+    text.addEventListener("input", () => {
+      fitText(text);
+      changeOffscreen(action, "testo", text.value);
+    });
     text.setAttribute("aria-label", t("end_scene.what_they_do", { name: chi }));
     const known = document.createElement("select");
     known.className = "offscreen-known";
@@ -460,7 +463,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     situation.rows = 2;
     situation.maxLength = 800;
     situation.value = situazione;
-    situation.addEventListener("input", () => changeOffscreen(action, "situazione", situation.value));
+    situation.addEventListener("input", () => {
+      fitText(situation);
+      changeOffscreen(action, "situazione", situation.value);
+    });
     situationLabel.append(situation);
     item.append(heading, text, known, situationLabel);
     return item;
@@ -473,9 +479,16 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     persist();
   }
 
+  /** Grow a text box to show its whole text, so a long action reads without scrolling. */
+  function fitText(area) {
+    area.style.height = "auto";
+    area.style.height = `${area.scrollHeight + 2}px`;
+  }
+
   function renderOffscreen() {
     const actions = draft.plan ?? [];
     offscreenList.replaceChildren(...actions.map(offscreenItem));
+    for (const area of offscreenList.querySelectorAll("textarea")) fitText(area);
     byId("end-offscreen-empty").hidden = draft.plan === null || Boolean(actions.length);
     byId("end-offscreen-confirm").hidden = !actions.length;
     byId("end-offscreen-ignore").textContent = t(draft.plan?.length === 0 ? "common.next" : "end_scene.dismiss_all");
