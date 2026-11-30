@@ -10,6 +10,7 @@ function setupMemories(onChanged) {
   const editorText = byId("profile-text");
   const memoryEditor = byId("memory-editor");
   const quoteFields = byId("memory-quote-fields");
+  const memoryQuote = byId("memory-quote");
   let editedMemory = null;
   // The narrator reply chosen for a memory added by hand, while the editor adds one.
   let addedReply = null;
@@ -78,13 +79,14 @@ function setupMemories(onChanged) {
     editedMemory = entry;
     addedReply = reply;
     quoteFields.hidden = reply === null;
-    byId("memory-quote").required = reply !== null;
+    memoryQuote.required = reply !== null;
     if (reply !== null) {
       const text = state.scene.messages[reply].content.replace(/\s+/g, " ").trim();
+      const limit = memoryQuote.maxLength;
       byId("memory-reply").textContent = t("memories.reply_excerpt", {
-        number: reply + 1, text: text.length > 400 ? `${text.slice(0, 400)}…` : text,
+        number: reply + 1, text: text.length > limit ? `${text.slice(0, limit)}…` : text,
       });
-      byId("memory-quote").value = "";
+      memoryQuote.value = "";
     }
     byId("memory-text").value = entry?.text ?? "";
     byId("memory-source").value = entry?.source ?? t("memories.firsthand");
