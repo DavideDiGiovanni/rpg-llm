@@ -166,6 +166,7 @@ def profiles_router(
         key = ("profile", session.campaign, character)
         with CLAIMS.claim(key, session.campaign, "error.profile.update_running"):
             with ARCHIVE_LOCK:
+                session = project.read(session_id)
                 archive = read_archive(project, session, character)
             if not any(entry.status == "approved" for entry in archive.entries):
                 raise AppError("error.profile.no_approved_memories", status_code=422)
@@ -189,9 +190,9 @@ def profiles_router(
 
     @router.post("/manual")
     def edit_profile(session_id: Slug, edit: ManualProfile, character: Slug | None = None) -> MemoryState:
-        session = project.read(session_id)
-        character = scene_character(session, character, required=True)
         with ARCHIVE_LOCK:
+            session = project.read(session_id)
+            character = scene_character(session, character, required=True)
             archive = read_archive(project, session, character)
             now = datetime.now(UTC)
             archive.profile.append(ProfileVersion(
@@ -205,9 +206,9 @@ def profiles_router(
     def review_profile(
         session_id: Slug, version_id: Slug, review: ProfileReview, character: Slug | None = None,
     ) -> MemoryState:
-        session = project.read(session_id)
-        character = scene_character(session, character, required=True)
         with ARCHIVE_LOCK:
+            session = project.read(session_id)
+            character = scene_character(session, character, required=True)
             archive = read_archive(project, session, character)
             version = find_version(archive, version_id)
             if version.status == "dismissed" and review.status != "dismissed":
@@ -226,9 +227,9 @@ def profiles_router(
     def edit_profile_proposal(
         session_id: Slug, version_id: Slug, edit: ProfileEdit, character: Slug | None = None,
     ) -> MemoryState:
-        session = project.read(session_id)
-        character = scene_character(session, character, required=True)
         with ARCHIVE_LOCK:
+            session = project.read(session_id)
+            character = scene_character(session, character, required=True)
             archive = read_archive(project, session, character)
             version = find_version(archive, version_id)
             if version.status != "pending":

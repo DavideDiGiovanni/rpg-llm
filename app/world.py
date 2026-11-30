@@ -538,8 +538,8 @@ def world_router(
         return analyze_scene_world(project, session_id, settings.memory, provider_factory, language=settings.language)
 
     def review(session_id: Slug, items: Callable[[WorldArchive], list], item_id: Slug, status: Status) -> WorldState:
-        session = project.read(session_id)
         with WORLD_LOCK:
+            session = project.read(session_id)
             archive = read_world(project, session)
             collection = items(archive)
             item = next((candidate for candidate in collection if candidate.id == item_id), None)
@@ -566,8 +566,8 @@ def world_router(
 
     @router.post("/facts/manual")
     def edit_fact(session_id: Slug, edit: ManualFact) -> WorldState:
-        session = project.read(session_id)
         with WORLD_LOCK:
+            session = project.read(session_id)
             archive = read_world(project, session)
             now = datetime.now(UTC)
             archive.facts.append(WorldFact(

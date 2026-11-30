@@ -54,6 +54,7 @@ from app.provider import (
     generate_chat,
     stream_chat,
 )
+from app.scene_removal import trash_open_scene
 from app.settings_api import (
     chatgpt_local, chatgpt_request_scope, chatgpt_router, interface_language, load_settings, settings_bytes, settings_router,
 )
@@ -586,6 +587,10 @@ def create_app(
             session = project.create(selection, adapt_opening)
             save_checkpoint(project, session.id, "auto", "Inizio scena")
             return session
+
+    @app.delete("/api/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def remove_scene(session_id: Slug) -> None:
+        trash_open_scene(project, session_id)
 
     @app.get("/api/sessions/{session_id}")
     def session_info(session_id: Slug) -> Session:

@@ -115,6 +115,7 @@ def rewrites_router(
         key = ("rewrites", session.campaign, character)
         with CLAIMS.claim(key, session.campaign, "error.rewrites.running"):
             with ARCHIVE_LOCK:
+                session = project.read(session_id)
                 archive = read_archive(project, session, character)
             npc = project.npc_name(session, character)
             settings = read_settings()

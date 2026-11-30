@@ -177,7 +177,8 @@ function lastSceneId() {
 
 function rememberScene(id) {
   try {
-    localStorage.setItem("gdr.lastScene", id);
+    if (id === null) localStorage.removeItem("gdr.lastScene");
+    else localStorage.setItem("gdr.lastScene", id);
   } catch {
     // The scene can still be reopened by hand from the list of scenes.
   }
@@ -231,6 +232,7 @@ function updateControls() {
   byId("exit-scene-character").disabled = busy() || !state.sidebarCharacter || hasLeft(state.scene, state.sidebarCharacter);
   byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playerField.value;
   byId("end-scene").disabled = busy();
+  byId("remove-scene").disabled = busy();
   byId("pass-time").disabled = busy();
   byId("pass-time").hidden = !selectedCampaign();
   byId("retry").disabled = busy();
@@ -827,6 +829,7 @@ function renderScene(visibleMessages = state.scene.messages) {
   ].filter(Boolean).join(" · ");
   meta.hidden = false;
   byId("end-scene").hidden = scene.closed;
+  byId("remove-scene").hidden = scene.closed;
   byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed" : "stage.scene_ready");
   byId("turn").hidden = scene.closed;
   if (entranceScene !== scene.id) {
@@ -891,7 +894,7 @@ function closeScene() {
   contextRequest?.abort();
   characterNotesRequest?.abort();
   renderStageTitle();
-  for (const id of ["scene-meta", "end-scene", "messages", "turn", "closed-notice", "scene-context",
+  for (const id of ["scene-meta", "end-scene", "remove-scene", "messages", "turn", "closed-notice", "scene-context",
     "character-sidebar"]) {
     byId(id).hidden = true;
   }
@@ -1408,6 +1411,18 @@ byId("end-scene").addEventListener("click", () => {
     updateCampaign(campaign);
     if (current.updated_at !== scene.updated_at) showScene(current, { collapseTools: false });
     if (!current.closed) openEndScene(current);
+  });
+});
+byId("remove-scene").addEventListener("click", () => {
+  const scene = state.scene;
+  if (!scene || scene.closed || busy()) return;
+  if (!confirm(t("scenes.remove_confirm", { name: sceneLocationLabel(scene) }))) return;
+  void perform(t("scenes.removing"), async () => {
+    await ensureOk(await fetchApp(`/api/sessions/${encodeURIComponent(scene.id)}`, { method: "DELETE" }));
+    state.sessions = state.sessions.filter(({ id }) => id !== scene.id);
+    state.drafts.delete(scene.id);
+    if (lastSceneId() === scene.id) rememberScene(null);
+    closeScene();
   });
 });
 /** Read campaigns and scenes again after they changed outside the page, keeping the selected campaign if it exists. */

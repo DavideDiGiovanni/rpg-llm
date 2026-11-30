@@ -161,6 +161,7 @@ def reorganize_router(
         key = ("reorganize", session.campaign, character)
         with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
             with ARCHIVE_LOCK:
+                session = project.read(session_id)
                 archive = read_archive(project, session, character)
             candidates = reorganize_candidates(archive)
             unpinned = sum(entry.status == "approved" and not entry.pinned for entry in archive.entries)
