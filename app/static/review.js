@@ -88,13 +88,17 @@ function flagNote(entry) {
   return note;
 }
 
-function memoryProposal(entry, entries) {
+function memoryProposal(entry, entries, path) {
   const extra = document.createDocumentFragment();
   extra.append(...[flagNote(entry), quoteDetails(entry.evidence)].filter(Boolean));
+  const id = encodeURIComponent(entry.id);
   return {
+    path: path(id),
     title: t(mergeKind(entry)),
     text: entry.text,
-    note: `${entry.source} · ${intensityLabel(entry)}`,
+    memory: { source: entry.source, intensity: entry.intensity },
+    edited: entry.edited_by_hand,
+    editor: { min: 8, max: 500, path: path(`${id}/text`), method: "PUT" },
     previous: entry.merged_from.map((id) => entries.find((source) => source.id === id)?.text)
       .filter(Boolean).join("\n") || undefined,
     extra,
@@ -103,9 +107,12 @@ function memoryProposal(entry, entries) {
   };
 }
 
-function decideProposal({ path, onlyPending, kind, text }, status, reason = null) {
+function decideProposal({ path, onlyPending, editor, memory, text, kind }, status, reason = null) {
   const body = onlyPending ? { status, only_pending: true } : { status };
-  if (kind === "profile" && status === "approved") body.expected_text = text;
+  if (editor && (kind !== "profile" || status === "approved")) {
+    if (memory) body.expected = { text, ...memory };
+    else body.expected_text = text;
+  }
   return api(path, reason ? { ...body, reason } : body, "PUT");
 }
 
@@ -120,9 +127,8 @@ async function pendingNpcProposals(scene, character) {
   const group = { key: `npc:${character}`, name: entryLabel(scene.world, "characters", character), thumbnail };
   const proposals = [
     ...memoryState.entries.filter(({ status }) => status === "pending").map((entry) => ({
-      ...memoryProposal(entry, memoryState.entries),
+      ...memoryProposal(entry, memoryState.entries, memories),
       group,
-      path: memories(encodeURIComponent(entry.id)),
     })),
     ...memoryState.profile.filter(({ status }) => status === "pending").map((version) => ({
       group,
@@ -130,7 +136,8 @@ async function pendingNpcProposals(scene, character) {
       path: memories(`profile/${encodeURIComponent(version.id)}`),
       title: t("review.profile", { person: version.person ?? t("common.who_now") }),
       text: version.text,
-      note: version.proposed_text ? t("memories.edited_by_hand") : undefined,
+      edited: Boolean(version.proposed_text),
+      editor: { min: 20, max: 1000 },
       previous: profileInForce.get(version.person)?.text,
     })),
   ];
@@ -152,12 +159,16 @@ async function pendingProposals(scene) {
       path: item(`${world}/events`, event.id),
       title: t("review.event", { known_by: KNOWN_BY[event.known_by] }),
       text: event.text,
+      edited: Boolean(event.proposed_text),
+      editor: { min: 8, max: 500 },
       extra: quoteDetails(event.evidence ? [event.evidence] : []),
     })),
     ...worldState.facts.filter(({ status }) => status === "pending").map((fact) => ({
       path: item(`${world}/facts`, fact.id),
       title: `${t(fact.kind === "luogo" ? "common.location" : "common.character")} · ${fact.subject}`,
       text: fact.text,
+      edited: Boolean(fact.proposed_text),
+      editor: { min: 8, max: 800 },
       previous: factsInForce.get(factKey(fact))?.text,
       extra: quoteDetails(fact.evidence ? [fact.evidence] : []),
     })),
@@ -205,17 +216,31 @@ function updateScene(scene) {
   ]);
 }
 
-function editProfileProposal(proposal, onSaved, reload) {
-  const dialog = byId("profile-proposal-dialog");
-  const form = byId("profile-proposal-form");
-  const field = byId("profile-proposal-text");
-  const error = byId("profile-proposal-error");
-  const save = byId("profile-proposal-save");
-  const cancel = byId("profile-proposal-cancel");
-  byId("profile-proposal-label").textContent = proposal.title;
+function editProposal(proposal, onSaved, reload) {
+  const dialog = byId("proposal-editor-dialog");
+  const form = byId("proposal-editor-form");
+  const field = byId("proposal-editor-text");
+  const source = byId("proposal-editor-source");
+  const intensity = byId("proposal-editor-intensity");
+  const error = byId("proposal-editor-error");
+  const save = byId("proposal-editor-save");
+  const cancel = byId("proposal-editor-cancel");
+  const { editor, memory } = proposal;
+  const inputs = memory ? [field, source, intensity] : [field];
+  byId("proposal-editor-label").textContent = proposal.title;
+  byId("proposal-editor-memory").hidden = !memory;
+  source.disabled = intensity.disabled = !memory;
+  source.value = memory?.source ?? "";
+  if (memory) intensity.value = memory.intensity;
+  field.minLength = editor.min;
+  field.maxLength = editor.max;
   field.value = proposal.text;
-  field.setCustomValidity("");
-  field.oninput = () => field.setCustomValidity("");
+  const initialText = field.value;
+  const initialSource = source.value;
+  for (const input of [field, source]) {
+    input.setCustomValidity("");
+    input.oninput = () => input.setCustomValidity("");
+  }
   error.hidden = true;
   cancel.onclick = () => dialog.close();
   dialog.oncancel = (event) => {
@@ -224,25 +249,37 @@ function editProfileProposal(proposal, onSaved, reload) {
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (save.disabled) return;
-    const text = field.value.trim();
-    if (text.length < field.minLength) {
-      field.setCustomValidity(t("review.profile_too_short", { count: field.minLength }));
-      field.reportValidity();
-      return;
+    for (const input of memory ? [field, source] : [field]) {
+      if (input.value.trim().length < input.minLength) {
+        input.setCustomValidity(t("review.text_too_short", { count: input.minLength }));
+        input.reportValidity();
+        return;
+      }
+    }
+    const body = { text: field.value === initialText ? proposal.text : field.value.trim() };
+    if (memory) {
+      Object.assign(body, {
+        source: source.value === initialSource ? memory.source : source.value.trim(),
+        intensity: intensity.value,
+        only_pending: true,
+        expected: { text: proposal.text, ...memory },
+      });
+    } else if (proposal.kind !== "profile") {
+      body.expected_text = proposal.text;
     }
     error.hidden = true;
-    field.disabled = save.disabled = cancel.disabled = true;
+    for (const input of [...inputs, save, cancel]) input.disabled = true;
     save.textContent = t("common.saving");
     try {
-      await api(proposal.path, { text }, "PATCH");
-      onSaved(text);
-      await reload().catch(() => {});
+      const result = await api(editor.path ?? proposal.path, body, editor.method ?? "PATCH");
+      await onSaved(body, result);
       dialog.close();
     } catch (failure) {
       error.textContent = failure instanceof ApiError ? failure.message : t("common.failed_retry");
       error.hidden = false;
+      if (failure instanceof ApiError && [404, 409].includes(failure.status)) void reload().catch(() => {});
     } finally {
-      field.disabled = save.disabled = cancel.disabled = false;
+      for (const input of [...inputs, save, cancel]) input.disabled = false;
       save.textContent = t("common.save");
     }
   };
@@ -250,17 +287,26 @@ function editProfileProposal(proposal, onSaved, reload) {
 }
 
 function proposalItem(proposal, decide, reload) {
-  const edit = () => editProfileProposal(proposal, (text) => {
-    if (text === proposal.text) return;
+  const edit = () => editProposal(proposal, async ({ text, source, intensity }, result) => {
+    const memory = proposal.memory;
+    const changed = text !== proposal.text || (memory && (source !== memory.source || intensity !== memory.intensity));
+    if (changed) proposal.edited = true;
     proposal.text = text;
-    proposal.note = t("memories.edited_by_hand");
+    if (memory) Object.assign(memory, { source, intensity });
     item.replaceWith(proposalItem(proposal, decide, reload));
+    await reload(result).catch(() => {});
   }, reload);
+  const note = [
+    proposal.memory ? `${proposal.memory.source} · ${intensityLabel(proposal.memory)}` : proposal.note,
+    proposal.edited ? t("memories.edited_by_hand") : null,
+  ].filter(Boolean).join(" · ");
   const item = reviewItem({
     ...proposal,
+    note,
+    extra: proposal.extra?.cloneNode(true),
     decisions: [
       [t("common.approve"), () => decide(proposal, "approved")],
-      ...(proposal.kind === "profile" ? [[t("common.edit"), edit]] : []),
+      ...(proposal.editor ? [[t("common.edit"), edit]] : []),
       [t("common.dismiss"), proposal.fromAnalysis && collectingData()
         ? Object.assign([
           ...DISMISS_REASONS.map((reason) => [t(`review.dismiss_reason.${reason}`), () => decide(proposal, "dismissed", reason)]),
@@ -373,7 +419,10 @@ function setupReview(onChanged) {
       (group) => perform(t("common.approving"), async () => {
         for (const proposal of group) await decideProposal(proposal, "approved");
       }),
-      load,
+      async () => {
+        onChanged(scene.id);
+        await load();
+      },
     ));
     byId("review-title").textContent = proposals.length
       ? t("review.title_count", { count: proposals.length })

@@ -11,7 +11,7 @@ from hashlib import sha256
 from itertools import zip_longest
 from pathlib import Path
 from threading import RLock
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Callable, Literal, Self
 from unicodedata import normalize
 
 from fastapi import APIRouter
@@ -91,10 +91,15 @@ class MemoryAnalysis(BaseModel):
     proposals: Annotated[list[MemoryProposal], Field(max_length=5)]
 
 
-class MemoryEdit(BaseModel):
+class MemoryContent(BaseModel):
     text: MemoryText
     source: MemorySource
     intensity: Intensity | None = None
+
+
+class MemoryEdit(MemoryContent):
+    only_pending: bool = False
+    expected: MemoryContent | None = None
 
 
 class Repetition(BaseModel):
@@ -140,10 +145,14 @@ class MemoryEntry(MemoryProposal):
     merged_from: list[Slug] = Field(default_factory=list)
     # The model's wording, kept when the player rewrites the memory.
     proposed_text: str | None = None
+    edited_by_hand: bool = False
     # Why Reorganize memories archived the memory; cleared when it is restored.
     archive_reason: str | None = None
     # The key of the heuristic check the proposal failed, kept while collecting training data.
     flagged_by: str | None = None
+
+    def matches_content(self, content: MemoryContent | Self) -> bool:
+        return (self.text, self.source, self.intensity) == (content.text, content.source, content.intensity)
 
 
 class ProfileVersion(BaseModel):
@@ -223,6 +232,7 @@ class EntryReview(BaseModel):
     status: EntryStatus
     only_pending: bool = False
     reason: DismissReason | None = None
+    expected: MemoryContent | None = None
 
 
 class ManualMemory(BaseModel):
@@ -1093,8 +1103,12 @@ def unify_memories(
                 original, target = items[repetition.nuovo - 1], items[repetition.precedente - 1]
                 proposal, earlier_entry = by_id.get(original.id), by_id.get(target.id)
                 if (not proposal or not earlier_entry or proposal.status != "pending" or earlier_entry.status != target.status
-                        or proposal.text != original.text or earlier_entry.text != target.text):
+                        or not proposal.matches_content(original) or not earlier_entry.matches_content(target)):
                     reason = "La voce è cambiata nel frattempo."
+                elif proposal.edited_by_hand or (
+                    repetition.esito == "integrazione" and earlier_entry.status == "pending" and earlier_entry.edited_by_hand
+                ):
+                    reason = "Una proposta è stata modificata a mano."
                 elif repetition.esito == "integrazione" and not (repetition.testo and repetition.fonte):
                     reason = "Integrazione senza testo o fonte."
                 elif repetition.esito == "integrazione" and earlier_entry.pinned:
@@ -1326,6 +1340,9 @@ def memories_router(
             character = scene_character(session, character, required=True)
             archive = read_archive(project, session, character)
             entry = find_entry(archive, entry_id)
+            expected = review.expected
+            if expected is not None and not entry.matches_content(expected):
+                raise AppError("error.proposal.changed", status_code=409)
             if entry.status != review.status:
                 if review.only_pending and entry.status != "pending":
                     raise AppError("error.memories.already_reviewed", status_code=409)
@@ -1388,8 +1405,12 @@ def memories_router(
             character = scene_character(session, character, required=True)
             archive = read_archive(project, session, character)
             entry = find_entry(archive, entry_id)
+            if edit.only_pending and entry.status != "pending":
+                raise AppError("error.proposal.not_pending", status_code=409)
             if entry.status == "dismissed":
                 raise AppError("error.proposal.dismissed", status_code=409)
+            if edit.expected is not None and not (entry.matches_content(edit.expected) or entry.matches_content(edit)):
+                raise AppError("error.proposal.changed", status_code=409)
             changed = False
             if (entry.text, entry.source) != (edit.text, edit.source):
                 entry.proposed_text = entry.proposed_text or entry.text
@@ -1399,6 +1420,7 @@ def memories_router(
                 entry.intensity = edit.intensity
                 changed = True
             if changed:
+                entry.edited_by_hand = True
                 save_archive(project, session, archive, character)
                 record_review(entry, character, "edited")
             return scene_view(archive, session)

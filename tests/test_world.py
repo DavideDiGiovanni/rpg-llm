@@ -2,8 +2,10 @@ import json
 from datetime import UTC, datetime
 
 import pytest
+from pydantic import ValidationError
 
 import app.world as world
+from app.i18n import AppError
 from app.memories import MemoryReview, memory_log_path
 from app.provider import ChatResult, Settings
 from app.storage import Message, SceneSelection
@@ -86,6 +88,62 @@ def test_approved_state_reaches_markdown_and_context(project, make_scene):
     assert "- Anno 1, primavera, giorno 1: Milo ha consegnato a Lia una mappa in segreto (segreto)" in markdown
     context = world.world_context(project, scene, 1024)
     assert "# Stato del mondo" in context and "(segreto)" in context
+
+
+@pytest.mark.parametrize("kind, edit_body", [("event", world.WorldEventEdit), ("fact", world.WorldFactEdit)])
+def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, edit_body):
+    scene = make_scene([WAREHOUSE, BRIDGE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(
+        eventi=[{"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "segreto", "message_number": 3,
+                 "citazione": "Nel magazzino Lia riceve"}],
+        luoghi=[{"nome": "Valdombra", "testo": "Il consiglio ha raddoppiato le guardie al ponte.",
+                 "message_number": 5, "citazione": "il consiglio ha raddoppiato le guardie"}],
+    )))
+    collection_name = f"{kind}s"
+    path = f"/{collection_name}/{{{kind}_id}}"
+    original = getattr(endpoints["POST /analyze"](scene.id), collection_name)[0]
+    edit = endpoints[f"PATCH {path}"]
+    review = endpoints[f"PUT {path}"]
+    final_text = "Testo definitivo della proposta."
+
+    edit(scene.id, original.id, edit_body(text="Prima correzione della proposta."))
+    state = edit(scene.id, original.id, edit_body(text=f"  {final_text}  "))
+    edited = original.model_copy(update={"text": final_text, "proposed_text": original.text})
+    assert getattr(state, collection_name) == [edited]
+    assert getattr(world.read_world(project, scene), collection_name) == [edited]
+    assert final_text not in endpoints["GET /markdown"](scene.id).markdown
+
+    for status in ("approved", "dismissed"):
+        with pytest.raises(AppError) as changed:
+            review(scene.id, original.id, world.WorldReview(status=status, expected_text=original.text))
+        assert (changed.value.key, changed.value.status_code) == ("error.proposal.changed", 409)
+    with pytest.raises(AppError) as changed:
+        edit(scene.id, original.id, edit_body(text=original.text, expected_text=original.text))
+    assert (changed.value.key, changed.value.status_code) == ("error.proposal.changed", 409)
+    assert getattr(world.read_world(project, scene), collection_name) == [edited]
+
+    state = review(scene.id, original.id, world.WorldReview(status="approved", expected_text=final_text))
+    assert getattr(state, collection_name) == [edited.model_copy(update={"status": "approved"})]
+    markdown = (world.campaign_dir(project, scene) / "stato.md").read_text()
+    assert final_text in markdown and original.text not in markdown
+    assert final_text in world.world_context(project, scene, 1024)
+
+    for status in ("approved", "dismissed"):
+        review(scene.id, original.id, MemoryReview(status=status))
+        with pytest.raises(AppError) as closed:
+            edit(scene.id, original.id, edit_body(text="Altra correzione della proposta."))
+        assert (closed.value.key, closed.value.status_code) == ("error.proposal.not_pending", 409)
+        saved = getattr(world.read_world(project, scene), collection_name)[0]
+        assert (saved.text, saved.status) == (final_text, status)
+
+
+@pytest.mark.parametrize("edit_body, limit", [(world.WorldEventEdit, 500), (world.WorldFactEdit, 800)])
+def test_world_proposal_edit_text_limits(edit_body, limit):
+    assert edit_body(text="a" * 8).text == "a" * 8
+    assert edit_body(text="a" * limit).text == "a" * limit
+    for text in ("  1234567  ", "a" * (limit + 1)):
+        with pytest.raises(ValidationError):
+            edit_body(text=text)
 
 
 def event(identifier, text, status="pending"):
@@ -186,7 +244,8 @@ def test_dismissed_event_cannot_be_restored(project, make_scene):
         endpoints["PUT /events/{event_id}"](scene.id, event.id, MemoryReview(status="approved"))
 
 
-def test_newer_proposal_supersedes_pending_one(project, make_scene):
+@pytest.mark.parametrize("edited", [False, True])
+def test_newer_proposal_supersedes_only_uncorrected_pending_facts(project, make_scene, edited):
     scene = make_scene([WAREHOUSE])
     replies = iter([
         analysis(personaggi=[{"nome": "Lia", "testo": "Lia è nel magazzino con una mappa.", "message_number": 3,
@@ -195,12 +254,17 @@ def test_newer_proposal_supersedes_pending_one(project, make_scene):
                               "citazione": "Al ponte il consiglio ha raddoppiato le guardie"}]),
     ])
     endpoints = routes(project, WorldProvider(lambda sources: next(replies)))
-    endpoints["POST /analyze"](scene.id)
+    original, = endpoints["POST /analyze"](scene.id).facts
+    older = (original.text, "dismissed")
+    if edited:
+        edit = world.WorldFactEdit(text="Lia ha nascosto la mappa nel magazzino.")
+        endpoints["PATCH /facts/{fact_id}"](scene.id, original.id, edit)
+        older = (edit.text, "pending")
     scene.messages += [Message(role="user", content=BRIDGE[0]), Message(role="assistant", content=BRIDGE[1])]
     project.save(scene)
     state = endpoints["POST /analyze"](scene.id)
     assert [(fact.text, fact.status) for fact in state.facts] == [
-        ("Lia è nel magazzino con una mappa.", "dismissed"), ("Lia è tornata al ponte con la mappa.", "pending"),
+        older, ("Lia è tornata al ponte con la mappa.", "pending"),
     ]
 
 
@@ -231,3 +295,28 @@ def test_new_event_repeating_an_earlier_one_is_dismissed(project, make_scene):
     record = json.loads(memory_log_path(project).read_text().splitlines()[-1])
     assert record["task"] == "world-unify"
     assert [outcome["outcome"] for outcome in record["proposals"]] == ["accepted", "rejected"]
+
+
+@pytest.mark.parametrize("edited_index", [0, 1])
+def test_world_deduplication_ignores_comparisons_changed_by_an_edit(project, make_scene, monkeypatch, edited_index):
+    scene = make_scene([WAREHOUSE])
+    world.save_world(project, scene, world.WorldArchive(events=[event("e1", "Lia ha ricevuto una mappa.")]))
+    provider = WorldProvider(
+        lambda sources: analysis(eventi=[{"testo": "Milo ha dato una mappa a Lia", "noto_a": "segreto",
+                                          "message_number": 3, "citazione": "Nel magazzino Lia riceve"}]),
+        unify={"ripetizioni": [{"nuovo": 2, "precedente": 1}]},
+    )
+    endpoints = routes(project, provider)
+    structured_chat = provider.structured_chat
+    revised_text = "I soldati hanno controllato le casse."
+
+    def edit_while_comparing(messages, schema):
+        if "primo_nuovo" in json.loads(messages[1]["content"]):
+            compared = world.read_world(project, scene).events[edited_index]
+            endpoints["PATCH /events/{event_id}"](scene.id, compared.id, world.WorldEventEdit(text=revised_text))
+        return structured_chat(messages, schema)
+
+    monkeypatch.setattr(provider, "structured_chat", edit_while_comparing)
+    state = endpoints["POST /analyze"](scene.id)
+    assert [item.status for item in state.events] == ["pending", "pending"]
+    assert state.events[edited_index].text == revised_text

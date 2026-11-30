@@ -393,6 +393,43 @@ def test_memory_can_be_rewritten(project, make_scene):
         rewrite(scene.id, entry.id, memories.MemoryEdit(text=text, source="detto da Lia"))
 
 
+def test_editing_a_pending_memory_keeps_its_evidence_and_requires_a_fresh_approval(project, make_scene):
+    scene = make_scene(LONG_SCENE)
+    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    entry = analyze(scene.id).entries[0]
+    settings = Settings.read(project.settings_path)
+    router = memories.memories_router(project, lambda: settings, lambda _profile: None)
+    rewrite = next(route.endpoint for route in router.routes if route.path.endswith("/text"))
+    stale = memories.MemoryEdit(text=entry.text, source=entry.source, intensity=entry.intensity)
+    edit = memories.MemoryEdit(
+        text="Lia ha consigliato al viandante la Taverna del Falco.",
+        source="detto da Lia", intensity="indelible", only_pending=True,
+    )
+    updated = rewrite(scene.id, entry.id, edit).entries[0]
+    assert (updated.status, updated.proposed_text, updated.evidence) == ("pending", entry.text, entry.evidence)
+    assert updated.edited_by_hand
+    markdown = memories.memory_dir(project, scene) / "memorie.md"
+    assert edit.text not in markdown.read_text()
+    for snapshot in (stale, stale.model_copy(update={"text": edit.text})):
+        with pytest.raises(AppError) as error:
+            review(scene.id, entry.id, memories.EntryReview(status="approved", only_pending=True, expected=snapshot))
+        assert error.value.key == "error.proposal.changed"
+    with pytest.raises(AppError) as error:
+        review(scene.id, entry.id, memories.EntryReview(status="dismissed", only_pending=True, expected=stale))
+    assert error.value.key == "error.proposal.changed"
+    with pytest.raises(AppError) as error:
+        rewrite(scene.id, entry.id, stale.model_copy(update={"expected": stale, "only_pending": True}))
+    assert error.value.key == "error.proposal.changed"
+    approved = review(
+        scene.id, entry.id, memories.EntryReview(status="approved", only_pending=True, expected=edit),
+    ).entries[0]
+    assert (approved.text, approved.source, approved.intensity) == (edit.text, edit.source, edit.intensity)
+    assert edit.text in markdown.read_text()
+    with pytest.raises(AppError) as error:
+        rewrite(scene.id, entry.id, edit)
+    assert error.value.key == "error.proposal.not_pending"
+
+
 INSULT = ("Insulto il re.", "*Lia vede il viandante alzare la voce contro il re.* «Che insolenza!» *esclama Lia.* "
                             "*Lia chiude il cancello.*")
 

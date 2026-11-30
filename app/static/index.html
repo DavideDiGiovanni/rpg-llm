@@ -622,18 +622,28 @@
     </div>
   </dialog>
 
-  <dialog class="modal" id="profile-proposal-dialog" aria-labelledby="profile-proposal-title">
+  <dialog class="modal" id="proposal-editor-dialog" aria-labelledby="proposal-editor-title">
     <header class="modal-header">
-      <h2 id="profile-proposal-title" data-i18n="review.edit_profile"></h2>
+      <h2 id="proposal-editor-title" data-i18n="review.edit_proposal"></h2>
     </header>
     <div class="modal-content">
-      <form class="profile-editor" id="profile-proposal-form">
-        <label for="profile-proposal-text" id="profile-proposal-label"></label>
-        <textarea id="profile-proposal-text" rows="6" minlength="20" maxlength="1000" required autofocus></textarea>
-        <p class="error" id="profile-proposal-error" role="alert" hidden></p>
+      <form class="profile-editor" id="proposal-editor-form">
+        <label for="proposal-editor-text" id="proposal-editor-label"></label>
+        <textarea id="proposal-editor-text" rows="6" minlength="20" maxlength="1000" required autofocus></textarea>
+        <div class="profile-editor" id="proposal-editor-memory" hidden>
+          <label for="proposal-editor-source" data-i18n="character.memory_source"></label>
+          <textarea id="proposal-editor-source" rows="2" minlength="5" maxlength="300" required></textarea>
+          <label for="proposal-editor-intensity" data-i18n="memories.intensity"></label>
+          <select id="proposal-editor-intensity">
+            <option value="light" data-i18n="memories.intensity_light"></option>
+            <option value="strong" data-i18n="memories.intensity_strong"></option>
+            <option value="indelible" data-i18n="memories.intensity_indelible"></option>
+          </select>
+        </div>
+        <p class="error" id="proposal-editor-error" role="alert" hidden></p>
         <div class="modal-actions">
-          <button class="primary" type="submit" id="profile-proposal-save" data-i18n="common.save"></button>
-          <button class="secondary" type="button" id="profile-proposal-cancel" data-i18n="common.cancel"></button>
+          <button class="primary" type="submit" id="proposal-editor-save" data-i18n="common.save"></button>
+          <button class="secondary" type="button" id="proposal-editor-cancel" data-i18n="common.cancel"></button>
         </div>
       </form>
     </div>

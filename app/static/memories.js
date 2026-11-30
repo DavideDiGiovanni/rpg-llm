@@ -155,7 +155,7 @@ function setupMemories(onChanged) {
 
   function memoryItem(view, entry) {
     const faded = view.data.faded.includes(entry.id) ? ` · ${t("memories.faded")}` : "";
-    const marks = entry.proposed_text ? ` · ${t("memories.edited_by_hand")}` : "";
+    const marks = entry.edited_by_hand || entry.proposed_text ? ` · ${t("memories.edited_by_hand")}` : "";
     return panelItem({
       text: entry.text,
       note: `${entry.source} · ${intensityLabel(entry)}${faded} · ${memoryOrigin(view, entry)}${marks}`,
@@ -168,14 +168,24 @@ function setupMemories(onChanged) {
     const entries = view.data?.entries ?? [];
     const approved = entries.filter(({ status }) => status === "approved");
     const pending = entries.filter(({ status }) => status === "pending");
-    fillSection(byId("pending-memories"), proposalItems(pending.map((entry) => ({
-      ...memoryProposal(entry, entries),
-      path: view.path(encodeURIComponent(entry.id)),
-    })), (proposal, decision) => panel.perform(view, t("common.saving"), async () => {
-      view.data = await decideProposal(proposal, decision);
-      view.message = "";
-      onChanged(view.id);
-    })));
+    fillSection(byId("pending-memories"), proposalItems(
+      pending.map((entry) => memoryProposal(entry, entries, view.path)),
+      (proposal, decision, reason) => panel.perform(view, t("common.saving"), async () => {
+        view.data = await decideProposal(proposal, decision, reason);
+        view.message = "";
+        onChanged(view.id);
+      }),
+      async (updated) => {
+        if (panel.current() === view) {
+          const data = updated ?? await api(view.path());
+          if (panel.current() === view) {
+            view.data = data;
+            render(view);
+          }
+        }
+        onChanged(view.id);
+      },
+    ));
     fillSection(byId("pinned-memories"), approved.filter(({ pinned }) => pinned).map((entry) => memoryItem(view, entry)));
     fillSection(byId("approved-memories"), approved.filter(({ pinned }) => !pinned).map((entry) => memoryItem(view, entry)));
     byId("memory-empty").hidden = !view.data || Boolean(approved.length || pending.length);

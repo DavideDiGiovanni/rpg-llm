@@ -55,6 +55,7 @@ SECTIONS = {"personaggio": "Personaggi", "luogo": "Luoghi"}
 BATCH_TOKENS = 4_000
 CARRY_MESSAGES = 4
 RECENT_EVENTS = 10
+WORLD_EVENT_LENGTH = 500
 WORLD_FACT_LENGTH = 800
 # Guards every read-modify-write of a world archive.
 WORLD_LOCK = RLock()
@@ -70,6 +71,7 @@ class WorldEvidence(BaseModel):
 class WorldEvent(BaseModel):
     id: Slug
     text: str
+    proposed_text: str | None = None
     known_by: KnownBy
     # Off-screen events happened between scenes: they have no transcript evidence.
     evidence: WorldEvidence | None
@@ -91,6 +93,7 @@ class WorldFact(BaseModel):
     kind: FactKind
     subject: str
     text: str
+    proposed_text: str | None = None
     evidence: WorldEvidence | None = None
     origin: Literal["model", "manual", "offscreen"]
     status: Status = "pending"
@@ -114,10 +117,28 @@ class WorldState(BaseModel):
     rejected_proposals: NonNegativeInt = 0
 
 
+EventText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=WORLD_EVENT_LENGTH)]
+FactText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=WORLD_FACT_LENGTH)]
+
+
+class WorldReview(MemoryReview):
+    expected_text: str | None = None
+
+
+class WorldEventEdit(BaseModel):
+    text: EventText
+    expected_text: str | None = None
+
+
+class WorldFactEdit(BaseModel):
+    text: FactText
+    expected_text: str | None = None
+
+
 class ManualFact(BaseModel):
     kind: FactKind
     subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=WORLD_FACT_LENGTH)]
+    text: FactText
 
 
 Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=STORED_QUOTE_LENGTH)]
@@ -130,7 +151,7 @@ class EventProposal(BaseModel):
     # The quote comes first: structured output follows this order, so the text is written from the quote.
     message_number: MessageNumber
     citazione: Quote
-    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
+    testo: EventText
     noto_a: KnownBy
 
 
@@ -140,7 +161,7 @@ class FactProposal(BaseModel):
     nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     message_number: MessageNumber
     citazione: Quote
-    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=WORLD_FACT_LENGTH)]
+    testo: FactText
 
 
 class WorldAnalysis(BaseModel):
@@ -369,9 +390,11 @@ def evidence_for(session: Session, start: int, end: int, number: int, quote: str
 
 
 def supersede_pending(facts: list[WorldFact], kind: str, subject: str) -> None:
-    """A newer version rewrites the whole section, so it supersedes the older pending ones."""
+    """Keep proposals corrected by the player available for review when a new fact arrives."""
     for older in facts:
-        if (older.status, older.kind, older.subject.casefold()) == ("pending", kind, subject.casefold()):
+        if older.proposed_text is None and (older.status, older.kind, older.subject.casefold()) == (
+            "pending", kind, subject.casefold()
+        ):
             older.status = "dismissed"
 
 
@@ -458,15 +481,18 @@ def unify_events(
         by_id = {event.id: event for event in latest.events}
         reasons = check_repetitions(unification.reply.ripetizioni, len(items), unification.first_new)
         for repetition, reason in zip(unification.reply.ripetizioni, reasons):
-            event = by_id.get(items[repetition.nuovo - 1].id)
-            if reason is None and (not event or event.status != "pending"):
-                reason = "L'evento è cambiato nel frattempo."
             numbers = [repetition.nuovo, repetition.precedente]
-            if reason:
-                outcomes.append({"numbers": numbers, "outcome": "rejected", "reason": reason})
-                continue
-            event.status = "dismissed"
-            outcomes.append({"numbers": numbers, "kind": "duplicato", "outcome": "accepted"})
+            if reason is None:
+                new, previous = (items[number - 1] for number in numbers)
+                event, earlier = by_id.get(new.id), by_id.get(previous.id)
+                if event is not None and event.proposed_text is None and earlier is not None and (
+                    event.status, event.text, earlier.text
+                ) == ("pending", new.text, previous.text):
+                    event.status = "dismissed"
+                    outcomes.append({"numbers": numbers, "kind": "duplicato", "outcome": "accepted"})
+                    continue
+                reason = "L'evento è cambiato nel frattempo."
+            outcomes.append({"numbers": numbers, "outcome": "rejected", "reason": reason})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_world(project, session, latest)
     append_memory_log(project, {**unification.record, "proposals": outcomes})
@@ -537,14 +563,24 @@ def world_router(
         settings = read_settings()
         return analyze_scene_world(project, session_id, settings.memory, provider_factory, language=settings.language)
 
-    def review(session_id: Slug, items: Callable[[WorldArchive], list], item_id: Slug, status: Status) -> WorldState:
+    def find_item[T: (WorldEvent, WorldFact)](collection: list[T], item_id: Slug) -> T:
+        item = next((candidate for candidate in collection if candidate.id == item_id), None)
+        if item is None:
+            raise AppError("error.world.entry_not_found", status_code=404)
+        return item
+
+    def review[T: (WorldEvent, WorldFact)](
+        session_id: Slug, items: Callable[[WorldArchive], list[T]], item_id: Slug, decision: MemoryReview,
+    ) -> WorldState:
         with WORLD_LOCK:
             session = project.read(session_id)
             archive = read_world(project, session)
             collection = items(archive)
-            item = next((candidate for candidate in collection if candidate.id == item_id), None)
-            if item is None:
-                raise AppError("error.world.entry_not_found", status_code=404)
+            item = find_item(collection, item_id)
+            status = decision.status
+            expected_text = decision.expected_text if isinstance(decision, WorldReview) else None
+            if expected_text is not None and item.text != expected_text:
+                raise AppError("error.proposal.changed", status_code=409)
             if item.status == "dismissed" and status != "dismissed":
                 raise AppError("error.proposal.dismissed", status_code=409)
             if item.status != status:
@@ -556,13 +592,39 @@ def world_router(
                 save_world(project, session, archive)
             return world_view(archive, session)
 
+    def edit_proposal[T: (WorldEvent, WorldFact)](
+        session_id: Slug, items: Callable[[WorldArchive], list[T]], item_id: Slug, edit: WorldEventEdit | WorldFactEdit,
+    ) -> WorldState:
+        with WORLD_LOCK:
+            session = project.read(session_id)
+            archive = read_world(project, session)
+            item = find_item(items(archive), item_id)
+            if item.status != "pending":
+                raise AppError("error.proposal.not_pending", status_code=409)
+            if item.text != edit.text:
+                if edit.expected_text is not None and item.text != edit.expected_text:
+                    raise AppError("error.proposal.changed", status_code=409)
+                if item.proposed_text is None:
+                    item.proposed_text = item.text
+                item.text = edit.text
+                save_world(project, session, archive)
+            return world_view(archive, session)
+
     @router.put("/events/{event_id}")
-    def review_event(session_id: Slug, event_id: Slug, decision: MemoryReview) -> WorldState:
-        return review(session_id, lambda archive: archive.events, event_id, decision.status)
+    def review_event(session_id: Slug, event_id: Slug, decision: WorldReview) -> WorldState:
+        return review(session_id, lambda archive: archive.events, event_id, decision)
 
     @router.put("/facts/{fact_id}")
-    def review_fact(session_id: Slug, fact_id: Slug, decision: MemoryReview) -> WorldState:
-        return review(session_id, lambda archive: archive.facts, fact_id, decision.status)
+    def review_fact(session_id: Slug, fact_id: Slug, decision: WorldReview) -> WorldState:
+        return review(session_id, lambda archive: archive.facts, fact_id, decision)
+
+    @router.patch("/events/{event_id}")
+    def edit_event_proposal(session_id: Slug, event_id: Slug, edit: WorldEventEdit) -> WorldState:
+        return edit_proposal(session_id, lambda archive: archive.events, event_id, edit)
+
+    @router.patch("/facts/{fact_id}")
+    def edit_fact_proposal(session_id: Slug, fact_id: Slug, edit: WorldFactEdit) -> WorldState:
+        return edit_proposal(session_id, lambda archive: archive.facts, fact_id, edit)
 
     @router.post("/facts/manual")
     def edit_fact(session_id: Slug, edit: ManualFact) -> WorldState:

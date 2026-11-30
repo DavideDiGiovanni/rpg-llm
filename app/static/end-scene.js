@@ -32,6 +32,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   let draftKey = "";
   let defaultLocationRequest = 0;
   let profileCandidates = [];
+  let reviewProposals = [];
   const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign, { onChange: saveNextCast });
 
   function persist() {
@@ -126,10 +127,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   /** Fill a step's list with the pending proposals that match, grouped by owner, and return them. */
-  async function loadProposals(list, empty, matches) {
+  async function loadProposals(list, empty, matches, reload) {
     const review = await pendingProposals(scene);
     const proposals = review.proposals.filter(matches);
-    const reload = () => loadProposals(list, empty, matches);
     byId(list).replaceChildren(...proposalGroups(
       proposals,
       (proposal, decision, reason) => run(t("common.saving"), async () => {
@@ -158,13 +158,14 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   async function loadReview() {
     const { proposals } = await loadProposals(
       "end-review-list", "end-review-empty", (proposal) => !(mode.steps.includes("profile") && isProfile(proposal)),
+      loadReview,
     );
+    reviewProposals = proposals;
     byId("end-approve-all").hidden = !proposals.length || collectingData();
-    return proposals;
   }
 
   async function loadProfile() {
-    ({ profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile));
+    ({ profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile, loadProfile));
     byId("end-propose-profile").hidden = !profileCandidates.length;
     byId("end-profile-ineligible").hidden = !sceneCharacters(scene).length || Boolean(profileCandidates.length);
   }
@@ -420,7 +421,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }));
   byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
     try {
-      for (const proposal of await loadReview()) await decideProposal(proposal, "approved");
+      for (const proposal of reviewProposals) await decideProposal(proposal, "approved");
     } finally {
       await loadReview();
     }
@@ -486,6 +487,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     defaultLocationRequest += 1;
     scene = current;
     mode = modes[kind];
+    reviewProposals = [];
     draftKey = `gdr.scene-time.${kind}.${scene.id ?? scene.campaign}`;
     const since = campaign().date;
     const updatedAt = scene.updated_at ?? null;
