@@ -530,6 +530,7 @@
       <ol class="end-steps" id="end-steps">
         <li data-step="update"><button type="button" data-i18n="end_scene.step_update"></button></li>
         <li data-step="review"><button type="button" data-i18n="end_scene.step_review"></button></li>
+        <li data-step="npcs"><button type="button" data-i18n="end_scene.step_npcs"></button></li>
         <li data-step="profile"><button type="button" data-i18n="end_scene.step_profile"></button></li>
         <li data-step="time"><button type="button" data-i18n="end_scene.step_time"></button></li>
         <li data-step="offscreen"><button type="button" data-i18n="end_scene.step_offscreen"></button></li>
@@ -549,6 +550,15 @@
         <div class="memory-actions">
           <button class="secondary" id="end-approve-all" type="button" data-i18n="common.approve_all"></button>
           <button class="primary" id="end-to-profile" type="button" data-i18n="common.next"></button>
+        </div>
+      </section>
+      <section data-step="npcs" hidden>
+        <p data-i18n="end_scene.npcs_intro"></p>
+        <p class="notice" id="end-npcs-empty" data-i18n="end_scene.no_npcs"></p>
+        <ul class="memory-list" id="end-npcs-list"></ul>
+        <ul class="memory-list" id="end-npcs-memories"></ul>
+        <div class="memory-actions">
+          <button class="primary" id="end-npcs-next" type="button" data-i18n="common.next"></button>
         </div>
       </section>
       <section data-step="profile" hidden>

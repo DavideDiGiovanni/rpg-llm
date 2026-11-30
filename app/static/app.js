@@ -1386,6 +1386,11 @@ const openEndScene = setupEndScene({
     updateCampaign(campaign);
     showScene(session, { collapseTools: false });
   },
+  // A new NPC changes the world's cards and the scene's cast.
+  onCastChanged: async (session) => {
+    state.library = await api("/api/library");
+    showScene(session, { collapseTools: false });
+  },
   onOpened: (scene) => {
     const campaign = { ...state.library.campaigns.find(({ id }) => id === scene.campaign), player: scene.player };
     updateCampaign(campaign);

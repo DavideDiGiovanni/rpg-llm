@@ -160,6 +160,8 @@ MESSAGES = {
     "error.memory_profile.unreadable": "Il modello Memoria non ha restituito proposte leggibili. Riprova l'analisi.",
     "error.game_profile.truncated": "La risposta di Gioco è stata troncata. Aumenta il limite di generazione.",
     "error.offscreen.context_too_small": "Il contesto di Gioco è troppo piccolo per proporre le azioni fuori scena.",
+    "error.npcs.not_candidate": "{name} non è più un personaggio da creare.",
+    "error.npcs.context_too_small": "Il contesto di Memoria è troppo piccolo per scrivere la scheda.",
     "error.proposal.dismissed": "Questa proposta è già stata scartata.",
     "error.proposal.not_pending": "Puoi modificare solo le proposte in attesa.",
     "error.proposal.changed": "La proposta è cambiata. Rileggila prima di continuare.",
@@ -609,6 +611,22 @@ MESSAGES = {
     "end_scene.time_passes": "Il tempo passa…",
     "end_scene.action_too_short": "Ogni azione da confermare deve avere almeno 8 caratteri. Scrivila o ignorala.",
     "end_scene.applying_offscreen": "Aggiornando mondo e memorie…",
+    "end_scene.step_npcs": "Nuovi PNG",
+    "end_scene.npcs_intro": (
+        "Questi personaggi sono comparsi nella scena e hanno una voce nello stato del mondo, ma non una "
+        "scheda. Crea un PNG per dargli una scheda e i ricordi della scena, oppure lascialo come comparsa."
+    ),
+    "end_scene.no_npcs": "Nessun nuovo personaggio in questa scena.",
+    "end_scene.create_npc": "Crea PNG",
+    "end_scene.keep_extra": "Lascia come comparsa",
+    "end_scene.npc_sheet": "Scheda",
+    "end_scene.npc_aliases": "Altri nomi, uno per riga",
+    "end_scene.npc_start": "In scena dal messaggio",
+    "end_scene.npc_exit": "Esce di scena con il messaggio",
+    "end_scene.npc_stays": "Resta fino alla fine",
+    "end_scene.loading_npcs": "Caricamento dei personaggi…",
+    "end_scene.drafting_npc": "Scrivendo la scheda di {name}…",
+    "end_scene.creating_npc": "Creando {name} e i suoi ricordi…",
     # options
     "options.title": "Opzioni",
     "options.tab_general": "Generale",

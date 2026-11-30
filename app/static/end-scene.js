@@ -2,10 +2,10 @@
 
 /**
  * The end of scene and the passing of time in the middle of a scene: update memories and world,
- * review every proposal, propose the profile, let story time pass, review what the NPCs did off screen
+ * review every proposal, turn new characters into NPCs with their memories, propose the profile, let story time pass, review what the NPCs did off screen
  * and, at the end of a scene, open the next one.
  */
-function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, onDone }) {
+function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, onCastChanged, onDone }) {
   const dialog = byId("end-scene-dialog");
   const status = byId("end-status");
   const veil = byId("end-busy");
@@ -19,7 +19,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   const noteField = byId("end-note");
   const stepList = byId("end-steps");
   const modes = {
-    end: { title: t("scene.end_scene"), steps: ["update", "review", "profile", "time", "offscreen", "next"],
+    end: { title: t("scene.end_scene"), steps: ["update", "review", "npcs", "profile", "time", "offscreen", "next"],
       question: t("end_scene.question_end") },
     skip: { title: t("scene.pass_time"), steps: ["update", "review", "time", "offscreen"],
       question: t("end_scene.question_skip") },
@@ -33,6 +33,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   let defaultLocationRequest = 0;
   let profileCandidates = [];
   let reviewProposals = [];
+  // The cards drafted for the new NPCs, by subject, and the NPCs created during this window.
+  let npcDrafts = new Map();
+  let createdNpcs = new Set();
   const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign, { onChange: saveNextCast });
 
   function persist() {
@@ -148,7 +151,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       }),
       reload,
     ));
-    byId(empty).hidden = Boolean(proposals.length);
+    if (empty) byId(empty).hidden = Boolean(proposals.length);
     return { proposals, profileCandidates: review.profileCandidates };
   }
 
@@ -170,12 +173,139 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     byId("end-profile-ineligible").hidden = !sceneCharacters(scene).length || Boolean(profileCandidates.length);
   }
 
+  /** A list of the scene's story messages, for choosing where a new NPC enters or leaves. */
+  function messageSelect(label, chosen, choosable, stays = false) {
+    const select = document.createElement("select");
+    if (stays) select.append(new Option(t("end_scene.npc_stays"), ""));
+    for (const [index, message] of scene.messages.entries()) {
+      if (!storyMessage(message) || !choosable(message)) continue;
+      const excerpt = message.content.replaceAll("*", "").replace(/\s+/g, " ").trim().slice(0, 80);
+      select.append(new Option(`${t("common.message", { number: index + 1 })} · ${excerpt}`, String(index)));
+    }
+    select.value = chosen === null ? "" : String(chosen);
+    const field = document.createElement("label");
+    field.append(label, select);
+    return { field, select };
+  }
+
+  function npcDraftForm(candidate, npc) {
+    const form = document.createElement("div");
+    form.className = "npc-draft";
+    const sheetLabel = document.createElement("label");
+    const sheet = document.createElement("textarea");
+    sheet.rows = 14;
+    sheet.maxLength = 12000;
+    sheet.value = npc.markdown;
+    sheetLabel.append(t("end_scene.npc_sheet"), sheet);
+    const aliasLabel = document.createElement("label");
+    const aliases = document.createElement("textarea");
+    aliases.rows = 3;
+    aliases.value = npc.aliases.join("\n");
+    aliasLabel.append(t("end_scene.npc_aliases"), aliases);
+    const start = messageSelect(t("end_scene.npc_start"), npc.start, () => true);
+    const exit = messageSelect(t("end_scene.npc_exit"), npc.exit, ({ role }) => role === "assistant", true);
+    const actions = document.createElement("div");
+    actions.className = "memory-actions";
+    const confirm = document.createElement("button");
+    confirm.type = "button";
+    confirm.className = "primary";
+    confirm.textContent = t("common.confirm");
+    confirm.addEventListener("click", () => createNpc(candidate, {
+      markdown: sheet.value,
+      aliases: aliases.value.split("\n").map((alias) => alias.trim()).filter(Boolean),
+      start: Number(start.select.value),
+      exit: exit.select.value === "" ? null : Number(exit.select.value),
+    }));
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "secondary";
+    cancel.textContent = t("common.cancel");
+    cancel.addEventListener("click", () => {
+      npcDrafts.delete(candidate.subject);
+      void run(t("end_scene.loading_npcs"), loadNpcs);
+    });
+    actions.append(confirm, cancel);
+    form.append(sheetLabel, aliasLabel, start.field, exit.field, actions);
+    return form;
+  }
+
+  function npcItem(candidate) {
+    const item = document.createElement("li");
+    item.className = "memory-entry";
+    const heading = document.createElement("strong");
+    heading.className = "profile-title";
+    heading.textContent = candidate.subject;
+    const situation = document.createElement("p");
+    situation.textContent = candidate.situation;
+    item.append(heading, situation);
+    const npc = npcDrafts.get(candidate.subject);
+    if (npc) {
+      item.append(npcDraftForm(candidate, npc));
+      return item;
+    }
+    const actions = document.createElement("div");
+    actions.className = "memory-actions";
+    const create = document.createElement("button");
+    create.type = "button";
+    create.className = "primary";
+    create.textContent = t("end_scene.create_npc");
+    create.addEventListener("click", () => run(t("end_scene.drafting_npc", { name: candidate.subject }), async () => {
+      npcDrafts.set(candidate.subject, await api(sceneApi(scene.id, "npcs/draft"), { subject: candidate.subject }));
+      await loadNpcs();
+    }));
+    const extra = document.createElement("button");
+    extra.type = "button";
+    extra.className = "secondary";
+    extra.textContent = t("end_scene.keep_extra");
+    extra.addEventListener("click", () => run(t("common.saving"), async () => {
+      await api(sceneApi(scene.id, "npcs/dismiss"), { subject: candidate.subject });
+      await loadNpcs();
+    }));
+    actions.append(create, extra);
+    item.append(actions);
+    return item;
+  }
+
+  /** The new NPCs to create, then the memory proposals of those created here; return how many candidates wait. */
+  async function loadNpcs() {
+    const candidates = await api(sceneApi(scene.id, "npcs"));
+    byId("end-npcs-list").replaceChildren(...candidates.map(npcItem));
+    byId("end-npcs-empty").hidden = Boolean(candidates.length) || Boolean(createdNpcs.size);
+    if (createdNpcs.size) {
+      await loadProposals("end-npcs-memories", null, (proposal) => createdNpcs.has(proposal.group.key), loadNpcs);
+    } else {
+      byId("end-npcs-memories").replaceChildren();
+    }
+    return candidates.length;
+  }
+
+  function createNpc(candidate, fields) {
+    void run(t("end_scene.creating_npc", { name: candidate.subject }), async () => {
+      const created = await api(sceneApi(scene.id, "npcs"), {
+        subject: candidate.subject, ...fields, expected_message_count: scene.messages.length,
+      });
+      scene = created.session;
+      draft.updatedAt = scene.updated_at ?? null;
+      npcDrafts.delete(candidate.subject);
+      createdNpcs.add(`npc:${created.character}`);
+      persist();
+      await onCastChanged(scene);
+      try {
+        await analyzeReviewPaths([sceneMemories(scene.id, created.character, "analyze")]);
+      } finally {
+        await loadNpcs();
+      }
+    });
+  }
+
   function visit(step, { restore = false } = {}) {
     if (busy || !canVisit(step)) return;
     error.hidden = true;
     show(step);
     if (step === "review") {
       void run(t("end_scene.loading_proposals"), loadReview);
+    } else if (step === "npcs") {
+      void run(t("end_scene.loading_npcs"), loadNpcs);
     } else if (step === "profile") {
       void run(t("end_scene.loading_profile"), async () => {
         await loadProfile();
@@ -426,7 +556,19 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       await loadReview();
     }
   }));
-  byId("end-to-profile").addEventListener("click", () => visit(mode === modes.end ? "profile" : "time"));
+  // Without characters to create, the step of the new NPCs is skipped.
+  byId("end-to-profile").addEventListener("click", () => {
+    if (mode !== modes.end) {
+      visit("time");
+      return;
+    }
+    void run(t("end_scene.loading_npcs"), async () => {
+      const waiting = await loadNpcs();
+      show(waiting || createdNpcs.size ? "npcs" : "profile");
+      if (!waiting && !createdNpcs.size) await loadProfile();
+    });
+  });
+  byId("end-npcs-next").addEventListener("click", () => visit("profile"));
   byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {
     try {
       await analyzeReviewPaths(profileCandidates.map((character) => sceneMemories(scene.id, character, "profile/analyze")));
@@ -488,6 +630,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     scene = current;
     mode = modes[kind];
     reviewProposals = [];
+    npcDrafts = new Map();
+    createdNpcs = new Set();
     draftKey = `gdr.scene-time.${kind}.${scene.id ?? scene.campaign}`;
     const since = campaign().date;
     const updatedAt = scene.updated_at ?? null;

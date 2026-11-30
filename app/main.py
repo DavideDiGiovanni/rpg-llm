@@ -37,6 +37,7 @@ from app.memories import (
     ARCHIVE_LOCK, analyze_scene_memories, memories_router, memory_context, memory_dir, read_memories, scene_character,
 )
 from app.narration import add_variant, last_turn_lock, reply_events
+from app.npcs import npcs_router
 from app.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, apply_offscreen, offscreen_router
 from app.people import people_router
 from app.ollama_catalog import list_ollama_models
@@ -428,6 +429,7 @@ def create_app(
     app.include_router(world_router(project, read_settings, provider_factory))
     app.include_router(memories_router(project, read_settings, provider_factory))
     app.include_router(offscreen_router(project, read_settings, provider_factory))
+    app.include_router(npcs_router(project, read_settings, provider_factory))
     app.include_router(checkpoints_router(project))
     app.include_router(transfer_router(project))
 

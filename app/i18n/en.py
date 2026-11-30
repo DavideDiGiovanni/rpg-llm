@@ -160,6 +160,8 @@ MESSAGES = {
     "error.memory_profile.unreadable": "The Memory model returned no readable proposals. Try the analysis again.",
     "error.game_profile.truncated": "The Game profile reply was cut off. Increase the generation limit.",
     "error.offscreen.context_too_small": "The Game profile context is too small to propose the off-screen actions.",
+    "error.npcs.not_candidate": "{name} is no longer a character to create.",
+    "error.npcs.context_too_small": "The Memory profile context is too small to write the card.",
     "error.proposal.dismissed": "This proposal has already been dismissed.",
     "error.proposal.not_pending": "Only pending proposals can be edited.",
     "error.proposal.changed": "The proposal has changed. Read it again before continuing.",
@@ -609,6 +611,22 @@ MESSAGES = {
     "end_scene.time_passes": "Time passes…",
     "end_scene.action_too_short": "Every action to confirm needs at least 8 characters. Write it or ignore it.",
     "end_scene.applying_offscreen": "Updating world and memories…",
+    "end_scene.step_npcs": "New NPCs",
+    "end_scene.npcs_intro": (
+        "These characters appeared in the scene and have an entry in the world state, but no card. "
+        "Create an NPC to give them a card and the memories of the scene, or keep them as an extra."
+    ),
+    "end_scene.no_npcs": "No new characters in this scene.",
+    "end_scene.create_npc": "Create NPC",
+    "end_scene.keep_extra": "Keep as an extra",
+    "end_scene.npc_sheet": "Card",
+    "end_scene.npc_aliases": "Other names, one per line",
+    "end_scene.npc_start": "In the scene from message",
+    "end_scene.npc_exit": "Leaves the scene with message",
+    "end_scene.npc_stays": "Stays until the end",
+    "end_scene.loading_npcs": "Loading the characters…",
+    "end_scene.drafting_npc": "Writing the card of {name}…",
+    "end_scene.creating_npc": "Creating {name} and their memories…",
     # options
     "options.title": "Options",
     "options.tab_general": "General",

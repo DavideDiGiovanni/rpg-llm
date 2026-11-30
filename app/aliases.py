@@ -44,6 +44,8 @@ class AliasArchive(BaseModel):
     people: list[Person] = Field(default_factory=list)
     # Keys of the names already sent to the model, so the end of a scene asks only about new ones.
     examined: list[str] = Field(default_factory=list)
+    # Keys of the world-state characters the player keeps as extras, never proposed again as NPCs.
+    extras: list[str] = Field(default_factory=list)
 
 
 class PersonView(BaseModel):
