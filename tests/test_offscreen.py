@@ -8,7 +8,7 @@ from app.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, appl
 from app.provider import ProviderError, Settings
 from app.storage import Project, SceneClosed, SceneSelection, StoryDate, TimeAdvance, TimeSkip
 from app.world import facts_in_force, read_world
-from tests.conftest import JsonProvider
+from tests.conftest import JsonProvider, all_routes
 
 
 def plan_provider(actions):
@@ -17,7 +17,7 @@ def plan_provider(actions):
 
 def routes(project, provider=None):
     app = create_app(project.root, lambda _profile: provider)
-    return {route.path: route.endpoint for route in app.routes if hasattr(route, "endpoint")}
+    return {route.path: route.endpoint for route in all_routes(app) if hasattr(route, "endpoint")}
 
 
 def action(who, text, situation=""):

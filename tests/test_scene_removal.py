@@ -7,11 +7,12 @@ from app.main import create_app
 from app.memories import MemoryEntry, MemoryEvidence, read_archive, save_archive
 from app.storage import MissingFile, SceneClosed, SceneSelection, TimeAdvance
 from app.world import WorldEvent, WorldEvidence, read_world, save_world
+from tests.conftest import all_routes
 
 
 def remove_endpoint(project):
     app = create_app(project.root)
-    return next(route.endpoint for route in app.routes if route.path == "/api/sessions/{session_id}"
+    return next(route.endpoint for route in all_routes(app) if route.path == "/api/sessions/{session_id}"
                 and "DELETE" in route.methods)
 
 

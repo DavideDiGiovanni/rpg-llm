@@ -13,6 +13,18 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 FIXTURES = REPOSITORY / "tests" / "fixtures"
 
 
+def all_routes(app):
+    """The routes of the app, including those of its routers: FastAPI keeps an included router as one route."""
+    def walk(routes):
+        for route in routes:
+            router = getattr(route, "original_router", None)
+            if router is None:
+                yield route
+            else:
+                yield from walk(router.routes)
+    return list(walk(app.routes))
+
+
 def drain(response):
     """The JSON events of a streamed reply."""
     async def collect():

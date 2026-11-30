@@ -16,12 +16,12 @@ from app.storage import (
     StoryDate, StoryDateTaken, TimeAdvance, TimeSkip,
 )
 from app.world import ManualFact, read_world, world_messages
-from tests.conftest import drain
+from tests.conftest import all_routes, drain
 
 
 def routes(project, provider=None):
     app = create_app(project.root, lambda _profile: provider)
-    return {route.path: route.endpoint for route in app.routes if hasattr(route, "endpoint")}
+    return {route.path: route.endpoint for route in all_routes(app) if hasattr(route, "endpoint")}
 
 
 def test_scene_starts_at_the_campaign_date(project, campaign):
