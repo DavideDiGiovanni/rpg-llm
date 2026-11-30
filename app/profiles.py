@@ -27,7 +27,7 @@ from app.storage import FIRST_HEADING, Project, Session, Slug
 from app.tasks import CLAIMS
 
 PROFILE_MEMORY_LIMIT = 40
-ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=700)]
+ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=1000)]
 
 
 class ProfileProposal(BaseModel):
@@ -37,7 +37,7 @@ class ProfileProposal(BaseModel):
     # Required, so that structured output always fills it in.
     persona: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
     testo: ProfileText
-    ricordi: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=6)]
+    ricordi: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=10)]
 
 
 class ProfileAnalysis(BaseModel):
@@ -62,7 +62,7 @@ Proponi soltanto le sezioni che i ricordi cambiano davvero, al massimo quattro:
   In persona scrivi il nome con cui il PNG la conosce, oppure una breve descrizione se non ne
   conosce il nome. Le parole giocatore, user e narratore non sono persone.
 Ogni proposta riscrive per intero la sezione e sostituisce il testo in vigore: conserva ciò che resta vero.
-In ricordi elenca i numeri dei ricordi che motivano la proposta. Usa solo fatti presenti nei
+Scrivi al massimo 1.000 caratteri in testo. In ricordi elenca fino a 10 numeri dei ricordi che motivano la proposta. Usa solo fatti presenti nei
 ricordi e nella scheda.
 Per ogni persona con cui il PNG ha avuto un'interazione significativa nei ricordi e che non ha ancora un
 rapporto in vigore, proponi il rapporto.

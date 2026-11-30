@@ -43,8 +43,8 @@ class LinkProposal(BaseModel):
     nomi: Annotated[list[AliasText], Field(min_length=1, max_length=6)]
     # The number of a known person, or 0 for a new person without a card.
     persona: Annotated[int, Field(strict=True, ge=0)]
-    ricordi: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=4)]
-    motivo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=240)]
+    ricordi: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=10)]
+    motivo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
 
 
 class LinkAnalysis(BaseModel):
@@ -99,8 +99,8 @@ Per ogni gruppo di nomi che indicano la stessa persona proponi un collegamento:
 - persona: il numero della persona nota a cui appartengono i nomi, oppure 0 per una persona nuova senza
   scheda. Una persona nuova raccoglie almeno due nomi da collegare.
 - nomi: i nomi da collegare, scritti come in nomi_da_collegare.
-- ricordi: i numeri dei ricordi che provano il collegamento.
-- motivo: in una frase, perché i nomi indicano quella persona.
+- ricordi: i numeri dei ricordi che provano il collegamento, fino a 10.
+- motivo: in una frase di al massimo 400 caratteri, perché i nomi indicano quella persona.
 Il personaggio del giocatore è spesso indicato con una descrizione, come «il viandante», oppure con il nome
 che ha dichiarato. Collega un nome soltanto quando almeno un ricordo lo prova: rapporti e stato del mondo aiutano a
 capire, ma la prova è un ricordo. Nel dubbio lascia fuori il nome. Ogni nome compare al massimo in un collegamento.

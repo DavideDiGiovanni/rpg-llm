@@ -55,6 +55,7 @@ SECTIONS = {"personaggio": "Personaggi", "luogo": "Luoghi"}
 BATCH_TOKENS = 4_000
 CARRY_MESSAGES = 4
 RECENT_EVENTS = 10
+WORLD_FACT_LENGTH = 800
 # Guards every read-modify-write of a world archive.
 WORLD_LOCK = Lock()
 GENERATED_NOTICE = "<!-- Generato dall'app dallo stato del mondo approvato. -->"
@@ -116,10 +117,10 @@ class WorldState(BaseModel):
 class ManualFact(BaseModel):
     kind: FactKind
     subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=600)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=WORLD_FACT_LENGTH)]
 
 
-Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=220)]
+Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=STORED_QUOTE_LENGTH)]
 MessageNumber = Annotated[int, Field(strict=True, gt=0)]
 
 
@@ -129,7 +130,7 @@ class EventProposal(BaseModel):
     # The quote comes first: structured output follows this order, so the text is written from the quote.
     message_number: MessageNumber
     citazione: Quote
-    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=300)]
+    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
     noto_a: KnownBy
 
 
@@ -139,7 +140,7 @@ class FactProposal(BaseModel):
     nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     message_number: MessageNumber
     citazione: Quote
-    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
+    testo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=WORLD_FACT_LENGTH)]
 
 
 class WorldAnalysis(BaseModel):
@@ -178,9 +179,10 @@ Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun pe
 - luoghi: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla. luogo_della_scena
   indica il luogo della scena dal più interno al più esterno; in nome usa il nome di un solo luogo.
 Ogni voce di personaggi e luoghi riscrive per intero la situazione in vigore: conserva ciò che resta vero.
+In testo usa al massimo 500 caratteri per un evento e 800 per la situazione di un personaggio o luogo.
 Scrivi in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
 parole giocatore, narratore, user e assistant indicano chi scrive un messaggio e non sono nomi.
-Per ogni voce copia in citazione un breve frammento letterale di un messaggio del narratore che la
+Per ogni voce copia in citazione un frammento letterale di al massimo 500 caratteri di un messaggio del narratore che la
 prova e indica il suo message_number, scelto da numeri_validi.
 Usa lo stato in vigore e gli eventi recenti per evitare duplicati. Se nulla cambia, restituisci liste vuote."""
 

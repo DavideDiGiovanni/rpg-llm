@@ -48,7 +48,7 @@ from app.training import DismissReason, append_jsonl, append_proposals, append_r
 
 
 # The stored quote is the transcript passage, which keeps the Markdown and quote marks the model drops.
-STORED_QUOTE_LENGTH = 320
+STORED_QUOTE_LENGTH = 500
 # Long quotes may differ from the transcript by a few copying slips, such as one changed word.
 FUZZY_QUOTE_LENGTH = 40
 FUZZY_QUOTE_SIMILARITY = 0.9
@@ -63,7 +63,7 @@ COLLECTION_MAX_PROPOSALS = 5
 
 
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
-MemorySource = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=180)]
+MemorySource = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
 Intensity = Literal["light", "strong", "indelible"]
 INTENSITIES: tuple[Intensity, ...] = ("light", "strong", "indelible")
 

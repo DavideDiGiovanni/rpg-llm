@@ -12,12 +12,12 @@ precedenti, solo per il contesto; nuovi_messaggi sono i messaggi da analizzare. 
 narratore indicano chi ha scritto il messaggio.
 
 Ogni ricordo ha questi campi, in quest'ordine:
-- evidence: un solo frammento breve copiato identico da un messaggio del narratore fra i nuovi
+- evidence: un solo frammento breve, di al massimo 500 caratteri, copiato identico da un messaggio del narratore fra i nuovi
   messaggi (quote), con il numero di quel messaggio (message_number) scelto da
   numeri_validi_per_evidence. Il frammento può sottintendere il soggetto: «ammette finalmente» va
   bene quando il paragrafo parla del PNG.
 - text: il ricordo, scritto con parole nuove secondo le regole di scrittura in fondo, in al massimo 500 caratteri.
-- source: come il PNG ha saputo il fatto.
+- source: come il PNG ha saputo il fatto, in al massimo 300 caratteri.
 - intensity: quanto il ricordo resterà impresso al PNG.
 
 Valuta l'episodio dal punto di vista del PNG, rispetto alle sue abitudini e al luogo. Un ricordo resta

@@ -120,6 +120,25 @@ def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(projec
     assert (again.events, again.memories) == (0, 0)
 
 
+def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_scene):
+    scene = make_scene([])
+    project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    text = "Lia ha fatto la ronda".ljust(499, "a") + "."
+    situation = "Lia si trova a casa".ljust(799, "a") + "."
+    provider = plan_provider([action("Lia", text, situation)])
+    game = Settings.read(project.settings_path).game
+    plan = propose_offscreen(
+        project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
+        language="it",
+    )
+    apply_offscreen(project, project.read(scene.id), plan)
+
+    world = read_world(project, scene)
+    assert world.events[-1].text == text
+    assert facts_in_force(world)[0].text == situation
+    assert read_archive(project, scene).entries[-1].text == text
+
+
 def test_offscreen_actions_can_be_turned_off_for_a_campaign(project, campaign):
     endpoint = routes(project)
     assert campaign.offscreen

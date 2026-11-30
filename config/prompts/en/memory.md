@@ -12,12 +12,12 @@ NPC already has; `raccordo` holds earlier messages, for context only; `nuovi_mes
 messages to analyze. Under `ruolo`, `giocatore` means player and `narratore` means narrator.
 
 Each memory has these fields, in this order:
-- evidence: one short passage copied exactly from a narrator message among the new messages (`quote`),
+- evidence: one short passage of up to 500 characters copied exactly from a narrator message among the new messages (`quote`),
   in its original language, with that message's number (`message_number`) chosen from
   `numeri_validi_per_evidence`. The passage may leave the subject implicit: "ammette finalmente" is
   fine when the paragraph is about the NPC.
 - text: the memory, written in new words following the writing rules at the end, in at most 500 characters.
-- source: how the NPC learned the fact.
+- source: how the NPC learned the fact, in up to 300 characters.
 - intensity: how deeply the memory marks the NPC.
 
 Assess the episode from the NPC's perspective, in light of their daily routine and of the place. A memory

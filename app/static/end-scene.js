@@ -234,7 +234,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const text = document.createElement("textarea");
     text.className = "offscreen-text";
     text.rows = 2;
-    text.maxLength = 300;
+    text.maxLength = 500;
     text.value = testo;
     text.setAttribute("aria-label", t("end_scene.what_they_do", { name: chi }));
     const known = document.createElement("select");
@@ -248,7 +248,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const situation = document.createElement("textarea");
     situation.className = "offscreen-situation";
     situation.rows = 2;
-    situation.maxLength = 400;
+    situation.maxLength = 800;
     situation.value = situazione;
     situationLabel.append(situation);
     item.dataset.who = chi;
