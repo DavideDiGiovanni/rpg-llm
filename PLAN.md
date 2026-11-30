@@ -366,6 +366,10 @@ The goal is a dataset to fine-tune a small Memory model, collected by testers du
 24. Consistency between open scenes of the same campaign:
     1. **24a**: a character present in a scene that is not closed cannot join another scene. This holds for the player character and for NPCs, in **New scene**, in **+ Characters** and in the **Next scene** step of **End scene**: the choice stops with the message "This character is already present in another scene".
     2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
+25. World chronicle. A **Chronicle** tab, beside **Characters** in the scenes column, tells what is happening in the world in the voice of a scribe, day by day, from the approved events of the world state. Entries carry the story date ("Year 1, summer, day 3") and, when it adds colour, the weather of the day.
+    - The app writes the days not yet told when the tab opens, so **End scene** does not wait for another model reply. It skips days without events and joins a jump of several days off screen into one entry. The text is saved per day; when an event of that day is undone or edited, the day is rewritten.
+    - The **Game** profile writes it, as for off-screen actions, because it is narrative text: it stays out of the Memory model data collection and out of the narrator's context, which already receives the world state.
+    - The scribe is omniscient: it tells every approved event, secrets and off-screen actions included, because the player has already read and approved them in the review. The text marks who knows each fact, from the event's "who knows": "At court it was openly discussed…" for a public fact, "Few learned that…" for one known to those present, "No one knew, but…" for a secret one. So the player tells apart what their character can know. A court scribe, limited to public facts, would make sense only if one day the review no longer showed everything to the player.
 
 To evaluate:
 

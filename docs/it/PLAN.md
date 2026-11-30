@@ -366,6 +366,10 @@ L'obiettivo è un dataset per il fine-tuning di un modello Memoria piccolo, racc
 24. Coerenza tra scene aperte della stessa campagna:
     1. **24a**: un personaggio presente in una scena non chiusa non può entrare in un'altra scena. Vale per il personaggio giocante e per i PNG, in **Nuova scena**, in **+ Personaggi** e nel passo **Scena successiva** di **Fine scena**: la scelta si ferma con il messaggio «Questo personaggio è già presente in un'altra scena».
     2. **24b**: fuori da una scena, **Passa il tempo** è cliccabile solo quando tutte le scene della campagna sono chiuse.
+25. Cronaca del mondo. Una scheda **Cronaca**, accanto a **Personaggi** nella colonna delle scene, racconta che cosa sta succedendo nel mondo con la voce di uno scriba, giornata per giornata, a partire dagli eventi approvati dello stato del mondo. Le voci portano la data della storia («Anno 1, estate, giorno 3») e, se aggiunge colore, il meteo del giorno.
+    - L'app scrive le giornate non ancora raccontate quando si apre la scheda, così **Fine scena** non aspetta un'altra risposta del modello. Salta le giornate senza eventi e riunisce in una voce sola un salto di più giorni fuori scena. Il testo resta salvato per giornata; se un evento di quella giornata viene annullato o modificato, la giornata si riscrive.
+    - La scrive il profilo **Gioco**, come le azioni fuori scena, perché è un testo narrativo: resta fuori dalla raccolta dei dati del modello Memoria e non entra nel contesto del narratore, che riceve già lo stato del mondo.
+    - Lo scriba è onnisciente: racconta tutti gli eventi approvati, segreti e azioni fuori scena compresi, perché il giocatore li ha già letti e approvati in revisione. Nel testo segnala chi conosce ogni fatto, a partire da «chi lo sa» dell'evento: «A corte se ne parlò apertamente…» per un fatto pubblico, «Pochi seppero che…» per uno noto ai presenti, «Nessuno ne seppe nulla, ma…» per uno segreto. Così il giocatore distingue ciò che il suo personaggio può sapere. Uno scriba di corte, limitato ai fatti pubblici, avrebbe senso solo se un giorno la revisione non mostrasse più tutto al giocatore.
 
 Da valutare:
 
