@@ -226,6 +226,7 @@ function updateControls() {
   newCast.setDisabled(busy() || !selectedCampaign());
   entrance.setDisabled(busy());
   byId("entrance-toggle").disabled = busy();
+  byId("cancel-queued-entrance").disabled = busy();
   updateEntranceControls();
   byId("exit-scene-character").disabled = busy() || !state.sidebarCharacter || hasLeft(state.scene, state.sidebarCharacter);
   byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playerField.value;
@@ -806,8 +807,8 @@ function saveReply(content) {
   changeScene("reply", { content }, t("turn.saving_reply"));
 }
 
-function visibleMessage({ role, opening_pass: openingPass, character_intros: characterIntros, direction }) {
-  return Boolean(direction) || (!openingPass && !characterIntros?.length && (role === "assistant" || role === "user"));
+function visibleMessage({ role, opening_pass: openingPass, direction }) {
+  return Boolean(direction) || (!openingPass && (role === "assistant" || role === "user"));
 }
 
 function renderScene(visibleMessages = state.scene.messages) {
@@ -831,9 +832,11 @@ function renderScene(visibleMessages = state.scene.messages) {
   if (entranceScene !== scene.id) {
     entranceScene = scene.id;
     closeEntrance();
+    queuedEntrance = [];
     messagePick = null;
     byId("message-pick").hidden = true;
   }
+  renderQueuedEntrance();
   const canEnter = !scene.closed && byId("stop").hidden && scene.messages.at(-1)?.role === "assistant";
   byId("pass-turn").hidden = !canEnter;
   byId("entrance-toggle").hidden = !canEnter;
@@ -1111,11 +1114,22 @@ const entrance = setupCastPicker(byId("entrance-list"), openChooser, selectedCam
   excluded: presentCharacters, onChange: updateEntranceControls,
 });
 let entranceScene = null;
+let queuedEntrance = [];
 
 function updateEntranceControls() {
   const disabled = busy() || !entrance.ids().length || state.scene?.messages.at(-1)?.role !== "assistant";
   byId("introduce-characters").disabled = disabled;
+  byId("queue-introduce-characters").disabled = disabled;
   byId("mark-present-characters").disabled = disabled;
+}
+
+function renderQueuedEntrance() {
+  const scene = state.scene;
+  const present = new Set(presentCharacters());
+  queuedEntrance = scene.closed ? [] : queuedEntrance.filter((id) => !present.has(id));
+  byId("queued-entrance").hidden = !queuedEntrance.length;
+  const names = listFormat.format(queuedEntrance.map((id) => entryLabel(scene.world, "characters", id)));
+  byId("queued-entrance-text").textContent = names ? t("cast.queued_entrance", { names }) : "";
 }
 
 /** Close the Entering the scene window; closing it empties the entrance list. */
@@ -1221,14 +1235,18 @@ function addCharacters(scene, body) {
   const returning = body.characters.filter((character) => hasLeft(scene, character));
   void perform(t(returning.length ? "cast.returning" : entering ? "cast.entering" : "cast.registering"), async () => {
     const updated = await changeCast(scene, body.characters[0], async () => {
-      // The turns up to an exit wait for End scene; a returning NPC needs them analyzed before the new entrance.
-      for (const character of returning) {
-        await requestJson(sceneMemories(scene.id, character, "analyze"), { method: "POST" });
-      }
+      await analyzeBeforeReturning(scene, returning);
       return entering ? narrate(path, body, scene.messages, { discardOnStop: true }) : api(path, body);
     });
     if (updated) closeEntrance();
   });
+}
+
+async function analyzeBeforeReturning(scene, returning) {
+  // The turns up to an exit must be analyzed before a new entrance replaces that presence period.
+  for (const character of returning) {
+    await requestJson(sceneMemories(scene.id, character, "analyze"), { method: "POST" });
+  }
 }
 
 /** Have the narrator write the reply in which the NPC leaves; the exit is recorded on that reply. */
@@ -1276,6 +1294,18 @@ byId("introduce-characters").addEventListener("click", () => {
   if (!scene || scene.closed || !characters.length) return;
   closeEntrance();
   addCharacters(scene, { characters, expected_message_count: scene.messages.length });
+});
+byId("queue-introduce-characters").addEventListener("click", () => {
+  if (!state.scene || state.scene.closed || busy()) return;
+  queuedEntrance = [...new Set([...queuedEntrance, ...entrance.ids()])];
+  closeEntrance();
+  renderQueuedEntrance();
+  byId("message").focus();
+});
+byId("cancel-queued-entrance").addEventListener("click", () => {
+  queuedEntrance = [];
+  renderQueuedEntrance();
+  byId("message").focus();
 });
 byId("narrate-exit").addEventListener("click", () => {
   const scene = state.scene;
@@ -1433,31 +1463,42 @@ function sendPlayerTurn(kind = "story") {
   const passTurn = kind === "pass";
   const outOfGame = kind === "out_of_game";
   if (!scene || (!passTurn && !content)) return;
-  const turn = passTurn ? { pass_turn: true, content: content || undefined } : { content, out_of_game: outOfGame };
+  const entering = kind === "story" ? queuedEntrance : [];
+  const returning = entering.filter((character) => hasLeft(scene, character));
+  const turn = passTurn ? { pass_turn: true, content: content || undefined }
+    : { content, out_of_game: outOfGame, character_intros: entering };
   const pending = passTurn
     ? { role: "user", opening_pass: true, direction: content }
     : { role: "user", content, out_of_game: outOfGame };
-  const progress = state.nearThreshold
-    ? t("turn.compacting")
-    : t(passTurn ? "turn.passing" : outOfGame ? "turn.answering_out_of_game" : "turn.replying");
+  const progress = t(returning.length ? "cast.returning" : state.nearThreshold ? "turn.compacting"
+    : passTurn ? "turn.passing" : outOfGame ? "turn.answering_out_of_game" : "turn.replying");
   perform(progress, async () => {
     message.value = "";
     const path = `/api/sessions/${encodeURIComponent(scene.id)}`;
-    let updated;
-    try {
-      updated = await narrate(`${path}/turn`, { ...turn, expected_message_count: scene.messages.length },
-        [...scene.messages, pending]);
-    } catch (error) {
+    const restoreDraft = () => {
       state.drafts.set(scene.id, draft);
       message.value = draft;
       renderScene();
+    };
+    let updated;
+    try {
+      await analyzeBeforeReturning(scene, returning);
+      updated = await narrate(`${path}/turn`, { ...turn, expected_message_count: scene.messages.length },
+        [...scene.messages, pending], { discardOnStop: Boolean(entering.length) });
+    } catch (error) {
+      restoreDraft();
       if (!(error instanceof ApiError) || error.status !== 409) throw error;
       byId("progress").textContent = t("turn.updating_scene");
       showScene(await api(path), { collapseTools: false });
       throw new Error(t("turn.check_last_turns", { message: error.message }));
     }
+    if (!updated) {
+      restoreDraft();
+      return;
+    }
+    if (entering.length) queuedEntrance = [];
     state.drafts.delete(scene.id);
-    showReplyScene(updated, scene);
+    showReplyScene(updated, scene, entering[0]);
   });
 }
 

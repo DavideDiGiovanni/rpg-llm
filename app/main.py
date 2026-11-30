@@ -132,6 +132,11 @@ e dai fatti già stabiliti. Mostra l'ingresso con un dettaglio osservabile, un g
 Chi entra è stato assente fino a questo momento. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
 La richiesta è fuori gioco. Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
 
+ENTRANCE_AFTER_PLAYER_INSTRUCTIONS = """Rispondi prima all'azione del giocatore nel suo ultimo messaggio. Poi, nella stessa risposta,
+fai entrare in scena {names}. Mostra l'ingresso con un dettaglio osservabile, un gesto o una battuta adatta alla situazione.{together}
+Chi entra era assente durante l'azione del giocatore. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
+Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
+
 CHARACTER_EXIT_INSTRUCTIONS = """Fai uscire di scena adesso {names}. Riparti dall'ultimo istante narrato
 e dai fatti già stabiliti. Mostra come se ne va con un gesto, una battuta di congedo o un motivo plausibile nella situazione.
 Dopo questa risposta {names} non è più presente: chi resta in scena non gli si rivolge più come se fosse lì.
@@ -164,6 +169,7 @@ class PlayerTurn(BaseModel):
     expected_message_count: MessageCount | None = None
     pass_turn: bool = False
     out_of_game: bool = False
+    character_intros: list[Slug] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_turn(self) -> "PlayerTurn":
@@ -171,6 +177,10 @@ class PlayerTurn(BaseModel):
             raise ValueError("Scrivi un turno oppure cedilo al narratore.")
         if self.pass_turn and self.out_of_game:
             raise ValueError("Un turno passato non può essere fuori gioco.")
+        if self.character_intros and (self.pass_turn or self.out_of_game):
+            raise ValueError("Per far entrare un PNG dopo la tua azione, invia un turno di gioco.")
+        if len(set(self.character_intros)) != len(self.character_intros):
+            raise ValueError("Ogni PNG può comparire una sola volta.")
         return self
 
 
@@ -475,6 +485,15 @@ def create_app(
             raise AppError(reason, status_code=409)
         return session
 
+    def validate_entrants(session: Session, characters: list[Slug]) -> None:
+        if set(characters) & set(session.present_characters()):
+            raise AppError("error.scene.character_already_present", status_code=409)
+        for character in set(characters) & session.character_exits.keys():
+            if read_memories(project, session, character).analyzed_messages < session.character_exits[character]:
+                raise AppError("error.scene.exit_memories_pending", status_code=409)
+        for character in characters:
+            project.card(session.world, "characters", character)
+
     def narrate(
         claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,
         finish: Callable[[Session, str], None] | None = None, direction: str | None = None,
@@ -494,7 +513,8 @@ def create_app(
                 system += f"\n\n# Uscita dei PNG\n{group_text(CHARACTER_EXIT_INSTRUCTIONS, names)}"
             elif turn.character_intros:
                 names = [project.npc_name(history, character) for character in turn.character_intros]
-                system += f"\n\n# Ingresso dei PNG\n{group_text(CHARACTER_ENTRANCE_INSTRUCTIONS, names)}"
+                instructions = CHARACTER_ENTRANCE_INSTRUCTIONS if turn.opening_pass else ENTRANCE_AFTER_PLAYER_INSTRUCTIONS
+                system += f"\n\n# Ingresso dei PNG\n{group_text(instructions, names)}"
             elif turn.opening_pass:
                 system += f"\n\n# Turno passato\n{PASS_TURN_INSTRUCTIONS}"
                 if turn.direction:
@@ -549,14 +569,20 @@ def create_app(
             session = open_session(session_id, turn.expected_message_count)
             if turn.pass_turn and (not session.messages or session.messages[-1].role != "assistant"):
                 raise AppError("error.turn.pass_unavailable", status_code=409)
+            if turn.character_intros:
+                validate_entrants(session, turn.character_intros)
         except BaseException:
-            claim.release()
+            end_turn(claim, session_id)
             raise
 
         if turn.pass_turn:
             message = Message(role="user", content="Il giocatore passa il turno.", opening_pass=True, direction=turn.content)
         else:
-            message = Message(role="user", content=turn.content, out_of_game=turn.out_of_game)
+            message = Message(
+                role="user", content=turn.content, out_of_game=turn.out_of_game, character_intros=turn.character_intros,
+            )
+            for character in turn.character_intros:
+                session.add_character(character, len(session.messages) + 1)
         return narrate(claim, session_id, session, session, message)
 
     @app.post("/api/sessions/{session_id}/characters", response_model=None)
@@ -564,13 +590,7 @@ def create_app(
         claim = scene_turn(session_id)
         try:
             session = open_session(session_id, request.expected_message_count)
-            if set(request.characters) & set(session.present_characters()):
-                raise AppError("error.scene.character_already_present", status_code=409)
-            for character in set(request.characters) & session.character_exits.keys():
-                if read_memories(project, session, character).analyzed_messages < session.character_exits[character]:
-                    raise AppError("error.scene.exit_memories_pending", status_code=409)
-            for character in request.characters:
-                project.card(session.world, "characters", character)
+            validate_entrants(session, request.characters)
             if request.start is not None:
                 if request.start >= len(session.messages) or session.messages[request.start].opening_pass:
                     raise AppError("error.scene.character_start_invalid", status_code=422)
@@ -633,7 +653,7 @@ def create_app(
         try:
             session = editable_session(session_id, request.expected_message_count)
             message = session.messages[-2]
-            if (message.character_intros or message.character_outros) and request.content is not None:
+            if message.opening_pass and (message.character_intros or message.character_outros) and request.content is not None:
                 raise AppError("error.turn.character_entrance_edit", status_code=409)
         except BaseException:
             claim.release()

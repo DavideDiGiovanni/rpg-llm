@@ -203,7 +203,7 @@ class Message(BaseModel):
     content: str
     # On a hidden user request to the narrator: a passed turn or a character entrance.
     opening_pass: bool = False
-    # On a hidden user request that asks the narrator to bring specific NPCs into the scene together.
+    # On a story turn or hidden request that asks the narrator to bring NPCs in together in their reply.
     character_intros: list[Slug] = Field(default_factory=list)
     # On a hidden user request that asks the narrator to have specific NPCs leave the scene.
     character_outros: list[Slug] = Field(default_factory=list)
@@ -316,9 +316,9 @@ class Session(SessionSummary):
             if not message.character_intros:
                 continue
             if (
-                message.role != "user" or not message.opening_pass
+                message.role != "user" or message.out_of_game
                 or any(self.character_starts.get(character, -1) < index + 1 for character in message.character_intros)
-                or index + 1 >= len(self.messages) or self.messages[index + 1].role != "assistant"
+                or index + 1 >= len(self.messages) or not self.messages[index + 1].narrated
             ):
                 raise ValueError("L'ingresso del PNG deve coincidere con la risposta del narratore.")
         for index, message in enumerate(self.messages):

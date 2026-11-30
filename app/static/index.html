@@ -167,6 +167,10 @@
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
             <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
           </div>
+          <div class="composer-actions" id="queued-entrance" hidden>
+            <span class="notice" id="queued-entrance-text" role="status"></span>
+            <button class="secondary" type="button" id="cancel-queued-entrance" data-i18n="cast.cancel_queued_entrance"></button>
+          </div>
           <div class="composer-actions">
             <div class="composer-secondary">
               <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>
@@ -462,6 +466,7 @@
       <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
       <div class="entrance-actions">
         <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
+        <button class="secondary" type="button" id="queue-introduce-characters" data-i18n="cast.introduce_after_player" disabled></button>
         <button class="secondary" type="button" id="mark-present-characters" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
       </div>
     </div>

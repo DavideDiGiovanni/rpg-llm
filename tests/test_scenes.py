@@ -154,6 +154,46 @@ def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     assert "Mara: finora assente, deve entrare in scena nella prossima risposta." in system
 
 
+def test_entrance_after_player_action_is_part_of_one_retryable_story_turn(project, make_scene):
+    scene = make_scene([])
+    project.create_cast_card(scene.world, "characters", "# Berto\n\nIl locandiere.")
+
+    class Narrator:
+        requests = []
+
+        def chat_with_usage(self, messages):
+            self.requests.append(messages)
+            return ChatResult(content="La porta si apre e Berto entra.", done_reason="stop")
+
+    narrator = Narrator()
+    endpoints = routes(project, narrator)
+    play = endpoints["/api/sessions/{session_id}/turn"]
+    count = len(scene.messages)
+    request = PlayerTurn(content="Apro il libro.", character_intros=["berto"], expected_message_count=count)
+
+    canceled = play(scene.id, request)
+    endpoints["/api/sessions/{session_id}/stop"](scene.id)
+    assert all("session" not in event for event in drain(canceled))
+    assert project.read(scene.id) == scene
+
+    updated = Session.model_validate(drain(play(scene.id, request))[-1]["session"])
+    assert updated == project.read(scene.id)
+    assert len(updated.messages) == count + 2
+    assert updated.messages[-2].in_story and updated.messages[-2].character_intros == ["berto"]
+    assert updated.character_starts == {"lia": 0, "berto": count + 1}
+    system = narrator.requests[-1][0]["content"]
+    assert "Rispondi prima all'azione del giocatore" in system and "fai entrare in scena Berto." in system
+    assert narrator.requests[-1][-1] == {"role": "user", "content": "Apro il libro."}
+
+    regenerated = Session.model_validate(drain(endpoints["/api/sessions/{session_id}/regenerate"](
+        scene.id, Regeneration(expected_message_count=count + 2, content="Poso il libro sul tavolo."),
+    ))[-1]["session"])
+    assert regenerated.character_starts == updated.character_starts
+    assert regenerated.messages[-2].character_intros == ["berto"]
+    assert regenerated.messages[-2].content == "Poso il libro sul tavolo."
+    assert "fai entrare in scena Berto." in narrator.requests[-1][0]["content"]
+
+
 def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_scene):
     scene = make_scene([("Saluto Lia.", "Lia annuisce ed esce dalla sala."), ("Resto solo.", "La sala è silenziosa.")])
 
