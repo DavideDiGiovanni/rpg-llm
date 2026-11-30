@@ -434,6 +434,7 @@ MESSAGES = {
     "review.no_new_proposals": "No new proposals.",
     "review.load_failed": "Cannot load the proposals.",
     "review.flagged": "A check would have discarded it: {check}",
+    "review.warning": "To check: {check}",
     "review.check.second_person": "second person",
     "review.check.narrator_source": "source naming the narrator",
     "review.check.copied_words": "words copied from the narration",
@@ -636,6 +637,13 @@ MESSAGES = {
     "options.language_note": "Sets the interface language and the prompts for narration and new memories.",
     "options.data_collection": "Collect memory training data",
     "options.data_collection_note": "Saves your scenes and memory reviews in .local/training/ on this PC, to train a small Memory model. Flagged proposals reach the review box and Dismiss asks for a reason.",
+    "options.memory_voice": "Memory analysis",
+    "options.memory_voice_third": "From outside, in the third person",
+    "options.memory_voice_first": "The NPC recalls, in the first person (experimental)",
+    "options.memory_voice_note": (
+        "In the first person the NPC thinks back on its whole presence in the scene and writes the "
+        "memories in its own voice. The checks do not discard: they mark in the review what needs checking."
+    ),
     # settings
     "settings.profile": "Profile",
     "settings.profile_game": "Game",

@@ -174,6 +174,10 @@ def default_memory_profile() -> GameProfile:
     return default_ollama_profile("memory")
 
 
+# How the memory analysis writes memories: from outside in the third person, or recalled by the NPC.
+MemoryVoice = Literal["third", "first"]
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -185,6 +189,7 @@ class Settings(BaseModel):
     compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
     language: Language = DEFAULT_LANGUAGE
     memory_data_collection: bool = False
+    memory_voice: MemoryVoice = "third"
 
     @classmethod
     def read(cls, path: Path):

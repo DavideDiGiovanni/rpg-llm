@@ -79,12 +79,16 @@ function intensityLabel(entry) {
   return t(`memories.intensity_${entry.intensity}`);
 }
 
-/** The note naming the heuristic check a proposal failed, shown while collecting training data. */
+/**
+ * The note naming the heuristic check a proposal failed: shown while collecting training data, and always for
+ * first-person memories, whose checks warn instead of discarding.
+ */
 function flagNote(entry) {
-  if (!entry.flagged_by || !collectingData()) return null;
+  const collecting = collectingData();
+  if (!entry.flagged_by || !(collecting || entry.voice === "first")) return null;
   const note = document.createElement("p");
   note.className = "memory-evidence review-flag";
-  note.textContent = t("review.flagged", { check: t(`review.check.${entry.flagged_by}`) });
+  note.textContent = t(collecting ? "review.flagged" : "review.warning", { check: t(`review.check.${entry.flagged_by}`) });
   return note;
 }
 

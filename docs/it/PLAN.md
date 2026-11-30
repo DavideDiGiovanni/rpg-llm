@@ -123,6 +123,16 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 - In **Proposte da approvare** e nel passo **Profilo** di **Fine scena**, **Modifica** salva la correzione nella versione in attesa e conserva il testo originale e i ricordi citati. La correzione entra in vigore quando si approva la proposta.
 - Gli appunti scritti a mano stanno in `appunti.md` nella stessa cartella ed entrano anch'essi nel contesto del PNG.
 
+#### Ricordi in prima persona (sperimentale)
+
+- L'analisi dei ricordi in terza persona chiede al modello Memoria molti vincoli insieme: scegliere l'episodio, filtrare ciò che il PNG sa, copiare una citazione identica, riscrivere il fatto con parole nuove e indicare fonte e intensità, in blocchi di circa 4.000 token. Con un modello da 12b molte proposte valide si perdono. La variante in prima persona li riduce, e si sceglie in **Opzioni → Generale → Analisi dei ricordi** (`memory_voice`: `third`, predefinita, o `first`).
+- In prima persona il PNG riceve la cornice «Sei X» e ripensa all'intera parte non ancora analizzata della sua presenza nella scena, con gli ultimi messaggi già ricordati come contesto. Restituisce fino a sei ricordi, ciascuno con il testo in prima persona, il numero del messaggio in cui accade il fatto principale e l'intensità. La presenza si divide ai confini dei turni solo quando non entra nel contesto.
+- L'app controlla solo che il numero cada nella parte analizzata, tra i messaggi del racconto; lo schema lo limita già a quei numeri. La fonte è «vissuto in prima persona» e l'evidenza conserva l'inizio del messaggio indicato. I controlli euristici (seconda persona, parole ricopiate, personaggio giocante non attestato) non scartano: segnano il ricordo e il riquadro di revisione mostra «Da controllare».
+- Ogni ricordo registra la sua voce nel campo `voice`. Nelle memorie del PNG e nel contesto del narratore una riga dice che «io» è il PNG. L'uniformazione delle ripetizioni scrive le integrazioni nella voce dell'analisi. Le regole di scrittura in prima persona chiedono di chiamare ogni altra persona per nome e di non usare mai «tu».
+- Con la raccolta dei dati attiva i tentativi in prima persona entrano in `proposals.jsonl` con `voice: "first"`, e `./rpg training-export` li lascia fuori finché non avranno un formato di esportazione proprio.
+- Primo confronto, sulla serata alla Locanda del Cervo con Cedric e Marta: con un modello grande i ricordi in prima persona sono corretti e molto più naturali di quelli in terza persona. Con `gemma4:12b` il punto di vista regge, ma il modello mescola le azioni del personaggio del giocatore con quelle del PNG che ricorda, anche dopo aver chiarito nel prompt e nell'etichetta dei messaggi che l'«io» del giocatore non è il PNG. Strada da valutare per il modello piccolo: il fine-tuning sui ricordi in prima persona prodotti dal modello grande e approvati, che richiede un formato di esportazione per questi tentativi.
+- Da fare se la variante si conferma: portare in prima persona profilo, **Riordina ricordi**, azioni fuori scena e ricordi aggiunti a mano; proporre la conversione degli archivi in terza persona, approvata come le altre proposte; mostrare nella scheda del PNG i suoi ricordi come vissuto personale.
+
 #### Collegare le persone menzionate nei ricordi
 
 - Da implementare. In ogni ricordo, l'app può collegare ciascuna menzione a una persona della campagna tramite il suo identificativo. Quando esiste una scheda, l'app genera un link Markdown usando come etichetta il nome o la descrizione del ricordo. Per esempio, «Nessel» e «il mastro mercante» nei ricordi di Eleonora possono entrambi aprire il `character.md` di Borwick. Il testo conserva le parole e il punto di vista di Eleonora.
@@ -350,6 +360,7 @@ L'obiettivo è un dataset per il fine-tuning di un modello Memoria piccolo, racc
     1. **22a** (**completato**): l'opzione di raccolta, i controlli sulla citazione ed euristici con le loro chiavi, le proposte segnalate nel riquadro di revisione, gli eventi di revisione con i motivi, i due file in `.local/training/` e la guida alla revisione per i tester.
     2. **22b** (**completato**): i ricordi aggiunti a mano e il comando `./rpg training-export`.
     3. **22c** (da fare): l'analisi dello stato del mondo nel dataset, come descritto in **Stato del mondo nel dataset**.
+23. **Implementato, da confrontare.** Ricordi in prima persona come variante sperimentale dell'analisi, descritta in **Ricordi in prima persona (sperimentale)**.
 
 Da valutare:
 

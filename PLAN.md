@@ -123,6 +123,16 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - In **Pending proposals** and in the **Profile** step of **End scene**, **Edit** saves a correction to the pending version while keeping the original text and its cited memories. The correction takes effect when the proposal is approved.
 - Hand-written notes live in `appunti.md` in the same folder and also enter the NPC's context.
 
+#### First-person memories (experimental)
+
+- The third-person memory analysis asks the Memory model for many constraints at once: choosing the episode, filtering what the NPC knows, copying an exact quote, rewording the fact and giving source and intensity, in batches of about 4,000 tokens. With a 12b model many valid proposals are lost. The first-person variant reduces them, and is chosen in **Options → General → Memory analysis** (`memory_voice`: `third`, the default, or `first`).
+- In the first person the NPC gets the frame "You are X" and thinks back on the whole part of its presence in the scene not yet analyzed, with the last messages already remembered as context. It returns up to six memories, each with the text in the first person, the number of the message where the main fact happens and the intensity. The presence is split at turn boundaries only when it does not fit the context.
+- The app only checks that the number falls in the analyzed part, among the story messages; the schema already limits it to those numbers. The source is "experienced firsthand" and the evidence keeps the start of the indicated message. The heuristic checks (second person, copied words, unattested player character) do not discard: they mark the memory, and the review panel shows "To check".
+- A memory records its voice in `voice`. In the NPC's memories and in the narrator's context a line says that "I" is the NPC. The unification of repetitions writes integrations in the analysis voice. The first-person writing rules ask to call every other person by name and never use "you".
+- With data collection on, first-person attempts go to `proposals.jsonl` with `voice: "first"`, and `./rpg training-export` leaves them out until they have an export format of their own.
+- First comparison, on the evening at the Locanda del Cervo with Cedric and Marta: with a large model the first-person memories are correct and much more natural than the third-person ones. With `gemma4:12b` the point of view holds, but the model mixes the actions of the player character with those of the remembering NPC, even after the prompt and the message labels make clear that the player's "I" is not the NPC. Path to evaluate for the small model: fine-tuning on first-person memories produced by the large model and approved, which needs an export format for these attempts.
+- To do if the variant is confirmed: move profile, **Reorganize memories**, off-screen actions and memories added by hand to the first person; propose the conversion of third-person archives, approved like the other proposals; show the NPC's memories on its card as personal experience.
+
 #### Linking people mentioned in a memory
 
 - Planned. A memory can link each mention to a person in the campaign, using the person's identifier. The app generates a Markdown link to the character card, when available, using the name or description in the memory as its label. For example, Eleonora's «Nessel» and «the master merchant» can both open Borwick's `character.md`. The text keeps Eleonora's wording and point of view.
@@ -350,6 +360,7 @@ The goal is a dataset to fine-tune a small Memory model, collected by testers du
     1. **22a** (**done**): the collection option, the evidence and heuristic checks with their keys, flagged proposals in the review box, the review events with the reasons, the two files in `.local/training/` and the review guide for testers.
     2. **22b** (**done**): the memories added by hand and the `./rpg training-export` command.
     3. **22c** (to do): the world-state analysis in the dataset, as described in **World state in the dataset**.
+23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis, described in **First-person memories (experimental)**.
 
 To evaluate:
 

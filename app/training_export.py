@@ -109,7 +109,10 @@ def expected_reply(batch: Batch, reviews: dict[str, dict[str, Any]]) -> list[dic
 
 def export(root: Path, model: str | None = None, since: str | None = None) -> Counter:
     directory = root / ".local" / "training"
-    batches = read_batches(read_jsonl(directory / "proposals.jsonl"), model, since)
+    records = read_jsonl(directory / "proposals.jsonl")
+    # First-person recollections have their own reply format, not exported yet.
+    first_person = [record for record in records if record.get("voice") == "first"]
+    batches = read_batches([record for record in records if record.get("voice") != "first"], model, since)
     events = read_jsonl(directory / "reviews.jsonl")
     for event in events:
         if event["decision"] != "added":
@@ -121,6 +124,8 @@ def export(root: Path, model: str | None = None, since: str | None = None) -> Co
                 break
     reviews = final_reviews(events)
     counts: Counter = Counter()
+    if first_person:
+        counts["left out: first-person analysis"] = len(read_batches(first_person, model, since))
     sft, dpo = [], []
     for batch in batches.values():
         memories = expected_reply(batch, reviews)

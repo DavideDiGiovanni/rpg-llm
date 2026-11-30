@@ -795,7 +795,10 @@ class Project:
             notes = None
         return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
 
-    def prompt_rules(self, name: Literal["roleplay", "memory", "memory_style"], language: Language) -> str:
+    def prompt_rules(
+        self, name: Literal["roleplay", "memory", "memory_style", "memory_first_person", "memory_style_first_person"],
+        language: Language,
+    ) -> str:
         return read_text(self.config_dir / "prompts" / language / f"{name}.md")
 
     def scene_location_name(self, session: SessionSummary) -> str:
