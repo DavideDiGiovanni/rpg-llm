@@ -38,11 +38,6 @@ const GRAPH_STYLE = [
   { selector: "edge:selected", style: { "line-color": "#e7b879", "target-arrow-color": "#e7b879", width: 3 } },
 ];
 
-function plainName(name) {
-  return name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/’/g, "'")
-    .replace(/^(?:(?:il|lo|la|i|gli|le|un|uno|una)\s+|(?:l|un)')/, "").trim();
-}
-
 /** hooks.campaignId() is the selected campaign; hooks.onChanged() follows a change of the aliases. */
 function setupPeople({ campaignId, onChanged }) {
   const dialog = byId("people-dialog");
@@ -86,20 +81,28 @@ function setupPeople({ campaignId, onChanged }) {
     });
   }
 
-  function personNamed(name) {
-    const key = plainName(name);
-    return data.people.find((person) => !person.unlinked && person.aliases.some((alias) => plainName(alias) === key));
-  }
-
-  async function askPerson(title) {
-    const name = await askName({ title, label: t("people.name_or_alias"), value: "", confirm: t("common.confirm") });
-    if (!name) return null;
-    const person = personNamed(name);
-    if (!person) {
-      error.textContent = t("people.no_person_named", { name });
-      error.hidden = false;
-    }
-    return person ?? null;
+  /** Let the player pick one of the people, grouped as in the list: met, named, then the others. */
+  function askPerson(title, people) {
+    const choice = byId("person-choice-dialog");
+    const field = byId("person-choice-field");
+    byId("person-choice-title").textContent = title;
+    const groups = Object.entries(PERSON_STATUS).map(([status, label]) => {
+      const group = document.createElement("optgroup");
+      group.label = label;
+      group.append(...people.filter((person) => person.status === status).map((person) => {
+        const others = person.aliases.filter((alias) => alias !== person.name);
+        return new Option(others.length ? `${person.name} (${others.join(", ")})` : person.name, person.id);
+      }));
+      return group;
+    }).filter((group) => group.children.length);
+    field.replaceChildren(...groups);
+    choice.returnValue = "";
+    choice.showModal();
+    return new Promise((resolve) => {
+      choice.addEventListener("close", () => {
+        resolve(choice.returnValue === "confirm" ? people.find(({ id }) => id === field.value) ?? null : null);
+      }, { once: true });
+    });
   }
 
   function personPath(person) {
@@ -107,9 +110,12 @@ function setupPeople({ campaignId, onChanged }) {
   }
 
   function personActions(person) {
+    const others = data.people.filter((other) => other.id !== person.id);
     if (person.unlinked) {
       return [[t("people.link_to_person"), async () => {
-        const target = await askPerson(t("people.whose_name", { name: person.name }));
+        const target = await askPerson(
+          t("people.whose_name", { name: person.name }), others.filter((other) => !other.unlinked),
+        );
         if (target) {
           changeAliases(t("common.saving"), () => api(`${personPath(target)}/names`, { name: person.name }));
         }
@@ -126,9 +132,15 @@ function setupPeople({ campaignId, onChanged }) {
         `${personPath(person)}/names/${encodeURIComponent(alias.id)}`, { method: "DELETE" },
       ))]);
     }
+    // Two cards stay two people; a name only cited in a relation becomes a name of this person.
     actions.push([t("people.merge"), async () => {
-      const target = await askPerson(t("people.merge_into", { name: person.name }));
-      if (target) changeAliases(t("people.merging"), () => api(`${personPath(person)}/merge`, { into: target.id }));
+      const target = await askPerson(
+        t("people.merge_into", { name: person.name }), others.filter((other) => !(person.card && other.card)),
+      );
+      if (!target) return;
+      changeAliases(t("people.merging"), () => (target.unlinked
+        ? api(`${personPath(person)}/names`, { name: target.name })
+        : api(`${personPath(person)}/merge`, { into: target.id })));
     }]);
     return actions;
   }

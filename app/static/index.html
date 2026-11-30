@@ -921,6 +921,22 @@
     </div>
   </dialog>
 
+  <dialog class="modal name-dialog" id="person-choice-dialog" aria-labelledby="person-choice-title">
+    <header class="modal-header">
+      <h2 id="person-choice-title"></h2>
+    </header>
+    <div class="modal-content">
+      <form class="campaign-form" method="dialog">
+        <label for="person-choice-field" data-i18n="people.person"></label>
+        <select id="person-choice-field" required></select>
+        <div class="modal-actions">
+          <button class="primary" type="submit" value="confirm" data-i18n="common.confirm"></button>
+          <button class="secondary" type="submit" value="cancel" formnovalidate data-i18n="common.cancel"></button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <noscript>Enable JavaScript to play from the web interface.</noscript>
 </body>
 </html>
