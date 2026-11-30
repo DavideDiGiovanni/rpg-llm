@@ -1106,9 +1106,10 @@ const openChooser = setupChooser({
     if (index === -1) entries.push(entry);
     else entries[index] = entry;
   },
-  openPortraits: (campaign, entry, onChange) => portraits.open(galleryPath(campaign.world, "players", entry.id), entry.name, () => {
+  openPortraits: (campaign, kind, entry, onChange) => portraits.open(galleryPath(campaign.world, kind, entry.id), entry.name, () => {
     onChange();
-    playerPortraitChanged(campaign.world, entry.id);
+    if (kind === "players") playerPortraitChanged(campaign.world, entry.id);
+    else if (state.scene?.world === campaign.world && state.sidebarCharacter === entry.id) showSidebarCharacter(entry.id);
   }),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign);

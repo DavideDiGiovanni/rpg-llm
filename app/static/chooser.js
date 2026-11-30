@@ -287,7 +287,7 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
       pick.disabled = selected.has(shown.id);
       pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
       kinds[kind].fill(shown);
-      byId("chooser-portraits").hidden = kind !== "players";
+      byId("chooser-portraits").hidden = kind === "locations";
       showPart(sheet);
     }, t("common.loading_card"));
   }
@@ -344,7 +344,7 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
   byId("chooser-portraits").addEventListener("click", () => {
     if (!shown) return;
     const entry = shown;
-    openPortraits(campaign, entry, () => {
+    openPortraits(campaign, kind, entry, () => {
       if (shown?.id === entry.id) void showSheet(entry.id);
       void load(reloadList, "");
     });
