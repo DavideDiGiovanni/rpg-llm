@@ -471,27 +471,41 @@ def memory_log_path(project: Project) -> Path:
     return project.root / ".local" / "logs" / "memory-analysis.jsonl"
 
 
+# The full request of a model call: kept in its record for the training data, left out of the memory log.
+REQUEST_FIELDS = ("prompt", "schema")
+
+
 def append_memory_log(project: Project, record: dict[str, Any]) -> None:
-    append_jsonl(memory_log_path(project), record)
+    append_jsonl(memory_log_path(project), {key: value for key, value in record.items() if key not in REQUEST_FIELDS})
+
+
+def record_analysis(project: Project, record: dict[str, Any], *, collecting: bool) -> None:
+    """Write a Memory profile call to the memory log and, while collecting training data, with its full request."""
+    append_memory_log(project, record)
+    if collecting and record.get("prompt"):
+        append_proposals(project, {**record, "instructions_hash": instructions_hash(record["prompt"][0]["content"])})
 
 
 def ask_structured[M: BaseModel](
     project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
     messages: list[ChatMessage], schema: dict,
     model: type[M], record: dict[str, Any], *, context_too_small: str = "error.memory_profile.context_too_small",
-    truncated: str = "error.memory_profile.truncated", retry_truncated: bool = True,
+    truncated: str = "error.memory_profile.truncated", retry_truncated: bool = True, collecting: bool = False,
 ) -> tuple[M, dict[str, Any]]:
     """Ask the model for JSON matching the schema and read it as model.
 
-    Return the reply and its log record, which the caller completes with the outcome of each proposal and writes.
-    A failure is written to the log before it is raised.
+    Return the reply and its log record, which the caller completes with the outcome of each proposal and writes
+    with record_analysis. A failure is written before it is raised, to the training data too while collecting.
     """
     if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
         raise AppError(context_too_small, status_code=422)
-    record = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "model": profile.model, **record}
+    record = {
+        "time": datetime.now(UTC).isoformat(timespec="seconds"), "model": profile.model, **record,
+        "prompt": messages, "schema": schema,
+    }
 
     def failure(error: ProviderError) -> ProviderError:
-        append_memory_log(project, {**record, "error": str(error)})
+        record_analysis(project, {**record, "error": str(error)}, collecting=collecting)
         return error
 
     try:
@@ -1185,7 +1199,7 @@ def ask_repetitions[T, M: BaseModel](
     project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
     collection: list[T], new_ids: set[str],
     instructions: str, subject: dict[str, str], schema: dict, model: type[M], record: dict[str, Any],
-    *, describe: Callable[[T], dict[str, Any]] | None = None,
+    *, describe: Callable[[T], dict[str, Any]] | None = None, collecting: bool = False,
 ) -> Unification[T, M] | None:
     """Ask which new pending items repeat an earlier one, pending or approved, among the most recent.
 
@@ -1200,7 +1214,9 @@ def ask_repetitions[T, M: BaseModel](
     descriptions = [describe(item) if describe else {"testo": item.text} for item in items]
     messages = unification_messages(instructions, subject, descriptions, first_new)
     try:
-        reply, record = ask_structured(project, provider_factory, profile, messages, schema, model, record)
+        reply, record = ask_structured(
+            project, provider_factory, profile, messages, schema, model, record, collecting=collecting,
+        )
     except AppError:
         return None
     return Unification(items, first_new, reply, record)
@@ -1261,8 +1277,8 @@ def unify_memories(
     unification = ask_repetitions(
         project, provider_factory, profile, archive.entries, new_ids,
         f"{UNIFY_INSTRUCTIONS}\n{memory_style(project, language, voice)}", {"png": npc, "personaggio_del_giocatore": player_name},
-        UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc},
-        describe=describe,
+        UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc, "character": character},
+        describe=describe, collecting=collecting,
     )
     if unification is None:
         return 0
@@ -1337,7 +1353,7 @@ def unify_memories(
                              "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_archive(project, session, latest, character)
-    append_memory_log(project, {**unification.record, "proposals": outcomes})
+    record_analysis(project, {**unification.record, "proposals": outcomes}, collecting=collecting)
     for event in app_events:
         append_review(project, session=session.id, character=character, by="app", **event)
     return discarded
@@ -1488,11 +1504,15 @@ def memories_router(
     def record_review(
         entry: MemoryEntry, character: Slug, decision: str, reason: DismissReason | None = None,
     ) -> None:
-        """Write a tester's review of a proposal from the memory analysis, while collecting training data."""
-        if entry.origin != "scene" or not read_settings().memory_data_collection:
+        """Write a tester's review of a proposal from the memory analysis, or of a merge, while collecting training data.
+
+        A merge comes from Improve memories or Reorganize memories; the analysis proposals carry no task.
+        """
+        if entry.origin not in ("scene", "merge") or not read_settings().memory_data_collection:
             return
+        task = {"task": "merge"} if entry.origin == "merge" else {}
         append_review(
-            project, session=entry.session, character=character, entry_id=entry.id, by="tester", decision=decision,
+            project, session=entry.session, character=character, entry_id=entry.id, by="tester", decision=decision, **task,
             reason=reason, model_text=entry.proposed_text or entry.text, text=entry.text, source=entry.source,
             intensity=entry.intensity, flagged_by=entry.flagged_by,
         )

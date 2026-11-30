@@ -11,12 +11,12 @@ from app.memories import (
     MemoryEntry,
     MemorySource,
     MemoryText,
-    append_memory_log,
     ask_structured,
     joined_traits,
     memory_id,
     memory_style,
     read_archive,
+    record_analysis,
     save_archive,
     scene_character,
     scene_view,
@@ -172,12 +172,13 @@ def reorganize_router(
             messages = reorganize_messages(npc, candidates, memory_style(project, settings.language))
             analysis, record = ask_structured(
                 project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
-                ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc},
+                ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc, "character": character},
+                collecting=settings.memory_data_collection,
             )
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session, character)
                 outcomes = apply_proposals(analysis, candidates, latest, session_id)
-                append_memory_log(project, {**record, "proposals": outcomes})
+                record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 if any(outcome["outcome"] == "accepted" for outcome in outcomes):
                     save_archive(project, session, latest, character)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)

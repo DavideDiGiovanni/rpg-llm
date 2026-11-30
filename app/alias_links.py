@@ -26,10 +26,11 @@ from app.aliases import (
 )
 from app.cast import campaign_archive, intro, without_title
 from app.i18n import WRITTEN_IN, AppError, Language
-from app.memories import MemoryReview, append_memory_log, ask_structured, current_profile
+from app.memories import MemoryReview, ask_structured, current_profile, record_analysis
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.storage import CAST, Campaign, Project, Slug
 from app.tasks import CLAIMS
+from app.training import append_review
 from app.world import facts_in_force, read_campaign_world
 
 MEMORIES_PER_NAME = 6
@@ -295,7 +296,7 @@ def aliases_router(
             messages, memory_texts = link_messages(people, names, keys, project, campaign.world, settings.language)
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, LINK_SCHEMA, LinkAnalysis,
-                {"task": "aliases", "campaign": campaign_id},
+                {"task": "aliases", "campaign": campaign_id}, collecting=settings.memory_data_collection,
             )
             with ALIAS_LOCK:
                 latest = read_aliases(project, campaign.world, campaign.id)
@@ -305,7 +306,7 @@ def aliases_router(
                     analysis, people, names, [key for key in keys if key in still_unlinked], memory_texts, latest,
                 )
                 latest.examined = list(dict.fromkeys([*latest.examined, *keys]))
-                append_memory_log(project, {**record, "proposals": outcomes})
+                record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 save_aliases(project, campaign.world, campaign.id, latest)
                 rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
                 return state(campaign, latest, rejected)
@@ -320,8 +321,14 @@ def aliases_router(
                 raise AppError("error.proposal.dismissed", status_code=409)
             if review.status == "approved" and alias.status != "approved":
                 check_free(campaign_people(project, campaign.world, archive), alias.name)
+            changed = alias.status != review.status
             alias.status = review.status
             save_aliases(project, campaign.world, campaign.id, archive)
+            if changed and alias.origin == "model" and read_settings().memory_data_collection:
+                append_review(
+                    project, session=campaign.id, character=None, entry_id=alias.id, by="tester",
+                    decision=review.status, task="aliases", text=alias.name, person=_person.id,
+                )
             return state(campaign, archive)
 
     @router.post("/people/{person_id}/names")

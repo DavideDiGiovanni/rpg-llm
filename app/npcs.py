@@ -230,7 +230,7 @@ def draft_npc(
     proposal, record = ask_structured(
         project, provider_factory, profile, messages, SHEET_SCHEMA, SheetProposal,
         {"task": "npc-sheet", "session": session.id, "subject": candidate.subject},
-        context_too_small="error.npcs.context_too_small",
+        context_too_small="error.npcs.context_too_small", truncated="error.game_profile.truncated",
     )
     entrance = quoted_index(session, proposal.ingresso, start, end, lambda index: can_start(session, index))
     if entrance is None:
@@ -317,7 +317,7 @@ def npcs_router(
     def draft(session_id: Slug, request: NpcSubject) -> NpcDraft:
         settings = read_settings()
         return draft_npc(
-            project, project.read(session_id), request.subject, settings.memory, provider_factory,
+            project, project.read(session_id), request.subject, settings.game, provider_factory,
             language=settings.language,
         )
 

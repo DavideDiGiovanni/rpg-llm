@@ -89,7 +89,7 @@ The ⚙ button in the chat header opens **Options**, with three tabs: **General*
 
 ### Memory training data
 
-**Collect memory training data**, in the **General** tab, is off by default and is saved as `memory_data_collection` in `config/settings.json`. Turn it on only if you want to help train a small Memory model: your scenes and your review decisions are then saved in `.local/training/` in the project folder, on your PC only. With the option off, nothing is saved there and memories work as described in [Portraits and memories](#portraits-and-memories).
+**Collect Memory model training data**, in the **General** tab, is off by default and is saved as `memory_data_collection` in `config/settings.json`. Turn it on only if you want to help train a small Memory model: your scenes and your review decisions are then saved in `.local/training/` in the project folder, on your PC only. With the option off, nothing is saved there and memories work as described in [Portraits and memories](#portraits-and-memories).
 
 With the option on, only the analysis of NPC memories changes, whether it runs from **Update**, **End scene** or compaction:
 
@@ -98,7 +98,7 @@ With the option on, only the analysis of NPC memories changes, whether it runs f
 - **Dismiss** asks for an optional reason: wrong fact, the NPC did not witness it, duplicate, trivial, or badly written;
 - **Approve all** is hidden, in the NPC groups and at the bottom of the box, so each memory gets its own decision.
 
-The folder holds two files: `proposals.jsonl` with the prompt sent to the model, its reply and the outcome of the checks, and `reviews.jsonl` with each approval, dismissal, undo and edit. To share the data, send the `.local/training/` folder as a zip archive. Delete the folder to remove the data collected so far.
+The folder holds two files: `proposals.jsonl` with every request to the Memory model (memories, world state, profiles, name linking, memory merges and compaction summaries), with the prompt, the reply and the outcome of the checks, and `reviews.jsonl` with each approval, dismissal, undo and edit. To share the data, send the `.local/training/` folder as a zip archive. Delete the folder to remove the data collected so far.
 
 When the model misses a memory, use **Add memory** in the NPC panel's ⋯ menu: click in the chat the narrator reply in which the NPC lives the fact, then copy the passage that proves it into **Quote** and write the memory. It is the most useful example for the dataset, because it teaches what the model did not see.
 

@@ -66,8 +66,8 @@ def test_an_extra_is_not_proposed_again(project, scene):
 
 def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
     provider = JsonProvider(draft_reply())
-    memory = Settings.read(project.settings_path).memory
-    draft = draft_npc(project, scene, "Marta", memory, lambda _profile: provider, language="it")
+    game = Settings.read(project.settings_path).game
+    draft = draft_npc(project, scene, "Marta", game, lambda _profile: provider, language="it")
     assert draft.markdown == SHEET
     assert draft.aliases == ["la figlia del locandiere"]
     # The quote is found in the narrator reply after the wrongly numbered player message.
@@ -80,8 +80,8 @@ def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
 def test_a_quote_not_found_falls_back_to_the_first_message_and_no_exit(project, scene):
     provider = JsonProvider(draft_reply(exit_quote="Marta vola via"))
     provider.reply["ingresso"]["citazione"] = "Non è mai successo"
-    memory = Settings.read(project.settings_path).memory
-    draft = draft_npc(project, scene, "Marta", memory, lambda _profile: provider, language="it")
+    game = Settings.read(project.settings_path).game
+    draft = draft_npc(project, scene, "Marta", game, lambda _profile: provider, language="it")
     assert (draft.start, draft.exit) == (0, None)
 
 

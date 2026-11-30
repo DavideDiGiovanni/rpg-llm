@@ -27,12 +27,12 @@ from app.memories import (
     MarkdownText,
     MemoryReview,
     Repetition,
-    append_memory_log,
     ask_repetitions,
     ask_structured,
     check_repetitions,
     fill_budget,
     find_quote,
+    record_analysis,
     scene_focus,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -46,6 +46,7 @@ from app.storage import (
     write_atomically,
 )
 from app.tasks import CLAIMS
+from app.training import append_review
 
 KnownBy = Literal["pubblico", "presenti", "segreto"]
 FactKind = Literal["personaggio", "luogo"]
@@ -413,8 +414,10 @@ def world_updates(
     facts: list[WorldFact] = []
     outcomes: list[dict[str, Any]] = []
 
-    def outcome(kind: str, subject: str, reason: str | None) -> None:
+    def outcome(kind: str, subject: str, reason: str | None, item_id: str | None = None) -> None:
         result = {"kind": kind, "subject": subject, "outcome": "rejected" if reason else "accepted"}
+        if item_id:
+            result["id"] = item_id
         outcomes.append({**result, "reason": reason} if reason else result)
 
     for proposal in analysis.eventi:
@@ -433,7 +436,7 @@ def world_updates(
             day=date.ordinal if date else None, story_date=date,
         ))
         known.add(event_id)
-        outcome("evento", proposal.testo, None)
+        outcome("evento", proposal.testo, None, event_id)
 
     for kind, proposals in (("personaggio", analysis.personaggi), ("luogo", analysis.luoghi)):
         for proposal in proposals:
@@ -454,13 +457,13 @@ def world_updates(
                     origin="model", created_at=now,
                 ))
                 known.add(fact_id)
-                outcome(kind, proposal.nome, None)
+                outcome(kind, proposal.nome, None, fact_id)
     return events, facts, outcomes
 
 
 def unify_events(
     project: Project, session: Session, new_ids: set[str], profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider],
+    provider_factory: Callable[[GameProfile], ChatProvider], *, collecting: bool = False,
 ) -> int:
     """Discard the new events that repeat an earlier event, and return how many were discarded.
 
@@ -470,7 +473,7 @@ def unify_events(
         archive = read_world(project, session)
     unification = ask_repetitions(
         project, provider_factory, profile, archive.events, new_ids, UNIFY_INSTRUCTIONS, {},
-        UNIFY_SCHEMA, EventUnification, {"task": "world-unify", "session": session.id},
+        UNIFY_SCHEMA, EventUnification, {"task": "world-unify", "session": session.id}, collecting=collecting,
     )
     if unification is None:
         return 0
@@ -495,13 +498,13 @@ def unify_events(
             outcomes.append({"numbers": numbers, "outcome": "rejected", "reason": reason})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_world(project, session, latest)
-    append_memory_log(project, {**unification.record, "proposals": outcomes})
+    record_analysis(project, {**unification.record, "proposals": outcomes}, collecting=collecting)
     return sum(outcome["outcome"] == "accepted" for outcome in outcomes)
 
 
 def analyze_scene_world(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
-    *, language: Language, message_limit: int | None = None,
+    *, language: Language, message_limit: int | None = None, collecting: bool = False,
 ) -> WorldState:
     """Analyze the scene turns not yet reviewed for world changes, saving after each batch."""
     session = project.read(session_id)
@@ -521,7 +524,7 @@ def analyze_scene_world(
                 messages = world_messages(project, session, archive, start, end, language=language)
                 analysis, record = ask_structured(
                     project, provider_factory, profile, messages, world_schema(session, start, end), WorldAnalysis,
-                    {"task": "world", "session": session_id, "messages": [start + 1, end]},
+                    {"task": "world", "session": session_id, "messages": [start + 1, end]}, collecting=collecting,
                 )
             with WORLD_LOCK:
                 latest = project.read(session_id)
@@ -530,14 +533,14 @@ def analyze_scene_world(
                     raise AppError("error.world.scene_changed", status_code=409)
                 events, facts, outcomes = world_updates(analysis, session, archive, start, end)
                 if record is not None:
-                    append_memory_log(project, {**record, "proposals": outcomes})
+                    record_analysis(project, {**record, "proposals": outcomes}, collecting=collecting)
                 archive.events.extend(events)
                 archive.facts.extend(facts)
                 archive.analyzed[session_id] = end
                 save_world(project, session, archive)
             added.update(event.id for event in events)
             rejected += sum(item["outcome"] == "rejected" for item in outcomes)
-        rejected += unify_events(project, session, added, profile, provider_factory)
+        rejected += unify_events(project, session, added, profile, provider_factory, collecting=collecting)
         with WORLD_LOCK:
             archive = read_world(project, session)
         return world_view(archive, session, rejected)
@@ -561,7 +564,10 @@ def world_router(
     @router.post("/analyze")
     def analyze_world(session_id: Slug) -> WorldState:
         settings = read_settings()
-        return analyze_scene_world(project, session_id, settings.memory, provider_factory, language=settings.language)
+        return analyze_scene_world(
+            project, session_id, settings.memory, provider_factory, language=settings.language,
+            collecting=settings.memory_data_collection,
+        )
 
     def find_item[T: (WorldEvent, WorldFact)](collection: list[T], item_id: Slug) -> T:
         item = next((candidate for candidate in collection if candidate.id == item_id), None)
@@ -590,6 +596,11 @@ def world_router(
                     collection.remove(item)
                     collection.append(item)
                 save_world(project, session, archive)
+                if item.origin != "offscreen" and read_settings().memory_data_collection:
+                    append_review(
+                        project, session=session.id, character=None, entry_id=item.id, by="tester",
+                        decision=status, task="world", model_text=item.proposed_text or item.text, text=item.text,
+                    )
             return world_view(archive, session)
 
     def edit_proposal[T: (WorldEvent, WorldFact)](

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from shutil import rmtree
-from typing import Annotated, Callable
+from typing import Annotated, Any, Callable
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -34,7 +34,8 @@ from app.context import (
 )
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
 from app.memories import (
-    ARCHIVE_LOCK, analyze_scene_memories, memories_router, memory_context, memory_dir, read_memories, scene_character,
+    ARCHIVE_LOCK, analyze_scene_memories, memories_router, memory_context, memory_dir, read_memories,
+    record_analysis, scene_character,
 )
 from app.narration import add_variant, last_turn_lock, reply_events
 from app.npcs import npcs_router
@@ -402,6 +403,12 @@ def create_app(
             raise ProviderError("error.opening.empty")
         return result.content.strip()
 
+    def record_summary(session_id: Slug, record: dict[str, Any]) -> None:
+        """Keep a compaction summary of the Memory profile among the training data."""
+        record_analysis(project, {
+            "time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id, **record,
+        }, collecting=True)
+
     def consolidate_scene(session_id: Slug, settings: Settings, message_limit: int) -> None:
         """Propose memories and world changes for the turns about to be summarized.
 
@@ -415,7 +422,9 @@ def create_app(
             ))
             for character in project.read(session_id).characters
         ]
-        analysis.append(("world state", partial(analyze_scene_world, language=settings.language)))
+        analysis.append(("world state", partial(
+            analyze_scene_world, language=settings.language, collecting=settings.memory_data_collection,
+        )))
         for name, analyze in analysis:
             try:
                 analyze(project, session_id, settings.memory, provider_factory, message_limit=message_limit)
@@ -667,7 +676,8 @@ def create_app(
                 content += f"\n\n{OUT_OF_GAME_REMINDER}"
             if needs_compaction(system, history, content, settings):
                 consolidate_scene(session_id, settings, len(history.messages))
-            prepared = prepare_turn(system, history, content, settings, provider_factory, recorded)
+            summary_log = partial(record_summary, session_id) if settings.memory_data_collection else None
+            prepared = prepare_turn(system, history, content, settings, provider_factory, recorded, summary_log)
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
         except BaseException:
             end_turn(claim, session_id)

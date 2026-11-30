@@ -2,8 +2,9 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from functools import partial
 from math import ceil, floor
-from typing import Callable
+from typing import Any, Callable
 
 from pydantic import BaseModel
 
@@ -182,9 +183,14 @@ def no_changes(summary: str) -> bool:
     return summary.strip().rstrip(".").upper() == "NESSUN CAMBIAMENTO"
 
 
+# Receives each summary request of the Memory profile with its reply, for the training data.
+SummaryLog = Callable[[dict[str, Any]], None]
+
+
 def summarize(
     previous: str, batch: list[str], profile: GameProfile, budget: int,
     provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", *, language: Language,
+    log: SummaryLog | None = None,
 ) -> str:
     messages = memory_messages(previous, batch, max(8, budget // 4), recorded, language=language)
     output_limit = min(budget, profile.options.num_ctx - estimate_tokens(messages))
@@ -196,6 +202,9 @@ def summarize(
         result = generate_with_output_retry(memory_profile, provider_factory, messages)
     except ProviderError as error:
         raise ProviderError("error.compaction.failed", reason=error.message) from error
+    if log:
+        log({"task": "summary", "model": profile.model, "prompt": messages, "done_reason": result.done_reason,
+             "response": result.content})
     if result.done_reason == "length":
         raise ContextError("error.compaction.truncated")
     summary = result.content.strip()
@@ -206,9 +215,11 @@ def summarize(
 
 def compact_prefix(
     history: list[Message], start: int, stop: int, previous: str, settings: Settings, budget: int,
-    provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "",
+    provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
 ) -> SceneCompaction:
     profile = settings.memory
+    summary_of = partial(summarize, profile=profile, budget=budget, provider_factory=provider_factory,
+                         recorded=recorded, language=settings.language, log=log)
     batch: list[str] = []
     notes = [previous] if previous else []
     source_tokens = 0
@@ -224,7 +235,7 @@ def compact_prefix(
             source_tokens + unit_tokens > PREFERRED_SOURCE_TOKENS
             or estimate_tokens(prompt) + budget > profile.options.num_ctx
         ):
-            notes.append(summarize("", batch, profile, budget, provider_factory, recorded, language=settings.language))
+            notes.append(summary_of("", batch))
             batch = []
             source_tokens = 0
         if unit:
@@ -232,12 +243,12 @@ def compact_prefix(
             source_tokens += unit_tokens
         start = end
     if batch:
-        notes.append(summarize("", batch, profile, budget, provider_factory, recorded, language=settings.language))
+        notes.append(summary_of("", batch))
     combined = "\n\n".join(dict.fromkeys(note for note in notes if not no_changes(note)))
     if not combined:
         combined = "I turni precedenti non hanno cambiato la situazione."
     if text_tokens(combined) > budget:
-        combined = summarize(combined, [], profile, budget, provider_factory, recorded, language=settings.language)
+        combined = summary_of(combined, [])
     return SceneCompaction(summary=combined, compacted_messages=stop)
 
 
@@ -292,7 +303,7 @@ def needs_compaction(system: str, session: Session, content: str, settings: Sett
 
 def prepare_turn(
     system: str, session: Session, content: str, settings: Settings,
-    provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "",
+    provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
 ) -> PreparedTurn:
     """Build the game messages, compacting older turns when they reach the threshold.
 
@@ -327,7 +338,7 @@ def prepare_turn(
                 return best
             try:
                 compacted = compact_prefix(
-                    history, start, cut, summary or "", settings, budget, provider_factory, recorded,
+                    history, start, cut, summary or "", settings, budget, provider_factory, recorded, log,
                 )
             except ProviderError:
                 if best or used <= context:

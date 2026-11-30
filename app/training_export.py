@@ -110,9 +110,13 @@ def expected_reply(batch: Batch, reviews: dict[str, dict[str, Any]]) -> list[dic
 def export(root: Path, model: str | None = None, since: str | None = None) -> Counter:
     directory = root / ".local" / "training"
     records = read_jsonl(directory / "proposals.jsonl")
-    # First-person recollections have their own reply format, not exported yet.
-    first_person = [record for record in records if record.get("voice") == "first"]
-    batches = read_batches([record for record in records if record.get("voice") != "first"], model, since)
+    # Only the third-person memory analysis is exported for now: the other Memory tasks carry a task, and
+    # first-person recollections have their own reply format.
+    first_person = [record for record in records if "task" not in record and record.get("voice") == "first"]
+    other_tasks = Counter(record["task"] for record in records if "task" in record and "prompt" in record)
+    batches = read_batches(
+        [record for record in records if "task" not in record and record.get("voice") != "first"], model, since,
+    )
     events = read_jsonl(directory / "reviews.jsonl")
     for event in events:
         if event["decision"] != "added":
@@ -126,6 +130,8 @@ def export(root: Path, model: str | None = None, since: str | None = None) -> Co
     counts: Counter = Counter()
     if first_person:
         counts["left out: first-person analysis"] = len(read_batches(first_person, model, since))
+    for task, number in other_tasks.items():
+        counts[f"left out: {task} attempts, not exported yet"] = number
     sft, dpo = [], []
     for batch in batches.values():
         memories = expected_reply(batch, reviews)

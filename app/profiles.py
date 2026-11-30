@@ -17,10 +17,10 @@ from app.memories import (
     MemoryReview,
     MemoryState,
     ProfileVersion,
-    append_memory_log,
     ask_structured,
     current_profile,
     read_archive,
+    record_analysis,
     save_archive,
     scene_character,
     scene_view,
@@ -28,6 +28,7 @@ from app.memories import (
 from app.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.storage import FIRST_HEADING, Project, Session, Slug
 from app.tasks import CLAIMS
+from app.training import append_review
 
 PROFILE_MEMORY_LIMIT = 40
 # A person named through the NPC, such as «mio padre»: the same words would name someone else for another NPC.
@@ -81,7 +82,7 @@ Proponi soltanto le sezioni che i ricordi nuovi cambiano davvero, al massimo qua
   presente, come ciò che il PNG prova ora: «si sente rispettata da lui», non «ha apprezzato che lui…».
   In persona, se la persona è tra persone_note, scrivi uno dei suoi nomi. Altrimenti scrivi il nome con
   cui il PNG la conosce; se non ha un nome, legala a una persona che ce l'ha, nella forma «ruolo di Nome»,
-  come «padre di Marta» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare
+  come «padre di Lia» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare
   descrizioni lunghe: il legame con il PNG va nel testo, come «Mi fido di mio padre».
   Le parole giocatore, user e narratore non sono persone.
 Ogni proposta riscrive per intero la sezione e sostituisce il testo in vigore: conserva ciò che resta
@@ -194,7 +195,7 @@ def profile_versions(
                 voice=voice,
             ))
             known.add(identifier)
-            outcomes.append({"person": person, "outcome": "accepted"})
+            outcomes.append({"person": person, "outcome": "accepted", "id": identifier})
             continue
         outcomes.append({"person": person, "outcome": "rejected", "reason": reason})
     return versions, outcomes
@@ -242,12 +243,13 @@ def profiles_router(
             owners = alias_owners(people)
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, PROFILE_SCHEMA, ProfileAnalysis,
-                {"task": "profile", "session": session_id, "npc": npc},
+                {"task": "profile", "session": session_id, "npc": npc, "character": character},
+                collecting=settings.memory_data_collection,
             )
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session, character)
                 versions, outcomes = profile_versions(analysis, memory_ids, latest, owners, settings.memory_voice)
-                append_memory_log(project, {**record, "proposals": outcomes})
+                record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 if versions:
                     latest.profile.extend(versions)
                     save_archive(project, session, latest, character)
@@ -284,13 +286,20 @@ def profiles_router(
                 raise AppError("error.proposal.dismissed", status_code=409)
             if review.status == "approved" and review.expected_text is not None and review.expected_text != version.text:
                 raise AppError("error.profile.proposal_changed", status_code=409)
-            if version.status != review.status:
+            changed = version.status != review.status
+            if changed:
                 version.status = review.status
                 if review.status == "approved":
                     archive.profile.remove(version)
                     archive.profile.append(version)
                 save_archive(project, session, archive, character)
             state = scene_view(archive, session)
+        if changed and version.origin == "model" and read_settings().memory_data_collection:
+            append_review(
+                project, session=session.id, character=character, entry_id=version.id, by="tester",
+                decision=review.status, task="profile", model_text=version.proposed_text or version.text,
+                text=version.text, person=version.person,
+            )
         if review.status == "approved" and version.person:
             add_placeholder(project, session.world, session.campaign, version.person)
         return state

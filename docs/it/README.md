@@ -89,7 +89,7 @@ Il pulsante ⚙ nell'intestazione della chat apre **Opzioni**, con tre schede: *
 
 ### Dati di addestramento delle memorie
 
-**Raccogli dati di addestramento delle memorie**, nella scheda **Generale**, è spenta di default e viene salvata come `memory_data_collection` in `config/settings.json`. Attivala solo se vuoi aiutare ad addestrare un modello Memoria piccolo: le tue scene e le tue decisioni di revisione vengono allora salvate in `.local/training/` nella cartella del progetto, solo sul tuo PC. Con l'opzione spenta lì non si salva nulla e le memorie funzionano come descritto in [Ritratti e memorie](#ritratti-e-memorie).
+**Raccogli dati di addestramento del modello Memoria**, nella scheda **Generale**, è spenta di default e viene salvata come `memory_data_collection` in `config/settings.json`. Attivala solo se vuoi aiutare ad addestrare un modello Memoria piccolo: le tue scene e le tue decisioni di revisione vengono allora salvate in `.local/training/` nella cartella del progetto, solo sul tuo PC. Con l'opzione spenta lì non si salva nulla e le memorie funzionano come descritto in [Ritratti e memorie](#ritratti-e-memorie).
 
 Con l'opzione attiva cambia solo l'analisi dei ricordi dei PNG, che parta da **Aggiorna**, da **Fine scena** o dalla compattazione:
 
@@ -98,7 +98,7 @@ Con l'opzione attiva cambia solo l'analisi dei ricordi dei PNG, che parta da **A
 - **Scarta** chiede un motivo facoltativo: fatto sbagliato, il PNG non era presente, duplicato, banale o scritto male;
 - **Approva tutte** è nascosto, nei gruppi dei PNG e in fondo al riquadro, così ogni ricordo riceve una decisione propria.
 
-La cartella contiene due file: `proposals.jsonl` con il prompt inviato al modello, la sua risposta e l'esito dei controlli, e `reviews.jsonl` con ogni approvazione, scarto, annullamento e modifica. Per condividere i dati, invia la cartella `.local/training/` come archivio zip. Cancella la cartella per eliminare i dati raccolti fin lì.
+La cartella contiene due file: `proposals.jsonl` con ogni richiesta al modello Memoria (ricordi, stato del mondo, profili, collegamento dei nomi, fusioni di ricordi e riassunti della compattazione), con il prompt, la risposta e l'esito dei controlli, e `reviews.jsonl` con ogni approvazione, scarto, annullamento e modifica. Per condividere i dati, invia la cartella `.local/training/` come archivio zip. Cancella la cartella per eliminare i dati raccolti fin lì.
 
 Quando il modello dimentica un ricordo, usa **Aggiungi ricordo** nel menu ⋯ del pannello del PNG: clicca nella chat la risposta del narratore in cui il PNG vive il fatto, poi copia in **Citazione** il passaggio che lo dimostra e scrivi il ricordo. È l'esempio più utile per il dataset, perché insegna ciò che il modello non ha visto.
 

@@ -11,10 +11,10 @@ from app.memories import (
     MemoryEntry,
     MemorySource,
     MemoryText,
-    append_memory_log,
     ask_structured,
     memory_style,
     read_archive,
+    record_analysis,
     rewrite_entry,
     save_archive,
     scene_character,
@@ -127,7 +127,8 @@ def rewrites_router(
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, REWRITE_SCHEMA, RewriteAnalysis,
-                {"task": "rewrite", "session": session_id, "npc": npc},
+                {"task": "rewrite", "session": session_id, "npc": npc, "character": character},
+                collecting=settings.memory_data_collection,
             )
             proposals = {proposal.numero: proposal for proposal in analysis.riscritture}
             outcomes = []
@@ -144,11 +145,11 @@ def rewrites_router(
                         rewrite = rewrite_entry(entry, proposal.testo, proposal.fonte)
                         if rewrite.id not in by_id:
                             latest.entries.append(rewrite)
-                        outcomes.append({"number": number, "outcome": "accepted"})
+                        outcomes.append({"number": number, "outcome": "accepted", "id": rewrite.id})
                 latest.rewrite_examined = list(dict.fromkeys(
                     [*latest.rewrite_examined, *(candidate.id for candidate in candidates)]
                 ))
-                append_memory_log(project, {**record, "proposals": outcomes})
+                record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 save_archive(project, session, latest, character)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
