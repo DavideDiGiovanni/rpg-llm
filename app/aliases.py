@@ -1,11 +1,13 @@
 """The campaign aliases: the names the characters use for the same person, gathered under that person."""
 
 import re
+from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from typing import Literal
 from unicodedata import combining, normalize
+from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
@@ -133,6 +135,19 @@ def campaign_people(project: Project, world: Slug, archive: AliasArchive) -> lis
         name = approved[0] if approved else (person.names[0].name if person.names else person.id)
         people.append(PersonView(id=person.id, name=name, card=person.card, aliases=approved, names=person.names))
     return people
+
+
+def add_placeholder(project: Project, world: Slug, campaign: Slug, name: str) -> None:
+    """Give a name that belongs to nobody its own person without a card, so it has one handle from now on."""
+    with ALIAS_LOCK:
+        archive = read_aliases(project, world, campaign)
+        if not name_key(name) or name_key(name) in alias_owners(campaign_people(project, world, archive)):
+            return
+        person_id = uuid4().hex
+        archive.people.append(Person(id=person_id, names=[AliasName(
+            id=alias_id(person_id, name), name=name, status="approved", origin="model", created_at=datetime.now(UTC),
+        )]))
+        save_aliases(project, world, campaign, archive)
 
 
 def alias_owners(people: list[PersonView]) -> dict[str, PersonView]:

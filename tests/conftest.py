@@ -29,9 +29,11 @@ class JsonProvider:
     def __init__(self, reply):
         self.reply = reply
         self.requests = []
+        self.system_prompts = []
         self.schemas = []
 
     def structured_chat(self, messages, schema):
+        self.system_prompts.append(messages[0]["content"])
         self.requests.append(json.loads(messages[1]["content"]))
         self.schemas.append(schema)
         return ChatResult(content=json.dumps(self.reply), done_reason="stop")
