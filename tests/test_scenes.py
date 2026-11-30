@@ -15,7 +15,7 @@ from app.storage import (
     REPUTATION_RULE, Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session,
     StoryDate, StoryDateTaken, TimeAdvance, TimeSkip,
 )
-from app.world import read_world, world_messages
+from app.world import ManualFact, read_world, world_messages
 from tests.conftest import drain
 
 
@@ -445,6 +445,33 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
     assert moved.session.weather.label() in project.prompt(moved.session)
     assert moved.session.date_at(1) == day
     assert moved.session.date_at(2) == moved.session.date
+
+
+def test_opening_gives_the_selected_location_priority_over_the_previous_scene(project, campaign):
+    previous = project.create(SceneSelection(
+        campaign=campaign.id, custom_location={"name": "Biblioteca reale", "introduction": "Un tavolo tra gli scaffali."},
+    ))
+    previous_position = f"{project.player_name(previous)} si trova nella Biblioteca reale."
+    requests = []
+
+    class Narrator:
+        def chat(self, messages):
+            requests.append(messages)
+            return "*La luce attraversa il portico.*"
+
+    endpoints = routes(project, Narrator())
+    endpoints["/api/sessions/{session_id}/world/facts/manual"](
+        previous.id, ManualFact(kind="personaggio", subject=project.player_name(previous), text=previous_position),
+    )
+    project.end_scene(previous.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
+    scene = endpoints["/api/sessions"](SceneSelection(campaign=campaign.id, location="valdombra"))
+
+    (system, request), = requests
+    selected = project.scene_location_name(scene)
+    assert scene.location == "valdombra" and scene.custom_location is None
+    assert previous_position in system["content"]
+    assert "quella posizione\nvale per ciò che è successo prima dell'apertura" in system["content"]
+    assert request["content"].startswith(f"# Luogo scelto per questa apertura\n{selected}\n\n")
 
 
 def test_static_scripts_are_revalidated_on_every_load():

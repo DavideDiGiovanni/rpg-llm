@@ -99,6 +99,9 @@ logger = logging.getLogger(__name__)
 OPENING_INSTRUCTIONS = """Scrivi soltanto una breve apertura della scena. Adatta il testo base, se presente,
 alla data, al momento della giornata e alle condizioni del giorno indicate nel contesto. Per il meteo, l'ora e la
 stagione valgono i dati del giorno. Conserva gli altri fatti dell'apertura e quelli già stabiliti nella campagna.
+Ambienta l'apertura nel luogo scelto per questa scena, indicato nella richiesta. Se lo stato del mondo,
+gli eventi o i ricordi collocano altrove il personaggio del giocatore o un PNG della scena, quella posizione
+vale per ciò che è successo prima dell'apertura. Descrivi il luogo scelto e ciò che si può osservare da lì.
 Nomina il momento della giornata nella prosa, per esempio «la luce del mattino». Rendi percepibili il meteo
 e la sensazione di caldo o freddo attraverso i dettagli della scena. Al chiuso usa ciò che si può osservare o sentire da lì.
 Se il testo base è vuoto, descrivi brevemente il luogo e la situazione iniziale a partire dal contesto.
@@ -376,6 +379,7 @@ def create_app(
     def adapt_opening(session: Session, opening: str, actions: list[OffscreenAction] | None = None) -> str:
         settings = read_settings()
         system = scene_prompt(session, recorded_state(session, settings), settings)
+        location = " › ".join(project.scene_location_names(session))
         if actions:
             changes = json.dumps([action.model_dump() for action in actions], ensure_ascii=False)
             system += (
@@ -385,7 +389,7 @@ def create_app(
             )
         messages: list[ChatMessage] = [
             {"role": "system", "content": f"{system}\n\n# Compito per l'apertura\n{OPENING_INSTRUCTIONS}"},
-            {"role": "user", "content": f"# Testo base del luogo\n\n{opening}"},
+            {"role": "user", "content": f"# Luogo scelto per questa apertura\n{location}\n\n# Testo base del luogo\n\n{opening}"},
         ]
         if estimate_tokens(messages) > settings.game.options.num_ctx - settings.game.options.num_predict:
             raise ContextError("error.opening.context_too_small")
