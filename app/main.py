@@ -2,20 +2,22 @@ import json
 import logging
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
+from shutil import rmtree
 from typing import Annotated, Callable
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, HttpUrl, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, HttpUrl, StringConstraints, model_validator
 
 from app.alias_links import aliases_router
 from app.cards import cards_router
-from app.checkpoints import checkpoints_router, save_checkpoint
+from app.checkpoints import checkpoints_dir, checkpoints_router, save_checkpoint
 from app.cast import cast_router
 from app.chatgpt_auth import ChatGPTAuth
 from app.chatgpt_provider import ChatGPT
@@ -31,9 +33,11 @@ from app.context import (
     record_prompt_usage,
 )
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
-from app.memories import analyze_scene_memories, memories_router, memory_context, read_memories, scene_character
+from app.memories import (
+    ARCHIVE_LOCK, analyze_scene_memories, memories_router, memory_context, memory_dir, read_memories, scene_character,
+)
 from app.narration import add_variant, last_turn_lock, reply_events
-from app.offscreen import offscreen_router
+from app.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, apply_offscreen, offscreen_router
 from app.people import people_router
 from app.ollama_catalog import list_ollama_models
 from app.portraits import portraits_router
@@ -54,8 +58,9 @@ from app.settings_api import (
     chatgpt_local, chatgpt_request_scope, chatgpt_router, interface_language, load_settings, settings_bytes, settings_router,
 )
 from app.transfer import transfer_router
-from app.world import analyze_scene_world, world_context, world_router
+from app.world import WORLD_LOCK, analyze_scene_world, world_context, world_router
 from app.storage import (
+    CAMPAIGN_FILE,
     Campaign,
     CampaignRequest,
     CharacterNotes,
@@ -64,6 +69,7 @@ from app.storage import (
     Project,
     ProjectDataError,
     SceneSelection,
+    SceneClosed,
     Session,
     SessionSummary,
     Slug,
@@ -71,8 +77,9 @@ from app.storage import (
     TimeAdvance,
     TimeSkip,
     WorldEntry,
+    write_atomically,
 )
-from app.tasks import CLAIMS, Claim
+from app.tasks import CLAIMS, Claim, whole_campaign
 
 
 # The folder with the game files: config/ and mondi/.
@@ -232,6 +239,21 @@ class SceneTime(BaseModel):
 
     session: Session
     campaign: Campaign
+    next_session: Session | None = None
+
+
+class CampaignTime(TimeAdvance):
+    since: StoryDate | None = None
+
+
+class TimeProgress(TimeSkip):
+    since: StoryDate | None = None
+    expected_updated_at: AwareDatetime | None = None
+    azioni: Annotated[list[OffscreenAction], Field(max_length=NOTE_LIMIT)] = Field(default_factory=list)
+
+
+class EndSceneProgress(TimeProgress):
+    next_scene: SceneSelection | None = None
 
 
 class OffscreenSetting(BaseModel):
@@ -244,6 +266,48 @@ class ModelCatalogRequest(BaseModel):
 
 class ModelCatalog(BaseModel):
     models: list[str]
+
+
+def time_files(project: Project, session: Session, actions: list[OffscreenAction]) -> list[Path]:
+    folder = project.campaign_dir(session.world, session.campaign)
+    paths = [project.scene_path(session), folder / CAMPAIGN_FILE]
+    if actions:
+        paths.extend(folder / filename for filename in ("stato.json", "stato.md"))
+        actors = action_actors(project, session)
+        affected = {actors[action.chi.casefold()] for action in actions if action.chi.casefold() in actors}
+        for character in sorted(affected):
+            memory = memory_dir(project, session, character)
+            paths.extend(memory / filename for filename in ("memorie.json", "memorie.md"))
+    return paths
+
+
+@contextmanager
+def time_writes(project: Project, files: list[Path]) -> Iterator[list[Path]]:
+    """Restore the touched files when any part of a time change fails."""
+    previous: dict[Path, bytes | None] = {}
+    for path in files:
+        try:
+            previous[path] = path.read_bytes()
+        except FileNotFoundError:
+            previous[path] = None
+    checkpoints: list[Path] = []
+    try:
+        yield checkpoints
+    except Exception:
+        for path, original in previous.items():
+            try:
+                if original is None:
+                    path.unlink(missing_ok=True)
+                elif not path.exists() or path.read_bytes() != original:
+                    write_atomically(project.root, path, original)
+            except OSError:
+                logger.exception("Could not restore %s after a failed time change", path)
+        for folder in checkpoints:
+            try:
+                rmtree(folder)
+            except OSError:
+                logger.exception("Could not remove the autosave %s after a failed time change", folder)
+        raise
 
 
 def create_app(
@@ -309,9 +373,16 @@ def create_app(
         scene = project.prompt(session, settings.language, entering=entering or (), leaving=leaving or ())
         return "\n\n".join(part for part in (scene, recorded) if part)
 
-    def adapt_opening(session: Session, opening: str) -> str:
+    def adapt_opening(session: Session, opening: str, actions: list[OffscreenAction] | None = None) -> str:
         settings = read_settings()
         system = scene_prompt(session, recorded_state(session, settings), settings)
+        if actions:
+            changes = json.dumps([action.model_dump() for action in actions], ensure_ascii=False)
+            system += (
+                "\n\n# Azioni confermate prima dell'apertura\n"
+                "Sono già avvenute. Le loro conseguenze aggiornano lo stato precedente. "
+                "Rispetta chi ne è a conoscenza.\n" + changes
+            )
         messages: list[ChatMessage] = [
             {"role": "system", "content": f"{system}\n\n# Compito per l'apertura\n{OPENING_INSTRUCTIONS}"},
             {"role": "user", "content": f"# Testo base del luogo\n\n{opening}"},
@@ -418,31 +489,88 @@ def create_app(
             project.save_campaign(campaign)
             return campaign
 
-    def move_time(session_id: Slug, change: Callable[[], tuple[Session, Campaign]]) -> SceneTime:
+    def check_time_date(campaign: Campaign, since: StoryDate | None) -> None:
+        if since is not None and since != campaign.date:
+            raise AppError("error.time.date_changed", status_code=409)
+
+    @app.post("/api/campaigns/{campaign_id}/time")
+    def pass_campaign_time(campaign_id: Slug, advance: CampaignTime) -> Campaign:
+        with whole_campaign(campaign_id):
+            campaign = project.campaign(campaign_id)
+            check_time_date(campaign, advance.since)
+            if any(scene.campaign == campaign_id for scene in project.summaries()):
+                raise AppError("error.time.choose_scene", status_code=409)
+            campaign.date = advance.apply(campaign.date)
+            project.save_campaign(campaign)
+            return campaign
+
+    def move_time(
+        session_id: Slug, advance: TimeProgress, *, ending: bool = False, next_scene: SceneSelection | None = None,
+    ) -> SceneTime:
         campaign_id = project.read(session_id).campaign
-        with campaign_change(campaign_id), scene_turn(session_id):
-            session, campaign = change()
-            return SceneTime(session=session, campaign=campaign)
+        with whole_campaign(campaign_id):
+            session = project.read(session_id)
+            campaign = project.campaign(campaign_id)
+            check_time_date(campaign, advance.since)
+            if advance.expected_updated_at is not None and session.updated_at != advance.expected_updated_at:
+                raise AppError("error.scene.changed", status_code=409)
+            if ending and session.closed:
+                raise SceneClosed("error.scene.already_closed")
+            if session.closed and any(scene.campaign == campaign_id and not scene.closed for scene in project.summaries()):
+                raise AppError("error.time.choose_scene", status_code=409)
+
+            arrived = campaign.model_copy(update={"date": advance.apply(campaign.date)})
+            next_session = None
+            files = time_files(project, session, advance.azioni)
+            if next_scene is not None:
+                if next_scene.campaign != campaign_id:
+                    raise AppError("error.scene.changed", status_code=409)
+                if advance.note and not advance.azioni and not next_scene.time_note:
+                    next_scene = next_scene.model_copy(update={"time_note": advance.note})
+                next_session = project.prepare_scene(next_scene, arrived, partial(adapt_opening, actions=advance.azioni))
+                files.append(project.scene_path(next_session))
+
+            # Keep the archives stable through the snapshot, writes and any rollback, in checkpoint lock order.
+            with WORLD_LOCK, ARCHIVE_LOCK, time_writes(project, files) as new_checkpoints:
+                def checkpoint(saved_scene: Session, name: str) -> None:
+                    saved = save_checkpoint(project, saved_scene.id, "auto", name)
+                    new_checkpoints.append(checkpoints_dir(project, campaign) / saved.id)
+
+                if ending:
+                    checkpoint(session, "Fine scena")
+                if advance.azioni:
+                    apply_offscreen(project, session, OffscreenPlan(azioni=advance.azioni), date=arrived.date)
+
+                if ending:
+                    if next_session is not None:
+                        project.save(next_session)
+                        arrived.player = next_session.player
+                    project.save_campaign(arrived)
+                    if next_session is not None:
+                        checkpoint(next_session, "Inizio scena")
+                    project.close_scene(session)
+                elif session.closed:
+                    project.save_campaign(arrived)
+                else:
+                    session, arrived = project.pass_time(session_id, advance)
+                    checkpoint(session, "Passa il tempo")
+            return SceneTime(session=session, campaign=arrived, next_session=next_session)
 
     @app.post("/api/sessions/{session_id}/end")
-    def end_scene(session_id: Slug, advance: TimeAdvance) -> SceneTime:
-        def checkpoint() -> None:
-            save_checkpoint(project, session_id, "auto", "Fine scena")
-
-        return move_time(session_id, lambda: project.end_scene(session_id, advance, checkpoint))
+    def end_scene(session_id: Slug, advance: EndSceneProgress) -> SceneTime:
+        return move_time(session_id, advance, ending=True, next_scene=advance.next_scene)
 
     @app.post("/api/sessions/{session_id}/time")
-    def pass_time(session_id: Slug, skip: TimeSkip) -> SceneTime:
-        def change() -> tuple[Session, Campaign]:
-            moved = project.pass_time(session_id, skip)
-            save_checkpoint(project, session_id, "auto", "Passa il tempo")
-            return moved
-
-        return move_time(session_id, change)
+    def pass_time(session_id: Slug, skip: TimeProgress) -> SceneTime:
+        return move_time(session_id, skip)
 
     @app.post("/api/campaigns", status_code=status.HTTP_201_CREATED)
     def start_campaign(request: CampaignRequest) -> Campaign:
         return project.create_campaign(request)
+
+    @app.get("/api/campaigns/{campaign_id}")
+    def campaign_info(campaign_id: Slug) -> Campaign:
+        return project.campaign(campaign_id)
 
     @app.get("/api/sessions")
     def sessions() -> list[SessionSummary]:
@@ -690,8 +818,11 @@ def create_app(
             reply = session.messages[-1]
             if choice.index >= len(reply.variants):
                 raise AppError("error.reply.variant_not_found", status_code=404)
-            reply.content = reply.variants[choice.index]
-            project.save(session)
+            selected = reply.variants[choice.index]
+            if reply.content != selected:
+                reply.content = selected
+                session.updated_at = datetime.now(UTC)
+                project.save(session)
             return session
 
     @app.put("/api/sessions/{session_id}/reply")

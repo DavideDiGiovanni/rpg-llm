@@ -5,7 +5,10 @@ from pydantic import ValidationError
 
 from app.checkpoints import list_checkpoints, load_checkpoint
 from app.i18n import AppError
-from app.main import STATIC, PlayerTurn, Regeneration, RevalidatedStaticFiles, SceneCharacters, SceneExit, create_app
+from app.main import (
+    STATIC, EndSceneProgress, PlayerTurn, Regeneration, RevalidatedStaticFiles, SceneCharacters, SceneExit, TimeProgress,
+    create_app,
+)
 from app.memories import analysis_messages, memories_router, read_memories
 from app.provider import ChatResult, ProviderError, Settings
 from app.storage import (
@@ -366,13 +369,13 @@ def test_same_day_must_move_forward(project, campaign, make_scene):
 def test_closed_scene_refuses_turns(project, make_scene):
     scene = make_scene([])
     endpoints = routes(project)
-    ended = endpoints["/api/sessions/{session_id}/end"](scene.id, TimeAdvance(kind="giorni"))
+    ended = endpoints["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni"))
     assert ended.session.closed
     with pytest.raises(AppError) as error:
         endpoints["/api/sessions/{session_id}/turn"](scene.id, PlayerTurn(content="Saluto Lia."))
     assert error.value.status_code == 409
     with pytest.raises(AppError) as error:
-        endpoints["/api/sessions/{session_id}/end"](scene.id, TimeAdvance(kind="giorni"))
+        endpoints["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni"))
     assert error.value.status_code == 409
 
 
@@ -436,7 +439,7 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
     checkpoint, = list_checkpoints(project, created)
     loaded = load_checkpoint(project, created, checkpoint.id)
     assert loaded.campaign.weather(day) == loaded.campaign.weather(day.advance(0, "sera")) == created.weather(day)
-    moved = endpoints["/api/sessions/{session_id}/time"](scene.id, TimeSkip(kind="giorni", days=30))
+    moved = endpoints["/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="giorni", days=30))
     assert moved.session.date == StoryDate(year=2)
     assert moved.session.weather == moved.campaign.weather(moved.session.date)
     assert moved.session.weather.label() in project.prompt(moved.session)

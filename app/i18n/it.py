@@ -84,6 +84,8 @@ MESSAGES = {
     "error.campaign.operation_running": "È in corso un'operazione sulla campagna: riprova quando finisce.",
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "Nello stesso giorno il momento deve venire dopo: ora è {moment}.",
+    "error.time.date_changed": "La data della campagna è cambiata. Torna a Tempo e scegli di nuovo l’intervallo.",
+    "error.time.choose_scene": "Apri una scena di questa campagna per far passare il tempo.",
     "error.scene.not_found": "Sessione non trovata.",
     "error.scene.unreadable": "Il salvataggio {file} non è leggibile.",
     "error.scene.inconsistent": "I dati della scena in {file} sono incoerenti.",
@@ -578,13 +580,13 @@ MESSAGES = {
     "end_scene.offscreen_intro": (
         "Cosa hanno fatto i personaggi nel frattempo. Correggi i testi o ignora le azioni che non vuoi:"
     ),
-    "end_scene.offscreen_intro_confirm": "applica le altre al mondo e alle memorie dei PNG.",
+    "end_scene.offscreen_intro_confirm": "tiene le altre da applicare al mondo e ai ricordi quando fai passare il tempo.",
     "end_scene.offscreen_empty": "Nel frattempo non è successo nulla di rilevante.",
     "end_scene.dismiss_all": "Ignora tutto",
     "end_scene.propose_again": "Proponi di nuovo",
-    "end_scene.next_intro": "La scena è chiusa. Scegli dove continua la storia.",
+    "end_scene.next_intro": "Scegli dove continua la storia oppure chiudi la scena qui.",
     "end_scene.open_next": "Apri la scena successiva",
-    "end_scene.not_now": "Non ora",
+    "end_scene.not_now": "Chiudi senza aprire la prossima",
     "end_scene.failed": "Operazione non riuscita. Riprova o vai avanti.",
     "end_scene.loading_profile": "Caricamento del profilo…",
     "end_scene.now": "Ora · {date}",

@@ -748,11 +748,15 @@ class Project:
         campaign.date = advance.apply(campaign.date)
         if before_closing:
             before_closing()
+        self.close_scene(session)
+        self.save_campaign(campaign)
+        return session, campaign
+
+    def close_scene(self, session: Session) -> None:
+        """Make the scene read-only after all the other end-of-scene work has succeeded."""
         session.closed = True
         session.updated_at = datetime.now(UTC)
         self.save(session)
-        self.save_campaign(campaign)
-        return session, campaign
 
     def pass_time(self, session_id: Slug, skip: TimeSkip) -> tuple[Session, Campaign]:
         """Move the campaign date forward in the middle of a scene and mark the jump in the transcript."""
@@ -889,6 +893,17 @@ class Project:
 
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
+        session = self.prepare_scene(selection, campaign, adapt_opening)
+        self.save(session)
+        if campaign.player != session.player:
+            campaign.player = session.player
+            self.save_campaign(campaign)
+        return session
+
+    def prepare_scene(
+        self, selection: SceneSelection, campaign: Campaign, adapt_opening: Callable[[Session, str], str] | None = None,
+    ) -> Session:
+        """Prepare an opening at the supplied date before writing the scene or changing the campaign."""
         if selection.custom_location is not None:
             opening = selection.custom_location.introduction
         else:
@@ -917,10 +932,6 @@ class Project:
             opening = adapt_opening(session, opening)
         if opening:
             session.messages.append(Message(role="assistant", content=opening))
-        self.save(session)
-        if campaign.player != player:
-            campaign.player = player
-            self.save_campaign(campaign)
         return session
 
     def summaries(self) -> list[SessionSummary]:

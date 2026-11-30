@@ -84,6 +84,8 @@ MESSAGES = {
     "error.campaign.operation_running": "An operation on this campaign is in progress: try again when it ends.",
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "On the same day the moment must come later: it is now {moment}.",
+    "error.time.date_changed": "The campaign date has changed. Go back to Time and choose the interval again.",
+    "error.time.choose_scene": "Open a scene from this campaign to pass time.",
     "error.scene.not_found": "Scene not found.",
     "error.scene.unreadable": "The save {file} cannot be read.",
     "error.scene.inconsistent": "The scene data in {file} is inconsistent.",
@@ -578,13 +580,13 @@ MESSAGES = {
     "end_scene.offscreen_intro": (
         "What the characters did meanwhile. Correct the texts or ignore the actions you don’t want:"
     ),
-    "end_scene.offscreen_intro_confirm": "applies the others to the world and to the NPCs’ memories.",
+    "end_scene.offscreen_intro_confirm": "keeps the remaining actions to apply to the world and memories when time advances.",
     "end_scene.offscreen_empty": "Nothing relevant happened meanwhile.",
     "end_scene.dismiss_all": "Dismiss all",
     "end_scene.propose_again": "Propose again",
-    "end_scene.next_intro": "The scene is closed. Choose where the story continues.",
+    "end_scene.next_intro": "Choose where the story continues or close the scene here.",
     "end_scene.open_next": "Open the next scene",
-    "end_scene.not_now": "Not now",
+    "end_scene.not_now": "Close without opening the next scene",
     "end_scene.failed": "Operation failed. Try again or move on.",
     "end_scene.loading_profile": "Loading the profile…",
     "end_scene.now": "Now · {date}",

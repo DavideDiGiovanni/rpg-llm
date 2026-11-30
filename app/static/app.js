@@ -232,6 +232,7 @@ function updateControls() {
   byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playerField.value;
   byId("end-scene").disabled = busy();
   byId("pass-time").disabled = busy();
+  byId("pass-time").hidden = !selectedCampaign();
   byId("retry").disabled = busy();
   byId("message").readOnly = busy();
   byId("send").disabled = busy() || !byId("message").value.trim();
@@ -826,7 +827,6 @@ function renderScene(visibleMessages = state.scene.messages) {
   ].filter(Boolean).join(" · ");
   meta.hidden = false;
   byId("end-scene").hidden = scene.closed;
-  byId("pass-time").hidden = scene.closed;
   byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed" : "stage.scene_ready");
   byId("turn").hidden = scene.closed;
   if (entranceScene !== scene.id) {
@@ -891,7 +891,7 @@ function closeScene() {
   contextRequest?.abort();
   characterNotesRequest?.abort();
   renderStageTitle();
-  for (const id of ["scene-meta", "pass-time", "end-scene", "messages", "turn", "closed-notice", "scene-context",
+  for (const id of ["scene-meta", "end-scene", "messages", "turn", "closed-notice", "scene-context",
     "character-sidebar"]) {
     byId(id).hidden = true;
   }
@@ -904,6 +904,7 @@ function selectCampaign() {
   if (state.scene && state.scene.campaign !== campaignField.value) closeScene();
   fillLocations();
   renderSavedScenes();
+  byId("pass-time").hidden = !selectedCampaign();
 }
 
 function showSelectedMemories(scene, options) {
@@ -1389,7 +1390,7 @@ const openEndScene = setupEndScene({
     showScene(scene);
   },
   onDone: (scene) => {
-    if (state.scene?.id !== scene.id) return;
+    if (!scene.id || state.scene?.id !== scene.id) return;
     showSelectedMemories(scene);
     showWorld(scene);
     review.show(scene);
@@ -1398,7 +1399,16 @@ const openEndScene = setupEndScene({
   },
 });
 byId("end-scene").addEventListener("click", () => {
-  if (state.scene && !state.scene.closed) openEndScene(state.scene);
+  const scene = state.scene;
+  if (!scene || scene.closed) return;
+  void perform(t("scenes.opening"), async () => {
+    const [current, campaign] = await Promise.all([
+      api(`/api/sessions/${encodeURIComponent(scene.id)}`), api(`/api/campaigns/${encodeURIComponent(scene.campaign)}`),
+    ]);
+    updateCampaign(campaign);
+    if (current.updated_at !== scene.updated_at) showScene(current, { collapseTools: false });
+    if (!current.closed) openEndScene(current);
+  });
 });
 /** Read campaigns and scenes again after they changed outside the page, keeping the selected campaign if it exists. */
 async function reloadCampaigns(selected = campaignField.value) {
@@ -1433,7 +1443,19 @@ const openPeople = setupPeople({
 });
 byId("open-people").addEventListener("click", openPeople);
 byId("pass-time").addEventListener("click", () => {
-  if (state.scene && !state.scene.closed) openEndScene(state.scene, "skip");
+  const campaign = selectedCampaign();
+  if (!campaign) return;
+  void perform(t("scenes.opening"), async () => {
+    const [latest, sessions] = await Promise.all([
+      api(`/api/campaigns/${encodeURIComponent(campaign.id)}`), api("/api/sessions"),
+    ]);
+    updateCampaign(latest);
+    const scenes = sessions.filter((scene) => scene.campaign === campaign.id);
+    const chosen = scenes.find((scene) => scene.id === state.scene?.id && !scene.closed)
+      ?? scenes.find((scene) => !scene.closed) ?? scenes[0];
+    if (chosen) openEndScene(await api(`/api/sessions/${encodeURIComponent(chosen.id)}`), "skip");
+    else openEndScene({ campaign: campaign.id }, "campaign");
+  });
 });
 
 byId("message").addEventListener("input", (event) => {

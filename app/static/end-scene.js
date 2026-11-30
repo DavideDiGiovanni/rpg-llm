@@ -14,31 +14,69 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   const content = dialog.querySelector(".modal-content");
   const days = byId("end-days");
   const moment = byId("end-moment");
+  const offscreenToggle = byId("end-offscreen");
+  const offscreenList = byId("end-offscreen-list");
+  const noteField = byId("end-note");
+  const stepList = byId("end-steps");
   const modes = {
     end: { title: t("scene.end_scene"), steps: ["update", "review", "profile", "time", "offscreen", "next"],
-      question: t("end_scene.question_end"), action: t("end_scene.close_scene") },
+      question: t("end_scene.question_end") },
     skip: { title: t("scene.pass_time"), steps: ["update", "review", "time", "offscreen"],
-      question: t("end_scene.question_skip"), action: t("end_scene.pass_time_action") },
+      question: t("end_scene.question_skip") },
+    campaign: { title: t("scene.pass_time"), steps: ["time"], question: t("end_scene.question_skip") },
   };
   let scene = null;
   let mode = modes.end;
   let busy = false;
-  let offscreenRequest = null;
-  // The note reaches the next scene through the off-screen actions once they are applied.
-  let noteInActions = false;
-  let nextPlayer = null;
-  let nextLocation = null;
+  let draft = null;
+  let draftKey = "";
   let defaultLocationRequest = 0;
   let profileCandidates = [];
-  const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign);
+  const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign, { onChange: saveNextCast });
+
+  function persist() {
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    } catch { /* The wizard is usable without browser storage. */ }
+  }
+
+  function savedDraft() {
+    try {
+      return JSON.parse(sessionStorage.getItem(draftKey));
+    } catch {
+      return null;
+    }
+  }
+
+  function clearDraft() {
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch { /* The wizard is usable without browser storage. */ }
+  }
+
+  function canVisit(step) {
+    if (!mode.steps.includes(step)) return false;
+    if (step === "offscreen") return draft.time.enabled && draft.time.valid;
+    if (step === "next") return draft.time.valid && (!draft.time.enabled || draft.reviewed);
+    return true;
+  }
+
+  function updateSteps() {
+    for (const item of stepList.children) {
+      const step = item.dataset.step;
+      item.hidden = !mode.steps.includes(step) || (step === "offscreen" && !draft.time.enabled);
+      const button = item.querySelector("button");
+      button.disabled = !canVisit(step);
+      if (step === draft.step) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+    }
+  }
 
   function show(step) {
+    draft.step = step;
     for (const section of dialog.querySelectorAll("section[data-step]")) section.hidden = section.dataset.step !== step;
-    for (const item of byId("end-steps").children) {
-      item.hidden = !mode.steps.includes(item.dataset.step);
-      item.toggleAttribute("aria-current", item.dataset.step === step);
-      item.classList.toggle("done", mode.steps.indexOf(item.dataset.step) < mode.steps.indexOf(step));
-    }
+    updateSteps();
+    persist();
   }
 
   function campaign() {
@@ -131,30 +169,42 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     byId("end-profile-ineligible").hidden = !sceneCharacters(scene).length || Boolean(profileCandidates.length);
   }
 
-  function afterReview() {
-    if (mode.steps.includes("profile")) {
+  function visit(step, { restore = false } = {}) {
+    if (busy || !canVisit(step)) return;
+    error.hidden = true;
+    show(step);
+    if (step === "review") {
+      void run(t("end_scene.loading_proposals"), loadReview);
+    } else if (step === "profile") {
       void run(t("end_scene.loading_profile"), async () => {
         await loadProfile();
-        show("profile");
       });
-    } else {
-      showTime();
+    } else if (step === "offscreen") {
+      renderOffscreen();
+      if (draft.plan === null && !restore) proposeOffscreen();
+    } else if (step === "next") {
+      showNext();
     }
   }
 
-  function showTime() {
+  function setupTime() {
     const current = campaign();
     byId("end-current-date").textContent = current?.date ? t("end_scene.now", { date: storyDateLabel(current.date) }) : "";
-    byId("end-offscreen").checked = current?.offscreen ?? true;
+    const hasScene = mode !== modes.campaign;
+    const time = draft.time;
+    offscreenToggle.closest("label").hidden = !hasScene;
+    offscreenToggle.checked = hasScene && (time?.enabled ?? current.offscreen ?? true);
+    byId("end-note-label").hidden = noteField.hidden = !hasScene;
+    noteField.value = time?.note ?? "";
     byId("end-time-question").textContent = mode.question;
-    byId("end-close-scene").textContent = mode.action;
     // Some time always passes; after the night only a later day is left.
     const next = MOMENTS[MOMENTS.indexOf(current?.date?.moment) + 1];
     const sameDay = dialog.querySelector("input[name=end-time][value=stesso_giorno]");
     sameDay.disabled = !next;
-    dialog.querySelector(`input[name=end-time][value=${next ? "stesso_giorno" : "giorni"}]`).checked = true;
-    updateTimeFields();
-    show("time");
+    const kind = time?.advance.kind ?? (next ? "stesso_giorno" : "giorni");
+    dialog.querySelector(`input[name=end-time][value=${kind}]`).checked = true;
+    days.value = time?.days ?? "1";
+    updateTimeFields(time?.advance.moment);
   }
 
   function timeAdvance() {
@@ -173,18 +223,30 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     preview.textContent = t("end_scene.new_date", { date: storyDateLabel(storyDateAt(dayIndex, advance.moment)) });
   }
 
-  function updateTimeFields() {
+  function updateTimeFields(chosenMoment) {
     const sameDay = timeAdvance().kind === "stesso_giorno";
     const currentMoment = MOMENTS.indexOf(campaign()?.date?.moment);
     byId("end-days-field").hidden = sameDay;
     for (const option of moment.options) option.disabled = sameDay && MOMENTS.indexOf(option.value) <= currentMoment;
-    moment.value = sameDay ? MOMENTS[currentMoment + 1] : "mattina";
-    updateTimePreview();
+    moment.value = chosenMoment ?? (sameDay ? MOMENTS[currentMoment + 1] : "mattina");
+    recordTime();
   }
 
-  function afterTime() {
-    if (mode.steps.includes("next")) showNext();
-    else dialog.close();
+  function recordTime() {
+    const advance = timeAdvance();
+    const current = { advance, days: days.value, note: noteField.value, enabled: offscreenToggle.checked,
+      valid: advance.kind === "stesso_giorno" || days.validity.valid };
+    const previous = draft.time;
+    if (previous && (previous.enabled !== current.enabled || previous.note !== current.note
+      || JSON.stringify(previous.advance) !== JSON.stringify(current.advance))) {
+      draft.plan = null;
+      draft.reviewed = false;
+    }
+    draft.time = current;
+    byId("end-close-scene").textContent = t(mode === modes.end || current.enabled ? "common.next" : "end_scene.pass_time_action");
+    updateTimePreview();
+    updateSteps();
+    persist();
   }
 
   function showPick(prefix, entry) {
@@ -196,33 +258,42 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function setNextLocation(place) {
-    nextLocation = place;
+    draft.next.location = place;
     byId("end-location-name").hidden = !place;
     showPick("end-location", place ?? { name: "" });
     byId("end-open-next").disabled = !place;
+    persist();
   }
 
   function setNextPlayer(hero) {
-    nextPlayer = hero.id;
+    draft.next.player = hero.id;
     showPick("end-player", hero);
+    persist();
+  }
+
+  function saveNextCast() {
+    if (!draft?.next) return;
+    draft.next.cast = nextCast.ids();
+    persist();
   }
 
   function showNext() {
     const request = ++defaultLocationRequest;
-    setNextLocation(null);
-    nextCast.set(sceneCharacters(scene).map((character) => worldEntry("characters", character)));
-    setNextPlayer(worldEntry("players", scene.player));
-    show("next");
-    if (scene.location) {
+    draft.next ??= { location: null, player: scene.player, cast: sceneCharacters(scene) };
+    setNextLocation(draft.next.location);
+    nextCast.set(draft.next.cast.map((character) => worldEntry("characters", character)));
+    setNextPlayer(worldEntry("players", draft.next.player));
+    if (scene.location && !draft.next.location) {
       void api(campaignLibraryPath(scene.campaign, "locations", scene.location)).then((place) => {
-        if (request === defaultLocationRequest && dialog.open && !nextLocation && place.selectable) {
+        if (request === defaultLocationRequest && dialog.open && draft.step === "next" && !draft.next.location && place.selectable) {
           setNextLocation(place);
         }
       }).catch(() => {});
     }
   }
 
-  function offscreenItem({ chi, testo, noto_a, situazione }) {
+  function offscreenItem(action) {
+    const { chi, testo, noto_a, situazione, ignored } = action;
     const item = document.createElement("li");
     item.className = "memory-entry offscreen-action";
     const heading = document.createElement("label");
@@ -230,19 +301,26 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const ignore = document.createElement("input");
     ignore.type = "checkbox";
     ignore.className = "offscreen-ignore";
-    ignore.addEventListener("change", () => item.classList.toggle("ignored", ignore.checked));
+    ignore.checked = Boolean(ignored);
+    item.classList.toggle("ignored", ignore.checked);
+    ignore.addEventListener("change", () => {
+      item.classList.toggle("ignored", ignore.checked);
+      changeOffscreen(action, "ignored", ignore.checked);
+    });
     heading.append(chi, " · ", ignore, ` ${t("end_scene.ignore")}`);
     const text = document.createElement("textarea");
     text.className = "offscreen-text";
     text.rows = 2;
     text.maxLength = 500;
     text.value = testo;
+    text.addEventListener("input", () => changeOffscreen(action, "testo", text.value));
     text.setAttribute("aria-label", t("end_scene.what_they_do", { name: chi }));
     const known = document.createElement("select");
     known.className = "offscreen-known";
     known.setAttribute("aria-label", t("end_scene.who_knows"));
     known.replaceChildren(...Object.entries(KNOWN_BY).map(([value, label]) => new Option(label, value)));
     known.value = noto_a;
+    known.addEventListener("change", () => changeOffscreen(action, "noto_a", known.value));
     const situationLabel = document.createElement("label");
     situationLabel.className = "memory-evidence";
     situationLabel.textContent = t("end_scene.situation");
@@ -251,29 +329,78 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     situation.rows = 2;
     situation.maxLength = 800;
     situation.value = situazione;
+    situation.addEventListener("input", () => changeOffscreen(action, "situazione", situation.value));
     situationLabel.append(situation);
-    item.dataset.who = chi;
     item.append(heading, text, known, situationLabel);
     return item;
   }
 
+  function changeOffscreen(action, field, value) {
+    action[field] = value;
+    draft.reviewed = false;
+    updateSteps();
+    persist();
+  }
+
+  function renderOffscreen() {
+    const actions = draft.plan ?? [];
+    offscreenList.replaceChildren(...actions.map(offscreenItem));
+    byId("end-offscreen-empty").hidden = draft.plan === null || Boolean(actions.length);
+    byId("end-offscreen-confirm").hidden = !actions.length;
+    byId("end-offscreen-ignore").textContent = t(draft.plan?.length === 0 ? "common.next" : "end_scene.dismiss_all");
+  }
+
   function proposeOffscreen() {
     void run(t("end_scene.imagining"), async () => {
-      const plan = await api(`/api/sessions/${encodeURIComponent(scene.id)}/offscreen`, offscreenRequest);
-      byId("end-offscreen-list").replaceChildren(...plan.azioni.map(offscreenItem));
-      byId("end-offscreen-empty").hidden = Boolean(plan.azioni.length);
-      byId("end-offscreen-confirm").hidden = !plan.azioni.length;
-      byId("end-offscreen-ignore").textContent = t(plan.azioni.length ? "end_scene.dismiss_all" : "common.next");
+      const plan = await api(sceneApi(scene.id, "offscreen"), {
+        since: draft.since, note: draft.time.note.trim(), advance: draft.time.advance,
+      });
+      draft.plan = plan.azioni;
+      draft.reviewed = false;
+      renderOffscreen();
+      updateSteps();
+      persist();
     });
   }
 
-  function showOffscreen(since, note) {
-    offscreenRequest = { since, note };
-    byId("end-offscreen-list").replaceChildren();
-    byId("end-offscreen-empty").hidden = true;
-    byId("end-offscreen-confirm").hidden = true;
-    show("offscreen");
-    proposeOffscreen();
+  function acceptedActions() {
+    return draft.time.enabled && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
+      .map(({ chi, testo, noto_a, situazione }) => ({ chi, testo: testo.trim(), noto_a, situazione: situazione.trim() })) : [];
+  }
+
+  function finish(nextScene = null) {
+    const opening = Boolean(nextScene);
+    void run(t(opening ? "scenes.preparing_opening" : "end_scene.time_passes"), async () => {
+      const advance = { ...draft.time.advance, since: draft.since };
+      if (mode === modes.campaign) {
+        onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/time`, advance));
+      } else {
+        const request = { ...advance, expected_updated_at: draft.updatedAt, azioni: acceptedActions(), note: draft.time.note.trim() };
+        if (opening) request.next_scene = nextScene;
+        const result = await api(sceneApi(scene.id, mode === modes.end ? "end" : "time"), request);
+        scene = result.session;
+        onTimePassed(result.session, result.campaign);
+        if (result.next_session) onOpened(result.next_session);
+      }
+      clearDraft();
+      dialog.close();
+    }, { preparingScene: opening });
+  }
+
+  function reviewOffscreen(ignoreAll) {
+    if (!ignoreAll && draft.plan.some(({ ignored, testo }) => !ignored && testo.trim().length < 8)) {
+      showError(t("end_scene.action_too_short"));
+      return;
+    }
+    if (ignoreAll) {
+      draft.plan = (draft.plan ?? []).map((action) => ({ ...action, ignored: true }));
+      renderOffscreen();
+    }
+    draft.reviewed = true;
+    updateSteps();
+    persist();
+    if (mode === modes.end) visit("next");
+    else finish();
   }
 
   byId("end-update").addEventListener("click", () => run(t("end_scene.processing_memories"), async () => {
@@ -298,7 +425,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       await loadReview();
     }
   }));
-  byId("end-to-profile").addEventListener("click", afterReview);
+  byId("end-to-profile").addEventListener("click", () => visit(mode === modes.end ? "profile" : "time"));
   byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {
     try {
       await analyzeReviewPaths(profileCandidates.map((character) => sceneMemories(scene.id, character, "profile/analyze")));
@@ -308,76 +435,48 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }));
   // New names in the relations just approved are linked to their person; the proposals wait in the pending proposals box.
   byId("end-to-time").addEventListener("click", () => run(t("end_scene.linking_names"), async () => {
-    try {
-      await api(`${aliasesPath(scene.campaign)}/link`, { all: false });
-    } finally {
-      showTime();
-    }
+    await api(`${aliasesPath(scene.campaign)}/link`, { all: false });
+    show("time");
   }));
-  for (const radio of dialog.querySelectorAll("input[name=end-time]")) radio.addEventListener("change", updateTimeFields);
-  days.addEventListener("input", updateTimePreview);
-  moment.addEventListener("change", updateTimePreview);
-  byId("end-offscreen").addEventListener("change", (event) => {
-    const enabled = event.currentTarget.checked;
+  for (const item of stepList.children) item.querySelector("button").addEventListener("click", () => visit(item.dataset.step));
+  for (const radio of dialog.querySelectorAll("input[name=end-time]")) radio.addEventListener("change", () => updateTimeFields());
+  days.addEventListener("input", recordTime);
+  moment.addEventListener("change", recordTime);
+  noteField.addEventListener("input", recordTime);
+  offscreenToggle.addEventListener("change", () => {
+    const enabled = offscreenToggle.checked;
     void run(t("common.saving"), async () => {
-      onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/offscreen`, { enabled }, "PUT"));
+      try {
+        onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/offscreen`, { enabled }, "PUT"));
+      } catch (failure) {
+        offscreenToggle.checked = draft.time.enabled;
+        throw failure;
+      }
+      recordTime();
     });
   });
   byId("end-close-scene").addEventListener("click", () => {
-    const advance = timeAdvance();
-    if (advance.kind === "giorni" && !days.reportValidity()) return;
-    void run(t("end_scene.time_passes"), async () => {
-      const since = campaign()?.date;
-      const note = byId("end-note").value.trim();
-      const ended = mode.steps.includes("next")
-        ? await api(`/api/sessions/${encodeURIComponent(scene.id)}/end`, advance)
-        : await api(`/api/sessions/${encodeURIComponent(scene.id)}/time`, { ...advance, note });
-      scene = ended.session;
-      onTimePassed(ended.session, ended.campaign);
-      if (ended.campaign.offscreen && since) {
-        // The proposal needs the dialog idle: it runs once this action is over.
-        setTimeout(() => showOffscreen(since, note));
-      } else {
-        afterTime();
-      }
-    });
+    if (draft.time.advance.kind === "giorni" && !days.reportValidity()) return;
+    if (draft.time.enabled) visit("offscreen");
+    else if (mode === modes.end) visit("next");
+    else finish();
   });
   byId("end-offscreen-retry").addEventListener("click", proposeOffscreen);
-  byId("end-offscreen-ignore").addEventListener("click", afterTime);
-  byId("end-offscreen-confirm").addEventListener("click", () => {
-    const actions = [...byId("end-offscreen-list").children].filter((item) => !item.classList.contains("ignored"));
-    const azioni = actions.map((item) => ({
-      chi: item.dataset.who,
-      testo: item.querySelector(".offscreen-text").value.trim(),
-      noto_a: item.querySelector(".offscreen-known").value,
-      situazione: item.querySelector(".offscreen-situation").value.trim(),
-    }));
-    if (azioni.some(({ testo }) => testo.length < 8)) {
-      showError(t("end_scene.action_too_short"));
-      return;
-    }
-    void run(t("end_scene.applying_offscreen"), async () => {
-      if (azioni.length) {
-        await api(`/api/sessions/${encodeURIComponent(scene.id)}/offscreen/apply`, { azioni });
-        noteInActions = true;
-      }
-      afterTime();
+  byId("end-offscreen-ignore").addEventListener("click", () => reviewOffscreen(true));
+  byId("end-offscreen-confirm").addEventListener("click", () => reviewOffscreen(false));
+  byId("end-open-next").addEventListener("click", () => {
+    const { location, player, cast } = draft.next;
+    finish({
+      campaign: scene.campaign,
+      player,
+      ...locationSelection(location),
+      characters: cast,
+      time_note: acceptedActions().length ? "" : draft.time.note.trim(),
     });
   });
-  byId("end-open-next").addEventListener("click", () => run(t("scenes.preparing_opening"), async () => {
-    const next = await api("/api/sessions", {
-      campaign: scene.campaign,
-      player: nextPlayer,
-      ...locationSelection(nextLocation),
-      characters: nextCast.ids(),
-      time_note: noteInActions ? "" : byId("end-note").value.trim(),
-    });
-    dialog.close();
-    onOpened(next);
-  }, { preparingScene: true }));
   byId("end-choose-player").addEventListener("click", () => choose("players", campaign(), setNextPlayer));
   byId("end-choose-location").addEventListener("click", () => choose("locations", campaign(), setNextLocation));
-  byId("end-not-now").addEventListener("click", () => dialog.close());
+  byId("end-not-now").addEventListener("click", () => finish());
   dialog.addEventListener("cancel", (event) => {
     if (close.disabled) event.preventDefault();
   });
@@ -387,12 +486,19 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     defaultLocationRequest += 1;
     scene = current;
     mode = modes[kind];
+    draftKey = `gdr.scene-time.${kind}.${scene.id ?? scene.campaign}`;
+    const since = campaign().date;
+    const updatedAt = scene.updated_at ?? null;
+    const saved = savedDraft();
+    draft = saved?.updatedAt === updatedAt && saved?.since && JSON.stringify(saved.since) === JSON.stringify(since)
+      ? saved : { step: mode.steps[0], since, updatedAt, time: null, plan: null, reviewed: false, next: null };
     byId("end-scene-title").textContent = mode.title;
     error.hidden = true;
     showVeil("");
-    byId("end-note").value = "";
-    noteInActions = false;
-    show("update");
+    setupTime();
+    const step = canVisit(draft.step) ? draft.step : "time";
+    show(step);
     dialog.showModal();
+    visit(step, { restore: true });
   };
 }

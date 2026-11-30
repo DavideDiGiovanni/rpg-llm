@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
 from app.aliases import name_key, player_alias_keys, read_aliases
-from app.i18n import WRITTEN_IN, Language
+from app.i18n import WRITTEN_IN, AppError, Language
 from app.memories import (
     ARCHIVE_LOCK,
     ROLE_LABELS,
@@ -22,7 +22,8 @@ from app.memories import (
     save_archive,
 )
 from app.provider import ChatMessage, ChatProvider, GameProfile, Settings
-from app.storage import CAST, FIRST_HEADING, Campaign, Project, Session, Slug, StoryDate, TimeNote
+from app.storage import CAST, FIRST_HEADING, Campaign, Project, Session, Slug, StoryDate, TimeAdvance, TimeNote
+from app.tasks import whole_campaign
 from app.world import (
     RECENT_EVENTS,
     WORLD_FACT_LENGTH,
@@ -93,6 +94,7 @@ class OffscreenPlan(BaseModel):
 class OffscreenRequest(BaseModel):
     since: StoryDate
     note: TimeNote = ""
+    advance: TimeAdvance | None = None
 
 
 class OffscreenResult(BaseModel):
@@ -171,6 +173,10 @@ def propose_offscreen(
     provider_factory: Callable[[GameProfile], ChatProvider], *, language: Language,
 ) -> OffscreenPlan:
     campaign = project.campaign(session.campaign)
+    if request.advance is not None:
+        if request.since != campaign.date:
+            raise AppError("error.time.date_changed", status_code=409)
+        campaign = campaign.model_copy(update={"date": request.advance.apply(campaign.date)})
     until = campaign.date
     if request.since.position >= until.position:
         return OffscreenPlan(azioni=[])
@@ -188,14 +194,22 @@ def propose_offscreen(
     return plan
 
 
-def apply_offscreen(project: Project, session: Session, plan: OffscreenPlan) -> OffscreenResult:
+def action_actors(project: Project, session: Session) -> dict[str, Slug]:
+    return {name.casefold(): slug for slug, name in campaign_npcs(project, session).items()}
+
+
+def apply_offscreen(
+    project: Project, session: Session, plan: OffscreenPlan, *, date: StoryDate | None = None,
+) -> OffscreenResult:
     """Record the confirmed actions as approved world events and facts, and as memories of the NPCs who acted."""
-    date = project.campaign(session.campaign).date
+    if date is None:
+        date = project.campaign(session.campaign).date
     day = date.ordinal
     now = datetime.now(UTC)
     with WORLD_LOCK:
         world = read_world(project, session)
         known = {event.id for event in world.events}
+        facts = {fact.id for fact in world.facts}
         added = 0
         for action in plan.azioni:
             event_id = identifier("fuori scena", action.testo, str(day))
@@ -206,15 +220,17 @@ def apply_offscreen(project: Project, session: Session, plan: OffscreenPlan) -> 
                 ))
                 known.add(event_id)
                 added += 1
-            if action.situazione:
+            fact_id = identifier("fuori scena", event_id, action.chi, action.situazione)
+            if action.situazione and fact_id not in facts:
                 supersede_pending(world.facts, "personaggio", action.chi)
                 world.facts.append(WorldFact(
-                    id=identifier("personaggio", action.chi, action.situazione, now.isoformat()), kind="personaggio",
+                    id=fact_id, kind="personaggio",
                     subject=action.chi, text=action.situazione, origin="offscreen", status="approved", created_at=now,
                 ))
+                facts.add(fact_id)
         save_world(project, session, world)
 
-    by_name = {name.casefold(): slug for slug, name in campaign_npcs(project, session).items()}
+    by_name = action_actors(project, session)
     remembered = 0
     for action in plan.azioni:
         slug = by_name.get(action.chi.casefold())
@@ -242,13 +258,15 @@ def offscreen_router(
 
     @router.post("")
     def propose(session_id: Slug, request: OffscreenRequest) -> OffscreenPlan:
-        settings = read_settings()
-        return propose_offscreen(
-            project, project.read(session_id), request, settings.game, provider_factory, language=settings.language,
-        )
+        with whole_campaign(project.read(session_id).campaign):
+            settings = read_settings()
+            return propose_offscreen(
+                project, project.read(session_id), request, settings.game, provider_factory, language=settings.language,
+            )
 
     @router.post("/apply")
     def apply(session_id: Slug, plan: OffscreenPlan) -> OffscreenResult:
-        return apply_offscreen(project, project.read(session_id), plan)
+        with whole_campaign(project.read(session_id).campaign):
+            return apply_offscreen(project, project.read(session_id), plan)
 
     return router

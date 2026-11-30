@@ -13,8 +13,8 @@ from app.checkpoints import (
     save_checkpoint,
 )
 from app.i18n import AppError
-from app.main import create_app
-from app.storage import Campaign, Message, SceneSelection, Session, StoryDate, TimeAdvance, TimeSkip
+from app.main import EndSceneProgress, TimeProgress, create_app
+from app.storage import Campaign, Message, SceneSelection, Session, StoryDate, TimeAdvance
 from app.tasks import CLAIMS
 
 TURNS = [
@@ -28,6 +28,19 @@ def routes(project, provider=None):
     return {
         (next(iter(route.methods)), route.path): route.endpoint for route in app.routes if hasattr(route, "methods")
     }
+
+
+def test_failed_checkpoint_removes_its_incomplete_folder(project, campaign, make_scene, monkeypatch):
+    scene = make_scene([])
+
+    def fail_write(_project, _folder, _checkpoint):
+        raise OSError("could not finish the checkpoint")
+
+    monkeypatch.setattr("app.checkpoints.write_checkpoint", fail_write)
+    with pytest.raises(OSError):
+        save_checkpoint(project, scene.id, "auto", "Fine scena")
+    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoint"
+    assert list(folder.iterdir()) == []
 
 
 def remember(project, scene, identifier, message_number):
@@ -144,8 +157,8 @@ def test_scene_flow_saves_automatic_checkpoints(project, campaign):
     scene = endpoints["POST", "/api/sessions"](SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
     scene.messages += [Message(role="user", content=TURNS[0][0]), Message(role="assistant", content=TURNS[0][1])]
     project.save(scene)
-    endpoints["POST", "/api/sessions/{session_id}/time"](scene.id, TimeSkip(kind="stesso_giorno", moment="sera"))
-    endpoints["POST", "/api/sessions/{session_id}/end"](scene.id, TimeAdvance(kind="giorni", days=1, moment="alba"))
+    endpoints["POST", "/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="stesso_giorno", moment="sera"))
+    endpoints["POST", "/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni", days=1, moment="alba"))
 
     saved = list_checkpoints(project, campaign)
     assert [(checkpoint.name, checkpoint.message_count) for checkpoint in saved] == [

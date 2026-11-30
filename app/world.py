@@ -3,7 +3,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter
@@ -57,7 +57,7 @@ CARRY_MESSAGES = 4
 RECENT_EVENTS = 10
 WORLD_FACT_LENGTH = 800
 # Guards every read-modify-write of a world archive.
-WORLD_LOCK = Lock()
+WORLD_LOCK = RLock()
 GENERATED_NOTICE = "<!-- Generato dall'app dallo stato del mondo approvato. -->"
 
 

@@ -84,14 +84,18 @@ def save_checkpoint(project: Project, session_id: Slug, kind: Literal["manual", 
         )
         folder = source / CHECKPOINTS / checkpoint.id
         folder.mkdir(parents=True)
-        for filename in (CAMPAIGN_FILE, *WORLD_FILES):
-            if (source / filename).is_file():
-                copy2(source / filename, folder / filename)
-        if (source / NPC_FOLDER).is_dir():
-            copytree(source / NPC_FOLDER, folder / NPC_FOLDER)
-        write_atomically(project.root, folder / SCENE_FILE, session.model_dump_json(indent=2).encode("utf-8") + b"\n")
-        # Written last: a folder without it is an interrupted checkpoint and stays out of the list.
-        write_checkpoint(project, folder, checkpoint)
+        try:
+            for filename in (CAMPAIGN_FILE, *WORLD_FILES):
+                if (source / filename).is_file():
+                    copy2(source / filename, folder / filename)
+            if (source / NPC_FOLDER).is_dir():
+                copytree(source / NPC_FOLDER, folder / NPC_FOLDER)
+            write_atomically(project.root, folder / SCENE_FILE, session.model_dump_json(indent=2).encode("utf-8") + b"\n")
+            # Written last so a partial checkpoint never appears in the list.
+            write_checkpoint(project, folder, checkpoint)
+        except Exception:
+            rmtree(folder, ignore_errors=True)
+            raise
     return checkpoint
 
 

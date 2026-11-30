@@ -230,27 +230,27 @@ button:disabled, select:disabled {
 .end-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1rem;
+  gap: 0.35rem;
   margin: 0 0 0.8rem;
   padding: 0;
   color: var(--muted);
   font-size: 0.8rem;
   list-style: none;
-  counter-reset: step;
 }
 
-.end-steps li::before {
-  counter-increment: step;
-  content: counter(step) ". ";
+.end-steps button {
+  margin: 0;
+  padding: 0.25rem 0.55rem;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
 }
 
-.end-steps li[aria-current] {
+.end-steps button[aria-current] {
   color: var(--accent);
   font-weight: 650;
-}
-
-.end-steps li.done {
-  text-decoration: line-through;
+  border-color: var(--accent);
 }
 
 .end-option {

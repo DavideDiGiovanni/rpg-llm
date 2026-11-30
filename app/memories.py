@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from itertools import zip_longest
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from typing import Annotated, Any, Callable, Literal
 from unicodedata import normalize
 
@@ -264,7 +264,7 @@ class UnsupportedMemory(HeuristicMemory):
 
 MemoryLog = Callable[[dict[str, Any]], None]
 # Guards every read-modify-write of a memory archive, from memory analysis and profile updates alike.
-ARCHIVE_LOCK = Lock()
+ARCHIVE_LOCK = RLock()
 GENERATED_NOTICE = "<!-- Generato dall'app dalle memorie approvate. Scrivi gli appunti in appunti.md. -->"
 
 logger = logging.getLogger(__name__)

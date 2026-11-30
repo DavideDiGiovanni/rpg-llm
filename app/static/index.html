@@ -527,12 +527,12 @@
     </div>
     <div class="modal-content end-scene">
       <ol class="end-steps" id="end-steps">
-        <li data-step="update" data-i18n="end_scene.step_update"></li>
-        <li data-step="review" data-i18n="end_scene.step_review"></li>
-        <li data-step="profile" data-i18n="end_scene.step_profile"></li>
-        <li data-step="time" data-i18n="end_scene.step_time"></li>
-        <li data-step="offscreen" data-i18n="end_scene.step_offscreen"></li>
-        <li data-step="next" data-i18n="end_scene.step_next"></li>
+        <li data-step="update"><button type="button" data-i18n="end_scene.step_update"></button></li>
+        <li data-step="review"><button type="button" data-i18n="end_scene.step_review"></button></li>
+        <li data-step="profile"><button type="button" data-i18n="end_scene.step_profile"></button></li>
+        <li data-step="time"><button type="button" data-i18n="end_scene.step_time"></button></li>
+        <li data-step="offscreen"><button type="button" data-i18n="end_scene.step_offscreen"></button></li>
+        <li data-step="next"><button type="button" data-i18n="end_scene.step_next"></button></li>
       </ol>
       <p class="error" id="end-error" role="alert" hidden></p>
       <section data-step="update">
@@ -579,7 +579,7 @@
           </select>
         </label>
         <p class="notice" id="end-next-date"></p>
-        <label for="end-note" data-i18n="end_scene.note"></label>
+        <label id="end-note-label" for="end-note" data-i18n="end_scene.note"></label>
         <textarea id="end-note" rows="4" maxlength="1200"></textarea>
         <label class="end-option"><input type="checkbox" id="end-offscreen" checked> <span data-i18n="end_scene.propose_offscreen"></span></label>
         <div class="memory-actions">
