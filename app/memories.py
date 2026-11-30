@@ -751,12 +751,12 @@ def locate_quote(quote: str, content: str) -> str | None:
     return content[positions[found]:positions[found + length - 1] + 1]
 
 
-def rewrite_entry(memory: MemoryEntry, text: str, source: str) -> MemoryEntry:
-    """A clearer wording of an approved memory, proposed as a merge of that memory alone."""
+def rewrite_entry(memory: MemoryEntry, text: str, source: str, voice: MemoryVoice = "third") -> MemoryEntry:
+    """A clearer wording of an approved memory, proposed as a merge of that memory alone, in the given voice."""
     return memory.model_copy(update={
         "id": memory_id(f"{memory.id} {text} {source}"), "text": text, "source": source, "origin": "merge",
         "merged_from": [memory.id], "status": "pending", "pinned": False, "proposed_text": None,
-        "archive_reason": None,
+        "archive_reason": None, "voice": voice,
     })
 
 

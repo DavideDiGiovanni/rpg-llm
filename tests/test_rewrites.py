@@ -4,6 +4,7 @@ import pytest
 
 import app.memories as memories
 from app.provider import Settings
+from app.reorganize import MergeProposal, ReorganizeAnalysis, apply_proposals
 from app.rewrites import rewrites_router
 from tests.conftest import JsonProvider
 
@@ -110,3 +111,29 @@ def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
 def test_analysis_instructions_ask_for_explicit_subjects(project):
     assert "soggetto esplicito" in project.prompt_rules("memory_style", "it")
     assert "explicit subject" in project.prompt_rules("memory_style", "en")
+
+
+def test_with_first_person_memories_rewrites_speak_in_the_first_person(project, scene):
+    settings = Settings.read(project.settings_path).model_copy(update={"memory_voice": "first"})
+    provider = rewrite_provider([{"numero": 1, "testo": "Milo Ferri mi ha detto di essere un cartografo",
+                                  "fonte": "detto da Milo Ferri"}])
+    propose = rewrites_router(project, lambda: settings, lambda _profile: provider).routes[0].endpoint
+    rewrite = proposed_rewrite(propose(scene.id))
+    assert rewrite.voice == "first"
+    assert memories.memory_style(project, settings.language, "first") in provider.system_prompts[0]
+
+
+def test_with_first_person_memories_merges_speak_in_the_first_person(scene):
+    archive = memories.MemoryArchive()
+    candidates = [
+        memories.MemoryEntry(id=f"c{number}", session=scene.id, message_numbers=[3], status="approved",
+                             text=text, source="vissuto in prima persona", evidence=[])
+        for number, text in enumerate(["Milo Ferri mi ha mostrato l'incarico", "Ho verificato l'incarico di Milo"])
+    ]
+    archive.entries.extend(candidates)
+    analysis = ReorganizeAnalysis(archiviazioni=[], fusioni=[MergeProposal(
+        numeri=[1, 2], testo="Milo Ferri mi ha mostrato l'incarico e l'ho verificato", fonte="vissuto in prima persona",
+    )])
+    apply_proposals(analysis, candidates, archive, scene.id, "first")
+    merged = next(entry for entry in archive.entries if entry.origin == "merge")
+    assert merged.voice == "first" and merged.merged_from == ["c0", "c1"]

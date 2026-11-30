@@ -121,7 +121,7 @@ def rewrites_router(
             settings = read_settings()
             profile = settings.memory
             messages, candidates = rewrite_messages(
-                project, npc, archive, character, style=memory_style(project, settings.language),
+                project, npc, archive, character, style=memory_style(project, settings.language, settings.memory_voice),
             )
             if not candidates:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
@@ -142,7 +142,7 @@ def rewrites_router(
                     elif (entry.text, entry.source) == (proposal.testo, proposal.fonte):
                         outcomes.append({"number": number, "outcome": "rejected", "reason": "Testo invariato."})
                     else:
-                        rewrite = rewrite_entry(entry, proposal.testo, proposal.fonte)
+                        rewrite = rewrite_entry(entry, proposal.testo, proposal.fonte, settings.memory_voice)
                         if rewrite.id not in by_id:
                             latest.entries.append(rewrite)
                         outcomes.append({"number": number, "outcome": "accepted", "id": rewrite.id})
