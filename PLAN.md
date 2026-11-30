@@ -119,6 +119,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - Profile and relationships always enter the context. Memories take the space left within the limit of the memories section. The context states that the profile prevails over the base card when the two describe the same aspect; `character.md` remains the starting personality.
 - The **Propose profile** button asks the Memory profile to review Who they are now and the relationships, starting from the base card, the approved profile and the approved memories. Each proposal concerns one section, the profile or the relationship with one person, and quotes the memories that motivate it. The app discards proposals without valid memories or identical to the text in force, and logs the response in the memory log.
 - Every version of a section stays in the archive with status, origin (model or manual edit), quoted memories and date. The version in force is the last approved version of each section. Undoing an approval brings the previous version back into force. A manual correction from the box becomes a new approved version.
+- In **Pending proposals** and in the **Profile** step of **End scene**, **Edit** saves a correction to the pending version while keeping the original text and its cited memories. The correction takes effect when the proposal is approved.
 - Hand-written notes live in `appunti.md` in the same folder and also enter the NPC's context.
 
 #### Linking people mentioned in a memory

@@ -179,6 +179,8 @@ MESSAGES = {
     "error.profile.update_running": "Un aggiornamento del profilo è già in corso per questo PNG.",
     "error.profile.no_approved_memories": "Approva almeno un ricordo prima di aggiornare il profilo.",
     "error.profile.version_not_found": "Versione del profilo non trovata.",
+    "error.profile.proposal_not_pending": "Puoi modificare solo le proposte di profilo in attesa.",
+    "error.profile.proposal_changed": "Il testo della proposta è cambiato. Rileggilo prima di approvarlo.",
     # Memory reorganization: reorganize.py.
     "error.reorganize.running": "Un riordino dei ricordi è già in corso per questo PNG.",
     # Memory rewrites: rewrites.py.
@@ -407,6 +409,8 @@ MESSAGES = {
     "review.memory_rewrite": "Riscrittura di un ricordo",
     "review.reason": "Motivo: {reason}",
     "review.profile": "Profilo · {person}",
+    "review.edit_profile": "Modifica proposta di profilo",
+    "review.profile_too_short": "Scrivi almeno {count} caratteri.",
     "review.event": "Evento · {known_by}",
     "review.alias": "Alias · {name}",
     "review.new_person": "persona nuova",

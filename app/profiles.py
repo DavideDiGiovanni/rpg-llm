@@ -51,6 +51,14 @@ class ManualProfile(BaseModel):
     text: ProfileText
 
 
+class ProfileEdit(BaseModel):
+    text: ProfileText
+
+
+class ProfileReview(MemoryReview):
+    expected_text: str | None = None
+
+
 PROFILE_SCHEMA = ProfileAnalysis.model_json_schema()
 PROFILE_INSTRUCTIONS = """Aggiorna il profilo del PNG indicato in una campagna di gioco di ruolo.
 Ricevi la scheda di base, il profilo in vigore e i ricordi approvati del PNG, numerati.
@@ -143,6 +151,12 @@ def profiles_router(
         sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", character), count=1).strip()
         return project.npc_name(session, character), sheet
 
+    def find_version(archive: MemoryArchive, version_id: Slug) -> ProfileVersion:
+        version = next((version for version in archive.profile if version.id == version_id), None)
+        if version is None:
+            raise AppError("error.profile.version_not_found", status_code=404)
+        return version
+
     @router.post("/analyze")
     def analyze_profile(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:
         session = project.read(session_id)
@@ -189,22 +203,39 @@ def profiles_router(
 
     @router.put("/{version_id}")
     def review_profile(
-        session_id: Slug, version_id: Slug, review: MemoryReview, character: Slug | None = None,
+        session_id: Slug, version_id: Slug, review: ProfileReview, character: Slug | None = None,
     ) -> MemoryState:
         session = project.read(session_id)
         character = scene_character(session, character, required=True)
         with ARCHIVE_LOCK:
             archive = read_archive(project, session, character)
-            version = next((version for version in archive.profile if version.id == version_id), None)
-            if version is None:
-                raise AppError("error.profile.version_not_found", status_code=404)
+            version = find_version(archive, version_id)
             if version.status == "dismissed" and review.status != "dismissed":
                 raise AppError("error.proposal.dismissed", status_code=409)
+            if review.status == "approved" and review.expected_text is not None and review.expected_text != version.text:
+                raise AppError("error.profile.proposal_changed", status_code=409)
             if version.status != review.status:
                 version.status = review.status
                 if review.status == "approved":
                     archive.profile.remove(version)
                     archive.profile.append(version)
+                save_archive(project, session, archive, character)
+            return scene_view(archive, session)
+
+    @router.patch("/{version_id}")
+    def edit_profile_proposal(
+        session_id: Slug, version_id: Slug, edit: ProfileEdit, character: Slug | None = None,
+    ) -> MemoryState:
+        session = project.read(session_id)
+        character = scene_character(session, character, required=True)
+        with ARCHIVE_LOCK:
+            archive = read_archive(project, session, character)
+            version = find_version(archive, version_id)
+            if version.status != "pending":
+                raise AppError("error.profile.proposal_not_pending", status_code=409)
+            if version.text != edit.text:
+                version.proposed_text = version.proposed_text or version.text
+                version.text = edit.text
                 save_archive(project, session, archive, character)
             return scene_view(archive, session)
 

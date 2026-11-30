@@ -103,8 +103,9 @@ function memoryProposal(entry, entries) {
   };
 }
 
-function decideProposal({ path, onlyPending }, status, reason = null) {
+function decideProposal({ path, onlyPending, kind, text }, status, reason = null) {
   const body = onlyPending ? { status, only_pending: true } : { status };
+  if (kind === "profile" && status === "approved") body.expected_text = text;
   return api(path, reason ? { ...body, reason } : body, "PUT");
 }
 
@@ -129,6 +130,7 @@ async function pendingNpcProposals(scene, character) {
       path: memories(`profile/${encodeURIComponent(version.id)}`),
       title: t("review.profile", { person: version.person ?? t("common.who_now") }),
       text: version.text,
+      note: version.proposed_text ? t("memories.edited_by_hand") : undefined,
       previous: profileInForce.get(version.person)?.text,
     })),
   ];
@@ -203,11 +205,62 @@ function updateScene(scene) {
   ]);
 }
 
-function proposalItems(proposals, decide) {
-  return proposals.map((proposal) => reviewItem({
+function editProfileProposal(proposal, onSaved, reload) {
+  const dialog = byId("profile-proposal-dialog");
+  const form = byId("profile-proposal-form");
+  const field = byId("profile-proposal-text");
+  const error = byId("profile-proposal-error");
+  const save = byId("profile-proposal-save");
+  const cancel = byId("profile-proposal-cancel");
+  byId("profile-proposal-label").textContent = proposal.title;
+  field.value = proposal.text;
+  field.setCustomValidity("");
+  field.oninput = () => field.setCustomValidity("");
+  error.hidden = true;
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = (event) => {
+    if (save.disabled) event.preventDefault();
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const text = field.value.trim();
+    if (text.length < field.minLength) {
+      field.setCustomValidity(t("review.profile_too_short", { count: field.minLength }));
+      field.reportValidity();
+      return;
+    }
+    error.hidden = true;
+    field.disabled = save.disabled = cancel.disabled = true;
+    save.textContent = t("common.saving");
+    try {
+      await api(proposal.path, { text }, "PATCH");
+      onSaved(text);
+      await reload().catch(() => {});
+      dialog.close();
+    } catch (failure) {
+      error.textContent = failure instanceof ApiError ? failure.message : t("common.failed_retry");
+      error.hidden = false;
+    } finally {
+      field.disabled = save.disabled = cancel.disabled = false;
+      save.textContent = t("common.save");
+    }
+  };
+  dialog.showModal();
+}
+
+function proposalItem(proposal, decide, reload) {
+  const edit = () => editProfileProposal(proposal, (text) => {
+    if (text === proposal.text) return;
+    proposal.text = text;
+    proposal.note = t("memories.edited_by_hand");
+    item.replaceWith(proposalItem(proposal, decide, reload));
+  }, reload);
+  const item = reviewItem({
     ...proposal,
     decisions: [
       [t("common.approve"), () => decide(proposal, "approved")],
+      ...(proposal.kind === "profile" ? [[t("common.edit"), edit]] : []),
       [t("common.dismiss"), proposal.fromAnalysis && collectingData()
         ? Object.assign([
           ...DISMISS_REASONS.map((reason) => [t(`review.dismiss_reason.${reason}`), () => decide(proposal, "dismissed", reason)]),
@@ -215,11 +268,16 @@ function proposalItems(proposals, decide) {
         ], { question: t("review.dismiss_reason.question") })
         : () => decide(proposal, "dismissed")],
     ],
-  }));
+  });
+  return item;
+}
+
+function proposalItems(proposals, decide, reload) {
+  return proposals.map((proposal) => proposalItem(proposal, decide, reload));
 }
 
 /** One collapsible group per owner, with its proposals and an Approve all for the group alone. */
-function proposalGroups(proposals, decide, approveAll) {
+function proposalGroups(proposals, decide, approveAll, reload) {
   const groups = new Map();
   for (const proposal of proposals) {
     if (!groups.has(proposal.group.key)) groups.set(proposal.group.key, { ...proposal.group, proposals: [] });
@@ -250,7 +308,7 @@ function proposalGroups(proposals, decide, approveAll) {
     summary.append(name, count);
     const list = document.createElement("ul");
     list.className = "memory-list";
-    list.replaceChildren(...proposalItems(group.proposals, decide));
+    list.replaceChildren(...proposalItems(group.proposals, decide, reload));
     const approve = document.createElement("button");
     approve.type = "button";
     approve.className = "secondary";
@@ -315,6 +373,7 @@ function setupReview(onChanged) {
       (group) => perform(t("common.approving"), async () => {
         for (const proposal of group) await decideProposal(proposal, "approved");
       }),
+      load,
     ));
     byId("review-title").textContent = proposals.length
       ? t("review.title_count", { count: proposals.length })

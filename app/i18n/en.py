@@ -179,6 +179,8 @@ MESSAGES = {
     "error.profile.update_running": "A profile update is already in progress for this NPC.",
     "error.profile.no_approved_memories": "Approve at least one memory before updating the profile.",
     "error.profile.version_not_found": "Profile version not found.",
+    "error.profile.proposal_not_pending": "Only pending profile proposals can be edited.",
+    "error.profile.proposal_changed": "The proposal text has changed. Read it again before approving.",
     # Memory reorganization: reorganize.py.
     "error.reorganize.running": "A memory reorganization is already in progress for this NPC.",
     # Memory rewrites: rewrites.py.
@@ -407,6 +409,8 @@ MESSAGES = {
     "review.memory_rewrite": "Rewrite of a memory",
     "review.reason": "Reason: {reason}",
     "review.profile": "Profile · {person}",
+    "review.edit_profile": "Edit profile proposal",
+    "review.profile_too_short": "Enter at least {count} characters.",
     "review.event": "Event · {known_by}",
     "review.alias": "Alias · {name}",
     "review.new_person": "new person",

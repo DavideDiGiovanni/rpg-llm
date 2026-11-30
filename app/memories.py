@@ -152,6 +152,7 @@ class ProfileVersion(BaseModel):
     id: Slug
     person: str | None = None
     text: str
+    proposed_text: str | None = None
     memories: list[Slug] = Field(default_factory=list)
     origin: Literal["model", "manual"]
     status: Literal["pending", "approved", "dismissed"] = "pending"

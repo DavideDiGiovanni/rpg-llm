@@ -119,6 +119,7 @@ L'obiettivo è un mondo vivo: i PNG ricordano attraverso le scene e il mondo cam
 - Profilo e rapporti entrano sempre nel contesto. I ricordi occupano lo spazio che resta entro il limite della sezione memorie. Il contesto indica che il profilo vale sulla scheda di base quando i due descrivono lo stesso aspetto; `character.md` resta la personalità di partenza.
 - Il pulsante **Proponi profilo** chiede al profilo Memoria di rivedere Chi è ora e i rapporti a partire dalla scheda di base, dal profilo approvato e dai ricordi approvati. Ogni proposta riguarda una sezione, il profilo o il rapporto con una persona, e cita i ricordi che la motivano. L'app scarta le proposte senza ricordi validi o identiche al testo in vigore e registra la risposta nel log delle memorie.
 - Ogni versione di una sezione resta nell'archivio con stato, origine (modello o modifica a mano), ricordi citati e data. In vigore c'è l'ultima versione approvata di ogni sezione. Annullare un'approvazione riporta in vigore la versione precedente. Una correzione a mano dal riquadro diventa una nuova versione approvata.
+- In **Proposte da approvare** e nel passo **Profilo** di **Fine scena**, **Modifica** salva la correzione nella versione in attesa e conserva il testo originale e i ricordi citati. La correzione entra in vigore quando si approva la proposta.
 - Gli appunti scritti a mano stanno in `appunti.md` nella stessa cartella ed entrano anch'essi nel contesto del PNG.
 
 #### Collegare le persone menzionate nei ricordi

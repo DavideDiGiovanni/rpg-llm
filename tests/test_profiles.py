@@ -4,7 +4,7 @@ import pytest
 
 import app.memories as memories
 from app.i18n import AppError
-from app.profiles import ManualProfile, profiles_router
+from app.profiles import ManualProfile, ProfileEdit, ProfileReview, profiles_router
 from app.provider import Settings
 from tests.conftest import JsonProvider
 
@@ -63,12 +63,56 @@ def test_approved_profile_reaches_markdown_and_context(project, scene):
         {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [2]},
     ]))
     for version in endpoints["POST analyze"](scene.id).profile:
-        endpoints["PUT {version_id}"](scene.id, version.id, memories.MemoryReview(status="approved"))
+        endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status="approved"))
     markdown = (memories.memory_dir(project, scene) / "memorie.md").read_text()
     assert f"## Chi è ora\n\n{NOW}" in markdown
     assert f"## Cosa pensa di…\n\n### Milo Ferri\n\n{REGARD}" in markdown
     context = memories.memory_context(project, scene, 1024)
     assert NOW in context and REGARD in context and "## Ricordi" in context
+
+
+def test_editing_a_pending_profile_keeps_its_evidence_and_requires_approval(project, scene):
+    previous = "Lia conosce Milo Ferri da prima del suo arrivo in città."
+    corrected = "Lia conosceva già Milo Ferri e apprezza come ha riordinato l'archivio."
+    endpoints = routes(project, profile_provider([
+        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [1, 2]},
+    ]))
+    endpoints["POST manual"](scene.id, ManualProfile(person="Milo Ferri", text=previous))
+    version = endpoints["POST analyze"](scene.id).profile[-1]
+    edit = endpoints["PATCH {version_id}"]
+
+    edit(scene.id, version.id, ProfileEdit(text="Lia conosceva già Milo Ferri prima dell'incontro."))
+    result = edit(scene.id, version.id, ProfileEdit(text=corrected))
+    proposal = result.profile[-1]
+    assert (proposal.id, proposal.person, proposal.memories) == (version.id, version.person, version.memories)
+    assert (proposal.status, proposal.origin, proposal.text, proposal.proposed_text) == (
+        "pending", "model", corrected, REGARD,
+    )
+    context = memories.memory_context(project, scene, 1024)
+    assert previous in context and corrected not in context
+
+    review = endpoints["PUT {version_id}"]
+    with pytest.raises(AppError) as error:
+        review(scene.id, version.id, ProfileReview(status="approved", expected_text=REGARD))
+    assert error.value.status_code == 409
+    review(scene.id, version.id, ProfileReview(status="approved", expected_text=corrected))
+    context = memories.memory_context(project, scene, 1024)
+    assert corrected in context and previous not in context and REGARD not in context
+
+
+@pytest.mark.parametrize("status", ["approved", "dismissed"])
+def test_editing_a_reviewed_profile_proposal_is_rejected(project, scene, status):
+    endpoints = routes(project, profile_provider([
+        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [2]},
+    ]))
+    version, = endpoints["POST analyze"](scene.id).profile
+    endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status=status))
+
+    with pytest.raises(AppError) as error:
+        endpoints["PATCH {version_id}"](scene.id, version.id, ProfileEdit(text=NOW))
+    assert error.value.status_code == 409
+    saved, = memories.read_archive(project, scene).profile
+    assert (saved.status, saved.text, saved.proposed_text) == (status, REGARD, None)
 
 
 def test_undoing_an_approval_restores_the_previous_version(project, scene):
@@ -77,7 +121,7 @@ def test_undoing_an_approval_restores_the_previous_version(project, scene):
     endpoints["POST manual"](scene.id, ManualProfile(text=NOW))
     state = memories.read_memories(project, scene)
     assert memories.current_profile(memories.read_archive(project, scene))[0].text == NOW
-    endpoints["PUT {version_id}"](scene.id, state.profile[-1].id, memories.MemoryReview(status="pending"))
+    endpoints["PUT {version_id}"](scene.id, state.profile[-1].id, ProfileReview(status="pending"))
     in_force = memories.current_profile(memories.read_archive(project, scene))
     assert in_force[0].text == "Lia è una guardia scrupolosa e riservata."
 

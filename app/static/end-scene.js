@@ -108,6 +108,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
           await reload();
         }
       }),
+      reload,
     ));
     byId(empty).hidden = Boolean(proposals.length);
     return { proposals, profileCandidates: review.profileCandidates };

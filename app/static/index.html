@@ -616,6 +616,23 @@
     </div>
   </dialog>
 
+  <dialog class="modal" id="profile-proposal-dialog" aria-labelledby="profile-proposal-title">
+    <header class="modal-header">
+      <h2 id="profile-proposal-title" data-i18n="review.edit_profile"></h2>
+    </header>
+    <div class="modal-content">
+      <form class="profile-editor" id="profile-proposal-form">
+        <label for="profile-proposal-text" id="profile-proposal-label"></label>
+        <textarea id="profile-proposal-text" rows="6" minlength="20" maxlength="1000" required autofocus></textarea>
+        <p class="error" id="profile-proposal-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button class="primary" type="submit" id="profile-proposal-save" data-i18n="common.save"></button>
+          <button class="secondary" type="button" id="profile-proposal-cancel" data-i18n="common.cancel"></button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <dialog class="modal options-dialog" id="options-dialog" aria-labelledby="options-title">
     <header class="modal-header">
       <h2 id="options-title" data-i18n="options.title"></h2>
