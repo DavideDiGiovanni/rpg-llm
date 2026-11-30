@@ -365,6 +365,9 @@ L'obiettivo è un dataset per il fine-tuning di un modello Memoria piccolo, racc
     2. **22b** (**completato**): i ricordi aggiunti a mano e il comando `./rpg training-export`.
     3. **22c** (da fare): l'analisi dello stato del mondo nel dataset, come descritto in **Stato del mondo nel dataset**.
 23. **Implementato, da confrontare.** Ricordi in prima persona come variante sperimentale dell'analisi, descritta in **Ricordi in prima persona (sperimentale)**.
+24. Coerenza tra scene aperte della stessa campagna:
+    1. **24a**: un personaggio presente in una scena non chiusa non può entrare in un'altra scena. Vale per il personaggio giocante e per i PNG, in **Nuova scena**, in **+ Personaggi** e nel passo **Scena successiva** di **Fine scena**: la scelta si ferma con il messaggio «Questo personaggio è già presente in un'altra scena».
+    2. **24b**: fuori da una scena, **Passa il tempo** è cliccabile solo quando tutte le scene della campagna sono chiuse.
 
 Da valutare:
 

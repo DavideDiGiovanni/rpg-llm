@@ -365,6 +365,9 @@ The goal is a dataset to fine-tune a small Memory model, collected by testers du
     2. **22b** (**done**): the memories added by hand and the `./rpg training-export` command.
     3. **22c** (to do): the world-state analysis in the dataset, as described in **World state in the dataset**.
 23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis, described in **First-person memories (experimental)**.
+24. Consistency between open scenes of the same campaign:
+    1. **24a**: a character present in a scene that is not closed cannot join another scene. This holds for the player character and for NPCs, in **New scene**, in **+ Characters** and in the **Next scene** step of **End scene**: the choice stops with the message "This character is already present in another scene".
+    2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
 
 To evaluate:
 
