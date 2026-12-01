@@ -588,17 +588,16 @@ MESSAGES = {
     "portraits.saving": "Saving the portrait…",
     "portraits.removing": "Removing the portrait…",
     # end of scene
-    "end_scene.step_update": "Update",
     "end_scene.step_review": "Review",
     "end_scene.step_profile": "Profile",
     "end_scene.step_time": "Time",
     "end_scene.step_offscreen": "Meanwhile",
     "end_scene.step_next": "Next scene",
     "end_scene.update_intro": (
-        "The Memory profile reviews new turns and proposes memories for each NPC in the scene and changes to the world."
+        "The Memory profile reviews new turns and proposes memories for each NPC in the scene and changes to the world. "
+        "Approve, edit or reject the pending proposals below."
     ),
     "end_scene.update": "Update memories and world",
-    "end_scene.skip": "Skip",
     "end_scene.profile_intro": (
         "Profiles describe how each NPC has changed and what they think of the people they know, based on their approved memories."
     ),

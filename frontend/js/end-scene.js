@@ -1,8 +1,8 @@
 "use strict";
 
 /**
- * The end of scene and the passing of time in the middle of a scene: update memories and world,
- * review every proposal, turn new characters into NPCs with their memories, propose the profile, let story time pass, review what the NPCs did off screen
+ * The end of scene and the passing of time in the middle of a scene: update memories and world and review every
+ * proposal, turn new characters into NPCs with their memories, propose the profile, let story time pass, review what the NPCs did off screen
  * and, at the end of a scene, open the next one.
  */
 function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, onCastChanged, onDone }) {
@@ -19,9 +19,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   const noteField = byId("end-note");
   const stepList = byId("end-steps");
   const modes = {
-    end: { title: t("scene.end_scene"), steps: ["update", "review", "npcs", "profile", "time", "offscreen", "next"],
+    end: { title: t("scene.end_scene"), steps: ["review", "npcs", "profile", "time", "offscreen", "next"],
       question: t("end_scene.question_end") },
-    skip: { title: t("scene.pass_time"), steps: ["update", "review", "time", "offscreen"],
+    skip: { title: t("scene.pass_time"), steps: ["review", "time", "offscreen"],
       question: t("end_scene.question_skip") },
     campaign: { title: t("scene.pass_time"), steps: ["time"], question: t("end_scene.question_skip") },
   };
@@ -560,11 +560,6 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       }
     }
     await loadReview();
-    show("review");
-  }));
-  byId("end-skip-update").addEventListener("click", () => run(t("end_scene.loading_proposals"), async () => {
-    await loadReview();
-    show("review");
   }));
   byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
     try {
@@ -660,6 +655,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     error.hidden = true;
     showVeil("");
     setupTime();
+    // Drafts saved before Update and Review were one step may still name the old Update step.
+    if (draft.step === "update") draft.step = "review";
     const step = canVisit(draft.step) ? draft.step : "time";
     show(step);
     dialog.showModal();

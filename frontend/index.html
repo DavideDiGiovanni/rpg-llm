@@ -553,7 +553,6 @@
     </div>
     <div class="modal-content end-scene">
       <ol class="end-steps" id="end-steps">
-        <li data-step="update"><button type="button" data-i18n="end_scene.step_update"></button></li>
         <li data-step="review"><button type="button" data-i18n="end_scene.step_review"></button></li>
         <li data-step="npcs"><button type="button" data-i18n="end_scene.step_npcs"></button></li>
         <li data-step="profile"><button type="button" data-i18n="end_scene.step_profile"></button></li>
@@ -562,14 +561,11 @@
         <li data-step="next"><button type="button" data-i18n="end_scene.step_next"></button></li>
       </ol>
       <p class="error" id="end-error" role="alert" hidden></p>
-      <section data-step="update">
+      <section data-step="review">
         <p data-i18n="end_scene.update_intro"></p>
         <div class="memory-actions">
-          <button class="primary" id="end-update" type="button" data-i18n="end_scene.update"></button>
-          <button class="secondary" id="end-skip-update" type="button" data-i18n="end_scene.skip"></button>
+          <button class="secondary" id="end-update" type="button" data-i18n="end_scene.update"></button>
         </div>
-      </section>
-      <section data-step="review" hidden>
         <p class="notice" id="end-review-empty" data-i18n="common.no_proposals"></p>
         <ul class="memory-list" id="end-review-list"></ul>
         <div class="memory-actions">

@@ -588,17 +588,16 @@ MESSAGES = {
     "portraits.saving": "Salvataggio del ritratto…",
     "portraits.removing": "Rimozione del ritratto…",
     # end of scene
-    "end_scene.step_update": "Aggiornamento",
     "end_scene.step_review": "Revisione",
     "end_scene.step_profile": "Profilo",
     "end_scene.step_time": "Tempo",
     "end_scene.step_offscreen": "Nel frattempo",
     "end_scene.step_next": "Scena successiva",
     "end_scene.update_intro": (
-        "Il profilo Memoria analizza i nuovi turni e propone ricordi per ciascun PNG in scena e cambiamenti del mondo."
+        "Il profilo Memoria analizza i nuovi turni e propone ricordi per ciascun PNG in scena e cambiamenti del mondo. "
+        "Qui sotto approvi, modifichi o scarti le proposte in attesa."
     ),
     "end_scene.update": "Aggiorna memorie e mondo",
-    "end_scene.skip": "Salta",
     "end_scene.profile_intro": (
         "I profili descrivono come ciascun PNG è cambiato e cosa pensa delle persone che conosce, a partire dai suoi ricordi approvati."
     ),
