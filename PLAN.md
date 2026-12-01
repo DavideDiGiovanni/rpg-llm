@@ -63,7 +63,29 @@ The numbers refer to [Next phases](#next-phases).
 
 ## Backlog
 
+### Decided, to implement
+
+- **First person as the only memory voice** (decided on 2026-12-01), in this order:
+  1. export of first-person memories for fine-tuning, because `./rpg training-export` writes only third-person examples; the third-person data already collected stays as history;
+  2. removal of `memory_voice` from settings, **Options** and code, of the `third` branches and of the memory prompts no longer used;
+  3. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
+  4. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
+  5. design documents, README and tests.
+- Simplify the world analysis (`WORLD_INSTRUCTIONS` in `app/world.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
+- Review the narrator, compaction summary (`app/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
+
+### Technical
+
+- Data collection misses the archivings of **Reorganize memories** and their restores, the outcomes of event unification, and the world entries and profile relationships added by hand.
+- Split the frontend into native ES modules without a build step, with a single runner for the operations in progress.
+- Add ruff and a `./rpg lint` command.
+- Add tests for `app/settings_api.py`, `app/portraits.py` and the parsing of Ollama streaming.
+- Make the **Pending proposals** box collapsible on mobile.
+- Long campaigns, to check again: profile, reorganization and unification see at most 40 memories; archives and automatic saves grow without limit; the scene list, **Pass time** and the portrait lists get slower or exceed the context as the campaign grows.
+
 ### To evaluate
+
+- Play as the narrator.
 
 - The unification of repetitions leaves some duplicates of the same batch: with `gemma4:12b`, a last batch can repeat two memories proposed earlier in the same analysis.
 - A **Story** mode next to the current free play. Before the first scene the player gives an outline, picks archetypes from the world's documents, or leaves the narrator free. The narrator writes a plot outline hidden from the player and follows it, bringing in characters and locations where the story needs them.
