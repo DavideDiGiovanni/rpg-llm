@@ -16,7 +16,8 @@ from app.i18n import AppError
 from app.memories.archive import ARCHIVE_LOCK
 from app.memories.models import MemoryArchive
 from app.core.models import Campaign, CampaignOrigin, MissingFile, ProjectDataError, Session, Slug
-from app.core.storage import CAMPAIGN_FILE, CAST, Project, StoryDate, read_text, write_atomically
+from app.core.storage import CAMPAIGN_FILE, CAST, Project, read_text, write_atomically
+from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.world.state import WORLD_LOCK, WorldArchive
 

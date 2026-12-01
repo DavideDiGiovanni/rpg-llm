@@ -8,7 +8,7 @@ from pydantic import (
 )
 
 from app.core.models import Slug
-from app.core.storage import StoryDate
+from app.core.story_time import StoryDate
 from app.llm.provider import MemoryVoice
 from app.llm.repetitions import Repetition
 from app.scenes.transcript import STORED_QUOTE_LENGTH

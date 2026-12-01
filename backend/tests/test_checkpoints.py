@@ -17,7 +17,7 @@ from app.i18n import AppError
 from app.campaign.routes import EndSceneProgress, TimeProgress
 from app.main import create_app
 from app.core.models import Campaign, Message, SceneSelection, Session, TimeAdvance
-from app.core.storage import StoryDate
+from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
 from tests.conftest import all_routes
 

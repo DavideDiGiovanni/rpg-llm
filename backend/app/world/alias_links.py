@@ -23,7 +23,7 @@ from app.world.aliases import (
     read_aliases,
     save_aliases,
 )
-from app.campaign.cast import campaign_archive, intro, without_title
+from app.campaign.cast import campaign_archive
 from app.i18n import WRITTEN_IN, AppError, Language
 from app.core.schemas import ProposalReview
 from app.llm.memory_log import record_analysis
@@ -31,7 +31,7 @@ from app.llm.structured import ask_structured, json_request
 from app.memories.archive import current_profile
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.core.models import Campaign, Slug
-from app.core.storage import CAST, Project
+from app.core.storage import CAST, Project, intro, without_title
 from app.core.tasks import CLAIMS
 from app.training.collection import append_review
 from app.world.state import facts_in_force, read_campaign_world

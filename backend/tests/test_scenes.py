@@ -17,7 +17,8 @@ from app.core.models import (
     Campaign, CampaignRequest, Message, SceneClosed, SceneCompaction, SceneSelection, Session, StoryDateTaken,
     TimeAdvance, TimeSkip,
 )
-from app.core.storage import REPUTATION_RULE, StoryDate
+from app.core.storage import REPUTATION_RULE
+from app.core.story_time import StoryDate
 from app.world.state import ManualFact, read_world, world_messages
 from tests.conftest import all_routes, drain
 

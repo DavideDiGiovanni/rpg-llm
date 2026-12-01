@@ -8,7 +8,8 @@ from app.memories.archive import read_archive
 from app.world.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, apply_offscreen, propose_offscreen
 from app.llm.provider import ProviderError, Settings
 from app.core.models import SceneClosed, SceneSelection, TimeAdvance, TimeSkip
-from app.core.storage import Project, StoryDate
+from app.core.storage import Project
+from app.core.story_time import StoryDate
 from app.world.state import facts_in_force, read_world
 from tests.conftest import JsonProvider, all_routes
 

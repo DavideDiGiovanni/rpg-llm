@@ -30,7 +30,8 @@ from app.scenes.transcript import STORED_QUOTE_LENGTH, find_quote, narrator_mess
 from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.core.models import ProjectDataError, Session, SessionSummary, Slug
-from app.core.storage import Project, StoryDate, write_atomically
+from app.core.storage import Project, write_atomically
+from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
 from app.training.collection import append_review
 

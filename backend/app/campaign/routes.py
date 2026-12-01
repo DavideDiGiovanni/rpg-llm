@@ -11,7 +11,8 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from app.campaign.checkpoints import checkpoints_dir, save_checkpoint
 from app.core.models import Campaign, CampaignRequest, SceneClosed, SceneSelection, Session, Slug, TimeAdvance, TimeSkip
-from app.core.storage import CAMPAIGN_FILE, Project, StoryDate, write_atomically
+from app.core.storage import CAMPAIGN_FILE, Project, write_atomically
+from app.core.story_time import StoryDate
 from app.core.tasks import campaign_change, whole_campaign
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
