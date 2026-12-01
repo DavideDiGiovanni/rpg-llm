@@ -1,7 +1,5 @@
 # RPG LLM
 
-English · [Italiano](docs/it/README.md)
-
 [Project plan](PLAN.md)
 
 A local web app for playing a scene in Italian with Ollama. The model plays the world and the NPCs. You control your character and can resume scenes from the saved transcript.
