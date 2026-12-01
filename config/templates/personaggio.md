@@ -16,4 +16,4 @@ Modo di parlare: [tono, ritmo, espressioni ricorrenti.]
 
 ## Rapporti
 
-- [Nome](../[cartella della persona]/character.md), [legame, come il padre]: [cosa prova per questa persona.]
+- [Nome](../[cartella della persona]/character.md), [legame al singolare, in una o due parole senza articolo, come padre]: [cosa prova per questa persona.]
