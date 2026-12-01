@@ -5,7 +5,9 @@ AGENTS.md
 /.agents/
 /.aws/
 /.codex/
-/mondi/
+/mondi/*
+!/mondi/AGENTS.md
+!/mondi/CLAUDE.md
 /config/settings.json
 /.trash/
 *.zip

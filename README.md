@@ -38,7 +38,7 @@ By default the server listens on `127.0.0.1:8000`. Set `PORT` to use another por
 
 On an interactive launch from a Git clone, `rpg.cmd`, `./rpg start` and `./rpg restart` check the current branch's remote for updates. If a fast-forward update is available, answer the English prompt with **Y** or press **Enter** to apply it. Answer **n** to start with the current version. Launching also works without Git or a network connection.
 
-The launcher skips the update if the branch has diverged or versioned files have local changes, including edits to prompts and templates. Updates protect `mondi/` (campaigns and saves included), `config/settings.json`, `.trash/` and `.local/`. Git also refuses to overwrite other existing local files.
+The launcher skips the update if the branch has diverged or versioned files have local changes, including edits to prompts and templates. Updates protect `mondi/` (campaigns and saves included) except the world-building instructions `mondi/AGENTS.md` and `mondi/CLAUDE.md`, `config/settings.json`, `.trash/` and `.local/`. Git also refuses to overwrite other existing local files.
 
 ### First scene
 
@@ -249,7 +249,7 @@ mondi/<mondo>/
     checkpoint/<id>/   the saves: checkpoint.json and the copy of the campaign at that point
 ```
 
-- `mondi/` holds personal content and is entirely excluded from version control; for the file structure, see the example in `backend/tests/fixtures/mondi/`.
+- `mondi/` holds personal content and is excluded from version control; for the file structure, see the example in `backend/tests/fixtures/mondi/`. Only `mondi/AGENTS.md` is versioned, with `mondi/CLAUDE.md` pointing to it: open an AI coding agent in `mondi/` and it reads the instructions to build a world from scratch or bring an existing one up to date, with locations, characters, what they know of each other and their relationships.
 - Keep exported ZIP archives in a local folder excluded from Git, such as `.local/esportazioni/`, because they also contain scenes, memories and saves.
 - NPCs and player characters belong to a world. To use one in another world, copy their folder: from then on the two cards evolve separately.
 - The optional `luogo.md` supplies the location's name and description. `opening.md` makes the location selectable and holds the starting situation that the narrator adapts for the scene's first message.

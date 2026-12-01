@@ -1,0 +1,140 @@
+# Instructions for building worlds
+
+You help the user create and maintain the worlds of the RPG LLM app: the setting, its locations and its
+characters, tied together by what they know of each other and by their relationships. You either build a
+world from scratch or bring an existing one up to date with the current card format.
+
+The app reads these files as they are, so the structure and the exact headings and labels below matter.
+Write the cards in the world's language: the formats are Italian, and their headings and labels
+(`## Rapporti`, `Vive a:`…) stay in Italian whatever the world's language.
+
+## Before you start
+
+- Read the card templates in `../config/templates/`: they are the reference format and explain each field.
+  When a template and this file disagree, the template wins.
+- Working on an existing world, read its `lore.md`, the location tree and every card before changing anything.
+- Before anything else, ask the user whether they have specific requests (tone, era, how much magic, how
+  many characters, places or people they want, things to avoid) or prefer to leave every choice to you.
+  Follow their requests and decide the rest yourself; if they leave it all to you, make the world
+  coherent and varied without further questions.
+- Either way, propose a short outline (regions, key locations, characters and their ties) and wait for
+  approval before writing the files.
+
+## Structure of a world
+
+```
+mondi/<world>/
+  lore.md                      # the setting (template: mondo.md)
+  luoghi/<location>/           # one folder per location, nested to place it inside another
+    luogo.md                   # what the location is like (template: luogo.md)
+    opening.md                 # how every scene there opens (template: apertura.md)
+    <sub-location>/...
+  luoghi/ordine.json           # optional: the order of the locations in the app, as a list of ids
+  personaggi/<id>/character.md # the NPCs (template: personaggio.md)
+  giocatori/<id>/player.md     # the player characters (template: giocatore.md)
+  giocatori/<id>/reputation.md # optional: what is known about a player character and among whom
+  giocatori/<id>/private.md    # optional: the player character's secrets, kept out of every prompt
+  campagne/                    # created by the app while playing: never edit it
+```
+
+- Folder names are ids: lowercase letters, digits and hyphens, no accents or spaces (`castello-reale`).
+  The display name is the card's `#` title. For an NPC it is the name the narrator calls them by, such as
+  «Aldric»: full name, rank and house go in the line below.
+- A location id is its path under `luoghi/`: `valcrest/castello-reale/stanze-reali`. A location is
+  playable only if it has `opening.md`; one with only `luogo.md` is a container, such as a whole region.
+- Only nest a location inside one that really contains it: the nesting is what the app uses for
+  placement and for who knows whom.
+- Images, portraits (`images/`, `portraits.json`), maps (`mappe/`) and the `ordine.json` files are managed
+  by the user and the app: leave them alone, except to add a new location to `luoghi/ordine.json` when the
+  file exists.
+
+## Cards
+
+- **`lore.md`**: the setting in a paragraph, then geography, society, religion, economy and open tensions.
+  Leave undecided what the user has not decided, and say so («non ancora definito») instead of inventing it.
+- **`luogo.md`**: what the place is like and where it is, then who goes there, rules and tensions.
+  A nested location states only its position inside its parent: the parents' cards reach the narrator too.
+- **`opening.md`**: one short italic paragraph in the third person, with no specific NPC, describing what
+  is happening as a scene there starts.
+- **`character.md`**: the narrator plays the NPC from this card. Everything outside `## Cosa si sa in giro`
+  is secret to the other characters, so goals, fears and secrets belong in `## Carattere`.
+- **`player.md`**: only what others can observe of the player character. The player decides everything else.
+  It can have a `## Cosa si sa in giro` section with just `Vive a:`: that is how the player character
+  knows the NPCs of the place before play.
+- **`reputation.md`**: what is known about the player character and among whom, such as «at court everyone
+  knows he is the king's counselor».
+
+## What characters know of each other: `## Cosa si sa in giro`
+
+The app works out who knows whom from this section; no model decides it.
+
+```
+## Cosa si sa in giro
+
+Vive a: [Borgo di Pietralta](../../luoghi/borgo/luogo.md)
+Noto a: [Valle del Sarn](../../luoghi/valle/luogo.md)
+
+Ciò che la gente del posto sa o dice di lui.
+```
+
+- `Vive a:` is where the character lives or spends their days. `Noto a:` is where they are known, only
+  when that is wider than where they live; without it they are known where they live.
+- Name the location with a link to its `luogo.md`, relative to the card. Its id or name also work,
+  but a link points to the folder unambiguously and keeps working if the location's title changes.
+- Character X knows this text about Y when X's `Vive a:` is Y's area or a location inside it.
+  A character known across the city is known to everyone living in any district of it.
+- Write the text as gossip and public fact, never secrets: it is all that a local knows of the character.
+  Keep it to a few sentences.
+- A character without `Vive a:`, such as a newcomer, knows no one in advance. Give `Vive a:` to every
+  NPC who belongs to a place, so meetings with neighbours are not first acquaintances.
+
+## Relationships: `## Rapporti`
+
+```
+## Rapporti
+
+- [Eleonora](../eleonora/character.md), moglie: amore consolidato, con una tensione tra legge e misericordia.
+- [Lia](../lia/character.md) e [Berto](../berto/character.md), collega: ...
+- Sua madre, sarta del villaggio: ...
+```
+
+- One line per person: link to their card, the bond in the singular in one or two words without article
+  (`padre`, `maestra`, `vecchio rivale`), then what this character feels and why. Several people sharing
+  the same bond can be joined by «e»: the bond applies to each.
+- The app splits the line at the first comma and the first colon: no commas in the names, no colon
+  before the text.
+- Relationships are subjective: write each side on its own card, with its own point of view.
+  When you add A → B, decide B → A too; it can differ or be missing (B may not know A at all).
+- A person without a card is written as plain text, without a link.
+- A relationship says more than the public section: use it for people who know each other personally.
+  The two must not contradict each other.
+
+## Building a world from scratch
+
+1. Agree the outline with the user.
+2. Write `lore.md`.
+3. Create the location tree from the outside in: each `luogo.md` first, then `opening.md` for the
+   playable places.
+4. Write the characters, each with `Vive a:` and a public section.
+5. Write the relationships, checking both sides of every pair.
+6. Run the checks below.
+
+## Updating an existing world
+
+- Bring each card to the current template: add the missing sections (`## Cosa si sa in giro`,
+  `## Rapporti`, `Debolezza:`, `Modo di parlare:`), turn names of people with a card into links, and move
+  public knowledge out of the secret sections when the user agrees.
+- Keep every existing fact. Rewrite only for format or when the user asks; if two cards contradict each
+  other, point it out and ask which one holds.
+- New characters or locations follow the from-scratch steps and must fit what already exists.
+- Never edit `campagne/`: what happened in play lives there and the app updates it.
+- When you finish, summarise for the user what you added and changed, card by card.
+
+## Checks before you finish
+
+- Every link resolves to an existing file.
+- Every `Vive a:` and `Noto a:` names an existing location.
+- Each pair with a relationship has been considered from both sides.
+- No public section reveals a secret written elsewhere in the card.
+- Every playable location has `opening.md`, and the nesting matches the geography in `lore.md`.
+- Names are consistent across `lore.md`, the location cards and the character cards.
