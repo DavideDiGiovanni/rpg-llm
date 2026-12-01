@@ -54,6 +54,7 @@ def run_server(host: str, port: int) -> int:
                 print(f"Open {url} to play. Press Ctrl+C to stop.", flush=True)
                 Thread(target=webbrowser.open, args=(url,), daemon=True).start()
 
+    sys.path.insert(0, str(ROOT / "backend"))
     server = BrowserServer(Config("app.main:app", host=host, port=port))
     server.run()
     return 0 if server.started else 1

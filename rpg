@@ -8,7 +8,7 @@ HOST=127.0.0.1
 VENV=.local/venv
 PYTHON="$VENV/bin/python"
 LOG=.local/logs/uvicorn.log
-SERVER='^[^ ]+ -m uvicorn app\.main:app --host (127\.0\.0\.1|0\.0\.0\.0) --port ([0-9]+) --workers 1$'
+SERVER='^[^ ]+ -m uvicorn (--app-dir backend )?app\.main:app --host (127\.0\.0\.1|0\.0\.0\.0) --port ([0-9]+) --workers 1$'
 
 usage() {
   cat <<'TEXT'
@@ -19,7 +19,7 @@ Usage: ./rpg <command>
   restart [--lan] restarts the server with the same options as start
   status          shows the running server's bind address and port
   logs [-f]      shows the last lines of the server log (-f follows it)
-  test [args]    runs the tests, for example ./rpg test tests/test_world.py
+  test [args]    runs the tests, for example ./rpg test backend/tests/test_world.py
   training-export [--model M] [--since DATE]
                   turns the memory training data into examples in .local/training/export/
 
@@ -44,8 +44,8 @@ find_server() {
     # Only manage a server started from this checkout.
     if [[ /proc/$pid/cwd -ef . && $command =~ $SERVER ]]; then
       server_pid=$pid
-      server_host=${BASH_REMATCH[1]}
-      server_port=${BASH_REMATCH[2]}
+      server_host=${BASH_REMATCH[2]}
+      server_port=${BASH_REMATCH[3]}
       return 0
     fi
   done < <(pgrep -af -- "$SERVER")
@@ -61,7 +61,7 @@ start() {
     RPG_SKIP_UPDATE=1 exec ./rpg start "$@"
   fi
   setup
-  nohup "$PYTHON" -m uvicorn app.main:app --host "$HOST" --port "$PORT" --workers 1 >>"$LOG" 2>&1 </dev/null &
+  nohup "$PYTHON" -m uvicorn --app-dir backend app.main:app --host "$HOST" --port "$PORT" --workers 1 >>"$LOG" 2>&1 </dev/null &
   local pid=$!
   sleep 2
   if ! find_server || [[ $server_pid != "$pid" ]]; then
@@ -120,6 +120,6 @@ case "${1:-}" in
   status) status ;;
   logs) shift; tail -n 50 "$@" "$LOG" ;;
   test) shift; setup; exec "$PYTHON" -m pytest -q "$@" ;;
-  training-export) shift; setup; exec "$PYTHON" -m app.training_export "$@" ;;
+  training-export) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m app.training.export "$@" ;;
   *) usage; [[ -z ${1:-} ]] || exit 1 ;;
 esac
