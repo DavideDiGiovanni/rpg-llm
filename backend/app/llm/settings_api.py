@@ -10,6 +10,7 @@ from threading import Lock
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.core.models import SceneMode
 from app.core.storage import Project
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language, translate
 from app.llm.chatgpt_auth import ChatGPTAuth
@@ -52,6 +53,12 @@ class MemoryVoiceChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     voice: MemoryVoice
+
+
+class SceneModeChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: SceneMode
 
 
 class DataCollectionChoice(BaseModel):
@@ -181,6 +188,13 @@ def settings_router(project: Project, auth: ChatGPTAuth | None = None) -> APIRou
         contents = settings_bytes(path)
         updated = load_settings(contents)
         updated.memory_voice = choice.voice
+        return write(updated, settings_revision(contents))
+
+    @router.put("/scene-mode")
+    def put_scene_mode(choice: SceneModeChoice) -> SettingsSnapshot:
+        contents = settings_bytes(path)
+        updated = load_settings(contents)
+        updated.scene_mode = choice.mode
         return write(updated, settings_revision(contents))
 
     @router.put("")

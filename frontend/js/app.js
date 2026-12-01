@@ -1782,5 +1782,6 @@ const showModels = setupSettings((profile, contextLimit) => {
 setupLanguage();
 setupDataCollection();
 setupMemoryVoice();
+setupSceneMode();
 setupOptions({ showModels, showSaves });
 load();

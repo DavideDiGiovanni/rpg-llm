@@ -410,7 +410,7 @@ MESSAGES = {
     "turn.deleting": "Elimino il messaggio…",
     "turns.mode": "Modalità di gioco",
     "turns.mode_narrator": "Narratore",
-    "turns.mode_turns": "Turni (sperimentale)",
+    "turns.mode_turns": "Turni",
     "turns.whose_turn": "Tocca a {name}",
     "turns.start": "Avvia",
     "turns.skip": "Salta",

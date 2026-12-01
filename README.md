@@ -210,9 +210,9 @@ Under the narrator's last reply, **Regenerate** asks for a new version, and the 
 
 **Out of game**, next to **Send**, sends what you wrote to the narrator from you as the player, for example to ask for a clarification or to point out a mistake. The narrator answers briefly, out of game, and the scene stays where it was. The exchange appears in the chat with the "Out of game" label; the narrator keeps it in mind for the following turns of the scene, while memories, world and summaries leave it out. Under an out-of-game answer only **Regenerate** is available, to ask again; to have a narrator reply redone, use Regenerate or Edit before writing out of game.
 
-## Scenes in turns (experimental)
+## Scenes in turns
 
-In **New scene**, and in the **Next scene** step of **End scene**, **Play mode** offers **Narrator**, the usual play, and **Turns (experimental)**. In a scene in turns the narrator and each NPC with a card play separate turns: a round goes narrator, the NPCs present in the order they entered, then you. The mode stays fixed until the scene ends.
+In **New scene**, and in the **Next scene** step of **End scene**, **Play mode** offers **Narrator**, the usual play, and **Turns**. The app remembers the last mode you chose and selects it again next time. In a scene in turns the narrator and each NPC with a card play separate turns: a round goes narrator, the NPCs present in the order they entered, then you. The mode stays fixed until the scene ends.
 
 On the turn of the narrator or of an NPC, a panel takes the place of the input box and shows who plays, for example "It's Lia's turn". **Start**, or Enter, has them play their turn, **Skip**, or Space, moves to the next one with no message, **Narrator** calls the narrator now, **Take the turn** moves you to the current place for good, with the others moving down by one, and **+ Characters** brings in an NPC, who takes the current place and plays next. The right column follows whoever plays: on an NPC's turn it shows their whole panel, on yours or the narrator's only the picture and name, until you choose an NPC in the selector. The text you left in the input box waits for your turn. An NPC plays only what they say and try to do; the narrator resolves the attempts and describes the outcomes. An NPC with nothing to add passes with a short line, shown discreetly in the chat.
 

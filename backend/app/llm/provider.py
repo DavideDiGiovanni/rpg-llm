@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_serializer, model_validator
 
+from app.core.models import SceneMode
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language
 
 
@@ -190,6 +191,7 @@ class Settings(BaseModel):
     language: Language = DEFAULT_LANGUAGE
     memory_data_collection: bool = False
     memory_voice: MemoryVoice = "third"
+    scene_mode: SceneMode = "narrator"
 
     @classmethod
     def read(cls, path: Path):

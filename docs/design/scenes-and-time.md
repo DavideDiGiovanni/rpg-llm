@@ -38,13 +38,13 @@
 - Off-screen actions are active for every new campaign. A checkbox in the Time step turns them off or on again for the campaign, which keeps the choice.
 - Evaluate relevance against the NPC's routine. An ordinary introduction can end without memories. If a significant episode follows, link it to the name the NPC learned in the scene when the context allows the link to be reconstructed.
 
-## Scenes in turns (experimental)
+## Scenes in turns
 
-An experimental play mode in which the narrator and each NPC with a card speak in separate turns. It is added next to today's play and changes nothing in it: a scene in the **Narrator** mode, and every scene saved before this mode, works exactly as described above.
+A play mode in which the narrator and each NPC with a card speak in separate turns. It is added next to today's play and changes nothing in it: a scene in the **Narrator** mode, and every scene saved before this mode, works exactly as described above.
 
 ### Mode
 
-- The mode is chosen when a scene opens, in **New scene** and in the **Next scene** step of **End scene**: **Narrator**, the default, or **Turns (experimental)**. It is saved with the scene (`mode`) and stays fixed until the scene ends; a scene without a saved mode is a **Narrator** scene.
+- The mode is chosen when a scene opens, in **New scene** and in the **Next scene** step of **End scene**: **Narrator** or **Turns**. Both menus start from the last mode chosen, kept in the settings (`scene_mode`, `narrator` by default) and saved on every change. The mode is saved with the scene (`mode`) and stays fixed until the scene ends; a scene without a saved mode is a **Narrator** scene.
 - The first phase, implemented, has manual turns only. Automatic turns, planned later, use the same turn panel and start each turn by themselves; they still need a trigger that calls the narrator back.
 
 ### Roles
