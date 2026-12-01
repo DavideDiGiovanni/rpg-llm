@@ -86,12 +86,86 @@ def test_a_profile_review_joins_the_training_data(project, scene):
     ]
 
 
-def test_the_export_leaves_out_the_other_tasks(project):
-    path = training_dir(project) / "proposals.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({
-        "time": "2026-12-01T10:00:00+00:00", "task": "profile", "session": "s", "model": "m",
-        "prompt": [{"role": "system", "content": "x"}], "response": "{}", "proposals": [],
-    }) + "\n", encoding="utf-8")
+def exported(project, name="sft.jsonl"):
+    return records(training_dir(project) / "export" / name)
+
+
+def chosen(example):
+    return json.loads(example["messages"][-1]["content"])
+
+
+def test_the_export_rebuilds_the_world_reply_from_the_reviews(project, scene):
+    settings = settings_for(project, True)
+    router = world_router(project, lambda: settings, lambda _profile: JsonProvider(WORLD_REPLY))
+    event = endpoint(router, "POST", "/analyze")(scene.id).events[0]
+    assert export(project.root)["left out: world: pending decisions"] == 1
+    endpoint(router, "PUT", "/events/{event_id}")(scene.id, event.id, WorldReview(status="approved"))
     counts = export(project.root)
-    assert counts["left out: profile attempts, not exported yet"] == 1 and counts["used"] == 0
+    assert (counts["used: world"], counts["preference pairs"]) == (1, 0)
+    example, = exported(project)
+    assert example["task"] == "world" and chosen(example) == WORLD_REPLY
+
+
+def test_the_export_drops_a_dismissed_profile_proposal(project, scene):
+    test_a_profile_review_joins_the_training_data(project, scene)
+    counts = export(project.root)
+    assert (counts["used: profile"], counts["preference pairs"]) == (1, 1)
+    example, = exported(project)
+    assert chosen(example) == {"proposte": []}
+    pair, = exported(project, "dpo.jsonl")
+    assert "Lia si fida del viandante" in pair["rejected"]
+
+
+def write_jsonl(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def attempt(task, reply, proposals, **details):
+    return {
+        "time": "2026-12-01T10:00:00+00:00", "task": task, "session": "s", "model": "m", "instructions_hash": "h",
+        "prompt": [{"role": "system", "content": "x"}], "response": json.dumps(reply), "proposals": proposals,
+        **details,
+    }
+
+
+def review(task, entry_id, decision, **details):
+    return {"time": "2026-12-01T10:01:00+00:00", "task": task, "id": entry_id, "by": "tester", "decision": decision,
+            **details}
+
+
+def test_the_export_keeps_approved_names_merges_and_archivings_not_restored(project):
+    link = {"persona": 1, "nomi": ["Nessel", "il mercante"], "ricordi": [1], "motivo": "Lo chiamano così."}
+    reorganize = {
+        "fusioni": [{"numeri": [1, 2], "testo": "Lia ha venduto la mappa.", "fonte": "vissuto"}],
+        "archiviazioni": [{"numero": 3, "motivo": "Superato."}, {"numero": 4, "motivo": "Superato."}],
+    }
+    write_jsonl(training_dir(project) / "proposals.jsonl", [
+        attempt("aliases", {"collegamenti": [link]}, [{"names": ["nessel", "il mercante"], "ids": ["a1", "a2"],
+                                                        "outcome": "accepted"}]),
+        attempt("aliases", {"collegamenti": [link]}, [{"names": ["nessel"], "outcome": "accepted"}]),
+        attempt("reorganize", reorganize, [
+            {"kind": "merge", "outcome": "accepted", "id": "m1"},
+            {"kind": "archive", "outcome": "accepted", "id": "r3"},
+            {"kind": "archive", "outcome": "accepted", "id": "r4"},
+        ]),
+        attempt("summary", {}, []),
+        attempt("unify", {"ripetizioni": []}, []),
+    ])
+    write_jsonl(training_dir(project) / "reviews.jsonl", [
+        review("aliases", "a1", "approved", text="Nessel"),
+        review("aliases", "a2", "dismissed", text="il mercante"),
+        review("merge", "m1", "approved", text="Lia ha venduto la mappa al viandante.", source="vissuto"),
+        review("archive", "r4", "approved"),
+    ])
+    counts = export(project.root)
+    assert counts["left out: aliases: collected before entry ids"] == 1
+    assert counts["left out: summary: not reviewed by the tester"] == 1
+    assert counts["left out: unify: not reviewed by the tester"] == 1
+    aliases, reorganized = (chosen(example) for example in exported(project))
+    assert aliases == {"collegamenti": [{**link, "nomi": ["Nessel"]}]}
+    assert reorganized == {
+        "fusioni": [{**reorganize["fusioni"][0], "testo": "Lia ha venduto la mappa al viandante."}],
+        "archiviazioni": [reorganize["archiviazioni"][0]],
+    }
+    assert counts["preference pairs"] == 2

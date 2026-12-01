@@ -465,14 +465,26 @@ def unify_events(
                     event.status, event.text, earlier.text
                 ) == ("pending", new.text, previous.text):
                     event.status = "dismissed"
-                    outcomes.append({"numbers": numbers, "kind": "duplicato", "outcome": "accepted"})
+                    outcomes.append({"numbers": numbers, "kind": "duplicato", "outcome": "accepted", "id": event.id})
                     continue
                 reason = "L'evento è cambiato nel frattempo."
             outcomes.append({"numbers": numbers, "outcome": "rejected", "reason": reason})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_world(project, session, latest)
     record_analysis(project, {**unification.record, "proposals": outcomes}, collecting=collecting)
-    return sum(outcome["outcome"] == "accepted" for outcome in outcomes)
+    duplicates = [outcome["id"] for outcome in outcomes if outcome["outcome"] == "accepted"]
+    if collecting:
+        record_app_dismissals(project, session, duplicates, "duplicate")
+    return len(duplicates)
+
+
+def record_app_dismissals(project: Project, session: Session, item_ids: list[str], reason: str) -> None:
+    """Write the world proposals the app dismissed as review events, so their analysis is settled."""
+    for item_id in item_ids:
+        append_review(
+            project, session=session.id, character=None, entry_id=item_id, by="app", decision="dismissed",
+            reason=reason, task="world",
+        )
 
 
 def analyze_scene_world(
@@ -504,9 +516,13 @@ def analyze_scene_world(
                 archive = read_world(project, latest)
                 if latest.messages[:stop] != session.messages[:stop] or archive.analyzed.get(session_id, 0) != start:
                     raise AppError("error.world.scene_changed", status_code=409)
+                pending = {fact.id for fact in archive.facts if fact.status == "pending"}
                 events, facts, outcomes = world_updates(analysis, session, archive, start, end)
                 if record is not None:
                     record_analysis(project, {**record, "proposals": outcomes}, collecting=collecting)
+                if collecting:
+                    superseded = [fact.id for fact in archive.facts if fact.id in pending and fact.status == "dismissed"]
+                    record_app_dismissals(project, session, superseded, "superseded")
                 archive.events.extend(events)
                 archive.facts.extend(facts)
                 archive.analyzed[session_id] = end

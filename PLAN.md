@@ -19,7 +19,6 @@ The numbers refer to [Next phases](#next-phases).
 
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
 - **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 23 (first-person memories).
-- **Partly done:** 22 (training data: export of every Memory model task).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
@@ -46,7 +45,7 @@ The numbers refer to [Next phases](#next-phases).
 19. **Implemented, to be checked in play.** **Out of game** and **Regenerate with direction**.
 20. Portrait focal point. A click on a portrait sets the point that its thumbnail and the main portrait keep in view, saved with the image. The **Portraits** window recommends a portrait or square format.
 21. Lasting directions for the narrator: a campaign text, edited by hand, that always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
-22. **Partly done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model); the export of every Memory model task (22c) is to do.
+22. **Done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model), with the export of every reviewed Memory model task.
 23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
 24. Consistency between open scenes of the same campaign:
     1. **24a**: a character present in a scene that is not closed cannot join another scene. This holds for the player character and for NPCs, in **New scene**, in **+ Characters** and in the **Next scene** step of **End scene**: the choice stops with the message "This character is already present in another scene".
@@ -58,19 +57,18 @@ The numbers refer to [Next phases](#next-phases).
 
 ### Decided, to implement
 
-- **First person as the only memory voice** (decided on 2026-12-01), in this order:
-  1. export of first-person memories for fine-tuning, because `./rpg training-export` writes only third-person examples; the third-person data already collected stays as history;
-  2. removal of `memory_voice` from settings, **Options** and code, of the `third` branches and of the memory prompts no longer used;
-  3. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
-  4. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
-  5. design documents, README and tests.
+- **First person as the only memory voice** (decided on 2026-12-01; first-person memories are already exported with step 22), in this order:
+  1. removal of `memory_voice` from settings, **Options** and code, of the `third` branches and of the memory prompts no longer used;
+  2. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
+  3. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
+  4. design documents, README and tests.
 - **Campaign characters** (decided on 2026-12-01). The NPCs in `mondi/<mondo>/personaggi/` are the world's original characters, always available to every campaign. The NPCs created during a campaign, today with **Create NPC** in **End scene** and later with the **Identity proposal**, belong only to that campaign: their cards live in a dedicated section of the campaign folder and are not visible to the other campaigns. The same will apply to the locations, once their creation during play is introduced. To decide before implementing: the folder layout, how the **Characters** and **Portraits** windows show the two groups, and whether a campaign character can be promoted to the world.
 - Simplify the world analysis (`WORLD_INSTRUCTIONS` in `backend/app/world/state.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
 - Review the narrator, compaction summary (`backend/app/scenes/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
 ### Technical
 
-- Data collection misses the archivings of **Reorganize memories** and their restores, the outcomes of event unification, and the world entries and profile relationships added by hand.
+- Data collection misses the world entries and profile relationships added by hand.
 - Split the frontend into native ES modules without a build step, with a single runner for the operations in progress.
 - Add ruff and a `./rpg lint` command.
 - Add tests for `backend/app/llm/settings_api.py`, `backend/app/campaign/portraits.py` and the parsing of Ollama streaming.

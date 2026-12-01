@@ -145,7 +145,7 @@ def test_export_joins_reviews_and_memories_added_by_hand(project, make_scene):
     scene = make_scene(LONG_SCENE)
     analyze, review, edit, add = endpoints(project, FakeProvider(two_valid_proposals), collecting=True)
     first, second = analyze(scene.id).entries
-    assert export(project.root)["left out: pending decisions"] == 1
+    assert export(project.root)["left out: memories: pending decisions"] == 1
 
     review(scene.id, first.id, EntryReview(status="dismissed", reason="trivial"))
     edit(scene.id, second.id, MemoryEdit(text="Lia ha sorriso a Lasher", source="vissuto in prima persona"))

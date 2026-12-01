@@ -89,9 +89,16 @@ def memories_router(
             if entry.status != review.status:
                 if review.only_pending and entry.status != "pending":
                     raise AppError("error.memories.already_reviewed", status_code=409)
+                previous = entry.status
                 change_status(archive, entry, review.status)
                 save_archive(project, session, archive, character)
                 record_review(entry, character, review.status, review.reason if review.status == "dismissed" else None)
+                if "archived" in (previous, review.status) and read_settings().memory_data_collection:
+                    # Archiving and restoring settle the archivings proposed by Reorganize memories.
+                    append_review(
+                        project, session=entry.session, character=character, entry_id=entry.id, by="tester",
+                        decision=review.status, task="archive",
+                    )
             return scene_view(archive, session)
 
     @router.post("/manual")

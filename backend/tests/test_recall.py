@@ -2,7 +2,7 @@ import json
 
 from app.llm.provider import ChatResult, Settings
 from app.memories.archive import memory_markdown
-from app.memories.models import MemoryEntry
+from app.memories.models import MemoryEntry, memory_id
 from app.memories.routes import memories_router
 from app.training.collection import training_dir
 from app.training.export import export
@@ -74,14 +74,28 @@ def test_first_person_memories_tell_the_narrator_who_is_speaking():
     assert "«io»" not in memory_markdown("Marta", [], [entry.model_copy(update={"voice": "third"})])
 
 
-def test_the_export_leaves_out_first_person_analyses(project):
-    path = training_dir(project) / "proposals.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
+def test_the_export_rebuilds_first_person_recollections(project):
+    kept = {"ricordo": "Lasher mi ha lasciato un biglietto.", "messaggio": 3, "intensita": "strong"}
+    dropped = {"ricordo": "Ho guardato fuori dalla finestra.", "messaggio": 5, "intensita": "light"}
     record = {
         "time": "2026-11-30T10:00:00+00:00", "session": "s", "character": "lia", "model": "m", "voice": "first",
-        "instructions_hash": "h", "messages": [1, 5], "attempt": 1, "response": '{"ricordi":[]}', "proposals": [],
-        "prompt": [{"role": "system", "content": "x"}],
+        "instructions_hash": "h", "messages": [1, 5], "attempt": 1,
+        "response": json.dumps({"ricordi": [kept, dropped]}), "prompt": [{"role": "system", "content": "x"}],
+        "proposals": [{"id": memory_id(memory["ricordo"]), "outcome": "accepted"} for memory in (kept, dropped)],
     }
-    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    edited = "Lasher mi ha lasciato un biglietto al banco."
+    reviews = [
+        {"id": memory_id(kept["ricordo"]), "decision": "approved", "text": edited},
+        {"id": memory_id(dropped["ricordo"]), "decision": "dismissed"},
+    ]
+    directory = training_dir(project)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "proposals.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+    (directory / "reviews.jsonl").write_text("".join(json.dumps(event) + "\n" for event in reviews), encoding="utf-8")
     counts = export(project.root)
-    assert counts["left out: first-person analysis"] == 1 and counts["used"] == 0
+    assert (counts["used: recall"], counts["preference pairs"]) == (1, 1)
+    example = json.loads((directory / "export" / "sft.jsonl").read_text(encoding="utf-8"))
+    assert example["task"] == "recall"
+    assert json.loads(example["messages"][-1]["content"]) == {
+        "ricordi": [{**kept, "ricordo": edited}],
+    }

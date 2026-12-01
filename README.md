@@ -100,7 +100,7 @@ The folder holds two files: `proposals.jsonl` with every request to the Memory m
 
 When the model misses a memory, use **Add memory** in the NPC panel's ⋯ menu: click in the chat the narrator reply in which the NPC lives the fact, then copy the passage that proves it into **Quote** and write the memory. It is the most useful example for the dataset, because it teaches what the model did not see.
 
-`./rpg training-export` turns the two files into training examples in `.local/training/export/`: `sft.jsonl` with the expected reply of each reviewed batch, and `dpo.jsonl` with the expected reply next to the model's original one. Use `--model gemma4:26b-a4b-it-qat` or `--since 2026-12-01` to keep only some analyses. A batch with proposals still pending is left out, so decide every proposal of a batch.
+`./rpg training-export` turns the two files into training examples in `.local/training/export/`: `sft.jsonl` with the expected reply of each reviewed batch, and `dpo.jsonl` with the expected reply next to the model's original one. Each example names its task: memories, world state, profile, name linking, **Improve memories** or **Reorganize memories**. Use `--model gemma4:26b-a4b-it-qat` or `--since 2026-12-01` to keep only some analyses. A batch with proposals still pending is left out, so decide every proposal of a batch.
 
 When you review with the option on:
 

@@ -119,7 +119,7 @@ def apply_proposals(
         )
         archive.entries.append(entry)
         by_id[entry.id] = entry
-        outcomes.append({"kind": "merge", "numbers": merge.numeri, "outcome": "accepted"})
+        outcomes.append({"kind": "merge", "numbers": merge.numeri, "outcome": "accepted", "id": entry.id})
     for proposal in analysis.archiviazioni:
         reason = unavailable([proposal.numero])
         if reason:
@@ -128,7 +128,7 @@ def apply_proposals(
         used.add(proposal.numero)
         archived = by_id[candidates[proposal.numero - 1].id]
         archived.status, archived.archive_reason = "archived", proposal.motivo
-        outcomes.append({"kind": "archive", "numbers": [proposal.numero], "outcome": "accepted"})
+        outcomes.append({"kind": "archive", "numbers": [proposal.numero], "outcome": "accepted", "id": archived.id})
     return outcomes
 
 

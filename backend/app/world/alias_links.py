@@ -226,16 +226,18 @@ def apply_links(
             else:
                 person = Person(id=uuid4().hex)
                 archive.people.append(person)
+            name_ids = []
             for key in proposed:
                 # A name dismissed earlier for the same person makes way for the new proposal.
                 name_id = alias_id(person.id, names.spelling[key])
+                name_ids.append(name_id)
                 person.names = [alias for alias in person.names if alias.id != name_id]
                 person.names.append(AliasName(
                     id=name_id, name=names.spelling[key], origin="model", reason=proposal.motivo, memories=cited,
                     created_at=now,
                 ))
             waiting -= set(proposed)
-            outcomes.append({"names": proposed, "outcome": "accepted"})
+            outcomes.append({"names": proposed, "ids": name_ids, "outcome": "accepted"})
             continue
         outcomes.append({"names": proposal.nomi, "outcome": "rejected", "reason": reason})
     return outcomes
