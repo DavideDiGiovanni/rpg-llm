@@ -25,41 +25,33 @@ The numbers refer to [Next phases](#next-phases).
 
 ## Next phases
 
-1. **Done.** Play and resume a first web scene with a world, a main NPC and a player card in folders. Try declared outcomes, attempts and private information.
-2. **Done.** Add portraits and gallery. Make the Game and Memory profiles editable from the page, saved in `config/settings.json`.
-3. **Done.** Implement the context indicator and verify compaction at 80% with a deliberately small window. Compare E2B and E4B on the same turns.
-4. **Done.** The **Update memories** button analyzes the new turns of the scene on request, proposes NPC memories with a source and lets you review them.
-5. **Done.** Introduce the campaign and the location: each scene is part of a campaign and takes place in a location of the world, and NPC memories move from the scene to the campaign. Generate `memorie.md` with the Memories section and include `appunti.md` in the context.
-6. **Done.** The Who they are now and What they think of… sections are in `memorie.md`, and the campaign world state in `stato.md`, with proposals, approval, manual editing and history.
-7. **Done.** Memories and world are updated at compaction, with the summary focused on the scene. The campaign keeps the story date, and **End scene** brings the updates together and advances time.
-8. **Done.** Between scenes and with **Pass time** the model proposes the off-screen NPC actions, which the player edits, dismisses or confirms.
-9. **In progress.** Pinned memories, selection of the memories relevant to the scene, **Reorganize memories** with merges and archivings. Verify them on a long campaign and evaluate which updates to automate.
-10. **Done.** Add the **Saves**: save and load the campaign, with scene, memories and world state, as in a video game.
-11. **Done.** Simplify the interface. Done: scene column, campaign separated from the new scene, location and character choice windows with reordering, also in the **Next scene** step of **End scene**. Also done: the **Pending proposals** box with **Update**, and the panels with the entries in force, the ⋯ menus and the NPC card on request.
-12. **Done.** Add the campaign aliases and the **Characters** tab with list and relationship graph, in two parts:
-    1. **12a**: the aliases, with automatic linking, Memory profile proposals, manual editing and use in the selection of relevant memories.
-    2. **12b**: the **Characters** tab with **List** and **Graph**.
-13. **Done.** Export and import campaigns and worlds and delete campaigns, in the **Options** window with the **Models** and **Saves** tabs and the ⚙ button in the chat header. Make the scene column sections collapsible, with the model status always visible at the bottom.
-14. **Cancelled.** The web model log has been removed. The logs can still be read on disk.
-15. **In progress.** Nested locations and temporary scenes are implemented. Maps in the **World** panel are pending.
-16. **Done.** English documentation (the Italian translation was later removed) and the interface language in the **General** tab of **Options**.
-17. **In progress.** Scenes with several NPCs. Done: the cast in **New scene**, group entrances with **+ Characters**, **Mark as already present**, **Pass turn** with an optional direction, exits from the scene, narrated exits, the choice of a message in the chat and present-tense narration. To verify in play with the configured model.
-18. **Implemented, to be checked in play.** New NPCs in **End scene**, as described in [New NPCs from the scene](docs/design/scenes-and-time.md#new-npcs-from-the-scene). To consider later: recovering memories from closed scenes where the character already appeared, and proposing an NPC when the narrator introduces a new name during a turn.
-19. **Done.** Out-of-game channel. **Out of game**, next to **Send** and **Pass turn**, sends the text of the input box as a question to the narrator, who answers briefly as the narrator without advancing the scene. The exchange appears in the chat with its own style and stays in the narrator's history until compaction; the memory, world, alias and off-screen analyses and the summary ignore it. **Regenerate** accepts a direction, as **Pass turn** does: the direction belongs to the version it produces, appears with it when browsing the versions, and the analyses ignore it.
+1. **Done.** First web scene with a world, an NPC and a player card.
+2. **Done.** Portraits, gallery and model profiles editable from the page.
+3. **Done.** Context indicator and compaction.
+4. **Done.** NPC memories analyzed on request and reviewed.
+5. **Done.** Campaigns and locations.
+6. **Done.** NPC profile and campaign world state.
+7. **Done.** Updates at compaction, story date and **End scene**.
+8. **Done.** Off-screen NPC actions.
+9. **In progress.** Memories in a long campaign: verify them and evaluate which updates to automate.
+10. **Done.** Saves.
+11. **Done.** Simpler interface.
+12. **Done.** Campaign aliases and the **Characters** tab.
+13. **Done.** Export, import and deletion in **Options**.
+14. **Cancelled.** Web model log; the logs can still be read on disk.
+15. **In progress.** Nested locations and temporary scenes are done; maps are pending.
+16. **Done.** English documentation and interface language.
+17. **In progress.** Scenes with several NPCs: to verify in play.
+18. **Implemented, to be checked in play.** [New NPCs in **End scene**](docs/design/scenes-and-time.md#new-npcs-from-the-scene).
+19. **Implemented, to be checked in play.** **Out of game** and **Regenerate with direction**.
 20. Portrait focal point. A click on a portrait sets the point that its thumbnail and the main portrait keep in view, saved with the image. The **Portraits** window recommends a portrait or square format.
 21. Lasting directions for the narrator: a campaign text, edited by hand, that always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
-22. **Done.** Training data for the Memory model, as described in [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model), in two parts:
-    1. **22a** (**done**): the collection option, the evidence and heuristic checks with their keys, flagged proposals in the review box, the review events with the reasons, the two files in `.local/training/` and the review guide for testers.
-    2. **22b** (**done**): the memories added by hand and the `./rpg training-export` command.
-    3. **22c** (collection done, export to do): every Memory model task in the dataset, as described in **Every Memory model task in the dataset**.
-23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis, described in **First-person memories (experimental)**.
+22. **Partly done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model); the export of every Memory model task (22c) is to do.
+23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
 24. Consistency between open scenes of the same campaign:
     1. **24a**: a character present in a scene that is not closed cannot join another scene. This holds for the player character and for NPCs, in **New scene**, in **+ Characters** and in the **Next scene** step of **End scene**: the choice stops with the message "This character is already present in another scene".
     2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
-25. World chronicle. A **Chronicle** tab, beside **Characters** in the scenes column, tells what is happening in the world in the voice of a scribe, day by day, from the approved events of the world state. Entries carry the story date ("Year 1, summer, day 3") and, when it adds colour, the weather of the day.
-    - The app writes the days not yet told when the tab opens, so **End scene** does not wait for another model reply. It skips days without events and joins a jump of several days off screen into one entry. The text is saved per day; when an event of that day is undone or edited, the day is rewritten.
-    - The **Game** profile writes it, as for off-screen actions, because it is narrative text: it stays out of the Memory model data collection and out of the narrator's context, which already receives the world state.
-    - The scribe is omniscient: it tells every approved event, secrets and off-screen actions included, because the player has already read and approved them in the review. The text marks who knows each fact, from the event's "who knows": "At court it was openly discussed…" for a public fact, "Few learned that…" for one known to those present, "No one knew, but…" for a secret one. So the player tells apart what their character can know. A court scribe, limited to public facts, would make sense only if one day the review no longer showed everything to the player.
+25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 
 ## Backlog
 
@@ -86,6 +78,7 @@ The numbers refer to [Next phases](#next-phases).
 ### To evaluate
 
 - Play as the narrator.
+- New NPCs: recover memories from closed scenes where the character already appeared, and propose an NPC when the narrator introduces a new name during a turn.
 
 - The unification of repetitions leaves some duplicates of the same batch: with `gemma4:12b`, a last batch can repeat two memories proposed earlier in the same analysis.
 - A **Story** mode next to the current free play. Before the first scene the player gives an outline, picks archetypes from the world's documents, or leaves the narrator free. The narrator writes a plot outline hidden from the player and follows it, bringing in characters and locations where the story needs them.
