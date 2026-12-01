@@ -258,7 +258,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     extra.className = "secondary";
     extra.textContent = t("end_scene.keep_extra");
     extra.addEventListener("click", () => run(t("common.saving"), async () => {
-      await api(sceneApi(scene.id, "npcs/dismiss"), { subject: candidate.subject });
+      await ensureOk(await fetchApp(sceneApi(scene.id, "npcs/dismiss"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject: candidate.subject }),
+      }));
       await loadNpcs();
     }));
     actions.append(create, extra);
