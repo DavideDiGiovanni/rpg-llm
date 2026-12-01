@@ -1,13 +1,13 @@
 import pytest
 from PIL import Image
 
-from app.memories.archive import save_archive
-from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
 from app.campaign.cast import NewLocationOrder, NewOrder, cast_router
-from app.core.storage import intro
-from app.i18n import AppError
 from app.campaign.portraits import portraits_router
 from app.core.models import LocationRequest, SceneSelection, TimeAdvance
+from app.core.storage import intro
+from app.i18n import AppError
+from app.memories.archive import save_archive
+from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
 
 
 def routes(project):

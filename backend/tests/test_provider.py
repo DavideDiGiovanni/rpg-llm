@@ -4,8 +4,8 @@ import json
 import pytest
 
 from app.llm import provider
-from app.paths import REPO_ROOT
 from app.llm.provider import GameProfile, GenerationOptions, Ollama
+from app.paths import REPO_ROOT
 
 
 def profile(model: str) -> GameProfile:

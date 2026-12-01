@@ -6,11 +6,18 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import BaseModel
 
-from app.i18n import AppError
 from app.core.models import (
-    CardRequest, LibraryEntry, LocationEntry, LocationFolder, LocationRequest, ProjectDataError, Slug,
+    CardRequest,
+    LibraryEntry,
+    LocationEntry,
+    LocationFolder,
+    LocationRequest,
+    ProjectDataError,
+    Slug,
 )
 from app.core.storage import WORLD_CARD, CastKind, Entry, Project, read_text
+from app.i18n import AppError
+
 
 TemplateKind = Literal["personaggio", "luogo", "apertura", "mondo", "giocatore"]
 

@@ -3,14 +3,14 @@ import json
 
 import pytest
 
+from app.core.models import SceneSelection
 from app.i18n import CATALOGS, PLACEHOLDER, AppError, translate
-from app.main import create_app
-from app.scenes.routes import PlayerTurn
-from app.memories.prompts import memory_instructions
-from app.memories.routes import memories_router
 from app.llm.provider import ChatResult, Settings
 from app.llm.settings_api import LanguageChoice, settings_router
-from app.core.models import SceneSelection
+from app.main import create_app
+from app.memories.prompts import memory_instructions
+from app.memories.routes import memories_router
+from app.scenes.routes import PlayerTurn
 from tests.conftest import all_routes, drain
 
 

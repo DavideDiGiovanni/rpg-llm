@@ -2,16 +2,17 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.campaign.checkpoints import load_checkpoint, save_checkpoint
 from app.core.schemas import ProposalReview
+from app.i18n import AppError
+from app.llm.provider import Settings
 from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence, ProfileVersion
 from app.memories.narrator import memory_context
 from app.world.alias_links import LinkRequest, MergeRequest, NewAlias, aliases_router
 from app.world.aliases import alias_path, campaign_people, name_key, present_aliases, read_aliases
-from app.campaign.checkpoints import load_checkpoint, save_checkpoint
-from app.i18n import AppError
-from app.llm.provider import Settings
 from tests.conftest import JsonProvider
+
 
 NOW = datetime(2026, 11, 28, tzinfo=UTC)
 

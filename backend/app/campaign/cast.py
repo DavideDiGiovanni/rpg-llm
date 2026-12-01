@@ -6,12 +6,12 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel, ValidationError
 
-from app.i18n import AppError
-from app.memories.archive import current_profile
-from app.memories.models import MemoryArchive, ProfileVersion
 from app.campaign.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
 from app.core.models import LibraryEntry, LocationEntry, LocationId, LocationLabel, ProjectDataError, Slug
 from app.core.storage import CAST, CastKind, Entry, Project, intro, without_title
+from app.i18n import AppError
+from app.memories.archive import current_profile
+from app.memories.models import MemoryArchive, ProfileVersion
 
 
 class Hero(BaseModel):

@@ -22,7 +22,12 @@ from app.llm.chatgpt_provider import ChatGPT
 from app.llm.ollama_catalog import list_ollama_models
 from app.llm.provider import ChatProvider, GameProfile, ProviderError, Settings, create_provider
 from app.llm.settings_api import (
-    chatgpt_local, chatgpt_request_scope, chatgpt_router, interface_language, load_settings, settings_bytes,
+    chatgpt_local,
+    chatgpt_request_scope,
+    chatgpt_router,
+    interface_language,
+    load_settings,
+    settings_bytes,
     settings_router,
 )
 from app.memories.profiles import profiles_router

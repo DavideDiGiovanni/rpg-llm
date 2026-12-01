@@ -6,6 +6,14 @@ from typing import Annotated, Callable
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
 
+from app.core.models import CardText, MessageIndex, ProjectDataError, Session, Slug
+from app.core.storage import FIRST_HEADING, Project, read_text
+from app.core.tasks import CLAIMS
+from app.i18n import WRITTEN_IN, AppError, Language
+from app.llm.memory_log import append_memory_log
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
+from app.llm.structured import ask_structured, json_request
+from app.scenes.transcript import locate_quote, transcript_items
 from app.world.aliases import (
     ALIAS_LOCK,
     AliasArchive,
@@ -23,15 +31,8 @@ from app.world.aliases import (
     read_aliases,
     save_aliases,
 )
-from app.i18n import WRITTEN_IN, AppError, Language
-from app.llm.memory_log import append_memory_log
-from app.llm.structured import ask_structured, json_request
-from app.scenes.transcript import locate_quote, transcript_items
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
-from app.core.models import CardText, MessageIndex, ProjectDataError, Session, Slug
-from app.core.storage import FIRST_HEADING, Project, read_text
-from app.core.tasks import CLAIMS
 from app.world.state import WORLD_LOCK, facts_in_force, read_world
+
 
 # The messages kept before the first mention and after the last one, so that an entrance before the name is seen.
 WINDOW_BEFORE = 6

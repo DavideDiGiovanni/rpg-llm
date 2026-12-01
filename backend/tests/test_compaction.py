@@ -2,16 +2,17 @@ import json
 
 import pytest
 
+import app.world.state as world
+from app.core.models import Session
+from app.llm.provider import ChatResult, default_memory_profile
+from app.main import create_app
 from app.memories.archive import read_memories, save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence
 from app.memories.prompts import memory_instructions
-import app.world.state as world
 from app.scenes.context import ContextError, summarize
-from app.main import create_app
 from app.scenes.routes import PlayerTurn
-from app.llm.provider import ChatResult, default_memory_profile
-from app.core.models import Session
 from tests.conftest import all_routes, drain
+
 
 TURN = " Le lanterne del ponte oscillano nel vento della sera e Lia controlla il registro." * 40
 

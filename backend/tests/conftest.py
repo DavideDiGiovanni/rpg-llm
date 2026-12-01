@@ -5,10 +5,11 @@ from shutil import copy, copytree
 
 import pytest
 
-from app.paths import REPO_ROOT
-from app.llm.provider import ChatResult
 from app.core.models import CampaignRequest, Message, SceneSelection, Session
 from app.core.storage import Project
+from app.llm.provider import ChatResult
+from app.paths import REPO_ROOT
+
 
 REPOSITORY = REPO_ROOT
 # The example world of the tests, kept apart from the worlds being played.

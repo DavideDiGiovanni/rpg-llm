@@ -10,9 +10,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from pydantic import BaseModel, Field
 
-from app.llm.chatgpt_auth import ChatGPTAuth
 from app.i18n import AppError
+from app.llm.chatgpt_auth import ChatGPTAuth
 from app.llm.provider import ChatMessage, ChatResult, GameProfile, ProviderError, ReasoningEffort
+
 
 API = "https://api.openai.com/v1"
 EFFORTS = get_args(ReasoningEffort)

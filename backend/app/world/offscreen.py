@@ -7,18 +7,18 @@ from typing import Annotated, Callable
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
-from app.world.aliases import name_key, player_alias_keys, read_aliases
-from app.i18n import WRITTEN_IN, AppError, Language
-from app.llm.memory_log import append_memory_log
-from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, current_profile, read_archive, save_archive
-from app.memories.models import MemoryEntry, MemoryText
-from app.scenes.transcript import ROLE_LABELS
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.core.models import Campaign, Session, Slug, TimeAdvance, TimeNote
 from app.core.storage import CAST, FIRST_HEADING, Project
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
+from app.i18n import WRITTEN_IN, AppError, Language
+from app.llm.memory_log import append_memory_log
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
+from app.llm.structured import ask_structured, json_request
+from app.memories.archive import ARCHIVE_LOCK, current_profile, read_archive, save_archive
+from app.memories.models import MemoryEntry, MemoryText
+from app.scenes.transcript import ROLE_LABELS
+from app.world.aliases import name_key, player_alias_keys, read_aliases
 from app.world.state import (
     RECENT_EVENTS,
     WORLD_FACT_LENGTH,
@@ -32,6 +32,7 @@ from app.world.state import (
     save_world,
     supersede_pending,
 )
+
 
 SAME_DAY_LIMIT = 2
 # With a note from the player, one action for each character the note describes.

@@ -5,6 +5,7 @@ from typing import Literal
 
 from app.i18n import en, it
 
+
 Language = Literal["en", "it"]
 DEFAULT_LANGUAGE: Language = "en"
 CATALOGS: dict[Language, dict[str, str]] = {"en": en.MESSAGES, "it": it.MESSAGES}

@@ -3,12 +3,13 @@ from zipfile import ZipFile
 import pytest
 
 from app.campaign.checkpoints import load_checkpoint, save_checkpoint
-from app.i18n import AppError
+from app.campaign.transfer import TransferError, delete_campaign, export_archive, import_archive, transfer_router
 from app.core.models import CampaignRequest, SceneSelection, TimeSkip
 from app.core.storage import Project
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
-from app.campaign.transfer import TransferError, delete_campaign, export_archive, import_archive, transfer_router
+from app.i18n import AppError
+
 
 WORLD = "mondo-senza-nome"
 

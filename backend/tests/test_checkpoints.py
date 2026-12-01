@@ -1,7 +1,5 @@
 import pytest
 
-from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
-from app.memories.models import MemoryEntry, MemoryEvidence
 import app.world.state as world
 from app.campaign.checkpoints import (
     CheckpointError,
@@ -13,13 +11,16 @@ from app.campaign.checkpoints import (
     rename_checkpoint,
     save_checkpoint,
 )
-from app.i18n import AppError
 from app.campaign.routes import EndSceneProgress, TimeProgress
-from app.main import create_app
 from app.core.models import Campaign, Message, SceneSelection, Session, TimeAdvance
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
+from app.i18n import AppError
+from app.main import create_app
+from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
+from app.memories.models import MemoryEntry, MemoryEvidence
 from tests.conftest import all_routes
+
 
 TURNS = [
     ("Saluto Lia.", "*Lia osserva il ponte.* «Buongiorno, viandante» *dice Lia.*"),

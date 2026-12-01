@@ -9,7 +9,13 @@ from app.core.storage import Project
 from app.i18n import AppError
 from app.llm.memory_log import record_analysis
 from app.llm.provider import (
-    ChatMessage, ChatProvider, ChatResult, GameProfile, ProviderError, generate_chat, generate_structured_chat,
+    ChatMessage,
+    ChatProvider,
+    ChatResult,
+    GameProfile,
+    ProviderError,
+    generate_chat,
+    generate_structured_chat,
 )
 from app.llm.tokens import estimate_tokens
 

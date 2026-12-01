@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 from app.core.models import ProjectDataError, Slug
 from app.core.storage import CastKind, Project, read_text, write_atomically
 
+
 ALIAS_FILE = "alias.json"
 # Guards every read-modify-write of an alias archive.
 ALIAS_LOCK = Lock()

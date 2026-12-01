@@ -1,7 +1,7 @@
 import pytest
 
-from app.i18n import AppError
 from app.core.models import LocationRequest, SceneSelection
+from app.i18n import AppError
 
 
 def test_worlds_list_their_locations_and_people(project):

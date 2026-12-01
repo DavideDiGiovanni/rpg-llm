@@ -7,6 +7,11 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app.campaign.cast import campaign_archive
+from app.campaign.portraits import Owner, gallery_folder, read_gallery, thumbnail_url
+from app.core.models import SLUG_PATTERN, Campaign, Slug
+from app.core.storage import CAST, MARKDOWN_LINK, Project
+from app.memories.archive import current_profile
 from app.world.alias_links import campaign_names
 from app.world.aliases import (
     AliasName,
@@ -19,12 +24,8 @@ from app.world.aliases import (
     plain,
     read_aliases,
 )
-from app.campaign.cast import campaign_archive
-from app.memories.archive import current_profile
-from app.campaign.portraits import Owner, gallery_folder, read_gallery, thumbnail_url
-from app.core.models import SLUG_PATTERN, Campaign, Slug
-from app.core.storage import CAST, MARKDOWN_LINK, Project
 from app.world.state import facts_in_force, read_campaign_world
+
 
 RELATIONS_HEADING = re.compile(r"^##\s+Rapporti\s*$", re.MULTILINE)
 NEXT_HEADING = re.compile(r"^#{1,2}\s", re.MULTILINE)

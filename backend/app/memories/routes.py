@@ -2,17 +2,30 @@ from typing import Callable
 
 from fastapi import APIRouter
 
-from app.core.schemas import MarkdownText
 from app.core.models import Slug, scene_character
+from app.core.schemas import MarkdownText
 from app.core.storage import Project
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.memories.archive import (
-    ARCHIVE_LOCK, archive_markdown, locked_archive, read_archive, read_memories, save_archive, scene_view,
+    ARCHIVE_LOCK,
+    archive_markdown,
+    locked_archive,
+    read_archive,
+    read_memories,
+    save_archive,
+    scene_view,
 )
 from app.memories.models import (
-    EntryReview, ManualMemory, MemoryAnalysisResult, MemoryEdit, MemoryEntry, MemoryEvidence, MemoryState,
-    PinRequest, memory_id,
+    EntryReview,
+    ManualMemory,
+    MemoryAnalysisResult,
+    MemoryEdit,
+    MemoryEntry,
+    MemoryEvidence,
+    MemoryState,
+    PinRequest,
+    memory_id,
 )
 from app.memories.review import change_status, find_entry
 from app.memories.scene_analysis import analyze_scene_memories

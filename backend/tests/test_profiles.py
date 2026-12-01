@@ -2,14 +2,14 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.i18n import AppError
+from app.llm.provider import Settings
 from app.memories.archive import current_profile, memory_dir, memory_markdown, read_archive, read_memories, save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence, ProfileVersion
 from app.memories.narrator import memory_context
+from app.memories.profiles import ManualProfile, ProfileEdit, ProfileReview, profiles_router
 from app.memories.routes import memories_router
 from app.world.aliases import AliasName, Person, read_aliases, save_aliases
-from app.i18n import AppError
-from app.memories.profiles import ManualProfile, ProfileEdit, ProfileReview, profiles_router
-from app.llm.provider import Settings
 from tests.conftest import JsonProvider
 
 

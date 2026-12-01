@@ -4,7 +4,6 @@ from copy import deepcopy
 from functools import partial
 from typing import Any, Callable
 
-
 from app.core.models import Session
 from app.i18n import AppError, Language
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile
@@ -15,7 +14,11 @@ from app.memories.checks import FIRSTHAND, SECOND_PERSON
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryState, RecalledMemory, Recollection, memory_id
 from app.scenes.context import cut_points
 from app.scenes.transcript import (
-    ROLE_LABELS, STORED_QUOTE_LENGTH, copies_words, story_message_numbers, transcript_items,
+    ROLE_LABELS,
+    STORED_QUOTE_LENGTH,
+    copies_words,
+    story_message_numbers,
+    transcript_items,
 )
 from app.world.aliases import name_key
 

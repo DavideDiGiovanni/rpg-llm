@@ -2,13 +2,13 @@ import json
 
 import pytest
 
+from app.llm.provider import Settings
 from app.memories.archive import memory_dir, read_archive, save_archive
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence
 from app.memories.prompts import memory_style
-from app.memories.routes import memories_router
-from app.llm.provider import Settings
 from app.memories.reorganize import MergeProposal, ReorganizeAnalysis, apply_proposals
 from app.memories.rewrites import rewrites_router
+from app.memories.routes import memories_router
 from tests.conftest import JsonProvider
 
 

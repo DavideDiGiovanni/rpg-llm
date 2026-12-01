@@ -4,7 +4,14 @@ from typing import Annotated, Any, Literal, Self
 from unicodedata import normalize
 
 from pydantic import (
-    AwareDatetime, BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, StringConstraints, model_validator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    StringConstraints,
+    model_validator,
 )
 
 from app.core.models import Slug

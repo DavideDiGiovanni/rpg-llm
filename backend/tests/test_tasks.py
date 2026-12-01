@@ -1,7 +1,7 @@
 import pytest
 
-from app.i18n import AppError
 from app.core.tasks import Claims
+from app.i18n import AppError
 
 
 def test_a_key_is_held_once_until_released():

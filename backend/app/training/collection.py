@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from app.core.storage import Project
 
+
 logger = logging.getLogger(__name__)
 
 DismissReason = Literal["wrong_fact", "not_witnessed", "duplicate", "trivial", "wording"]

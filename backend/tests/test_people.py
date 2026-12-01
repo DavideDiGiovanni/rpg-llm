@@ -6,6 +6,7 @@ from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence, ProfileVersion
 from app.world.people import card_relations, people_view
 
+
 CARD = """# {name}
 
 {intro}

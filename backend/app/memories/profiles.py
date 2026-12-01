@@ -7,18 +7,19 @@ from typing import Annotated, Any, Callable, Iterable, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.world.aliases import PersonView, add_placeholder, alias_owners, campaign_people, name_key, read_aliases
-from app.i18n import WRITTEN_IN, AppError, Language
-from app.core.schemas import ProposalReview
 from app.core.models import Session, Slug, scene_character
+from app.core.schemas import ProposalReview
 from app.core.storage import FIRST_HEADING, Project
+from app.core.tasks import CLAIMS
+from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.memory_log import record_analysis
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, current_profile, locked_archive, read_archive, save_archive, scene_view
 from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemoryState, ProfileVersion
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
-from app.core.tasks import CLAIMS
 from app.training.collection import append_review
+from app.world.aliases import PersonView, add_placeholder, alias_owners, campaign_people, name_key, read_aliases
+
 
 PROFILE_MEMORY_LIMIT = 40
 # A person named through the NPC, such as «mio padre»: the same words would name someone else for another NPC.

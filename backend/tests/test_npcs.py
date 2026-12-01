@@ -3,12 +3,13 @@ from shutil import copytree
 
 import pytest
 
-from app.world.aliases import AliasName, Person, read_aliases, save_aliases
 from app.i18n import AppError
-from app.world.npcs import NpcCreation, NpcSubject, create_npc, draft_npc, npc_candidates, npcs_router
 from app.llm.provider import Settings
+from app.world.aliases import AliasName, Person, read_aliases, save_aliases
+from app.world.npcs import NpcCreation, NpcSubject, create_npc, draft_npc, npc_candidates, npcs_router
 from app.world.state import WorldEvidence, WorldFact, read_world, save_world
 from tests.conftest import REPOSITORY, JsonProvider
+
 
 TURNS = [
     ("Entro nella locanda.", "Lia pulisce il bancone."),

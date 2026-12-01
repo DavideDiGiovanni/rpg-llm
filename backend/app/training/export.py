@@ -10,6 +10,7 @@ from typing import Any
 from app.memories.models import memory_id
 from app.paths import REPO_ROOT
 
+
 # The decisions that settle a proposal; an edit only changes its text.
 SETTLED = {"approved", "archived", "dismissed", "pending"}
 KEPT = {"approved", "archived"}

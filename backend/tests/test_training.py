@@ -2,14 +2,14 @@ import json
 
 import pytest
 
+from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
+from app.llm.provider import ChatResult, Settings, default_memory_profile
+from app.llm.settings_api import DataCollectionChoice, settings_router
 from app.memories.analysis import COLLECTION_MAX_PROPOSALS, analysis_messages, extract
 from app.memories.checks import HeuristicMemory, UnverifiedMemory, validate_proposal
 from app.memories.models import EntryReview, ManualMemory, MemoryEdit
 from app.memories.routes import memories_router
-from app.llm.provider import ChatResult, Settings, default_memory_profile
-from app.llm.settings_api import DataCollectionChoice, settings_router
-from app.i18n import AppError
 from app.training.collection import training_dir
 from app.training.export import export
 from tests.conftest import FakeProvider

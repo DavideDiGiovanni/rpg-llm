@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.i18n import AppError
 
+
 if os.name == "nt":
     from msvcrt import LK_LOCK, locking
 

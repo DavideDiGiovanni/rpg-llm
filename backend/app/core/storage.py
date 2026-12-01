@@ -14,9 +14,29 @@ from uuid import uuid4
 from pydantic import TypeAdapter, ValidationError
 
 from app.core.models import (
-    LOCATION_ID_PATTERN, SLUG_PATTERN, Campaign, CampaignRequest, CharacterNotes, LibraryEntry, LocationEntry,
-    LocationFolder, LocationId, LocationLabel, LocationRequest, Message, MissingFile, ProjectDataError, SceneClosed,
-    SceneSelection, Session, SessionSummary, Slug, StoryDateTaken, TimeAdvance, TimeSkip, WorldEntry,
+    LOCATION_ID_PATTERN,
+    SLUG_PATTERN,
+    Campaign,
+    CampaignRequest,
+    CharacterNotes,
+    LibraryEntry,
+    LocationEntry,
+    LocationFolder,
+    LocationId,
+    LocationLabel,
+    LocationRequest,
+    Message,
+    MissingFile,
+    ProjectDataError,
+    SceneClosed,
+    SceneSelection,
+    Session,
+    SessionSummary,
+    Slug,
+    StoryDateTaken,
+    TimeAdvance,
+    TimeSkip,
+    WorldEntry,
 )
 from app.core.story_time import StoryDate
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text

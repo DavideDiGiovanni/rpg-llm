@@ -2,10 +2,10 @@ from shutil import copytree
 
 import pytest
 
-from app.core import storage
 from app.campaign.cards import cards_router
-from app.i18n import AppError
+from app.core import storage
 from app.core.models import CardRequest, LocationRequest, MissingFile
+from app.i18n import AppError
 from tests.conftest import REPOSITORY
 
 

@@ -5,15 +5,21 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.models import ProjectDataError, Session, Slug, scene_character
 from app.core.storage import Project
+from app.core.tasks import CLAIMS
 from app.llm.memory_log import record_analysis
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive, scene_view
 from app.memories.models import (
-    MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemorySource, MemoryText, rewrite_entry,
+    MemoryAnalysisResult,
+    MemoryArchive,
+    MemoryEntry,
+    MemorySource,
+    MemoryText,
+    rewrite_entry,
 )
 from app.memories.prompts import memory_style
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
-from app.core.tasks import CLAIMS
+
 
 REWRITE_LIMIT = 12
 CONTEXT_CHARACTERS = 500

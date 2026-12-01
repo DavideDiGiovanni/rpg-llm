@@ -5,12 +5,13 @@ import pytest
 from pydantic import ValidationError
 
 import app.world.state as world
-from app.i18n import AppError
+from app.core.models import Message, SceneSelection
 from app.core.schemas import ProposalReview
+from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import ChatResult, Settings
-from app.core.models import Message, SceneSelection
 from tests.conftest import NO_REPETITIONS
+
 
 WAREHOUSE = ("Le mostro la mappa nel magazzino.", "*Nel magazzino Lia riceve una mappa.* «La custodirò!» *promette Lia.*")
 BRIDGE = ("Torno al ponte.", "*Al ponte il consiglio ha raddoppiato le guardie.*")

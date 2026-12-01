@@ -10,12 +10,13 @@ from threading import Lock
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.core.storage import Project
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language, translate
 from app.llm.chatgpt_auth import ChatGPTAuth
 from app.llm.chatgpt_provider import list_chatgpt_models
-from app.i18n import DEFAULT_LANGUAGE, AppError, Language, translate
 from app.llm.ollama_catalog import list_ollama_models
 from app.llm.provider import MEMORY_TEMPERATURE, GameProfile, MemoryVoice, ProfileRole, Settings, default_ollama_profile
-from app.core.storage import Project
+
 
 chatgpt_local = ContextVar("chatgpt_local", default=False)
 

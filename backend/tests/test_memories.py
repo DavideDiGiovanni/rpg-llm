@@ -2,23 +2,30 @@ import json
 
 import pytest
 
+from app.core.models import Message, SceneSelection, TimeAdvance
+from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
+from app.llm.provider import ChatResult, ProviderError, Settings, default_memory_profile
+from app.main import create_app
 from app.memories.analysis import analysis_messages, extract
 from app.memories.archive import memory_dir, read_memories, save_archive
 from app.memories.checks import UnsupportedMemory, UnverifiedMemory, validate_proposal
 from app.memories.models import (
-    EntryReview, MemoryAnalysisResult, MemoryArchive, MemoryEdit, MemoryEntry, MemoryEvidence, MemoryProposal,
+    EntryReview,
+    MemoryAnalysisResult,
+    MemoryArchive,
+    MemoryEdit,
+    MemoryEntry,
+    MemoryEvidence,
+    MemoryProposal,
     MemoryState,
 )
 from app.memories.narrator import memory_context
 from app.memories.routes import memories_router
-from app.scenes.transcript import locate_quote
-from app.i18n import AppError
-from app.main import create_app
 from app.scenes.narration import last_turn_lock
-from app.llm.provider import ChatResult, ProviderError, Settings, default_memory_profile
-from app.core.models import Message, SceneSelection, TimeAdvance
+from app.scenes.transcript import locate_quote
 from tests.conftest import FakeProvider
+
 
 TRANSCRIPT = "*Lia osserva il ponte.* «Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato.»"
 FILLER = " Le lanterne del ponte oscillano nel vento della sera." * 56

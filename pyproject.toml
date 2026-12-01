@@ -1,3 +1,11 @@
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 pythonpath = ["backend", "."]
+
+[tool.ruff]
+line-length = 120
+src = ["backend", "."]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+lines-after-imports = 2

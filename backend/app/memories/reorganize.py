@@ -5,13 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.models import Slug, scene_character
 from app.core.storage import Project
+from app.core.tasks import CLAIMS
 from app.llm.memory_log import record_analysis
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_archive, save_archive, scene_view
 from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemorySource, MemoryText, memory_id
 from app.memories.prompts import memory_style
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
-from app.core.tasks import CLAIMS
+
 
 REORGANIZE_LIMIT = 40
 # End scene reorganizes the memories on its own once the NPC has more approved, unpinned memories than this.

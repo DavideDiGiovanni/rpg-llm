@@ -18,22 +18,23 @@ from pydantic import (
     ValidationError,
 )
 
-from app.world.aliases import name_key
+from app.core.models import ProjectDataError, Session, SessionSummary, Slug
 from app.core.schemas import MarkdownText, ProposalReview
+from app.core.storage import Project, write_atomically
+from app.core.story_time import StoryDate
+from app.core.tasks import CLAIMS
+from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.memory_log import record_analysis
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.repetitions import Repetition, ask_repetitions, check_repetitions
 from app.llm.structured import ask_structured, json_request
 from app.llm.tokens import estimate_tokens, fill_budget
 from app.scenes.context import cut_points
 from app.scenes.focus import scene_focus
 from app.scenes.transcript import STORED_QUOTE_LENGTH, find_quote, narrator_message_numbers, transcript_items
-from app.i18n import WRITTEN_IN, AppError, Language
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
-from app.core.models import ProjectDataError, Session, SessionSummary, Slug
-from app.core.storage import Project, write_atomically
-from app.core.story_time import StoryDate
-from app.core.tasks import CLAIMS
 from app.training.collection import append_review
+from app.world.aliases import name_key
+
 
 KnownBy = Literal["pubblico", "presenti", "segreto"]
 FactKind = Literal["personaggio", "luogo"]

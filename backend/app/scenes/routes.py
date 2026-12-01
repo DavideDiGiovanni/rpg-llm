@@ -10,7 +10,14 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from app.campaign.checkpoints import save_checkpoint
 from app.campaign.scene_removal import trash_open_scene
 from app.core.models import (
-    CharacterNotes, Message, MessageIndex, SceneSelection, Session, SessionSummary, Slug, scene_character,
+    CharacterNotes,
+    Message,
+    MessageIndex,
+    SceneSelection,
+    Session,
+    SessionSummary,
+    Slug,
+    scene_character,
 )
 from app.core.storage import Project
 from app.core.tasks import CLAIMS, Claim, campaign_change
@@ -19,13 +26,28 @@ from app.llm.provider import ChatProvider, GameProfile, Settings, stream_chat
 from app.llm.settings_api import interface_language
 from app.memories.archive import read_memories
 from app.scenes.context import (
-    ContextUsage, context_usage, model_content, needs_compaction, prepare_turn, record_prompt_usage,
+    ContextUsage,
+    context_usage,
+    model_content,
+    needs_compaction,
+    prepare_turn,
+    record_prompt_usage,
 )
 from app.scenes.narration import add_variant, last_turn_lock, reply_events
 from app.scenes.prompting import (
-    CHARACTER_ENTRANCE_INSTRUCTIONS, CHARACTER_EXIT_INSTRUCTIONS, ENTRANCE_AFTER_PLAYER_INSTRUCTIONS,
-    OUT_OF_GAME_INSTRUCTIONS, OUT_OF_GAME_REMINDER, PASS_TURN_INSTRUCTIONS, adapt_opening, consolidate_scene,
-    group_text, out_of_game_answer, record_summary, recorded_state, scene_prompt,
+    CHARACTER_ENTRANCE_INSTRUCTIONS,
+    CHARACTER_EXIT_INSTRUCTIONS,
+    ENTRANCE_AFTER_PLAYER_INSTRUCTIONS,
+    OUT_OF_GAME_INSTRUCTIONS,
+    OUT_OF_GAME_REMINDER,
+    PASS_TURN_INSTRUCTIONS,
+    adapt_opening,
+    consolidate_scene,
+    group_text,
+    out_of_game_answer,
+    record_summary,
+    recorded_state,
+    scene_prompt,
 )
 
 

@@ -1,11 +1,12 @@
 import json
 
+from app.llm.provider import ChatResult, Settings
 from app.memories.archive import memory_markdown
 from app.memories.models import MemoryEntry
 from app.memories.routes import memories_router
-from app.llm.provider import ChatResult, Settings
-from app.training.export import export
 from app.training.collection import training_dir
+from app.training.export import export
+
 
 TURNS = [
     ("Chiedo un consiglio a Lia.", "Lia ti indica il sentiero lungo il canale."),
