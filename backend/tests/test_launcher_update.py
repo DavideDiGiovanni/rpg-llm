@@ -86,6 +86,16 @@ def test_blocks_remote_changes_to_protected_paths(repositories, monkeypatch, cap
     assert git(local, "rev-parse", "HEAD") == original
 
 
+def test_updates_the_world_building_instructions(repositories, monkeypatch):
+    local, upstream = repositories
+    write(local, "mondi/world/lore.md", "local world")
+    publish(upstream, "mondi/AGENTS.md")
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert rpg_update.offer_update()
+    assert (local / "mondi/AGENTS.md").read_text() == "updated upstream"
+    assert (local / "mondi/world/lore.md").read_text() == "local world"
+
+
 def test_blocks_updates_with_local_prompt_edits(repositories, monkeypatch):
     local, upstream = repositories
     original = git(local, "rev-parse", "HEAD")

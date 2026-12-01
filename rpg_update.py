@@ -9,6 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SKIP_UPDATE = "RPG_SKIP_UPDATE"
 PROTECTED_PATHS = {b"mondi", b".trash", b".local", b"config/settings.json"}
+# The instructions for agents that build worlds are part of the app, though they live in mondi/.
+APP_PATHS = {b"mondi/agents.md", b"mondi/claude.md"}
 
 
 def offer_update() -> bool:
@@ -69,6 +71,8 @@ def offer_update() -> bool:
         if changes.returncode:
             return False
         for path in changes.stdout.lower().split(b"\0"):
+            if path in APP_PATHS:
+                continue
             if path == b"config" or any(
                 path == protected or path.startswith(protected + b"/")
                 for protected in PROTECTED_PATHS
