@@ -63,15 +63,15 @@ The numbers refer to [Next phases](#next-phases).
   3. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
   4. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   5. design documents, README and tests.
-- Simplify the world analysis (`WORLD_INSTRUCTIONS` in `app/world.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
-- Review the narrator, compaction summary (`app/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
+- Simplify the world analysis (`WORLD_INSTRUCTIONS` in `backend/app/world/state.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
+- Review the narrator, compaction summary (`backend/app/scenes/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
 ### Technical
 
 - Data collection misses the archivings of **Reorganize memories** and their restores, the outcomes of event unification, and the world entries and profile relationships added by hand.
 - Split the frontend into native ES modules without a build step, with a single runner for the operations in progress.
 - Add ruff and a `./rpg lint` command.
-- Add tests for `app/settings_api.py`, `app/portraits.py` and the parsing of Ollama streaming.
+- Add tests for `backend/app/llm/settings_api.py`, `backend/app/campaign/portraits.py` and the parsing of Ollama streaming.
 - Make the **Pending proposals** box collapsible on mobile.
 - Long campaigns, to check again: profile, reorganization and unification see at most 40 memories; archives and automatic saves grow without limit; the scene list, **Pass time** and the portrait lists get slower or exceed the context as the campaign grows.
 
@@ -101,7 +101,7 @@ Design: [interface.md](docs/design/interface.md).
 - To improve: the interface has many buttons with different functions and feels crowded. It should be simplified as much as possible: group actions by purpose, show only the frequently used ones up front, move the others into menus or into the **End scene** flow, and use consistent names across memories, profile and world.
 - To implement: **maps** in the **World** panel. The images in `mondi/<mondo>/mappe/` can be viewed from the page; a location's map is shown when the scene takes place there.
 - To evaluate: when the lore exceeds its share of the context, split it into sections and send the narrator only those relevant to the scene, with the same criterion as memories. Today the lore enters in full.
-- To implement: the checks that do not need a model move to `tests/` with pytest and a fake provider, so they stay in the repository.
+- To implement: the checks that do not need a model move to `backend/tests/` with pytest and a fake provider, so they stay in the repository.
 
 ### Session consolidation and memories
 

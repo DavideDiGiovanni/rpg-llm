@@ -35,7 +35,7 @@
 - **Graph**: one node for each person met or mentioned and one arrow for each relationship between two visible nodes. The nodes of the people met are in color, with a color of its own for the player character; those of the people mentioned are gray. The **Show all** switch adds the hidden people in light gray.
 - Relationships are subjective: Lia → Milo Ferri and Milo Ferri → Lia are two separate arrows. An arrow carries the bond, such as «maestro», and is dashed for a relationship from the card and solid for one from the campaign. A click on an arrow shows the relationship text, its origin and, for a campaign relationship, the memories that motivate it.
 - The app builds the graph from cards, relationships and aliases every time the tab opens. The automatic layout is deterministic: with the same data the graph stays the same. The graph can be zoomed and panned; nodes can be dragged and the browser remembers their position per campaign, while new nodes are placed around the others. **Rearrange** forgets the positions and lays out the whole graph again. With more than eight arrows, the bonds appear only for the relationships of the clicked character, which stay highlighted while the others fade.
-- The graph uses Cytoscape.js, stored in `app/static/vendor/` so it works offline: it lays out the nodes automatically and handles arrows, zoom and clicks.
+- The graph uses Cytoscape.js, stored in `frontend/vendor/` so it works offline: it lays out the nodes automatically and handles arrows, zoom and clicks.
 
 ## World chronicle (planned)
 

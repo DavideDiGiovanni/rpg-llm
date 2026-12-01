@@ -75,7 +75,7 @@ While a step waits for the model, an overlay darkens the window and shows a load
 
 If you close the window before the end, the scene stays open and the proposals stay in the **Pending proposals** box. To correct a campaign's date, use `PUT /api/campaigns/<id-campagna>/date` with `{"year": 1, "season": "primavera", "day": 3, "moment": "sera"}`.
 
-Run a single instance per project folder. The app process keeps the operations in progress in one registry (`app/tasks.py`): an operation already running on the same scene, NPC or campaign is refused with a message.
+Run a single instance per project folder. The app process keeps the operations in progress in one registry (`backend/app/core/tasks.py`): an operation already running on the same scene, NPC or campaign is refused with a message.
 
 ## Options
 
@@ -129,13 +129,13 @@ The **Game** section is the save and load menu. With a scene open, **Save** save
 
 ## Tests
 
-The tests need no Ollama: they use a fake provider and a temporary copy of the sample world in `tests/fixtures/mondi/`, with the location Valdombra, the NPC Lia and the character Viandante.
+The tests need no Ollama: they use a fake provider and a temporary copy of the sample world in `backend/tests/fixtures/mondi/`, with the location Valdombra, the NPC Lia and the character Viandante.
 
 ```sh
 ./rpg test
 ```
 
-Arguments are passed to pytest, for example `./rpg test tests/test_world.py` or `./rpg test -k ritratti`.
+Arguments are passed to pytest, for example `./rpg test backend/tests/test_world.py` or `./rpg test -k ritratti`.
 
 ## Portraits and memories
 
@@ -220,7 +220,9 @@ The compact indicator is below the input field. Open it to see the token count, 
 
 ```
 rpg                  start and test script
-app/                 code; the interface is in app/static/
+backend/app/         the server (FastAPI), in packages: core, llm, scenes, memories, world, campaign, training
+backend/tests/       tests, with the sample world in backend/tests/fixtures/mondi/
+frontend/            the web interface: index.html, css/, js/, vendor/ and assets/
 config/
   settings.json      models and parameters, local (example in settings.example.json)
   prompts/{en,it}/   narration and memory prompts (roleplay.md, memory.md and memory_style.md)
@@ -238,10 +240,9 @@ mondi/<mondo>/
     scene/           the saved scenes, one per file
     personaggi/<png>/  the NPC's memorie.json, memorie.md and appunti.md in the campaign
     checkpoint/<id>/   the saves: checkpoint.json and the copy of the campaign at that point
-tests/               tests, with the sample world in tests/fixtures/mondi/
 ```
 
-- `mondi/` holds personal content and is entirely excluded from version control; for the file structure, see the example in `tests/fixtures/mondi/`.
+- `mondi/` holds personal content and is entirely excluded from version control; for the file structure, see the example in `backend/tests/fixtures/mondi/`.
 - Keep exported ZIP archives in a local folder excluded from Git, such as `.local/esportazioni/`, because they also contain scenes, memories and saves.
 - NPCs and player characters belong to a world. To use one in another world, copy their folder: from then on the two cards evolve separately.
 - The optional `luogo.md` supplies the location's name and description. `opening.md` makes the location selectable and holds the starting situation that the narrator adapts for the scene's first message.

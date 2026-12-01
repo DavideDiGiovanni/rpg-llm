@@ -22,7 +22,7 @@
 
 - The interface is available in English and Italian, with English as the default. The **Language** field in the **General** tab saves the choice in `config/settings.json` (`"language": "en"` or `"it"`) and reloads the page.
 - The choice also selects `roleplay.md`, `memory.md` and `memory_style.md` from `config/prompts/en/` or `config/prompts/it/`. `memory_style.md` holds the writing rules of memories, shared by extraction, deduplication, rewrites and merges. The narration and every text the models write, from memories to world state, profiles, name links, off-screen actions and summaries, follow the selected language. Cards, saved transcripts and evidence quotes keep their original text. Story dates, seasons, times of day and weather are shown in the interface language.
-- The texts live in `app/i18n/`, one Python dictionary per language (`en.py`, `it.py`) with dotted keys such as `common.save` and `{name}` placeholders. A key missing from a language falls back to English, and a test checks that every language has the same keys and placeholders.
+- The texts live in `backend/app/i18n/`, one Python dictionary per language (`en.py`, `it.py`) with dotted keys such as `common.save` and `{name}` placeholders. A key missing from a language falls back to English, and a test checks that every language has the same keys and placeholders.
 - The page loads `/i18n.js`, which holds the dictionary of the chosen language, before the other scripts. The HTML marks its texts with `data-i18n` attributes and the scripts use `t(key, params)`. The server raises `AppError` with a key, translated into the language of the settings when the response is built.
 
 ### Export and import
