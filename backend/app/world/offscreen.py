@@ -17,7 +17,7 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, current_profile, read_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryText
-from app.scenes.transcript import ROLE_LABELS
+from app.scenes.transcript import message_label
 from app.world.aliases import name_key, player_alias_keys, read_aliases
 from app.world.state import (
     RECENT_EVENTS,
@@ -163,7 +163,7 @@ def offscreen_messages(
         "luoghi_in_vigore": {fact.subject: fact.text for fact in facts if fact.kind == "luogo"},
         "eventi_recenti": [event.text for event in world.events if event.status == "approved"][-RECENT_EVENTS:],
         "fine_della_scena": [
-            {"ruolo": ROLE_LABELS[message.role], "content": message.content}
+            {"ruolo": message_label(message, authors=project.scene_authors(session)), "content": message.content}
             for message in session.messages[-SCENE_ENDING_MESSAGES:] if message.in_story
         ],
         "nome_del_personaggio_del_giocatore": player_name,

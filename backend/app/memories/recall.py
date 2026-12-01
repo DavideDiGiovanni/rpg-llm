@@ -24,19 +24,22 @@ from app.world.aliases import name_key
 
 
 RECALL_SCHEMA = Recollection.model_json_schema()
+TURNS_NOTE = ("I messaggi con ruolo «{npc} (questo PNG)» sono ciò che hai detto e fatto tu; "
+              "tutti gli altri sono ciò che hai percepito.")
 
 
 def recall_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
+    authors: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
     """The first-person request: the NPC recalls the messages of its presence, with the earlier ones as context.
 
     The player's messages are labelled with the player character's name, so that their «I» is not taken for the NPC's.
     """
     roles = {**ROLE_LABELS, "user": f"{ROLE_LABELS['user']} ({player_name})"}
-    transcript = transcript_items(session, carry, end, roles)
+    transcript = transcript_items(session, carry, end, roles, authors)
     sources = {
         "tu_sei": npc,
         "chi_sei": npc_intro,
@@ -44,6 +47,7 @@ def recall_messages(
         **({"reputazione_del_giocatore": player_reputation} if player_reputation else {}),
         "luogo": location,
         "altri_presenti": others or [],
+        **({"scena_a_turni": TURNS_NOTE.format(npc=npc)} if authors else {}),
         "ricordi_che_hai_già": [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]],
         **({"esci_al_messaggio": exit_message} if exit_message and start < exit_message <= end else {}),
         "prima": [message for message in transcript if message["message_number"] <= start],
@@ -117,7 +121,7 @@ def recall(
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
     *, instructions: str, player_name: str, location: str, language: Language, others: list[str] | None = None,
     joined_at: int = 0, unused_players: re.Pattern[str] | None = None, npc_intro: str = "",
-    exit_message: int | None = None, player_reputation: str = "",
+    exit_message: int | None = None, player_reputation: str = "", authors: dict[str, str] | None = None,
 ) -> Iterator[BatchResult]:
     """Recall the unreviewed part of the NPC's presence at once, split at turn boundaries only when it does not fit."""
     start = max(joined_at, state.analyzed_messages)
@@ -128,6 +132,7 @@ def recall(
     request = partial(
         recall_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
+        authors=authors,
     )
 
     def carry_from(first: int) -> int:

@@ -3,7 +3,7 @@ from difflib import SequenceMatcher
 from typing import Any
 from unicodedata import normalize
 
-from app.core.models import Session
+from app.core.models import Message, Session
 
 
 # The stored quote is the transcript passage, which keeps the Markdown and quote marks the model drops.
@@ -17,12 +17,22 @@ QUOTE_MARKS = str.maketrans({"«": '"', "»": '"', "“": '"', "”": '"', "„"
 ROLE_LABELS = {"user": "giocatore", "assistant": "narratore"}
 
 
+def message_label(message: Message, labels: dict[str, str] = ROLE_LABELS, authors: dict[str, str] | None = None) -> str:
+    """Who wrote a message: the NPC who played the turn in a scene in turns, otherwise the label of its role."""
+    if authors and message.author:
+        return authors.get(message.author, message.author)
+    return labels.get(message.role, message.role)
+
+
 def transcript_items(
-    session: Session, start: int, end: int, labels: dict[str, str] = ROLE_LABELS,
+    session: Session, start: int, end: int, labels: dict[str, str] = ROLE_LABELS, authors: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
-    """The story messages from start to end, numbered from 1, as the models receive them."""
+    """The story messages from start to end, numbered from 1, as the models receive them.
+
+    In a scene in turns, authors gives the name of each NPC, which labels its turns.
+    """
     return [
-        {"message_number": index + 1, "ruolo": labels.get(message.role, message.role), "content": message.content}
+        {"message_number": index + 1, "ruolo": message_label(message, labels, authors), "content": message.content}
         for index, message in enumerate(session.messages[start:end], start=start)
         if message.in_story
     ]

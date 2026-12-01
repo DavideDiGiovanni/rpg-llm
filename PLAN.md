@@ -52,6 +52,7 @@ The numbers refer to [Next phases](#next-phases).
     2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
     3. **24c**, to discuss: story time across open scenes. Today a scene set in the morning blocks a new scene at noon until it is closed, and **End scene** proposes a time skip that moves the whole campaign. Time must stay consistent, and the characters of one scene cannot appear in another. The simplest option is to allow a single open scene per campaign, which would also settle 24a and 24b.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
+26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns-experimental), an experimental mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
 
 ## Backlog
 

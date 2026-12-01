@@ -2,7 +2,7 @@ import logging
 from dataclasses import dataclass
 from itertools import zip_longest
 
-from app.core.models import ProjectDataError, Session
+from app.core.models import ProjectDataError, Session, Slug
 from app.core.storage import Project
 from app.llm.tokens import fill_budget
 from app.memories.archive import current_profile, faded, memory_markdown, read_archive
@@ -49,14 +49,14 @@ class CharacterContext:
         return "\n\n".join(sections)
 
 
-def memory_context(project: Project, session: Session, budget: int) -> str:
-    """Choose from all present NPCs' distinct archives under one context budget."""
+def memory_context(project: Project, session: Session, budget: int, characters: list[Slug] | None = None) -> str:
+    """Choose from the distinct archives of the present NPCs, or of the given ones, under one context budget."""
     if not session.characters:
         return ""
     location = ", ".join(project.scene_location_names(session))
     people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
     contexts = []
-    for character in session.present_characters():
+    for character in session.present_characters() if characters is None else characters:
         try:
             npc = project.npc_name(session, character)
             archive = read_archive(project, session, character)

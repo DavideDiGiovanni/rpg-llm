@@ -6,7 +6,7 @@ from typing import Any, Callable
 
 from pydantic import BaseModel
 
-from app.core.models import Message, PromptCalibration, SceneCompaction, Session
+from app.core.models import PLAYER_SEAT, Message, PromptCalibration, SceneCompaction, Session
 from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.provider import (
     ChatMessage,
@@ -92,8 +92,49 @@ def model_content(message: Message) -> str:
     return f"{OUT_OF_GAME_TAG} {message.content}" if message.out_of_game else message.content
 
 
+# In a scene in turns, the name of each NPC and of the player character by seat (see Project.scene_authors).
+Authors = dict[str, str] | None
+
+
+def turn_author(message: Message, authors: dict[str, str]) -> str | None:
+    """Who wrote a message of a scene in turns: an NPC or the player character, or None for the narrator."""
+    if message.author:
+        return authors.get(message.author, message.author)
+    if message.role == "user" and not (message.opening_pass or message.out_of_game):
+        return authors[PLAYER_SEAT]
+    return None
+
+
+def turn_content(message: Message, authors: dict[str, str]) -> tuple[str, str]:
+    """The role and text a model receives for a message of a scene in turns.
+
+    Every model reads the same transcript: the turns of the NPCs and of the player are labelled with their name and
+    arrive as the other side of the conversation, the narrator's replies as its own.
+    """
+    author = turn_author(message, authors)
+    if author is None:
+        return message.role, model_content(message)
+    label = f"{author}, passa" if message.passed else author
+    return "user", f"[{label}] {message.content}"
+
+
+def story_messages(history: list[Message], authors: Authors = None) -> list[ChatMessage]:
+    if authors is None:
+        return [{"role": message.role, "content": model_content(message)} for message in history]
+    messages: list[ChatMessage] = []
+    for message in history:
+        if message.turn_request:
+            continue
+        role, content = turn_content(message, authors)
+        if messages and messages[-1]["role"] == role:
+            messages[-1]["content"] += f"\n\n{content}"
+        else:
+            messages.append({"role": role, "content": content})
+    return messages
+
+
 def game_messages(
-    system: str, history: list[Message], content: str | None, cut: int, summary: str | None
+    system: str, history: list[Message], content: str | None, cut: int, summary: str | None, authors: Authors = None,
 ) -> list[ChatMessage]:
     if summary is not None:
         system = (
@@ -105,17 +146,20 @@ def game_messages(
     if cut == 0 and history and history[0].role == "assistant":
         system = f"{system}\n\n# Apertura già avvenuta\n{history[0].content}"
         cut = 1
-    messages: list[ChatMessage] = [{"role": "system", "content": system}]
-    messages.extend({"role": message.role, "content": model_content(message)} for message in history[cut:])
-    if content is not None:
+    messages: list[ChatMessage] = [{"role": "system", "content": system}, *story_messages(history[cut:], authors)]
+    if content is None:
+        return messages
+    if authors is not None and messages[-1]["role"] == "user":
+        messages[-1]["content"] += f"\n\n{content}"
+    else:
         messages.append({"role": "user", "content": content})
     return messages
 
 
-def context_usage(system: str, session: Session, settings: Settings) -> ContextUsage:
+def context_usage(system: str, session: Session, settings: Settings, authors: Authors = None) -> ContextUsage:
     previous = session.compaction
     cut = previous.compacted_messages if previous else 0
-    messages = game_messages(system, session.messages, None, cut, previous.summary if previous else None)
+    messages = game_messages(system, session.messages, None, cut, previous.summary if previous else None, authors)
     return ContextUsage(
         # An empty user message accounts for the role wrapper of the next turn.
         estimated_tokens=ceil(
@@ -182,9 +226,23 @@ def summarize(
     return summary
 
 
+def summary_unit(messages: list[Message], authors: Authors) -> str:
+    """The messages of a turn as the summary receives them; in a scene in turns, with the author of each."""
+    if authors is None:
+        return "\n".join(
+            json.dumps(message.model_dump(include={"role", "content"}), ensure_ascii=False)
+            for message in messages if not message.out_of_game
+        )
+    return "\n".join(
+        json.dumps({"autore": turn_author(message, authors) or "narratore", "content": message.content}, ensure_ascii=False)
+        for message in messages if not (message.out_of_game or message.turn_request or message.passed)
+    )
+
+
 def compact_prefix(
     history: list[Message], start: int, stop: int, previous: str, settings: Settings, budget: int,
     provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
+    authors: Authors = None,
 ) -> SceneCompaction:
     profile = settings.memory
     summary_of = partial(summarize, profile=profile, budget=budget, provider_factory=provider_factory,
@@ -193,10 +251,7 @@ def compact_prefix(
     notes = [previous] if previous else []
     source_tokens = 0
     for end in [*cut_points(history, start, stop), stop]:
-        unit = "\n".join(
-            json.dumps(message.model_dump(include={"role", "content"}), ensure_ascii=False)
-            for message in history[start:end] if not message.out_of_game
-        )
+        unit = summary_unit(history[start:end], authors)
         candidate = [*batch, unit]
         prompt = memory_messages("", candidate, max(8, budget // 4), recorded, language=settings.language)
         unit_tokens = text_tokens(unit) + 1
@@ -254,25 +309,28 @@ def compaction_plans(
     return [(cut, budget, limit) for (cut, budget), limit in plans.items()]
 
 
-def turn_usage(system: str, session: Session, content: str, settings: Settings) -> tuple[list[ChatMessage], int, int]:
+def turn_usage(
+    system: str, session: Session, content: str, settings: Settings, authors: Authors = None,
+) -> tuple[list[ChatMessage], int, int]:
     """The game messages of the next turn, their estimated tokens with the response reserve, and the threshold."""
     previous = session.compaction
     messages = game_messages(
         system, session.messages, content, previous.compacted_messages if previous else 0,
-        previous.summary if previous else None,
+        previous.summary if previous else None, authors,
     )
     used = ceil(estimate_tokens(messages) * calibration_factor(session, settings.game)) + settings.game.options.num_predict
     return messages, used, ceil(settings.compaction_threshold * settings.game.options.num_ctx)
 
 
-def needs_compaction(system: str, session: Session, content: str, settings: Settings) -> bool:
-    _messages, used, threshold = turn_usage(system, session, content, settings)
+def needs_compaction(system: str, session: Session, content: str, settings: Settings, authors: Authors = None) -> bool:
+    _messages, used, threshold = turn_usage(system, session, content, settings, authors)
     return used >= threshold
 
 
 def prepare_turn(
     system: str, session: Session, content: str, settings: Settings,
     provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
+    authors: Authors = None,
 ) -> PreparedTurn:
     """Build the game messages, compacting older turns when they reach the threshold.
 
@@ -283,7 +341,7 @@ def prepare_turn(
     start = previous.compacted_messages if previous else 0
     summary = previous.summary if previous else None
     history = session.messages
-    messages, used, threshold = turn_usage(system, session, content, settings)
+    messages, used, threshold = turn_usage(system, session, content, settings, authors)
     factor = calibration_factor(session, settings.game)
     reserve = settings.game.options.num_predict
     context = settings.game.options.num_ctx
@@ -300,14 +358,14 @@ def prepare_turn(
     best_tokens = present
     memory_error = None
     if cuts:
-        fixed_tokens = estimate_tokens(game_messages(system, history, content, len(history), ""))
+        fixed_tokens = estimate_tokens(game_messages(system, history, content, len(history), "", authors))
         plans = compaction_plans(history, cuts, fixed_tokens, present, factor, reserve, context, threshold, max_summary)
         for cut, budget, limit in plans:
             if best and ceil(best_tokens * factor) + reserve <= limit:
                 return best
             try:
                 compacted = compact_prefix(
-                    history, start, cut, summary or "", settings, budget, provider_factory, recorded, log,
+                    history, start, cut, summary or "", settings, budget, provider_factory, recorded, log, authors,
                 )
             except ProviderError:
                 if best or used <= context:
@@ -316,7 +374,7 @@ def prepare_turn(
             except ContextError as error:
                 memory_error = error
                 continue
-            reduced = game_messages(system, history, content, cut, compacted.summary)
+            reduced = game_messages(system, history, content, cut, compacted.summary, authors)
             reduced_tokens = estimate_tokens(reduced)
             new_usage = ceil(reduced_tokens * factor) + reserve
             if new_usage <= context and reduced_tokens < best_tokens:

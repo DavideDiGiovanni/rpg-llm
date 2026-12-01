@@ -26,14 +26,17 @@ COLLECTION_MAX_PROPOSALS = 5
 MAX_BATCH_TOKENS = 4_000
 CORRECTION_RESERVE = 160
 ANALYSIS_SCHEMA = MemoryAnalysis.model_json_schema()
+TURNS_NOTE = ("I messaggi con ruolo «{npc} (questo PNG)» sono ciò che {npc} ha detto e fatto; "
+              "tutti gli altri sono ciò che {npc} ha percepito.")
 
 
 def analysis_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
+    authors: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
-    transcript = transcript_items(session, carry, end)
+    transcript = transcript_items(session, carry, end, authors=authors)
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
     sources = {
         "png": npc,
@@ -43,6 +46,7 @@ def analysis_messages(
         **({"reputazione_del_giocatore": player_reputation} if player_reputation else {}),
         "luogo_della_scena": location,
         "altri_png_presenti": others or [],
+        **({"scena_a_turni": TURNS_NOTE.format(npc=npc)} if authors else {}),
         "ricordi_noti": known_text,
         "numeri_validi_per_evidence": narrator_message_numbers(session, start, end),
         "raccordo": [message for message in transcript if message["message_number"] <= start],
@@ -56,7 +60,7 @@ def analyze(
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
     *, instructions: str, player_name: str, location: str, others: list[str] | None = None, joined_at: int = 0,
     unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
-    player_reputation: str = "", collecting: bool = False,
+    player_reputation: str = "", collecting: bool = False, authors: dict[str, str] | None = None,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
@@ -70,6 +74,7 @@ def analyze(
     request = partial(
         analysis_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
+        authors=authors,
     )
     for end in boundaries:
         if end <= start:

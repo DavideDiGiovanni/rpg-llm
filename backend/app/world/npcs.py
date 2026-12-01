@@ -200,7 +200,7 @@ def draft_messages(
         "luogo": location,
         "nome_del_personaggio_del_giocatore": project.player_name(session),
         "template": read_text(project.config_dir / "templates" / "personaggio.md"),
-        "trascrizione": transcript_items(session, start, end),
+        "trascrizione": transcript_items(session, start, end, authors=project.scene_authors(session)),
     }
     return json_request(f"{NPC_INSTRUCTIONS}\n{WRITTEN_IN[language]}", sources)
 
@@ -282,7 +282,7 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
         save_aliases(project, session.world, session.campaign, archive)
     session.add_character(entry.id, request.start)
     if request.exit is not None:
-        session.character_exits[entry.id] = request.exit + 1
+        session.remove_character(entry.id, request.exit + 1)
     session.updated_at = datetime.now(UTC)
     project.save(session)
     return NpcCreated(character=entry.id, session=session)

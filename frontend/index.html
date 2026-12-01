@@ -26,6 +26,7 @@
   <script src="/static/js/sortable.js" defer></script>
   <script src="/static/js/cards.js" defer></script>
   <script src="/static/js/chooser.js" defer></script>
+  <script src="/static/js/turns.js" defer></script>
   <script src="/static/js/app.js" defer></script>
 </head>
 <body>
@@ -87,6 +88,11 @@
                 <ul class="selected-cast" hidden></ul>
                 <button class="secondary scene-choice" type="button" id="choose-character" aria-haspopup="dialog" disabled data-i18n="cast.add_character"></button>
               </div>
+              <label class="field-label" for="new-scene-mode" data-i18n="turns.mode"></label>
+              <select id="new-scene-mode">
+                <option value="narrator" data-i18n="turns.mode_narrator"></option>
+                <option value="turns" data-i18n="turns.mode_turns"></option>
+              </select>
               <button class="primary" type="submit" id="start" disabled data-i18n="scenes.start"></button>
             </form>
           </details>
@@ -162,12 +168,26 @@
         <p class="error" id="error" role="alert" hidden></p>
         <p class="progress" id="progress" role="status"></p>
         <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
+        <div class="turn-panel" id="turn-panel" hidden>
+          <p class="turn-panel-who" id="turn-panel-who" role="status"></p>
+          <div class="composer-actions">
+            <div class="composer-secondary">
+              <button class="secondary" id="turn-skip" type="button" data-i18n="turns.skip"></button>
+              <button class="secondary" id="turn-narrator" type="button" data-i18n="turns.call_narrator"></button>
+              <button class="secondary" id="turn-take" type="button" data-i18n="turns.take_turn"></button>
+              <button class="secondary" id="turn-entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
+            </div>
+            <button class="primary" id="turn-start" type="button" data-i18n="turns.start"></button>
+            <button class="secondary" id="turn-stop" type="button" hidden data-i18n="stage.stop"></button>
+          </div>
+        </div>
         <form id="turn" hidden>
           <label for="message" data-i18n="stage.your_turn"></label>
           <div class="composer-input">
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
             <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
           </div>
+          <p class="notice" id="turns-waiting" hidden data-i18n="turns.awaiting_narrator"></p>
           <div class="composer-actions" id="queued-entrance" hidden>
             <span class="notice" id="queued-entrance-text" role="status"></span>
             <button class="secondary" type="button" id="cancel-queued-entrance" data-i18n="cast.cancel_queued_entrance"></button>
@@ -195,6 +215,10 @@
     </main>
 
     <aside class="character-sidebar" id="character-sidebar" data-i18n-aria-label="panel.label" hidden>
+      <figure class="turn-portrait" id="turn-portrait" hidden>
+        <img id="turn-portrait-image" alt="" hidden>
+        <figcaption id="turn-portrait-name"></figcaption>
+      </figure>
       <section class="review-box" id="review-box" aria-labelledby="review-title">
         <div class="review-header">
           <h2 id="review-title" data-i18n="review.title"></h2>
@@ -481,6 +505,7 @@
       </form>
     </header>
     <div class="modal-content modal-actions">
+      <button class="primary" type="button" id="own-exit" hidden data-i18n="cast.own_exit"></button>
       <button class="primary" type="button" id="narrate-exit" data-i18n="cast.narrate_exit"></button>
       <button class="secondary" type="button" id="mark-gone" data-i18n="cast.mark_gone"></button>
     </div>
@@ -624,6 +649,11 @@
           <ul class="selected-cast" hidden></ul>
           <button class="secondary" id="end-choose-character" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
         </div>
+        <label class="field-label" for="end-next-mode" data-i18n="turns.mode"></label>
+        <select id="end-next-mode">
+          <option value="narrator" data-i18n="turns.mode_narrator"></option>
+          <option value="turns" data-i18n="turns.mode_turns"></option>
+        </select>
         <div class="memory-actions">
           <button class="primary" id="end-open-next" type="button" data-i18n="end_scene.open_next"></button>
           <button class="secondary" id="end-not-now" type="button" data-i18n="end_scene.not_now"></button>

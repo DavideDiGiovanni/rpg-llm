@@ -1269,6 +1269,7 @@ select {
 }
 
 .composer:has(form:not([hidden])),
+.composer:has(.turn-panel:not([hidden])),
 .composer:has(.error:not([hidden])),
 .composer:has(.progress:not(:empty)) {
   padding: 0.8rem clamp(1rem, 4vw, 2.75rem) 1rem;
@@ -1276,7 +1277,7 @@ select {
   background: var(--sidebar);
 }
 
-.composer form, .composer .error, .composer .progress, .composer .scene-context {
+.composer form, .composer .turn-panel, .composer .error, .composer .progress, .composer .scene-context {
   max-width: var(--reading-width);
   margin-inline: auto;
 }
@@ -2001,7 +2002,8 @@ textarea::placeholder {
   vertical-align: middle;
 }
 
-.message[data-role="user"] .speaker {
+.message[data-role="user"] .speaker,
+.message[data-author] .speaker {
   display: flex;
   align-items: center;
 }
@@ -2100,4 +2102,45 @@ textarea::placeholder {
 .npc-draft label {
   display: grid;
   gap: 0.2rem;
+}
+
+/* Scenes in turns: who plays now, in place of the input box. */
+.turn-panel-who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.42rem 0 0;
+  font-weight: 650;
+}
+
+.turn-panel-who .avatar {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.pass-note .avatar {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+}
+
+/* Scenes in turns: the picture of whoever plays now, at the top of the side column. */
+.turn-portrait {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  margin: 0 0 1rem;
+}
+
+.turn-portrait img {
+  display: block;
+  width: 100%;
+  max-height: min(30vh, 18rem);
+  border-radius: 0.38rem;
+  object-fit: contain;
+}
+
+.turn-portrait figcaption {
+  font-weight: 650;
 }

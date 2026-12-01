@@ -93,6 +93,9 @@ def analyze_scene_memories(
         instructions = memory_instructions(project, language, voice)
         unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
+        authors = project.scene_authors(session)
+        if authors is not None:
+            authors = {**authors, character: f"{npc} (questo PNG)"}
         log = analysis_log(project, session_id, npc, character, profile, voice, instructions, collecting)
 
         checkpoint = state.analyzed_messages
@@ -104,6 +107,7 @@ def analyze_scene_memories(
             "exit_message": session.character_exits.get(character),
             "player_reputation": project.player_reputation(session.world, session.player),
             "npc_intro": intro(without_title(project.card(session.world, "characters", character))),
+            "authors": authors,
         }
         batches = (
             recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)

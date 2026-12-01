@@ -337,8 +337,8 @@ def world_messages(
         },
         "eventi_recenti": [event.text for event in archive.events if event.status != "dismissed"][-RECENT_EVENTS:],
         "numeri_validi": narrator_message_numbers(session, start, end),
-        "raccordo": transcript_items(session, carry, start),
-        "nuovi_messaggi": transcript_items(session, start, end),
+        "raccordo": transcript_items(session, carry, start, authors=project.scene_authors(session)),
+        "nuovi_messaggi": transcript_items(session, start, end, authors=project.scene_authors(session)),
     }
     return json_request(f"{WORLD_INSTRUCTIONS}\n{WRITTEN_IN[language]}", sources)
 

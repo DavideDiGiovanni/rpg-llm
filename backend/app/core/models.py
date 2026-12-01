@@ -12,6 +12,11 @@ LOCATION_SEGMENT = r"\w(?:[\w '-]*[\w'-])?"
 LOCATION_ID_PATTERN = rf"^{LOCATION_SEGMENT}(?:/{LOCATION_SEGMENT})*$"
 LocationId = Annotated[str, StringConstraints(pattern=LOCATION_ID_PATTERN)]
 MessageIndex = Annotated[int, Field(ge=0, strict=True)]
+# How a scene is played: the narrator answers every turn, or the narrator and each NPC with a card take turns.
+SceneMode = Literal["narrator", "turns"]
+# The seats of a round in a scene in turns, beside the NPCs' slugs, which cannot start with "@".
+NARRATOR_SEAT = "@narrator"
+PLAYER_SEAT = "@player"
 
 
 class LibraryEntry(BaseModel):
@@ -133,6 +138,7 @@ class SceneSelection(BaseModel):
     player: Slug | None = None
     # What happened in the story time before this scene, written by the player when the previous one ended.
     time_note: TimeNote = ""
+    mode: SceneMode = "narrator"
 
     @model_validator(mode="after")
     def validate_location(self) -> Self:
@@ -172,6 +178,14 @@ class Message(BaseModel):
     variant_directions: list[str] = Field(default_factory=list)
     # Set on the transcript marker when time passes inside an open scene.
     story_date: StoryDate | None = None
+    # In a scene in turns: the NPC who played a turn, on its reply; without it the role tells the author.
+    author: Slug | None = None
+    # On an NPC turn in which the NPC had nothing to add.
+    passed: bool = False
+    # Whether each version of an NPC turn is a pass, aligned with variants.
+    variant_passes: list[bool] = Field(default_factory=list)
+    # On the hidden request that opens a turn of the narrator or of an NPC in a scene in turns.
+    turn_request: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -186,16 +200,17 @@ class Message(BaseModel):
     def drop_variants(self) -> None:
         self.variants = []
         self.variant_directions = []
+        self.variant_passes = []
 
     @property
     def in_story(self) -> bool:
         """Whether the message belongs to the story told: analyses and summaries read only these."""
-        return not (self.opening_pass or self.out_of_game)
+        return not (self.opening_pass or self.out_of_game or self.passed)
 
     @property
     def narrated(self) -> bool:
-        """Whether the message is narration that memories and world updates can quote."""
-        return self.role == "assistant" and not self.out_of_game
+        """Whether the message is narration, or an NPC turn, that memories and world updates can quote."""
+        return self.role == "assistant" and not (self.out_of_game or self.passed)
 
 
 class SessionSummary(SceneSelection):
@@ -254,14 +269,90 @@ class Session(SessionSummary):
     weather: DailyWeather | None = None
     compaction: SceneCompaction | None = None
     prompt_calibration: PromptCalibration | None = None
+    # In a scene in turns, the order of a round, which lasts across rounds, and the position of whoever plays now.
+    turn_order: list[str] | None = None
+    turn_index: Annotated[int, Field(ge=0)] = 0
 
-    def add_character(self, character: Slug, start: MessageIndex) -> None:
-        """Bring an NPC into the scene, or back into it after an exit."""
+    @model_validator(mode="before")
+    @classmethod
+    def read_turn_queue(cls, data: Any) -> Any:
+        """Read the rest of a round saved by the first scenes in turns as an order that starts from it."""
+        if isinstance(data, dict) and "turn_queue" in data:
+            data = dict(data)
+            queue = data.pop("turn_queue")
+            if queue is not None and "turn_order" not in data:
+                exits = data.get("character_exits") or {}
+                cast = [character for character in data.get("characters", []) if character not in exits]
+                full_round = [NARRATOR_SEAT, *cast, PLAYER_SEAT]
+                data["turn_order"] = [*queue, *(seat for seat in full_round if seat not in queue)]
+        return data
+
+    def add_character(self, character: Slug, start: MessageIndex, *, after_current: bool = False) -> None:
+        """Bring an NPC into the scene, or back into it after an exit.
+
+        In a scene in turns the NPC takes the place of whoever plays now and plays next, or, after_current, the place
+        right after them, when the entrance comes with the current turn.
+        """
         if character not in self.characters:
             self.characters.append(character)
         self.character_exits.pop(character, None)
         self.character_starts[character] = start
         self.character = self.characters[0]
+        if self.turn_order is not None and character not in self.turn_order:
+            self.turn_order.insert(self.turn_index + 1 if after_current else self.turn_index, character)
+
+    def remove_character(self, character: Slug, end: MessageIndex) -> None:
+        """Record that an NPC left the scene before the message at end; the turn of whoever plays now stays theirs."""
+        self.character_exits[character] = end
+        self.leave_turns(character)
+
+    def drop_character(self, character: Slug) -> None:
+        """Take back the entrance of an NPC who had never been in the scene, as if they had never come."""
+        self.characters.remove(character)
+        self.character_starts.pop(character)
+        self.character_exits.pop(character, None)
+        self.character = self.characters[0] if self.characters else None
+        self.leave_turns(character)
+
+    def leave_turns(self, character: Slug) -> None:
+        if self.turn_order is not None and character in self.turn_order:
+            position = self.turn_order.index(character)
+            self.turn_order.remove(character)
+            if position < self.turn_index:
+                self.turn_index -= 1
+            self.turn_index %= len(self.turn_order)
+
+    def start_turns(self) -> None:
+        """The first order: the narrator, the NPCs present in the order they entered the scene, then the player.
+
+        The opening is the narrator's first turn, so the next one plays.
+        """
+        present = sorted(self.present_characters(), key=lambda character: self.character_starts[character])
+        self.turn_order = [NARRATOR_SEAT, *present, PLAYER_SEAT]
+        self.turn_index = 1
+
+    def current_seat(self) -> str | None:
+        """Who plays now in a scene in turns, or None in a Narrator scene."""
+        return None if self.turn_order is None else self.turn_order[self.turn_index]
+
+    def next_turn(self, after: str | None = None) -> None:
+        """Pass to the seat after whoever plays now, or after the given seat, starting a new round after the last."""
+        if self.turn_order is not None:
+            position = self.turn_index if after is None else self.turn_order.index(after)
+            self.turn_index = (position + 1) % len(self.turn_order)
+
+    def take_turn(self) -> None:
+        """Put the player at the current position for good: whoever plays now and those after them move down by one."""
+        current = self.current_seat()
+        if current not in (None, PLAYER_SEAT):
+            self.turn_order.remove(PLAYER_SEAT)
+            self.turn_index = self.turn_order.index(current)
+            self.turn_order.insert(self.turn_index, PLAYER_SEAT)
+
+    def call_narrator(self) -> None:
+        """Give the turn to the narrator now; the round goes on from its place."""
+        if self.turn_order is not None:
+            self.turn_index = self.turn_order.index(NARRATOR_SEAT)
 
     def date_at(self, message_number: int) -> StoryDate | None:
         for message in reversed(self.messages[:message_number]):

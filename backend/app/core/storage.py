@@ -15,6 +15,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.core.models import (
     LOCATION_ID_PATTERN,
+    PLAYER_SEAT,
     SLUG_PATTERN,
     Campaign,
     CampaignRequest,
@@ -224,6 +225,13 @@ class Project:
     def player_name(self, session: SessionSummary) -> str:
         card = self.card_path(session.world, "players", session.player)
         return self.display_name(card) if card.is_file() else session.player
+
+    def scene_authors(self, session: SessionSummary) -> dict[str, str] | None:
+        """In a scene in turns, the name of each NPC of the scene and of the player character, by seat."""
+        if session.mode != "turns":
+            return None
+        names = {character: self.npc_name(session, character) for character in session.characters}
+        return {**names, PLAYER_SEAT: self.player_name(session)}
 
     def create_cast_card(self, world: Slug, kind: CastKind, markdown: str) -> LibraryEntry:
         self.world_card(world)
@@ -502,7 +510,10 @@ class Project:
         return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
 
     def prompt_rules(
-        self, name: Literal["roleplay", "memory", "memory_style", "memory_first_person", "memory_style_first_person"],
+        self,
+        name: Literal[
+            "roleplay", "character_turn", "memory", "memory_style", "memory_first_person", "memory_style_first_person",
+        ],
         language: Language,
     ) -> str:
         return read_text(self.config_dir / "prompts" / language / f"{name}.md")
@@ -524,22 +535,7 @@ class Project:
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),
         leaving: Collection[Slug] = (),
     ) -> str:
-        rules = self.prompt_rules("roleplay", language)
-        world = self.world_card(session.world)
-        if session.custom_location is not None:
-            custom = session.custom_location
-            location = f"## {custom.name}\n\n{custom.introduction}"
-        else:
-            assert session.location is not None
-            location = self.location_context(session.world, session.location)
-        player = self.card(session.world, "players", session.player)
-        # The first heading is library metadata, which may identify an otherwise unknown player.
-        player = FIRST_HEADING.sub("", player, count=1).strip()
-        sections = [
-            rules,
-            f"# Lore del mondo\n{world}",
-            f"# Luogo della scena\n{location}",
-        ]
+        sections = [self.prompt_rules("roleplay", language), *self.setting_sections(session)]
         present = [
             character for character in session.characters
             if character not in session.character_exits or character in leaving
@@ -555,8 +551,8 @@ class Project:
                 excerpt = " ".join(session.messages[exit_at - 1].content.split())[:240]
                 presence.append(
                     f"- {name}: ha lasciato la scena al messaggio {exit_at}, «{excerpt}». "
-                    "Da allora è assente: non compare, non parla, nessuno gli si rivolge come se fosse lì "
-                    "e non sa cosa succede."
+                    "Da allora non prende parte alla scena: non parla, non agisce, nessuno gli si rivolge come se "
+                    "potesse rispondere e non sa cosa succede."
                 )
                 continue
             sections.append(f"# {heading}\n{sheet}")
@@ -588,7 +584,26 @@ class Project:
             ]))
         else:
             sections.append("# Presenza dei PNG\nNessun PNG assegnato. Interpreta il mondo e chi emerge dalla situazione.")
-        sections.append(f"# Personaggio del giocatore: dettagli osservabili\n{player}")
+        sections.extend(self.player_sections(session))
+        return "\n\n".join(sections)
+
+    def setting_sections(self, session: Session) -> list[str]:
+        """The world lore and the scene's location, as the prompts of a scene receive them."""
+        world = self.world_card(session.world)
+        if session.custom_location is not None:
+            custom = session.custom_location
+            location = f"## {custom.name}\n\n{custom.introduction}"
+        else:
+            assert session.location is not None
+            location = self.location_context(session.world, session.location)
+        return [f"# Lore del mondo\n{world}", f"# Luogo della scena\n{location}"]
+
+    def player_sections(self, session: Session) -> list[str]:
+        """The player character's observable details and reputation, then the story moment."""
+        player = self.card(session.world, "players", session.player)
+        # The first heading is library metadata, which may identify an otherwise unknown player.
+        player = FIRST_HEADING.sub("", player, count=1).strip()
+        sections = [f"# Personaggio del giocatore: dettagli osservabili\n{player}"]
         if reputation := self.player_reputation(session.world, session.player):
             sections.append(f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{reputation}")
         if session.date:
@@ -598,7 +613,7 @@ class Project:
             if session.weather:
                 moment += f"\nCondizioni del giorno: {session.weather.label()}."
             sections.append(moment)
-        return "\n\n".join(sections)
+        return sections
 
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
@@ -641,6 +656,8 @@ class Project:
             opening = adapt_opening(session, opening)
         if opening:
             session.messages.append(Message(role="assistant", content=opening))
+        if session.mode == "turns":
+            session.start_turns()
         return session
 
     def summaries(self) -> list[SessionSummary]:
