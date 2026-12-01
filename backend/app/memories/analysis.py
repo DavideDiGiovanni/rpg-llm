@@ -34,7 +34,7 @@ def analysis_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
-    authors: dict[str, str] | None = None,
+    authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
     transcript = transcript_items(session, carry, end, authors=authors)
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
@@ -47,6 +47,7 @@ def analysis_messages(
         "luogo_della_scena": location,
         "altri_png_presenti": others or [],
         **({"scena_a_turni": TURNS_NOTE.format(npc=npc)} if authors else {}),
+        **({"già_sapeva_di": prior_knowledge} if prior_knowledge else {}),
         "ricordi_noti": known_text,
         "numeri_validi_per_evidence": narrator_message_numbers(session, start, end),
         "raccordo": [message for message in transcript if message["message_number"] <= start],
@@ -61,6 +62,7 @@ def analyze(
     *, instructions: str, player_name: str, location: str, others: list[str] | None = None, joined_at: int = 0,
     unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
     player_reputation: str = "", collecting: bool = False, authors: dict[str, str] | None = None,
+    prior_knowledge: dict[str, str] | None = None,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
     start = max(joined_at, state.analyzed_messages)
@@ -74,7 +76,7 @@ def analyze(
     request = partial(
         analysis_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
-        authors=authors,
+        authors=authors, prior_knowledge=prior_knowledge,
     )
     for end in boundaries:
         if end <= start:

@@ -14,6 +14,7 @@ from app.llm.tokens import estimate_tokens
 from app.memories.narrator import memory_context
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import OUT_OF_GAME_TAG, ContextError
+from app.world.knowledge import knowledge_section
 from app.world.offscreen import OffscreenAction
 from app.world.state import analyze_scene_world, world_context
 
@@ -105,7 +106,16 @@ def scene_prompt(
     entering: list[Slug] | None = None, leaving: list[Slug] | None = None,
 ) -> str:
     scene = project.prompt(session, settings.language, entering=entering or (), leaving=leaving or ())
-    return "\n\n".join(part for part in (scene, recorded) if part)
+    present = [
+        character for character in session.characters
+        if character not in session.character_exits or character in (leaving or ())
+    ]
+    try:
+        knowledge = knowledge_section(project, session, present)
+    except (ProjectDataError, OSError) as error:
+        logger.warning("Could not load what the characters know of each other for scene %s. %s", session.id, error)
+        knowledge = ""
+    return "\n\n".join(part for part in (scene, knowledge, recorded) if part)
 
 
 def adapt_opening(

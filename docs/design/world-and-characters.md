@@ -37,6 +37,14 @@
 - The app builds the graph from cards, relationships and aliases every time the tab opens. The automatic layout is deterministic: with the same data the graph stays the same. The graph can be zoomed and panned; nodes can be dragged and the browser remembers their position per campaign, while new nodes are placed around the others. **Rearrange** forgets the positions and lays out the whole graph again. With more than eight arrows, the bonds appear only for the relationships of the clicked character, which stay highlighted while the others fade.
 - The graph uses Cytoscape.js, stored in `frontend/vendor/` so it works offline: it lays out the nodes automatically and handles arrows, zoom and clicks.
 
+## What characters know of each other
+
+- A card can have a public section, `## Cosa si sa in giro`, separate from the rest of the card, which stays secret. Its `Vive a:` line says where the character lives and `Noto a:` where they are known; without `Noto a:` the character is known where they live. Each line names a location of the world by a link to its card or folder, by its id or by its name. The rest of the section is what people say about the character.
+- Character X knows the public section of Y when X lives inside the area where Y is known: the same location or one it contains. A character without `Vive a:`, such as a newcomer or an NPC created during play, knows no one in advance and learns through memories. The rule is computed by the app (`backend/app/world/knowledge.py`), never by a model.
+- Where the app can leave the information out, it does: the memory analysis of an NPC receives only what that NPC knew of the other NPCs in the scene (`già_sapeva_di`, or `sapevi_già_di` in the first person), and the profile analysis what it knew of every NPC of the world (`sapeva_già_di`). Meeting a known person is then not a first acquaintance.
+- The narrator needs the full cards to play the NPCs, so it receives instead a section «Cosa sanno l'uno dell'altro» that states, for every NPC in the scene and for the player character, what they know of each NPC present with a public section, or that they do not know their reputation and know only what their card's relationships say and what they see in play. A pair already tied by a line of the knower's `## Rapporti` section gets no line: the relationship in the card says more than the rumor.
+- To evaluate: the off-screen actions use the same knowledge; a character who settles in a place during the campaign changes `Vive a:` by hand or through a proposal at the end of a scene; several layers of reputation, such as something known only to the militia.
+
 ## World chronicle (planned)
 
 - A **Chronicle** tab, beside **Characters** in the scenes column, tells what is happening in the world in the voice of a scribe, day by day, from the approved events of the world state. Entries carry the story date ("Year 1, summer, day 3") and, when it adds colour, the weather of the day.

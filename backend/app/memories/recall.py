@@ -32,7 +32,7 @@ def recall_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
-    authors: dict[str, str] | None = None,
+    authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
     """The first-person request: the NPC recalls the messages of its presence, with the earlier ones as context.
 
@@ -48,6 +48,7 @@ def recall_messages(
         "luogo": location,
         "altri_presenti": others or [],
         **({"scena_a_turni": TURNS_NOTE.format(npc=npc)} if authors else {}),
+        **({"sapevi_già_di": prior_knowledge} if prior_knowledge else {}),
         "ricordi_che_hai_già": [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]],
         **({"esci_al_messaggio": exit_message} if exit_message and start < exit_message <= end else {}),
         "prima": [message for message in transcript if message["message_number"] <= start],
@@ -122,6 +123,7 @@ def recall(
     *, instructions: str, player_name: str, location: str, language: Language, others: list[str] | None = None,
     joined_at: int = 0, unused_players: re.Pattern[str] | None = None, npc_intro: str = "",
     exit_message: int | None = None, player_reputation: str = "", authors: dict[str, str] | None = None,
+    prior_knowledge: dict[str, str] | None = None,
 ) -> Iterator[BatchResult]:
     """Recall the unreviewed part of the NPC's presence at once, split at turn boundaries only when it does not fit."""
     start = max(joined_at, state.analyzed_messages)
@@ -132,7 +134,7 @@ def recall(
     request = partial(
         recall_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
-        authors=authors,
+        authors=authors, prior_knowledge=prior_knowledge,
     )
 
     def carry_from(first: int) -> int:

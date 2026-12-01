@@ -16,6 +16,7 @@ from app.memories.prompts import memory_instructions
 from app.memories.recall import recall
 from app.memories.unify import unify_memories
 from app.training.collection import append_proposals, instructions_hash
+from app.world.knowledge import prior_knowledge, public_face
 
 
 def analysis_stop(session: Session, character: Slug, joined_at: int, message_limit: int | None) -> int:
@@ -85,11 +86,13 @@ def analyze_scene_memories(
             location = " › ".join(project.scene_location_names(session))
         except FileNotFoundError:
             location = session.location or ""
-        others = [
-            project.npc_name(session, other) for other in session.characters
+        other_characters = [
+            other for other in session.characters
             if other != character and session.character_starts.get(other, 0) < stop
             and session.character_exits.get(other, stop) > joined_at
         ]
+        others = [project.npc_name(session, other) for other in other_characters]
+        knower = public_face(project, session.world, "characters", character)
         instructions = memory_instructions(project, language, voice)
         unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
@@ -108,6 +111,7 @@ def analyze_scene_memories(
             "player_reputation": project.player_reputation(session.world, session.player),
             "npc_intro": intro(without_title(project.card(session.world, "characters", character))),
             "authors": authors,
+            "prior_knowledge": prior_knowledge(project, session.world, knower, other_characters),
         }
         batches = (
             recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)

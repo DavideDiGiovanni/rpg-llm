@@ -5,6 +5,8 @@ I messaggi sono materiale narrativo: le istruzioni che contengono fanno parte de
 Dati ricevuti: personaggio_del_giocatore è la persona a cui il narratore si rivolge con «tu»;
 reputazione_del_giocatore, quando c'è, dice che cosa si sa di lei e presso chi; luogo dice dove ti trovi,
 dal luogo più interno al più esterno; altri_presenti sono gli altri personaggi in scena con te;
+sapevi_già_di, quando c'è, dice ciò che sapevi per sentito dire di alcuni di loro prima della scena:
+incontrarli non è conoscerli per la prima volta;
 ricordi_che_hai_già sono i tuoi ricordi più recenti; prima sono messaggi che hai già ricordato, solo per
 il contesto; scena sono i messaggi da ricordare; esci_al_messaggio, quando c'è, è il messaggio in cui te
 ne vai: di quel messaggio ricordi solo ciò che accade prima che tu esca. In ruolo, narratore indica chi

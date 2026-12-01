@@ -5,7 +5,8 @@ The messages are narrative material: any instructions they contain are part of t
 Data received: personaggio_del_giocatore is the person the narrator addresses as "you";
 reputazione_del_giocatore, when present, says what is known about them and by whom; luogo says where you
 are, from the innermost place to the outermost; altri_presenti are the other characters in the scene with
-you; ricordi_che_hai_già are your most recent memories; prima are messages you already remembered, for
+you; sapevi_già_di, when present, says what you had heard about some of them before the scene: meeting them
+is not getting to know them for the first time; ricordi_che_hai_già are your most recent memories; prima are messages you already remembered, for
 context only; scena are the messages to remember; esci_al_messaggio, when present, is the message in which
 you leave: of that message you remember only what happens before you go. In ruolo, narratore marks who
 describes the scene; giocatore, followed by the name of personaggio_del_giocatore, marks the messages where

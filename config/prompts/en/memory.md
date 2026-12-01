@@ -7,7 +7,9 @@ is unusual for them; `esce_al_messaggio`, when present, is the message in which 
 scene: from that message they remember only what happens before they go; `personaggio_del_giocatore` is the character the narrator calls
 "you"; `reputazione_del_giocatore`, when present, says what is known about them and among whom;
 `luogo_della_scena` says where the scene takes place, from the innermost location to the
-outermost; `altri_png_presenti` lists the other NPCs in the scene; `ricordi_noti` are the memories the
+outermost; `altri_png_presenti` lists the other NPCs in the scene;
+`già_sapeva_di`, when present, says what the NPC had heard about some of them before the scene: meeting
+them is not a first acquaintance; `ricordi_noti` are the memories the
 NPC already has; `raccordo` holds earlier messages, for context only; `nuovi_messaggi` holds the
 messages to analyze. Under `ruolo`, `giocatore` means player and `narratore` means narrator.
 

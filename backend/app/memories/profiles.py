@@ -19,6 +19,7 @@ from app.memories.archive import ARCHIVE_LOCK, current_profile, locked_archive, 
 from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemoryState, ProfileVersion
 from app.training.collection import append_review
 from app.world.aliases import PersonView, add_placeholder, alias_owners, campaign_people, name_key, read_aliases
+from app.world.knowledge import prior_knowledge, public_face
 
 
 PROFILE_MEMORY_LIMIT = 40
@@ -76,6 +77,8 @@ Proponi soltanto le sezioni che i ricordi nuovi cambiano davvero, al massimo qua
   come «padre di Lia» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare
   descrizioni lunghe: il legame con il PNG va nel testo, come «Mi fido di mio padre».
   Le parole giocatore, user e narratore non sono persone.
+sapeva_già_di dice ciò che il PNG sapeva per sentito dire di alcune persone prima dei ricordi: i ricordi
+con loro non sono una prima conoscenza, e il rapporto parte da ciò che il PNG ne sapeva.
 Ogni proposta riscrive per intero la sezione e sostituisce il testo in vigore: conserva ciò che resta
 vero, togli ciò che non lo è più e condensa invece di aggiungere frasi. Non riscrivere una sezione per
 riformularla: se i ricordi nuovi non cambiano ciò che dice, lasciala com'è.
@@ -108,7 +111,7 @@ def considered_memories(archive: MemoryArchive) -> set[str]:
 
 def profile_messages(
     npc: str, sheet: str, archive: MemoryArchive, language: Language, voice: MemoryVoice = "third",
-    people: list[PersonView] | None = None,
+    people: list[PersonView] | None = None, prior_knowledge: dict[str, str] | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
     """Build the request and return the memory ids in the order the model sees them, numbered from 1."""
     approved = profile_memories(archive)
@@ -118,6 +121,7 @@ def profile_messages(
         "png": npc,
         "scheda_di_base": sheet,
         "persone_note": [person.aliases for person in people or [] if person.aliases and npc not in person.aliases],
+        **({"sapeva_già_di": prior_knowledge} if prior_knowledge else {}),
         "profilo_in_vigore": {
             "chi_e_ora": next((version.text for version in profile if version.person is None), ""),
             "rapporti": {version.person: version.text for version in profile if version.person is not None},
@@ -225,8 +229,11 @@ def profiles_router(
             settings = read_settings()
             profile = settings.memory
             people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+            knower = public_face(project, session.world, "characters", character)
+            others = [entry.id for entry in project.cast(session.world, "characters") if entry.id != character]
             messages, memory_ids = profile_messages(
                 npc, sheet, archive, settings.language, settings.memory_voice, people,
+                prior_knowledge(project, session.world, knower, others),
             )
             owners = alias_owners(people)
             analysis, record = ask_structured(

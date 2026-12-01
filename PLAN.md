@@ -18,7 +18,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 The numbers refer to [Next phases](#next-phases).
 
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
-- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 23 (first-person memories).
+- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 23 (first-person memories), 27 (what characters know of each other).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
@@ -53,6 +53,7 @@ The numbers refer to [Next phases](#next-phases).
     3. **24c**, to discuss: story time across open scenes. Today a scene set in the morning blocks a new scene at noon until it is closed, and **End scene** proposes a time skip that moves the whole campaign. Time must stay consistent, and the characters of one scene cannot appear in another. The simplest option is to allow a single open scene per campaign, which would also settle 24a and 24b.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
+27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.
 
 ## Backlog
 

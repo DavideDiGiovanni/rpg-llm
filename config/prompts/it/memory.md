@@ -7,7 +7,8 @@ cosa è insolito per lui; esce_al_messaggio, quando c'è, è il messaggio in cui
 quel messaggio ricorda solo ciò che accade prima che se ne vada; personaggio_del_giocatore è chi il narratore chiama «tu»;
 reputazione_del_giocatore, quando c'è, dice che cosa si sa di lui e presso chi;
 luogo_della_scena dice dove avviene la scena, dal luogo più interno al più esterno; altri_png_presenti
-elenca gli altri PNG in scena; ricordi_noti sono i ricordi che il PNG ha già; raccordo sono messaggi
+elenca gli altri PNG in scena; già_sapeva_di, quando c'è, dice ciò che il PNG sapeva per sentito dire di
+alcuni di loro prima della scena: un incontro con loro non è una prima conoscenza; ricordi_noti sono i ricordi che il PNG ha già; raccordo sono messaggi
 precedenti, solo per il contesto; nuovi_messaggi sono i messaggi da analizzare. In ruolo, giocatore e
 narratore indicano chi ha scritto il messaggio.
 
