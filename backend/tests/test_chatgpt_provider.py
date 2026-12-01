@@ -1,0 +1,80 @@
+import io
+import json
+
+from app.llm import chatgpt_provider
+from app.llm.provider import ChatResult, GameProfile, Settings, default_ollama_profile
+
+
+def test_chatgpt_profile_saves_without_ollama_fields():
+    game = default_ollama_profile("game").model_copy(update={"model": "gemma4:e4b"})
+    current = Settings(game=game).with_profiles(game, default_ollama_profile("memory"))
+    cloud = GameProfile(provider="chatgpt", model="gpt-6.1-terra", reasoning_effort="none")
+    updated = current.with_profiles(cloud, current.memory)
+    saved = updated.model_dump(mode="json")
+
+    assert saved["game"] == {"provider": "chatgpt", "model": "gpt-6.1-terra", "reasoning_effort": "none"}
+    assert saved["ollama_profiles"]["game"]["base_url"] == str(game.base_url)
+    restored = Settings.from_file_contents(updated.model_dump_json().encode())
+    assert restored.game.options.num_ctx == 65536
+    assert restored.ollama_profiles["game"] == current.game
+
+
+def test_chatgpt_game_context_loads_from_settings_independently_of_memory():
+    profile = {"provider": "chatgpt", "model": "gpt-6.1-terra"}
+    settings = Settings.from_file_contents(json.dumps({
+        "game": profile, "memory": profile, "chatgpt_game_context": 131072,
+    }).encode())
+
+    assert settings.game.options.num_ctx == 131072
+    assert settings.memory.options.num_ctx == 32768
+
+
+def test_chatgpt_catalog_adds_documented_none_when_the_plan_picker_omits_it(monkeypatch):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    model_ids = ["gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"]
+    body = json.dumps({"models": [
+        {
+            "slug": model_id, "display_name": model_id, "visibility": "list",
+            "supported_reasoning_levels": [{"effort": "low"}, {"effort": "max"}],
+        }
+        for model_id in model_ids
+    ]}).encode()
+    monkeypatch.setattr(chatgpt_provider, "open_request", lambda request, *, timeout: io.BytesIO(body))
+
+    models = chatgpt_provider.list_chatgpt_models(Auth())
+
+    assert [model.reasoning_efforts for model in models] == [
+        ["none", "low", "max"], ["none", "low", "max"], ["low", "max"],
+    ]
+
+
+def test_chatgpt_stream_uses_responses_payload_and_reports_usage(monkeypatch):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    def fake_response(request, *, timeout):
+        assert request.full_url == "https://api.openai.com/v1/responses"
+        assert request.get_header("Authorization") == "Bearer local-test-token"
+        assert json.loads(request.data) == {
+            "model": "gpt-6.1-terra",
+            "input": [{"role": "developer", "content": "Narrate."}, {"role": "user", "content": "I wait."}],
+            "store": False,
+            "stream": True,
+            "reasoning": {"effort": "none"},
+        }
+        return io.BytesIO(
+            b'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"She listens."}\n\n'
+            b'data: {"type":"response.completed","response":{"usage":{"input_tokens":25}}}\n\n'
+        )
+
+    monkeypatch.setattr(chatgpt_provider, "open_request", fake_response)
+    cloud = GameProfile(provider="chatgpt", model="gpt-6.1-terra", reasoning_effort="none")
+    provider = chatgpt_provider.ChatGPT(cloud, Auth())
+
+    assert list(provider.stream_chat([
+        {"role": "system", "content": "Narrate."}, {"role": "user", "content": "I wait."},
+    ])) == ["She listens.", ChatResult("She listens.", 25, "stop")]

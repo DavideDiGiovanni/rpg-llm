@@ -1,0 +1,245 @@
+import pytest
+
+from app.campaign.checkpoints import list_checkpoints
+from app.i18n import AppError
+from app.campaign.routes import CampaignTime, EndSceneProgress, OffscreenSetting, TimeProgress
+from app.main import create_app
+from app.memories.archive import read_archive
+from app.world.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, apply_offscreen, propose_offscreen
+from app.llm.provider import ProviderError, Settings
+from app.core.models import SceneClosed, SceneSelection, TimeAdvance, TimeSkip
+from app.core.storage import Project, StoryDate
+from app.world.state import facts_in_force, read_world
+from tests.conftest import JsonProvider, all_routes
+
+
+def plan_provider(actions):
+    return JsonProvider({"azioni": actions})
+
+
+def routes(project, provider=None):
+    app = create_app(project.root, lambda _profile: provider)
+    return {route.path: route.endpoint for route in all_routes(app) if hasattr(route, "endpoint")}
+
+
+def action(who, text, situation=""):
+    return {"chi": who, "testo": text, "noto_a": "pubblico", "situazione": situation}
+
+
+def test_passing_time_marks_the_transcript_and_moves_both_dates(project, make_scene):
+    scene = make_scene([("Saluto Lia.", "Lia annuisce.")])
+    session, campaign = project.pass_time(scene.id, TimeSkip(kind="giorni", days=3, moment="sera", note="Riposo."))
+    assert campaign.date == session.date == StoryDate(day=4, moment="sera")
+    assert session.messages[-1].role == "assistant"
+    assert session.messages[-1].content == "*— Anno 1, primavera, giorno 4, sera —*\n\n*Riposo.*"
+    assert not session.closed
+
+
+def test_passing_time_needs_an_open_scene_and_some_time(project, make_scene):
+    scene = make_scene([])
+    with pytest.raises(ValueError):
+        project.pass_time(scene.id, TimeSkip(kind="nessuno"))
+    project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    with pytest.raises(SceneClosed):
+        project.pass_time(scene.id, TimeSkip(kind="giorni"))
+
+
+def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_scene):
+    scene = make_scene([])
+    project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
+    provider = plan_provider([action("Lia", f"Lia ha fatto la ronda numero {number}.") for number in range(4)])
+    game = Settings.read(project.settings_path).game
+    plan = propose_offscreen(
+        project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
+        language="it",
+    )
+    assert len(plan.azioni) == 2 and provider.requests[0]["massimo_azioni"] == 2
+    plan = propose_offscreen(
+        project, project.read(scene.id), OffscreenRequest(since=StoryDate(), note="Il viandante dorme."),
+        game, lambda _profile: provider, language="it",
+    )
+    assert len(plan.azioni) == 4
+    request = provider.requests[1]
+    assert request["massimo_azioni"] == 8
+    assert request["nota_del_giocatore"] == "Il viandante dorme."
+    assert request["nome_del_personaggio_del_giocatore"] == "Viandante"
+    assert request["personaggio_del_giocatore"].startswith("Un mantello cerato")
+    assert [character["nome"] for character in request["personaggi"]] == ["Lia"]
+    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["chi"]["enum"] == ["Lia"]
+    assert (request["dal"], request["al"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
+
+
+def test_no_proposal_when_no_time_passed(project, make_scene):
+    scene = make_scene([])
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
+    plan = propose_offscreen(project, scene, OffscreenRequest(since=StoryDate()), None, lambda _profile: provider, language="it")
+    assert plan.azioni == [] and provider.requests == []
+
+
+def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(project, make_scene):
+    scene = make_scene([])
+    campaign = project.campaign(scene.campaign)
+    since = StoryDate(season="inverno", day=30, moment="notte")
+    campaign.date = since
+    project.save_campaign(campaign)
+    _, campaign = project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
+    game = Settings.read(project.settings_path).game
+    plan = propose_offscreen(project, scene, OffscreenRequest(since=since), game, lambda _profile: provider, language="it")
+    request, = provider.requests
+    assert request["giorni_trascorsi"] == 1 and request["massimo_azioni"] == 5
+    assert request["al"] == "Anno 2, primavera, giorno 1, mattina"
+    assert request["condizioni_all_arrivo"] == campaign.weather(campaign.date).label()
+    apply_offscreen(project, scene, plan)
+    assert read_world(project, scene).events[-1].story_date == campaign.date
+    assert read_archive(project, scene).entries[-1].story_date == campaign.date
+
+
+def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(project, make_scene):
+    scene = make_scene([])
+    project.end_scene(scene.id, TimeAdvance(kind="giorni", days=2, moment="mattina"))
+    plan = OffscreenPlan(azioni=[
+        OffscreenAction(**action("Lia", "Lia è tornata a casa del padre.", "Lia è a casa del padre, con il braccio fasciato.")),
+        OffscreenAction(**action("Berto", "Berto ha chiuso la locanda per tre giorni.")),
+    ])
+    result = apply_offscreen(project, project.read(scene.id), plan)
+    assert (result.events, result.memories) == (2, 1)
+
+    world = read_world(project, scene)
+    assert [(event.text, event.day, event.origin, event.status) for event in world.events] == [
+        ("Lia è tornata a casa del padre.", 3, "offscreen", "approved"),
+        ("Berto ha chiuso la locanda per tre giorni.", 3, "offscreen", "approved"),
+    ]
+    assert [(fact.subject, fact.text) for fact in facts_in_force(world)] == [
+        ("Lia", "Lia è a casa del padre, con il braccio fasciato."),
+    ]
+    memories = read_archive(project, scene)
+    assert [(entry.text, entry.day, entry.status, entry.evidence) for entry in memories.entries] == [
+        ("Lia è tornata a casa del padre.", 3, "approved", []),
+    ]
+    assert "Lia è tornata a casa del padre." in (project.npc_campaign_dir(scene) / "memorie.md").read_text()
+
+    again = apply_offscreen(project, project.read(scene.id), plan)
+    assert (again.events, again.memories) == (0, 0)
+
+
+def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_scene):
+    scene = make_scene([])
+    project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    text = "Lia ha fatto la ronda".ljust(499, "a") + "."
+    situation = "Lia si trova a casa".ljust(799, "a") + "."
+    provider = plan_provider([action("Lia", text, situation)])
+    game = Settings.read(project.settings_path).game
+    plan = propose_offscreen(
+        project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
+        language="it",
+    )
+    apply_offscreen(project, project.read(scene.id), plan)
+
+    world = read_world(project, scene)
+    assert world.events[-1].text == text
+    assert facts_in_force(world)[0].text == situation
+    assert read_archive(project, scene).entries[-1].text == text
+
+
+def test_offscreen_actions_can_be_turned_off_for_a_campaign(project, campaign):
+    endpoint = routes(project)
+    assert campaign.offscreen
+    updated = endpoint["/api/campaigns/{campaign_id}/offscreen"](campaign.id, OffscreenSetting(enabled=False))
+    assert not updated.offscreen and not project.campaign(campaign.id).offscreen
+
+
+def test_time_route_advances_from_closed_scene_without_changing_the_transcript(project, make_scene):
+    scene = make_scene([])
+    closed, campaign = project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    endpoint = routes(project)
+    moved = endpoint["/api/sessions/{session_id}/time"](
+        scene.id, TimeProgress(kind="giorni", since=campaign.date, expected_updated_at=closed.updated_at),
+    )
+    assert moved.session == project.read(scene.id) == closed
+    assert project.campaign(campaign.id).date == StoryDate(day=3)
+
+
+def test_campaign_time_is_available_before_any_scene(project, campaign, make_scene):
+    advance = routes(project)["/api/campaigns/{campaign_id}/time"]
+    moved = advance(campaign.id, CampaignTime(kind="giorni", since=campaign.date))
+    assert moved.date == project.campaign(campaign.id).date == StoryDate(day=2)
+    make_scene([])
+    with pytest.raises(AppError) as error:
+        advance(campaign.id, CampaignTime(kind="giorni"))
+    assert error.value.status_code == 409
+
+
+def test_offscreen_preview_can_be_retried_before_closing(project, campaign, make_scene):
+    scene = make_scene([])
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
+    endpoint = routes(project, provider)
+    propose = endpoint["/api/sessions/{session_id}/offscreen"]
+    request = OffscreenRequest(since=campaign.date, advance=TimeAdvance(kind="giorni", days=2))
+    valid_reply = provider.reply
+    provider.reply = {"azioni": [{"chi": "Lia"}]}
+    with pytest.raises(ProviderError):
+        propose(scene.id, request)
+    assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
+    provider.reply = valid_reply
+    plan = propose(scene.id, request)
+    assert provider.requests[-1]["al"] == StoryDate(day=3).label()
+    assert project.read(scene.id) == scene and read_world(project, scene).events == []
+
+    ended = endpoint["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(
+        kind="giorni", days=2, since=campaign.date, expected_updated_at=scene.updated_at, azioni=plan.azioni,
+    ))
+    assert ended.session.closed and ended.campaign.date == StoryDate(day=3)
+    assert read_world(project, scene).events[-1].story_date == ended.campaign.date
+    assert read_archive(project, scene).entries[-1].story_date == ended.campaign.date
+
+
+def test_failed_next_opening_allows_trying_end_scene_again(project, campaign, make_scene):
+    scene = make_scene([])
+
+    class Narrator:
+        def __init__(self):
+            self.openings = []
+
+        def chat(self, messages):
+            self.openings.append(messages)
+            if len(self.openings) == 1:
+                raise ProviderError("error.chatgpt.interrupted")
+            return "*Lia osserva il ponte.*"
+
+    provider = Narrator()
+    end = routes(project, provider)["/api/sessions/{session_id}/end"]
+    text = "Lia ha fatto la ronda."
+    advance = EndSceneProgress(
+        kind="giorni", since=campaign.date, expected_updated_at=scene.updated_at,
+        azioni=[OffscreenAction(**action("Lia", text))],
+        next_scene=SceneSelection(campaign=campaign.id, location="valdombra", character="lia"),
+    )
+    with pytest.raises(ProviderError):
+        end(scene.id, advance)
+    assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
+    assert read_world(project, scene).events == [] and list_checkpoints(project, campaign) == []
+
+    ended = end(scene.id, advance)
+    assert ended.session.closed and ended.next_session.date == StoryDate(day=2)
+    assert project.read(ended.next_session.id) == ended.next_session
+    assert text in provider.openings[-1][0]["content"]
+    assert read_world(project, scene).events[-1].text == text
+
+
+def test_failed_time_write_restores_campaign_scene_and_actions(project, campaign, make_scene, monkeypatch):
+    scene = make_scene([])
+    close_scene = Project.close_scene
+
+    def fail_after_close(project, session):
+        close_scene(project, session)
+        raise OSError("could not finish saving")
+
+    monkeypatch.setattr(Project, "close_scene", fail_after_close)
+    advance = EndSceneProgress(kind="giorni", azioni=[OffscreenAction(**action("Lia", "Lia ha chiuso il ponte."))])
+    with pytest.raises(OSError):
+        routes(project)["/api/sessions/{session_id}/end"](scene.id, advance)
+
+    assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
+    assert read_world(project, scene).events == [] and read_archive(project, scene).entries == []
+    assert list_checkpoints(project, campaign) == []
