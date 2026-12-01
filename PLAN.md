@@ -51,6 +51,7 @@ The numbers refer to [Next phases](#next-phases).
 24. Consistency between open scenes of the same campaign:
     1. **24a**: a character present in a scene that is not closed cannot join another scene. This holds for the player character and for NPCs, in **New scene**, in **+ Characters** and in the **Next scene** step of **End scene**: the choice stops with the message "This character is already present in another scene".
     2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
+    3. **24c**, to discuss: story time across open scenes. Today a scene set in the morning blocks a new scene at noon until it is closed, and **End scene** proposes a time skip that moves the whole campaign. Time must stay consistent, and the characters of one scene cannot appear in another. The simplest option is to allow a single open scene per campaign, which would also settle 24a and 24b.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 
 ## Backlog
@@ -63,6 +64,7 @@ The numbers refer to [Next phases](#next-phases).
   3. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
   4. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   5. design documents, README and tests.
+- **Campaign characters** (decided on 2026-12-01). The NPCs in `mondi/<mondo>/personaggi/` are the world's original characters, always available to every campaign. The NPCs created during a campaign, today with **Create NPC** in **End scene** and later with the **Identity proposal**, belong only to that campaign: their cards live in a dedicated section of the campaign folder and are not visible to the other campaigns. The same will apply to the locations, once their creation during play is introduced. To decide before implementing: the folder layout, how the **Characters** and **Portraits** windows show the two groups, and whether a campaign character can be promoted to the world.
 - Simplify the world analysis (`WORLD_INSTRUCTIONS` in `backend/app/world/state.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
 - Review the narrator, compaction summary (`backend/app/scenes/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
@@ -123,7 +125,7 @@ Design: [world-and-characters.md](docs/design/world-and-characters.md).
 - To evaluate: **Identity proposal**, modeled on the Nemesis system. During the world update, for a character without a card the player has interacted with at length, the model proposes a card modeled on the existing ones: introduction, appearance, personality, weakness, way of speaking and relationships.
   - The signal for proposing it: the lines addressed to the character, its presence in several events or in several scenes.
   - The facts already established in play are constraints, proven by quotes from the transcript; the model invents only the rest.
-  - Once approved, the card goes into `mondi/<mondo>/personaggi/`: the NPC can be chosen for scenes, has memories and a profile and acts off screen. The memories of the scene in which it was born are extracted with **Update**.
+  - Once approved, the card goes into the campaign's own characters (see [Decided, to implement](#decided-to-implement)): the NPC can be chosen for scenes, has memories and a profile and acts off screen. The memories of the scene in which it was born are extracted with **Update**.
   - It requires the campaign aliases, to link the names the character was referred to by before it had one. The card starts without a portrait.
 - To evaluate: a numeric value for each NPC's relationship with the player's character, positive or negative, as a level of "nemesis" or alliance. It would be updated with the approved memories and would accompany the relationship in the NPC's profile.
 - To evaluate: extras. People without a card are the placeholders of extras. The app counts the scenes in which one of their aliases appears, from the transcripts, without a separate file. After a number of appearances, for example when the story returns several times to the same inn, an extra joins the candidates of **New NPCs** in **End scene**, even without a strong interaction. When the card is created, its aliases move to the card, as for the world-state characters.
