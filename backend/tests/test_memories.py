@@ -28,7 +28,7 @@ from tests.conftest import FakeProvider
 
 
 TRANSCRIPT = "*Lia osserva il ponte.* «Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato.»"
-FILLER = " Le lanterne del ponte oscillano nel vento della sera." * 56
+FILLER = " Le lanterne del ponte oscillano nel vento della sera." * 42
 LONG_SCENE = [
     ("Chiedo a Lia un consiglio." + FILLER, "*Lia sorride.* «Vai alla Taverna del Falco,» *dice Lia.*" + FILLER),
     ("Le salvo la sorella dal fiume." + FILLER, "*Lia vede il viandante salvare sua sorella dal fiume.*" + FILLER),
