@@ -167,6 +167,20 @@ function setupWorldEditor({ onChanged, openImages }) {
   const loadGallery = (kind, id) => api(galleryPath(data.id, kind, id)).catch(() => null);
   const primaryImage = (gallery) => gallery?.images.find((entry) => entry.name === gallery.primary) ?? null;
 
+  /** Show in image the thumbnail of a card's main image, hidden while it loads and when the card has none. */
+  function showThumbnail(image, kind, id, gallery = null) {
+    const card = kind && id ? `${kind}:${id}` : "";
+    image.dataset.card = card;
+    image.hidden = true;
+    if (!card) return;
+    void (gallery ?? loadGallery(kind, id)).then((loaded) => {
+      const primary = primaryImage(loaded);
+      if (!primary || image.dataset.card !== card) return;
+      image.src = `${primary.url}/thumbnail`;
+      image.hidden = false;
+    });
+  }
+
   /** The main image of a card, with the button that opens its gallery unless the gallery is managed elsewhere. */
   function imagesBlock(kind, id, name, { withButton = true, gallery = loadGallery(kind, id) } = {}) {
     const image = node("img", { class: "editor-image", alt: t("portraits.image_of", { name }), hidden: true });
@@ -460,12 +474,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     const checks = checksFor("characters", id, "knowledge");
     const gallery = loadGallery("characters", id);
     const thumbnail = node("img", { class: "avatar", alt: "", hidden: true });
-    void gallery.then((loaded) => {
-      const primary = primaryImage(loaded);
-      if (!primary) return;
-      thumbnail.src = `${primary.url}/thumbnail`;
-      thumbnail.hidden = false;
-    });
+    showThumbnail(thumbnail, "characters", id, gallery);
     const open = openKnowledge.has(id) || checks.some(({ severity }) => severity !== "hint");
     const card = node("details", { class: "editor-card editor-knowledge-card", open },
       node("summary", {}, thumbnail, node("span", {}, form.name), badge(checks)),
@@ -571,6 +580,7 @@ function setupWorldEditor({ onChanged, openImages }) {
       saveCharacter(id, { relations }, true);
     },
     node("h3", {}, form.name),
+    imagesBlock("characters", id, form.name, { withButton: false }),
     checkList(checksFor("characters", id, "relations")),
     rows, add,
     actions(submitButton(t("common.save"))));
@@ -592,11 +602,13 @@ function setupWorldEditor({ onChanged, openImages }) {
     const answerText = textarea(relation.reverse?.text, 1, { placeholder: t("editor.answer_hint"), maxlength: 4000 });
     const answer = node("div", { class: "editor-answer" }, answerLabel, node("div", { class: "editor-relation-fields" }, answerBond, answerText));
     const remove = node("button", { type: "button", class: "secondary editor-remove", "aria-label": t("editor.remove") }, "×");
+    const thumbnail = node("img", { class: "avatar", alt: "", hidden: true });
     const row = node("div", { class: "editor-relation" },
-      node("div", { class: "editor-relation-fields" }, person, otherName, bond, text, remove), answer);
+      node("div", { class: "editor-relation-fields" }, thumbnail, person, otherName, bond, text, remove), answer);
 
     function update(prefill) {
       const [kind, otherId] = person.value.split(":");
+      showThumbnail(thumbnail, kind, otherId);
       otherName.hidden = person.value !== "other";
       answer.hidden = kind !== "characters";
       if (kind === "characters") {

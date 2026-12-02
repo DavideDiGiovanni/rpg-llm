@@ -2328,6 +2328,12 @@ details[open] > summary.people-card-header::before {
   margin: 0;
 }
 
+.editor-relation-fields > .avatar {
+  align-self: center;
+  width: 2rem;
+  height: 2rem;
+}
+
 .editor-relation-fields > input:last-of-type {
   flex-grow: 3;
 }
