@@ -29,11 +29,11 @@ from app.llm.provider import ChatProvider, GameProfile, Settings, stream_chat
 from app.llm.settings_api import interface_language
 from app.memories.archive import read_memories
 from app.scenes.context import (
-    OUT_OF_GAME_TAG,
     ContextUsage,
     context_usage,
     model_content,
     needs_compaction,
+    out_of_game_tag,
     prepare_turn,
     record_prompt_usage,
     turn_content,
@@ -298,11 +298,11 @@ def scenes_router(
                 if turn.direction:
                     system += "\n" + text("pass_turn.direction", direction=turn.direction)
             elif turn.out_of_game:
-                system += f"\n\n{text('out_of_game.heading')}\n{prompt_rules('out_of_game', language, tag=OUT_OF_GAME_TAG)}"
+                system += f"\n\n{text('out_of_game.heading')}\n{prompt_rules('out_of_game', language, tag=out_of_game_tag(language))}"
             if direction:
                 system += "\n\n" + text("regenerate.direction", direction=direction)
             if authors is None:
-                content = model_content(turn)
+                content = model_content(turn, language)
             elif turn.turn_request:
                 content = request
             else:

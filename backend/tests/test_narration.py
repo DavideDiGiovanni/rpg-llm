@@ -1,13 +1,13 @@
 import pytest
 
-from app.core.models import Session
+from app.core.models import Message, Session
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
 from app.main import create_app
 from app.memories.analysis import analysis_messages
 from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive
-from app.scenes.context import compact_prefix
+from app.scenes.context import compact_prefix, story_messages
 from app.scenes.prompting import out_of_game_answer
 from app.scenes.routes import PlayerTurn, Regeneration, ReplyEdit, VariantChoice
 from app.scenes.transcript import narrator_message_numbers, transcript_items
@@ -244,6 +244,14 @@ def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene
 
     result = saved(drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto."))))
     assert (result.messages[-3].variants, result.messages[-3].variant_directions) == ([], [])
+
+
+@pytest.mark.parametrize(("language", "tag"), [("en", "[Out of game]"), ("it", "[Fuori gioco]")])
+def test_out_of_game_marker_follows_the_language(language, tag):
+    history = [Message(role="user", content="?", out_of_game=True)]
+
+    assert story_messages(history, language) == [{"role": "user", "content": f"{tag} ?"}]
+    assert out_of_game_answer(f"{tag} Yes.") == "Yes."
 
 
 def test_out_of_game_answer_drops_the_narration_after_it():

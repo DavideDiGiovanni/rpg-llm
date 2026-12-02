@@ -68,12 +68,13 @@ def record_prompt_usage(
     )
 
 
-OUT_OF_GAME_TAG = "[Fuori gioco]"
+def out_of_game_tag(language: Language) -> str:
+    return prompt_text("out_of_game.tag", language)
 
 
-def model_content(message: Message) -> str:
+def model_content(message: Message, language: Language) -> str:
     """The text the narrator receives for a message, with the out-of-game exchanges marked."""
-    return f"{OUT_OF_GAME_TAG} {message.content}" if message.out_of_game else message.content
+    return f"{out_of_game_tag(language)} {message.content}" if message.out_of_game else message.content
 
 
 # In a scene in turns, the name of each NPC and of the player character by seat (see Project.scene_authors).
@@ -97,14 +98,14 @@ def turn_content(message: Message, authors: dict[str, str], language: Language) 
     """
     author = turn_author(message, authors)
     if author is None:
-        return message.role, model_content(message)
+        return message.role, model_content(message, language)
     label = prompt_text("turns.passed", language, name=author) if message.passed else author
     return "user", f"[{label}] {message.content}"
 
 
 def story_messages(history: list[Message], language: Language, authors: Authors = None) -> list[ChatMessage]:
     if authors is None:
-        return [{"role": message.role, "content": model_content(message)} for message in history]
+        return [{"role": message.role, "content": model_content(message, language)} for message in history]
     messages: list[ChatMessage] = []
     for message in history:
         if message.turn_request:

@@ -61,6 +61,7 @@ exit.request: "Richiesta fuori gioco: fai uscire di scena {name}."
 pass_turn.heading: "# Turno passato"
 pass_turn.request: "Il giocatore passa il turno."
 pass_turn.direction: "Indicazione del giocatore per questo tratto: {direction}"
+out_of_game.tag: "[Fuori gioco]"
 out_of_game.heading: "# Fuori gioco"
 out_of_game.reminder: "(Rispondi fuori gioco, come il master al tavolo: testo semplice, senza corsivo, una o due frasi, poi fermati.)"
 regenerate.direction: |-

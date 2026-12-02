@@ -61,6 +61,7 @@ exit.request: "Out-of-game request: have {name} leave the scene."
 pass_turn.heading: "# Turn passed"
 pass_turn.request: "The player passes the turn."
 pass_turn.direction: "The player's direction for this stretch: {direction}"
+out_of_game.tag: "[Out of game]"
 out_of_game.heading: "# Out of game"
 out_of_game.reminder: "(Answer out of game, as the game master at the table: plain text, no italics, one or two sentences, then stop.)"
 regenerate.direction: |-

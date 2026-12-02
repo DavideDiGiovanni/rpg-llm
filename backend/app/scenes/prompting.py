@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any
+from typing import Any, get_args
 
 from app.core.models import ProjectDataError, Session, Slug
 from app.core.prompts import PromptName, names_text, prompt_rules, prompt_text
@@ -15,7 +15,7 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderErr
 from app.llm.tokens import estimate_tokens
 from app.memories.narrator import memory_context
 from app.memories.scene_analysis import analyze_scene_memories
-from app.scenes.context import OUT_OF_GAME_TAG, ContextError
+from app.scenes.context import ContextError, out_of_game_tag
 from app.world.knowledge import knowledge_section
 from app.world.offscreen import OffscreenAction
 from app.world.state import analyze_scene_world, world_context
@@ -29,7 +29,11 @@ def out_of_game_answer(text: str) -> str:
 
     The answer is one or two sentences: a small model sometimes appends narration or repeats its instructions after it.
     """
-    first = re.split(r"\n\s*\n", text.removeprefix(OUT_OF_GAME_TAG).strip(), maxsplit=1)[0].strip()
+    answer = text.strip()
+    # The marker of any language: older exchanges of the transcript may have been played in another one.
+    for language in get_args(Language):
+        answer = answer.removeprefix(out_of_game_tag(language)).strip()
+    first = re.split(r"\n\s*\n", answer, maxsplit=1)[0].strip()
     return text if first.startswith("*") else first
 
 
