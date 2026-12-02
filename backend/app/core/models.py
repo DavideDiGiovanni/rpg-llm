@@ -88,7 +88,7 @@ TimeNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=12
 
 
 class TimeSkip(TimeAdvance):
-    """Story time passing in the middle of a scene, with what happened meanwhile."""
+    """Story time passing, with what happened meanwhile."""
 
     note: TimeNote = ""
 
@@ -408,4 +408,8 @@ class StoryDateTaken(AppError):
 
 
 class SceneClosed(AppError):
+    status_code = 409
+
+
+class SceneStillOpen(AppError):
     status_code = 409

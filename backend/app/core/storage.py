@@ -30,12 +30,12 @@ from app.core.models import (
     ProjectDataError,
     SceneClosed,
     SceneSelection,
+    SceneStillOpen,
     Session,
     SessionSummary,
     Slug,
     StoryDateTaken,
     TimeAdvance,
-    TimeSkip,
     WorldEntry,
 )
 from app.core.names import name_key
@@ -490,27 +490,6 @@ class Project:
         session.updated_at = datetime.now(UTC)
         self.save(session)
 
-    def pass_time(self, session_id: Slug, skip: TimeSkip) -> tuple[Session, Campaign]:
-        """Move the campaign date forward in the middle of a scene and mark the jump in the transcript."""
-        session = self.read(session_id)
-        if session.closed:
-            raise SceneClosed("error.scene.closed")
-        if session.messages and session.messages[-1].role != "assistant":
-            raise AppError("error.scene.awaiting_reply", status_code=422)
-        campaign = self.campaign(session.campaign)
-        campaign.date = skip.apply(campaign.date)
-        session.started_on = session.started_on or session.date
-        session.date = campaign.date
-        session.weather = campaign.weather(session.date)
-        marker = f"*— {campaign.date.label()} —*"
-        session.messages.append(Message(
-            role="assistant", content=f"{marker}\n\n*{skip.note}*" if skip.note else marker, story_date=campaign.date,
-        ))
-        session.updated_at = datetime.now(UTC)
-        self.save(session)
-        self.save_campaign(campaign)
-        return session, campaign
-
     def npc_campaign_dir(self, session: SessionSummary, character: Slug | None = None) -> Path:
         """Folder with what the NPC knows in the session's campaign."""
         character = character or session.character
@@ -622,12 +601,21 @@ class Project:
 
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
+        self.check_no_open_scene(campaign.id)
         session = self.prepare_scene(selection, campaign, adapt_opening)
         self.save(session)
         if campaign.player != session.player:
             campaign.player = session.player
             self.save_campaign(campaign)
         return session
+
+    def check_no_open_scene(self, campaign_id: Slug, closing: Slug | None = None) -> None:
+        """Refuse a new scene while the campaign has an open one, other than the one being closed."""
+        for scene in self.summaries():
+            if scene.campaign == campaign_id and not scene.closed and scene.id != closing:
+                names = [self.npc_name(scene, character) for character in scene.characters]
+                title = " · ".join([*names, self.scene_location_name(scene)])
+                raise SceneStillOpen("error.scene.still_open", scene=title)
 
     def prepare_scene(
         self, selection: SceneSelection, campaign: Campaign, adapt_opening: Callable[[Session, str], str] | None = None,

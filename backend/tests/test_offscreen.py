@@ -1,8 +1,8 @@
 import pytest
 
-from app.campaign.checkpoints import list_checkpoints
+from app.campaign.checkpoints import list_checkpoints, load_checkpoint
 from app.campaign.routes import CampaignTime, EndSceneProgress, OffscreenSetting, TimeProgress
-from app.core.models import SceneClosed, SceneSelection, TimeAdvance, TimeSkip
+from app.core.models import SceneSelection, SceneStillOpen, TimeAdvance
 from app.core.storage import Project
 from app.core.story_time import StoryDate
 from app.i18n import AppError
@@ -28,22 +28,12 @@ def action(who, text, situation=""):
     return {"who": who, "text": text, "known_by": "public", "situation": situation}
 
 
-def test_passing_time_marks_the_transcript_and_moves_both_dates(project, make_scene):
-    scene = make_scene([("Saluto Lia.", "Lia annuisce.")])
-    session, campaign = project.pass_time(scene.id, TimeSkip(kind="giorni", days=3, moment="sera", note="Riposo."))
-    assert campaign.date == session.date == StoryDate(day=4, moment="sera")
-    assert session.messages[-1].role == "assistant"
-    assert session.messages[-1].content == "*— Anno 1, primavera, giorno 4, sera —*\n\n*Riposo.*"
-    assert not session.closed
-
-
-def test_passing_time_needs_an_open_scene_and_some_time(project, make_scene):
+def test_time_does_not_pass_while_a_scene_is_open(project, campaign, make_scene):
     scene = make_scene([])
-    with pytest.raises(ValueError):
-        project.pass_time(scene.id, TimeSkip(kind="nessuno"))
-    project.end_scene(scene.id, TimeAdvance(kind="giorni"))
-    with pytest.raises(SceneClosed):
-        project.pass_time(scene.id, TimeSkip(kind="giorni"))
+    with pytest.raises(AppError) as error:
+        routes(project)["/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="giorni"))
+    assert error.value.key == "error.time.scene_open"
+    assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
 
 
 def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_scene):
@@ -227,6 +217,35 @@ def test_failed_next_opening_allows_trying_end_scene_again(project, campaign, ma
     assert project.read(ended.next_session.id) == ended.next_session
     assert text in provider.openings[-1][0]["content"]
     assert read_world(project, scene).events[-1].text == text
+    autosave = list_checkpoints(project, ended.campaign)[-1]
+    loaded = load_checkpoint(project, ended.campaign, autosave.id)
+    open_scenes = [
+        summary.id for summary in project.summaries()
+        if summary.campaign == loaded.campaign.id and not summary.closed
+    ]
+    assert open_scenes == [loaded.session.id]
+
+
+def test_a_campaign_with_several_open_scenes_opens_no_other_until_they_close(project, campaign, make_scene):
+    first = make_scene([])
+    # Saved directly, as a campaign played before the one-open-scene rule would have it.
+    arrived = project.campaign(campaign.id)
+    arrived.date = arrived.date.advance(1, "mattina")
+    selection = SceneSelection(campaign=campaign.id, location="valdombra", character="lia")
+    second = project.prepare_scene(selection, arrived)
+    project.save(second)
+    project.save_campaign(arrived)
+    endpoint = routes(project)
+
+    with pytest.raises(SceneStillOpen):
+        endpoint["/api/sessions/{session_id}/end"](first.id, EndSceneProgress(kind="giorni", next_scene=selection))
+    assert project.read(first.id) == first and project.campaign(campaign.id) == arrived
+
+    closed = endpoint["/api/sessions/{session_id}/end"](first.id, EndSceneProgress(kind="giorni")).session
+    with pytest.raises(AppError) as error:
+        endpoint["/api/sessions/{session_id}/time"](closed.id, TimeProgress(kind="giorni"))
+    assert error.value.key == "error.time.scene_open"
+    assert not project.read(second.id).closed
 
 
 def test_failed_time_write_restores_campaign_scene_and_actions(project, campaign, make_scene, monkeypatch):

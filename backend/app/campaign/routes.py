@@ -135,7 +135,7 @@ def campaigns_router(
             campaign = project.campaign(campaign_id)
             check_time_date(campaign, advance.since)
             if any(scene.campaign == campaign_id for scene in project.summaries()):
-                raise AppError("error.time.choose_scene", status_code=409)
+                raise AppError("error.time.has_scenes", status_code=409)
             campaign.date = advance.apply(campaign.date)
             project.save_campaign(campaign)
             return campaign
@@ -152,8 +152,8 @@ def campaigns_router(
                 raise AppError("error.scene.changed", status_code=409)
             if ending and session.closed:
                 raise SceneClosed("error.scene.already_closed")
-            if session.closed and any(scene.campaign == campaign_id and not scene.closed for scene in project.summaries()):
-                raise AppError("error.time.choose_scene", status_code=409)
+            if not ending and any(scene.campaign == campaign_id and not scene.closed for scene in project.summaries()):
+                raise AppError("error.time.scene_open", status_code=409)
 
             arrived = campaign.model_copy(update={"date": advance.apply(campaign.date)})
             next_session = None
@@ -161,6 +161,7 @@ def campaigns_router(
             if next_scene is not None:
                 if next_scene.campaign != campaign_id:
                     raise AppError("error.scene.changed", status_code=409)
+                project.check_no_open_scene(campaign_id, closing=session.id)
                 if advance.note and not advance.actions and not next_scene.time_note:
                     next_scene = next_scene.model_copy(update={"time_note": advance.note})
                 next_session = project.prepare_scene(next_scene, arrived, partial(
@@ -183,18 +184,16 @@ def campaigns_router(
                     )
 
                 if ending:
+                    # Closed first, so the autosave of the next scene never holds two open scenes.
+                    project.close_scene(session)
                     if next_session is not None:
                         project.save(next_session)
                         arrived.player = next_session.player
                     project.save_campaign(arrived)
                     if next_session is not None:
                         checkpoint(next_session, "Inizio scena")
-                    project.close_scene(session)
-                elif session.closed:
-                    project.save_campaign(arrived)
                 else:
-                    session, arrived = project.pass_time(session_id, advance)
-                    checkpoint(session, "Passa il tempo")
+                    project.save_campaign(arrived)
             return SceneTime(session=session, campaign=arrived, next_session=next_session)
 
     @router.post("/api/sessions/{session_id}/end")

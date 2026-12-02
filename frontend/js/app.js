@@ -119,6 +119,10 @@ function sceneCastNames(scene) {
   return listFormat.format(sceneCharacters(scene).map((id) => entryLabel(scene.world, "characters", id)));
 }
 
+function hasOpenScene(sessions, campaign) {
+  return sessions.some((scene) => scene.campaign === campaign && !scene.closed);
+}
+
 function selectedCampaign() {
   return state.library?.campaigns.find(({ id }) => id === campaignField.value) ?? null;
 }
@@ -237,7 +241,8 @@ function updateControls() {
   byId("end-scene").disabled = busy();
   byId("remove-scene").disabled = busy();
   byId("pass-time").disabled = busy();
-  byId("pass-time").hidden = !selectedCampaign();
+  // Time passes between scenes only: an open one moves it with End scene.
+  byId("pass-time").hidden = !selectedCampaign() || hasOpenScene(state.sessions, campaignField.value);
   byId("retry").disabled = busy();
   byId("message").readOnly = busy();
   byId("send").disabled = busy() || !byId("message").value.trim() || awaitingNarrator(state.scene);
@@ -1019,13 +1024,13 @@ function closeScene() {
   byId("empty-message").textContent = t("stage.empty");
   byId("empty-state").hidden = false;
   renderSavedScenes();
+  updateControls();
 }
 
 function selectCampaign() {
   if (state.scene && state.scene.campaign !== campaignField.value) closeScene();
   fillLocations();
   renderSavedScenes();
-  byId("pass-time").hidden = !selectedCampaign();
 }
 
 function showSelectedMemories(scene, options) {
@@ -1108,6 +1113,7 @@ function showScene(scene, { collapseTools = true, character = null } = {}) {
   byId("exit-scene-character").hidden = scene.closed || !state.sidebarCharacter;
   renderScene();
   renderSavedScenes();
+  updateControls();
   loadContextUsage(scene, { reset: changedScene });
   if (changedScene) void loadLastTurn(scene);
 }
@@ -1517,7 +1523,8 @@ const openEndScene = setupEndScene({
   onTimePassed: (session, campaign) => {
     showError(null);
     updateCampaign(campaign);
-    showScene(session, { collapseTools: false });
+    // Time passing between scenes leaves the page where it is.
+    if (state.scene?.id === session.id) showScene(session, { collapseTools: false });
   },
   // A new NPC changes the world's cards and the scene's cast.
   onCastChanged: async (session) => {
@@ -1607,9 +1614,11 @@ byId("pass-time").addEventListener("click", () => {
       api(`/api/campaigns/${encodeURIComponent(campaign.id)}`), api("/api/sessions"),
     ]);
     updateCampaign(latest);
-    const scenes = sessions.filter((scene) => scene.campaign === campaign.id);
-    const chosen = scenes.find((scene) => scene.id === state.scene?.id && !scene.closed)
-      ?? scenes.find((scene) => !scene.closed) ?? scenes[0];
+    state.sessions = sessions;
+    renderSavedScenes();
+    // A scene may have been opened elsewhere since the page last read them.
+    if (hasOpenScene(sessions, campaign.id)) return;
+    const chosen = sessions.find((scene) => scene.campaign === campaign.id);
     if (chosen) openEndScene(await api(`/api/sessions/${encodeURIComponent(chosen.id)}`), "skip");
     else openEndScene({ campaign: campaign.id }, "campaign");
   });

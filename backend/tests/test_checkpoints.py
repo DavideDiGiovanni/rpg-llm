@@ -11,7 +11,7 @@ from app.campaign.checkpoints import (
     rename_checkpoint,
     save_checkpoint,
 )
-from app.campaign.routes import EndSceneProgress, TimeProgress
+from app.campaign.routes import EndSceneProgress
 from app.core.models import (
     Campaign,
     CampaignChange,
@@ -202,18 +202,16 @@ def test_scene_flow_saves_automatic_checkpoints(project, campaign):
     scene = endpoints["POST", "/api/sessions"](SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
     scene.messages += [Message(role="user", content=TURNS[0][0]), Message(role="assistant", content=TURNS[0][1])]
     project.save(scene)
-    endpoints["POST", "/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="stesso_giorno", moment="sera"))
     endpoints["POST", "/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni", days=1, moment="alba"))
 
     saved = list_checkpoints(project, campaign)
     assert [(checkpoint.name, checkpoint.message_count) for checkpoint in saved] == [
-        ("Inizio scena", 1), ("Passa il tempo", 4), ("Fine scena", 4),
+        ("Inizio scena", 1), ("Fine scena", 3),
     ]
-    assert saved[1].date == StoryDate(day=1, moment="sera")
     assert all(checkpoint.kind == "auto" for checkpoint in saved)
-    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoints" / saved[2].id
+    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoints" / saved[1].id
     assert not Session.model_validate_json((folder / "scene.json").read_text()).closed
-    assert Campaign.model_validate_json((folder / "campaign.json").read_text()).date == StoryDate(day=1, moment="sera")
+    assert Campaign.model_validate_json((folder / "campaign.json").read_text()).date == StoryDate()
 
 
 def test_busy_campaign_refuses_checkpoints(project, make_scene):

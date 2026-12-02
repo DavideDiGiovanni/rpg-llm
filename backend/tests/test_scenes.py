@@ -12,10 +12,10 @@ from app.core.models import (
     SceneClosed,
     SceneCompaction,
     SceneSelection,
+    SceneStillOpen,
     Session,
     StoryDateTaken,
     TimeAdvance,
-    TimeSkip,
 )
 from app.core.prompts import prompt_text
 from app.core.story_time import StoryDate
@@ -364,13 +364,27 @@ def test_ending_a_scene_closes_it_and_moves_the_date(project, make_scene, advanc
 def test_scenes_of_a_campaign_never_share_a_story_date(project, campaign):
     selection = SceneSelection(campaign=campaign.id, location="valdombra", character="lia")
     first = project.create(selection)
-    with pytest.raises(StoryDateTaken, match="Use “End scene”"):
+    _closed, advanced = project.end_scene(first.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
+    advanced.date = first.date
+    project.save_campaign(advanced)
+    with pytest.raises(StoryDateTaken, match=r"day 1, morning.*Use “End scene”"):
         project.create(selection)
-    project.pass_time(first.id, TimeSkip(kind="stesso_giorno", moment="pomeriggio"))
-    with pytest.raises(StoryDateTaken, match="day 1, afternoon"):
-        project.create(selection)
-    project.end_scene(first.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
+    advanced.date = StoryDate(moment="sera")
+    project.save_campaign(advanced)
     assert project.create(selection).date == StoryDate(day=1, moment="sera")
+
+
+def test_a_campaign_has_one_open_scene_at_a_time(project, campaign):
+    selection = SceneSelection(campaign=campaign.id, location="valdombra", character="lia")
+    first = project.create(selection)
+    campaign.date = campaign.date.advance(1, "mattina")
+    project.save_campaign(campaign)
+    with pytest.raises(SceneStillOpen, match="“Lia · Valdombra” is still open"):
+        project.create(selection)
+    other = project.create_campaign(CampaignRequest(name="Altra", world=campaign.world, player=campaign.player))
+    assert project.create(selection.model_copy(update={"campaign": other.id}))
+    project.end_scene(first.id, TimeAdvance(kind="giorni"))
+    assert not project.create(selection).closed
 
 
 def test_same_day_must_move_forward(project, campaign, make_scene):
@@ -453,12 +467,12 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
     checkpoint, = list_checkpoints(project, created)
     loaded = load_checkpoint(project, created, checkpoint.id)
     assert loaded.campaign.weather(day) == loaded.campaign.weather(day.advance(0, "sera")) == created.weather(day)
-    moved = endpoints["/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="giorni", days=30))
-    assert moved.session.date == StoryDate(year=2)
-    assert moved.session.weather == moved.campaign.weather(moved.session.date)
-    assert moved.session.weather.label() in project.prompt(moved.session, "it")
-    assert moved.session.date_at(1) == day
-    assert moved.session.date_at(2) == moved.session.date
+    ended = endpoints["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni", days=10))
+    moved = endpoints["/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="giorni", days=20))
+    assert moved.session == ended.session and moved.campaign.date == StoryDate(year=2)
+    later = endpoints["/api/sessions"](selection)
+    assert later.weather == moved.campaign.weather(moved.campaign.date)
+    assert later.weather.label() in project.prompt(later, "it")
 
 
 def test_opening_gives_the_selected_location_priority_over_the_previous_scene(project, campaign):

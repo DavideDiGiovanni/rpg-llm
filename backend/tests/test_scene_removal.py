@@ -40,6 +40,7 @@ def record_entries(project, scene, status):
 def test_removing_an_open_scene_keeps_approved_state_and_manual_saves(project, campaign, make_scene):
     other = make_scene([("Mostro la mappa a Lia.", "Lia guarda la mappa.")])
     scene = make_scene([("Le mostro l'altra mappa.", "Lia guarda la mappa.")])
+    other = project.read(other.id)
     record_entries(project, other, "pending")
     record_entries(project, scene, "pending")
     record_entries(project, scene, "approved")

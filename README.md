@@ -61,7 +61,7 @@ Each campaign day has a temperature in °C and weather, drawn at random accordin
 
 In an open scene, press **+ Characters** next to **Send** and choose an NPC: the **Entering the scene** window opens with them, and **Add character** adds others who enter together. **Introduce** has the narrator bring them all in with one entrance. **Mark as already present**, next to **Introduce**, records instead that the listed NPCs were already present from a message you click in the chat, so the narrator does not stage their entrance. **Leaves the scene**, in the side panel, offers two choices for the NPC shown in the panel: **Narrate the exit** has the narrator write a reply in which the NPC leaves, while **Mark as already gone** records the narrator message in which the NPC already left, which you click in the chat. While you choose, a bar at the top of the chat asks for the message and offers **Confirm** and **Cancel**. In both cases that message is the last one the NPC lives: their memories stop there, and **End scene** analyzes them up to that message, so the game is not interrupted. An NPC who has left can come back later with **+ Characters**; before the entrance the app analyzes their memories up to the exit. During **End scene**, the memory analysis uses the transcript from each NPC's entry point. The world update covers the whole scene.
 
-Each scene starts from the campaign date. Use **End scene** to close it and move on to the next one. Use **Pass time** to continue the same scene at a later time or on a later day.
+Each scene starts from the campaign date, and a campaign has one open scene at a time: use **End scene** to close it and move on to the next one. When every scene is closed, **Pass time** lets more story time pass before the next one.
 
 **End scene**, in the header, opens a step-by-step window:
 
@@ -71,7 +71,7 @@ Each scene starts from the campaign date. Use **End scene** to close it and move
 4. **Meanwhile**. If time advances, the Game profile receives the arrival date and weather and proposes what the NPCs did off-scene. You can edit each text and dismiss individual actions. **Confirm** applies the remaining actions to the world and to the NPCs' memories. **Dismiss all** closes the step and leaves everything as it was. The **Propose what the NPCs do meanwhile** checkbox, in the Time step, turns this step on or off for the campaign.
 5. **Next scene**: the character and any still-selectable permanent location start from those of the closed scene. After a temporary scene, choose a location again. **Choose location** and **Choose character** open the same windows as for a new scene. Then open the new scene, which receives the note on the time that has passed.
 
-**Pass time**, next to **End scene**, advances the date without closing the scene. The window includes the Review, Time and Meanwhile steps. A separator with the new date is added to the transcript. The narrator receives the updated date and, if the day changes, the arrival weather.
+**Pass time**, at the top right when every scene of the campaign is closed, advances the campaign date between scenes; while a scene is open, **End scene** and **Remove scene** take its place. After the first scene the window includes the Review, Time and Meanwhile steps, applied to the scene played last; its transcript stays as it was. Before the first scene it offers the Time step on its own.
 
 While a step waits for the model, an overlay darkens the window and shows a loading indicator with the current task, for example «Elaborando le memorie…».
 
@@ -113,7 +113,7 @@ When you review with the option on:
 
 ### Game
 
-The **Game** section is the save and load menu. With a scene open, **Save** saves the scene and the campaign state at that point: date, the NPCs' memories and notes, world state and aliases. The app also saves automatically when each scene opens, after **Pass time**, and in **End scene** before closing the scene; these saves are in the **Autosaves** group.
+The **Game** section is the save and load menu. With a scene open, **Save** saves the scene and the campaign state at that point: date, the NPCs' memories and notes, world state and aliases. The app also saves automatically when each scene opens and in **End scene** before closing the scene; these saves are in the **Autosaves** group.
 
 **Load** continues play from a save in a new campaign and opens the saved scene. The app asks for the new campaign's name, proposing the original's with a number, for example «Valdombra (2)». The original campaign stays as it was. The ⋯ menu of a manual save lets you rename or delete it.
 

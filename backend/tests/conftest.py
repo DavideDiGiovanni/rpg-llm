@@ -107,7 +107,10 @@ def campaign(project):
 @pytest.fixture
 def make_scene(project, campaign):
     def make(turns):
-        # Each test scene starts on a free story date, as the end of the previous scene would leave it.
+        # Each test scene starts with the previous ones closed and on a free story date.
+        for summary in project.summaries():
+            if summary.campaign == campaign.id and not summary.closed:
+                project.close_scene(project.read(summary.id))
         current = project.campaign(campaign.id)
         if any(scene.campaign == current.id and scene.date == current.date for scene in project.summaries()):
             current.date = current.date.advance(1, current.date.moment)

@@ -18,7 +18,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 The numbers refer to [Next phases](#next-phases).
 
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
-- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d).
+- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 24 (one open scene per campaign), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
@@ -47,9 +47,7 @@ The numbers refer to [Next phases](#next-phases).
 21. **Implemented, to be checked in play.** Lasting directions for the narrator: the [campaign's plot or direction](docs/design/saves-and-options.md#campaign), chosen when the campaign is created and editable in **Options**, always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
 22. **Done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model), with the export of every reviewed Memory model task.
 23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
-24. **One open scene per campaign** (decided on 2026-12-02), so that story time stays consistent and a character cannot be in two scenes at once:
-    1. **24a**: while a scene of the campaign is not closed, no other scene can be opened in it: **New scene** stops with a message that names the open one. **End scene** closes the current scene before opening the next. Campaigns that already hold several open scenes keep them until they are closed.
-    2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
+24. **Implemented, to try in the browser.** [One open scene per campaign](docs/design/scenes-and-time.md#end-scene-and-campaign-time): **New scene** waits until the open scene is closed, and **Pass time** shows only when all of them are, moving the date between scenes.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
 27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.

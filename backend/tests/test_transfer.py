@@ -4,7 +4,7 @@ import pytest
 
 from app.campaign.checkpoints import load_checkpoint, save_checkpoint
 from app.campaign.transfer import TransferError, delete_campaign, export_archive, import_archive, transfer_router
-from app.core.models import CampaignRequest, SceneSelection, TimeSkip
+from app.core.models import CampaignRequest, Message, SceneSelection
 from app.core.storage import Project
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
@@ -67,7 +67,12 @@ def test_campaign_archive_preserves_calendar_and_weather(project, tmp_path):
     ))
     selection = SceneSelection(campaign=original.id, location="valdombra", character="lia")
     scene = project.create(selection)
-    scene, _ = project.pass_time(scene.id, TimeSkip(kind="giorni", days=30, moment="sera"))
+    # A transcript with a time jump in the middle, as older campaigns hold.
+    scene.date = original.date = original.date.advance(30, "sera")
+    scene.weather = original.weather(scene.date)
+    scene.messages.append(Message(role="assistant", content="*Il tempo passa.*", story_date=scene.date))
+    project.save(scene)
+    project.save_campaign(original)
     checkpoint = save_checkpoint(project, scene.id, "manual", "Cambio d'anno")
     branch = load_checkpoint(project, original, checkpoint.id)
     target = other_project(tmp_path)

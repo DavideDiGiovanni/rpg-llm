@@ -100,7 +100,8 @@ MESSAGES = {
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "Nello stesso giorno il momento deve venire dopo: ora è {moment}.",
     "error.time.date_changed": "La data della campagna è cambiata. Torna a Tempo e scegli di nuovo l’intervallo.",
-    "error.time.choose_scene": "Apri una scena di questa campagna per far passare il tempo.",
+    "error.time.has_scenes": "Questa campagna ha già delle scene: ricarica la pagina e riprova.",
+    "error.time.scene_open": "Chiudi la scena aperta con «Fine scena» prima di far passare il tempo.",
     "error.scene.not_found": "Sessione non trovata.",
     "error.scene.unreadable": "Il salvataggio {file} non è leggibile.",
     "error.scene.inconsistent": "I dati della scena in {file} sono incoerenti.",
@@ -110,6 +111,7 @@ MESSAGES = {
     "error.scene.closed_open_new": "La scena è chiusa: aprine una nuova per continuare.",
     "error.scene.awaiting_reply": "La scena aspetta la risposta del narratore.",
     "error.scene.date_taken": "Esiste già una scena a questa data ({date}). Usa «Fine scena» per far avanzare la campagna e aprire la successiva.",
+    "error.scene.still_open": "In questa campagna è ancora aperta «{scene}». Chiudila con «Fine scena» prima di aprirne un'altra.",
     "error.scene.busy": "Questa sessione ha già un turno in corso.",
     "error.scene.changed": "La sessione è cambiata. Riaprila e riprova.",
     "error.scene.character_absent": "Questo personaggio non è in scena.",

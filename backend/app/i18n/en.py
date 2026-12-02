@@ -100,7 +100,8 @@ MESSAGES = {
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "On the same day the moment must come later: it is now {moment}.",
     "error.time.date_changed": "The campaign date has changed. Go back to Time and choose the interval again.",
-    "error.time.choose_scene": "Open a scene from this campaign to pass time.",
+    "error.time.has_scenes": "This campaign already has scenes: reload the page and try again.",
+    "error.time.scene_open": "Close the open scene with “End scene” before passing time.",
     "error.scene.not_found": "Scene not found.",
     "error.scene.unreadable": "The save {file} cannot be read.",
     "error.scene.inconsistent": "The scene data in {file} is inconsistent.",
@@ -110,6 +111,7 @@ MESSAGES = {
     "error.scene.closed_open_new": "The scene is closed: open a new one to continue.",
     "error.scene.awaiting_reply": "The scene is waiting for the narrator's reply.",
     "error.scene.date_taken": "A scene already exists on this date ({date}). Use “End scene” to move the campaign forward and open the next one.",
+    "error.scene.still_open": "“{scene}” is still open in this campaign. Close it with “End scene” before opening another scene.",
     "error.scene.busy": "This scene already has a turn in progress.",
     "error.scene.changed": "The scene has changed. Reopen it and try again.",
     "error.scene.character_absent": "This character is not in the scene.",
