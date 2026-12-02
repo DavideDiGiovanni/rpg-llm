@@ -119,3 +119,45 @@ def test_unreachable_ollama_names_the_address(monkeypatch):
     with pytest.raises(provider.ProviderError) as raised:
         Ollama(profile("gemma4:12b")).chat([{"role": "user", "content": "Ciao"}])
     assert (raised.value.key, raised.value.params) == ("error.ollama.unreachable", {"url": "http://127.0.0.1:11434/"})
+
+
+def streaming_server(monkeypatch, lines: list[object]) -> None:
+    def urlopen(request, timeout):
+        if isinstance(request, str):
+            return io.BytesIO(b'{"models": []}')
+        encoded = [line if isinstance(line, bytes) else json.dumps(line).encode() for line in lines]
+        return io.BytesIO(b"\n".join(encoded))
+
+    monkeypatch.setattr(provider, "urlopen", urlopen)
+
+
+def stream(model: str = "gemma4:12b"):
+    return Ollama(profile(model)).stream_chat([{"role": "user", "content": "Ciao"}])
+
+
+def test_stream_yields_the_pieces_then_the_result(monkeypatch):
+    streaming_server(monkeypatch, [
+        {"message": {"content": "Buona"}, "done": False},
+        b"",
+        {"message": {"content": "sera. "}, "done": False},
+        {"message": {"content": ""}, "done": True, "done_reason": "stop", "prompt_eval_count": 12},
+    ])
+
+    assert list(stream()) == [
+        "Buona", "sera. ", provider.ChatResult(content="Buonasera.", prompt_tokens=12, done_reason="stop"),
+    ]
+
+
+@pytest.mark.parametrize(("lines", "key"), [
+    ([{"message": {"content": "Buona"}, "done": False}], "error.ollama.interrupted"),
+    ([{"error": "out of memory"}], "error.ollama.error"),
+    ([{"message": {"content": " "}, "done": True}], "error.ollama.empty"),
+    ([["not", "an", "object"]], "error.ollama.unexpected"),
+    ([b"{broken"], "error.ollama.unreadable"),
+])
+def test_stream_reports_a_broken_reply(monkeypatch, lines, key):
+    streaming_server(monkeypatch, lines)
+
+    with pytest.raises(provider.ProviderError) as raised:
+        list(stream())
+    assert raised.value.key == key

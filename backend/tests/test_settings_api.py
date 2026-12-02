@@ -1,0 +1,68 @@
+import pytest
+
+from app.i18n import AppError
+from app.llm import settings_api
+from app.llm.settings_api import LanguageChoice, SettingsSnapshot, interface_language, settings_router
+
+
+@pytest.fixture
+def routes(project):
+    return {
+        (method, route.path.removeprefix("/api/settings")): route.endpoint
+        for route in settings_router(project).routes
+        for method in route.methods
+    }
+
+
+def with_game_model(snapshot: SettingsSnapshot, model: str) -> SettingsSnapshot:
+    changed = snapshot.model_copy(deep=True)
+    changed.settings.game.model = model
+    return changed
+
+
+def test_saving_an_installed_model(project, routes, monkeypatch):
+    monkeypatch.setattr(settings_api, "list_ollama_models", lambda address: ["gemma4:12b"])
+
+    saved = routes["PUT", ""](with_game_model(routes["GET", ""](), "gemma4:12b"))
+
+    assert saved.settings.game.model == "gemma4:12b"
+    assert routes["GET", ""]().revision == saved.revision
+
+
+def test_a_model_that_is_not_installed_is_refused(project, routes, monkeypatch):
+    monkeypatch.setattr(settings_api, "list_ollama_models", lambda address: [])
+    before = project.settings_path.read_bytes()
+
+    with pytest.raises(AppError) as raised:
+        routes["PUT", ""](with_game_model(routes["GET", ""](), "gemma4:12b"))
+
+    assert raised.value.key == "error.settings.model_not_installed"
+    assert project.settings_path.read_bytes() == before
+
+
+def test_settings_changed_elsewhere_are_not_overwritten(routes):
+    stale = routes["GET", ""]()
+    routes["PUT", "/language"](LanguageChoice(language="it"))
+
+    with pytest.raises(AppError) as raised:
+        routes["PUT", ""](stale)
+
+    assert raised.value.key == "error.settings.changed"
+    assert routes["GET", ""]().settings.language == "it"
+
+
+@pytest.mark.parametrize(("contents", "key"), [
+    (None, "error.settings.missing_file"),
+    (b'{"language": "xx"}', "error.settings.invalid"),
+])
+def test_unusable_settings_file(project, routes, contents, key):
+    if contents is None:
+        project.settings_path.unlink()
+    else:
+        project.settings_path.write_bytes(contents)
+
+    with pytest.raises(AppError) as raised:
+        routes["GET", ""]()
+
+    assert raised.value.key == key
+    assert interface_language(project.settings_path) == "en"
