@@ -166,6 +166,7 @@ Design: [scenes-and-time.md](docs/design/scenes-and-time.md).
 - To evaluate: the context cost of many NPCs. The approved memories of the NPCs present already share one budget, while each card enters in full; the context meter could show the share of each NPC.
 - To evaluate: a single memory analysis for all the NPCs present at **End scene**, in place of one pass per NPC, to verify with the local models because it may lower the quality.
 - To implement: NPCs with a card not yet met in the campaign also act off screen when recent events concern them, for example when they are named or a family member of theirs is affected.
+- To design: **NPC goals and commitments**, to develop **Meanwhile**. The NPC cards gain three elements: short-term goals, long-term ambitions and ongoing commitments. Off-screen actions then follow each character's intentions, instead of inventing every time something the character might have done. Avoid simulating every NPC for every day that passes: it would quickly become expensive.
 - To implement: the player's character has an entry in the Characters section of the world state, for example «ricercato per aver colpito il re» ("wanted for striking the king"). Off-screen actions propose it as a consequence of what the NPCs do, without making the player's character act.
 - Start with manual review of the updates to lore and memories. Later evaluate saving new memories automatically, with approval for changes to the canon, contradictions and removals.
 
