@@ -654,6 +654,9 @@ class Project:
             sections.append("\n".join([text("presence.rules"), *presence]))
         else:
             sections.append(text("presence.none"))
+        cast = self.cast(session.cards, "characters")
+        if absent := [entry.name for entry in cast if entry.id not in session.characters]:
+            sections.append(text("narrator.absent", names=", ".join(absent)))
         sections.extend(self.player_sections(session, language))
         return "\n\n".join(sections)
 

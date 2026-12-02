@@ -10,6 +10,10 @@ narrator.direction: |-
   È la storia che il giocatore vuole vivere in questa campagna. Orienta eventi, PNG e situazioni in quella direzione, introducendola gradualmente quando la scena lo permette. Non decidere per il personaggio del giocatore e non far sapere ai PNG ciò che non possono conoscere.
 narrator.main_npc: "# PNG principale"
 narrator.scene_npcs: "# PNG della scena"
+narrator.absent: |-
+  # PNG con una scheda assenti
+  {names}.
+  Non sono in questa scena: puoi nominarli e gli altri possono parlarne, ma non farli comparire, parlare né agire, nemmeno se il giocatore va a cercarli. Entrano soltanto quando il gioco li porta in scena.
 presence.rules: |-
   # Presenza e conoscenze dei PNG
   Rispetta i punti di presenza anche quando ricostruisci gli eventi da un riepilogo. Un PNG può conoscere fatti precedenti al suo arrivo se li conosceva già o ne è venuto a sapere in gioco. Usa la scheda, i ricordi e il punto di vista di ciascun PNG soltanto per quel personaggio.

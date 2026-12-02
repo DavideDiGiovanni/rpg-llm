@@ -10,6 +10,10 @@ narrator.direction: |-
   This is the story the player wants to live in this campaign. Steer events, NPCs and situations in that direction, introducing it gradually when the scene allows. Do not decide for the player character and do not let the NPCs know what they cannot know.
 narrator.main_npc: "# Main NPC"
 narrator.scene_npcs: "# Scene NPC"
+narrator.absent: |-
+  # Absent NPCs with a card
+  {names}.
+  They are not in this scene: you may name them and others may talk about them, but never make them appear, speak or act, not even when the player goes looking for them. They join only when the game brings them into the scene.
 presence.rules: |-
   # NPC presence and knowledge
   Respect the presence points even when you rebuild events from a summary. An NPC may know facts from before their arrival if they already knew them or learned them in play. Use each NPC's card, memories and point of view for that character only.

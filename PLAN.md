@@ -20,6 +20,7 @@ The numbers refer to [Next phases](#next-phases).
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
 - **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 24 (one open scene per campaign), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d), 30a (campaign copies of the NPC cards).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
+- **To verify in play:** the [narrator's limits](docs/design/game-rules.md), added on 2026-12-02: it stays around the scene's location, never plays an absent NPC with a card and adds supporting characters only when needed.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
 ## Next phases
@@ -164,7 +165,6 @@ Design: [scenes-and-time.md](docs/design/scenes-and-time.md).
 
 - To evaluate: the context cost of many NPCs. The approved memories of the NPCs present already share one budget, while each card enters in full; the context meter could show the share of each NPC.
 - To evaluate: a single memory analysis for all the NPCs present at **End scene**, in place of one pass per NPC, to verify with the local models because it may lower the quality.
-- To evaluate: whether the narrator stops at the threshold when the player's character leaves the location of the scene, once the autonomous NPC creation of step 18 is available.
 - To implement: NPCs with a card not yet met in the campaign also act off screen when recent events concern them, for example when they are named or a family member of theirs is affected.
 - To implement: the player's character has an entry in the Characters section of the world state, for example «ricercato per aver colpito il re» ("wanted for striking the king"). Off-screen actions propose it as a consequence of what the NPCs do, without making the player's character act.
 - Start with manual review of the updates to lore and memories. Later evaluate saving new memories automatically, with approval for changes to the canon, contradictions and removals.

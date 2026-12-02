@@ -486,6 +486,16 @@ def test_the_narrator_mode_keeps_the_full_card(project, campaign):
     assert "Teme di deludere il padre." in prompt and "Lo crede un ladro." in prompt
 
 
+@pytest.mark.usefixtures("cards")
+@pytest.mark.parametrize("mode", ["narrator", "turns"])
+def test_the_narrator_is_told_which_npcs_are_absent(project, campaign, berto, mode):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", mode=mode))
+
+    prompt = project.prompt(scene, "it")
+
+    assert "# PNG con una scheda assenti\nBerto.\n" in prompt
+
+
 def play_two_turns(project, scene, *replies):
     """Lia's turn, then Berto's: the last part of each prompt."""
     players = Players(*replies)
