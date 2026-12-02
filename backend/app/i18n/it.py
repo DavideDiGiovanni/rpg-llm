@@ -81,6 +81,7 @@ MESSAGES = {
     "error.campaign.not_found": "Campagna non trovata.",
     "error.campaign.unreadable": "La campagna {campaign} non è leggibile.",
     "error.campaign.inconsistent": "I dati della campagna {campaign} sono incoerenti.",
+    "error.campaign.name_taken": "Esiste già una campagna di questo mondo chiamata «{name}».",
     "error.campaign.busy": "È in corso un'altra operazione per questa campagna.",
     "error.campaign.operation_running": "È in corso un'operazione sulla campagna: riprova quando finisce.",
     # Scenes and turns: storage.py, main.py, narration.py.
@@ -297,6 +298,10 @@ MESSAGES = {
     "campaign.first": "Crea la tua prima campagna.",
     "campaign.name": "Nome della campagna",
     "campaign.starting_season": "Stagione iniziale",
+    "campaign.direction": "Trama o direzione (facoltativa)",
+    "campaign.direction_hint": "Per esempio: il re è stato avvelenato e il mio personaggio vuole scoprire chi è stato prima che scoppi una guerra.",
+    "campaign.direction_note": "Il narratore la riceve sempre e la usa per orientare la storia. Puoi cambiarla in Opzioni › Salvataggi.",
+    "campaign.saving": "Salvataggio della campagna…",
     "campaign.create": "Crea campagna",
     "campaign.creating": "Creazione della campagna…",
     # scenes
@@ -748,6 +753,8 @@ MESSAGES = {
     "saves.loading": "Caricamento dei salvataggi…",
     "saves.default_name": "{date} · messaggio {count}",
     "saves.load": "Carica",
+    "saves.load_title": "Carica in una nuova campagna",
+    "saves.load_name": "Nome della nuova campagna",
     "saves.loading_save": "Caricamento del salvataggio…",
     "saves.opening_loaded": "Apertura della campagna caricata…",
     "saves.actions": "Azioni del salvataggio",

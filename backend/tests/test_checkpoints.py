@@ -12,7 +12,15 @@ from app.campaign.checkpoints import (
     save_checkpoint,
 )
 from app.campaign.routes import EndSceneProgress, TimeProgress
-from app.core.models import Campaign, Message, SceneSelection, Session, TimeAdvance
+from app.core.models import (
+    Campaign,
+    CampaignChange,
+    CampaignRequest,
+    Message,
+    SceneSelection,
+    Session,
+    TimeAdvance,
+)
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
 from app.i18n import AppError
@@ -129,6 +137,35 @@ def test_loaded_campaigns_take_the_first_free_number(project, campaign, make_sce
     assert load_checkpoint(project, campaign, checkpoint.id).campaign.name == "Prova (3)"
     again = save_checkpoint(project, second.session.id, "manual", "Copia")
     assert load_checkpoint(project, second.campaign, again.id).campaign.name == "Prova (4)"
+
+
+def test_a_loaded_campaign_takes_the_chosen_name(project, campaign, make_scene):
+    scene = make_scene([])
+    checkpoint = save_checkpoint(project, scene.id, "manual", "Inizio")
+    endpoints = routes(project)
+    assert endpoints["GET", "/api/campaigns/{campaign_id}/loaded-name"](campaign.id).name == "Prova (2)"
+
+    assert load_checkpoint(project, campaign, checkpoint.id, "Il ritorno").campaign.name == "Il ritorno"
+    with pytest.raises(AppError) as error:
+        load_checkpoint(project, campaign, checkpoint.id, "il ritorno")
+    assert error.value.key == "error.campaign.name_taken"
+
+
+def test_a_campaign_is_renamed_and_steered(project, campaign, make_scene):
+    endpoints = routes(project)
+    change = endpoints["PUT", "/api/campaigns/{campaign_id}"]
+    changed = change(campaign.id, CampaignChange(name="La congiura", direction="Il re è stato avvelenato."))
+    assert (changed.name, changed.direction) == ("La congiura", "Il re è stato avvelenato.")
+    assert project.campaign(campaign.id).name == "La congiura"
+    scene = make_scene([])
+    assert "# Trama e direzione della campagna\n" in project.prompt(project.read(scene.id))
+    assert "Il re è stato avvelenato." in project.prompt(project.read(scene.id))
+
+    project.create_campaign(CampaignRequest(name="Altra", world=campaign.world, player="viandante"))
+    with pytest.raises(AppError) as error:
+        change(campaign.id, CampaignChange(name="Altra"))
+    assert error.value.key == "error.campaign.name_taken"
+    assert change(campaign.id, CampaignChange(name="La congiura")).direction == ""
 
 
 def test_load_reopens_a_closed_scene(project, campaign, make_scene):

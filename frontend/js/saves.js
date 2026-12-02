@@ -1,7 +1,7 @@
 "use strict";
 
-// The Saves tab of the Options window: save the open scene with its campaign, load a save into a new campaign,
-// export and import campaigns and worlds, and move a campaign to the trash.
+// The Saves tab of the Options window: rename the campaign and change its direction, save the open scene with its
+// campaign, load a save into a new campaign, export and import campaigns and worlds, and move a campaign to the trash.
 
 /** Ask for a name in a small window: the trimmed name, or null when the player cancels. */
 function askName({ title, label, value, confirm }) {
@@ -35,16 +35,19 @@ async function ensureOk(response) {
 /**
  * hooks.current() gives the open scene and the selected campaign, hooks.campaignName(id) names a campaign or
  * gives null, hooks.sceneLabel(sessionId) names a scene, hooks.onLoaded(loaded) opens the campaign created by a
- * load, hooks.onImported(result) and hooks.onDeleted(campaign) update the page.
+ * load, hooks.onChanged(campaign), hooks.onImported(result) and hooks.onDeleted(campaign) update the page.
  * Returns the function that shows the tab for the current campaign.
  */
-function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, onDeleted }) {
+function setupSaves({ current, campaignName, sceneLabel, onLoaded, onChanged, onImported, onDeleted }) {
   const dialog = byId("options-dialog");
   const panel = byId("options-saves");
   const form = byId("save-form");
   const nameField = byId("save-name");
   const error = byId("saves-error");
   const importFile = byId("import-file");
+  const campaignForm = byId("campaign-edit-form");
+  const campaignNameField = byId("campaign-edit-name");
+  const directionField = byId("campaign-edit-direction");
   let saves = [];
   let working = false;
 
@@ -91,9 +94,29 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     });
   }
 
-  function load(checkpoint) {
+  function saveCampaign() {
+    const { campaign } = current();
+    if (!campaign) return;
+    work(t("campaign.saving"), async () => {
+      const changed = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}`, {
+        name: campaignNameField.value.trim(), direction: directionField.value,
+      }, "PUT");
+      await onChanged(changed);
+    });
+  }
+
+  /** Load a save into a new campaign, named by the player from the name the app would give it. */
+  async function load(checkpoint) {
+    if (working) return;
+    const { campaign } = current();
+    const suggested = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/loaded-name`)
+      .then(({ name }) => name, () => campaign.name);
+    const name = await askName({
+      title: t("saves.load_title"), label: t("saves.load_name"), value: suggested, confirm: t("saves.load"),
+    });
+    if (!name) return;
     work(t("saves.loading_save"), async () => {
-      const loaded = await api(`${basePath()}/${encodeURIComponent(checkpoint.id)}/load`, {});
+      const loaded = await api(`${basePath()}/${encodeURIComponent(checkpoint.id)}/load`, { name });
       dialog.close();
       onLoaded(loaded);
     });
@@ -222,11 +245,12 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
     byId("saves-auto-section").hidden = !automatic.length;
     byId("saves-no-campaign").hidden = Boolean(campaign);
     byId("saves-game").hidden = !campaign;
+    byId("saves-campaign").hidden = !campaign;
     byId("saves-delete").hidden = !campaign;
     form.hidden = !scene || scene.closed;
     byId("saves-no-scene").hidden = Boolean(scene);
     renderOrigin(campaign);
-    for (const control of panel.querySelectorAll("button, input")) {
+    for (const control of panel.querySelectorAll("button, input, textarea")) {
       control.disabled = working;
     }
     byId("export-campaign").disabled = working || !campaign;
@@ -236,6 +260,10 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     save();
+  });
+  campaignForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveCampaign();
   });
   byId("export-campaign").addEventListener("click", () => {
     download(`/api/campaigns/${encodeURIComponent(current().campaign.id)}/export`);
@@ -253,9 +281,11 @@ function setupSaves({ current, campaignName, sceneLabel, onLoaded, onImported, o
 
   return function show() {
     if (working) return;
-    const { scene } = current();
+    const { scene, campaign } = current();
     saves = [];
     if (scene) nameField.value = defaultName(scene);
+    campaignNameField.value = campaign?.name ?? "";
+    directionField.value = campaign?.direction ?? "";
     byId("saves-auto-section").open = false;
     byId("import-result").hidden = true;
     error.hidden = true;

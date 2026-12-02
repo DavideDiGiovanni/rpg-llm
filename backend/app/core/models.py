@@ -42,11 +42,24 @@ class WorldEntry(LibraryEntry):
     players: list[LibraryEntry]
 
 
+CampaignName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+# The plot or direction the player wants for the campaign, which the narrator always receives.
+CampaignDirection = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+
+
 class CampaignRequest(BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    name: CampaignName
     world: Slug
     player: Slug
     start_season: Season = "primavera"
+    direction: CampaignDirection = ""
+
+
+class CampaignChange(BaseModel):
+    """What the player can change of a campaign after creating it."""
+
+    name: CampaignName
+    direction: CampaignDirection = ""
 
 
 CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]

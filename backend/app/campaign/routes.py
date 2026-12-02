@@ -10,7 +10,17 @@ from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.campaign.checkpoints import checkpoints_dir, save_checkpoint
-from app.core.models import Campaign, CampaignRequest, SceneClosed, SceneSelection, Session, Slug, TimeAdvance, TimeSkip
+from app.core.models import (
+    Campaign,
+    CampaignChange,
+    CampaignRequest,
+    SceneClosed,
+    SceneSelection,
+    Session,
+    Slug,
+    TimeAdvance,
+    TimeSkip,
+)
 from app.core.storage import CAMPAIGN_FILE, Project, write_atomically
 from app.core.story_time import StoryDate
 from app.core.tasks import campaign_change, whole_campaign
@@ -199,5 +209,14 @@ def campaigns_router(
     @router.get("/api/campaigns/{campaign_id}")
     def campaign_info(campaign_id: Slug) -> Campaign:
         return project.campaign(campaign_id)
+
+    @router.put("/api/campaigns/{campaign_id}")
+    def change_campaign(campaign_id: Slug, change: CampaignChange) -> Campaign:
+        with campaign_change(campaign_id):
+            campaign = project.campaign(campaign_id)
+            project.check_campaign_name(campaign.world, change.name, campaign.id)
+            campaign.name, campaign.direction = change.name, change.direction
+            project.save_campaign(campaign)
+            return campaign
 
     return router

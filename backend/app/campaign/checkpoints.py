@@ -11,7 +11,7 @@ from uuid import uuid4
 from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, NonNegativeInt, StringConstraints, ValidationError
 
-from app.core.models import Campaign, CampaignOrigin, MissingFile, ProjectDataError, Session, Slug
+from app.core.models import Campaign, CampaignName, CampaignOrigin, MissingFile, ProjectDataError, Session, Slug
 from app.core.storage import CAMPAIGN_FILE, CAST, Project, read_text, write_atomically
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
@@ -47,6 +47,16 @@ class Checkpoint(BaseModel):
 
 class CheckpointRequest(BaseModel):
     name: CheckpointName
+
+
+class LoadRequest(BaseModel):
+    """The name of the campaign a load creates; without one, the app gives it."""
+
+    name: CampaignName | None = None
+
+
+class CampaignNameView(BaseModel):
+    name: str
 
 
 class LoadedCampaign(BaseModel):
@@ -181,9 +191,13 @@ def numbered_name(name: str, taken: set[str]) -> str:
     return base[:80 - len(suffix)] + suffix
 
 
-def load_checkpoint(project: Project, origin: Campaign, checkpoint_id: Slug) -> LoadedCampaign:
+def load_checkpoint(
+    project: Project, origin: Campaign, checkpoint_id: Slug, name: str | None = None,
+) -> LoadedCampaign:
     """Continue from a checkpoint in a new campaign, leaving the origin campaign as it is."""
     checkpoint = find_checkpoint(project, origin, checkpoint_id)
+    if name is not None:
+        project.check_campaign_name(origin.world, name)
     source = checkpoints_dir(project, origin) / checkpoint.id
     saved_scene = Session.model_validate_json(read_text(source / SCENE_FILE))
     others = {}
@@ -197,7 +211,7 @@ def load_checkpoint(project: Project, origin: Campaign, checkpoint_id: Slug) -> 
 
     saved_campaign = Campaign.model_validate_json(read_text(source / CAMPAIGN_FILE))
     campaign = saved_campaign.model_copy(update={
-        "id": uuid4().hex, "name": loaded_name(project, origin), "created_at": datetime.now(UTC),
+        "id": uuid4().hex, "name": name or loaded_name(project, origin), "created_at": datetime.now(UTC),
         "origin": CampaignOrigin(campaign=origin.id, checkpoint=checkpoint.id, name=checkpoint.name),
         "weather_seed": saved_campaign.weather_seed or saved_campaign.id,
     })
@@ -238,10 +252,15 @@ def checkpoints_router(project: Project) -> APIRouter:
     def delete(campaign_id: Slug, checkpoint_id: Slug) -> None:
         delete_checkpoint(project, project.campaign(campaign_id), checkpoint_id)
 
+    @router.get("/api/campaigns/{campaign_id}/loaded-name")
+    def default_loaded_name(campaign_id: Slug) -> CampaignNameView:
+        """The name a load gives the new campaign when the player does not choose one."""
+        return CampaignNameView(name=loaded_name(project, project.campaign(campaign_id)))
+
     @router.post("/api/campaigns/{campaign_id}/checkpoints/{checkpoint_id}/load", status_code=status.HTTP_201_CREATED)
-    def load(campaign_id: Slug, checkpoint_id: Slug) -> LoadedCampaign:
+    def load(campaign_id: Slug, checkpoint_id: Slug, request: LoadRequest) -> LoadedCampaign:
         origin = project.campaign(campaign_id)
         with whole_campaign(origin.id):
-            return load_checkpoint(project, origin, checkpoint_id)
+            return load_checkpoint(project, origin, checkpoint_id, request.name)
 
     return router

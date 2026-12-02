@@ -1,5 +1,11 @@
 # Saves and options
 
+## Campaign
+
+- A campaign has a name, unique within its world, and an optional **plot or direction**: a text of the player, up to 4,000 characters, on the story they want to live, such as "the king has been poisoned and my character wants to find out who did it". Both are chosen in the campaign form and saved in `campagna.json` (`name`, `direction`).
+- The narrator always receives the direction, after the world lore and the scene's location, as a section «Trama e direzione della campagna» that asks it to steer events and NPCs gradually that way, without deciding for the player character and without letting NPCs know what they cannot know. The NPCs' own turns and the Memory model do not receive it.
+- The **Campaign** section, at the top of the **Saves** tab of the **Options** window, changes the name and the direction of the selected campaign.
+
 ## Saves
 
 - The **Game** section of the **Saves** tab, in the **Options** window, works like the save and load menu of a video game. It is the only place in the interface for saving and loading, and it applies to the selected campaign.
@@ -7,7 +13,7 @@
 - Below is the list of the campaign's saves, most recent first: name, NPC and location of the scene, story date and time of the save, with the **Load** button. The ⋯ menu of a manual save holds **Rename** and **Delete**. Autosaves are in the collapsed **Autosaves** group.
 - The app saves automatically when each scene opens, after **Pass time** during a scene, and in **End scene** just before the final change. The end-of-scene save holds the review approvals and the original date.
 - A save copies the state of the campaign at that point: `campagna.json`, `stato.json` with `stato.md`, the `personaggi/` folder with each NPC's memories and notes, and the scene file. It lives in `campagne/<campagna>/checkpoint/<id>/` with `checkpoint.json`: name, scene, message count, story date, time of the save, type (manual or automatic) and the campaign scenes that existed at that moment. The other scenes are not copied.
-- **Load** continues the game in a new campaign, a copy of the campaign at the time of the save, and opens the saved scene, reopened if it was closed. The original campaign stays as it was: loading loses nothing, and the memories, world and scenes after the save stay in the original campaign with no need to reconcile them. The app assigns the name: the name of the original campaign with the first free number, such as «Valdombra (2)».
+- **Load** continues the game in a new campaign, a copy of the campaign at the time of the save, and opens the saved scene, reopened if it was closed. The original campaign stays as it was: loading loses nothing, and the memories, world and scenes after the save stay in the original campaign with no need to reconcile them. The player names the new campaign in a small window, which proposes the name of the original campaign with the first free number, such as «Valdombra (2)»; a name already used in the world is refused.
 - The loaded campaign also contains the other scenes that existed at the time of the save, in their current state: the turns played in those scenes after the save remain to be analyzed with **Update**. The scenes get new ids, replaced everywhere in the copy: analyzed messages of memories and world, memory scenes and world evidence. The campaign records its source campaign and save, which the **Game** section shows at the top.
 - **Save** and **Load** need the whole campaign: they are refused while any operation on the campaign is in progress (a narrator reply, an analysis, a profile proposal, a rewrite, a reorganization, name linking), and every other operation on the campaign is refused while they run.
 
@@ -16,7 +22,7 @@
 - The ⚙ button in the chat header opens the **Options** window, reachable also with the scene column hidden and without an open scene. The window has three tabs:
   - **General**: the language for the interface and the narration and memory prompts, described in [Language](#language);
   - **Models**: the **Game** and **Memory** profiles and the compaction threshold;
-  - **Saves**: the sections **Game**, described in [Saves](#saves), **Export and import** and **Delete campaign**, all referring to the selected campaign.
+  - **Saves**: the sections **Campaign**, described in [Campaign](#campaign), **Game**, described in [Saves](#saves), **Export and import** and **Delete campaign**, all referring to the selected campaign.
 
 ### Language
 

@@ -18,7 +18,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 The numbers refer to [Next phases](#next-phases).
 
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
-- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 23 (first-person memories), 27 (what characters know of each other), 28 (World window).
+- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 27 (what characters know of each other), 28 (World window).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
@@ -44,7 +44,7 @@ The numbers refer to [Next phases](#next-phases).
 18. **Implemented, to be checked in play.** [New NPCs in **End scene**](docs/design/scenes-and-time.md#new-npcs-from-the-scene).
 19. **Implemented, to be checked in play.** **Out of game** and **Regenerate with direction**.
 20. Portrait focal point. A click on a portrait sets the point that its thumbnail and the main portrait keep in view, saved with the image. The **Portraits** window recommends a portrait or square format.
-21. Lasting directions for the narrator: a campaign text, edited by hand, that always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
+21. **Implemented, to be checked in play.** Lasting directions for the narrator: the [campaign's plot or direction](docs/design/saves-and-options.md#campaign), chosen when the campaign is created and changed in **Options**, always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
 22. **Done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model), with the export of every reviewed Memory model task.
 23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
 24. Consistency between open scenes of the same campaign:

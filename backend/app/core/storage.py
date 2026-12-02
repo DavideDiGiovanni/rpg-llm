@@ -58,6 +58,11 @@ REPUTATION_RULE = (
     "indicato o in uno al suo interno, ovunque si svolga la scena; le voci note ovunque le conoscono tutti. "
     "Gli altri al massimo ne hanno sentito parlare vagamente."
 )
+DIRECTION_RULE = (
+    "È la storia che il giocatore vuole vivere in questa campagna. Orienta eventi, PNG e situazioni in quella "
+    "direzione, introducendola gradualmente quando la scena lo permette. Non decidere per il personaggio del "
+    "giocatore e non far sapere ai PNG ciò che non possono conoscere."
+)
 # The public section of a card: where the character lives and what is said of it, place by place.
 PUBLIC_SECTION = re.compile(r"^##[ \t]+Cosa si sa in giro[ \t]*\n(.*?)(?=^#{1,2}[ \t]|\Z)", re.MULTILINE | re.DOTALL)
 HOME_LINE = re.compile(r"^Vive a:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
@@ -454,9 +459,18 @@ class Project:
             raise ProjectDataError("error.campaign.inconsistent", campaign=campaign_id)
         return campaign
 
+    def check_campaign_name(self, world: Slug, name: str, campaign_id: Slug | None = None) -> None:
+        """Refuse a name that another campaign of the world already has."""
+        if any(
+            campaign.world == world and campaign.id != campaign_id and name_key(campaign.name) == name_key(name)
+            for campaign in self.campaigns()
+        ):
+            raise AppError("error.campaign.name_taken", status_code=409, name=name)
+
     def create_campaign(self, request: CampaignRequest) -> Campaign:
         self.world_card(request.world)
         self.card(request.world, "players", request.player)
+        self.check_campaign_name(request.world, request.name)
         campaign_id = uuid4().hex
         campaign = Campaign(
             **request.model_dump(), id=campaign_id, created_at=datetime.now(UTC),
@@ -560,6 +574,8 @@ class Project:
         leaving: Collection[Slug] = (),
     ) -> str:
         sections = [self.prompt_rules("roleplay", language), *self.setting_sections(session)]
+        if direction := self.campaign(session.campaign).direction:
+            sections.append(f"# Trama e direzione della campagna\n{DIRECTION_RULE}\n\n{direction}")
         present = [
             character for character in session.characters
             if character not in session.character_exits or character in leaving

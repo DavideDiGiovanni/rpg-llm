@@ -1154,10 +1154,11 @@ function createCampaign() {
   return perform(t("campaign.creating"), async () => {
     const campaign = await api("/api/campaigns", {
       name: campaignName.value.trim(), world: fields.worlds.value, player: fields.players.value,
-      start_season: campaignSeason.value,
+      start_season: campaignSeason.value, direction: byId("campaign-direction").value,
     });
     state.library.campaigns.push(campaign);
     campaignName.value = "";
+    byId("campaign-direction").value = "";
     campaignSeason.selectedIndex = 0;
     byId("campaign-dialog").close();
     fillLibrary();
@@ -1583,6 +1584,11 @@ const showSaves = setupSaves({
     fillLibrary();
     showScene(loaded.session);
   }),
+  onChanged: (campaign) => {
+    const campaigns = state.library.campaigns;
+    campaigns[campaigns.findIndex(({ id }) => id === campaign.id)] = campaign;
+    fillLibrary();
+  },
   onImported: (result) => reloadCampaigns(result.campaigns[0]?.id),
   onDeleted: (campaign) => {
     if (state.scene?.campaign === campaign.id) closeScene();

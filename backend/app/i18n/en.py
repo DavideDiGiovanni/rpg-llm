@@ -81,6 +81,7 @@ MESSAGES = {
     "error.campaign.not_found": "Campaign not found.",
     "error.campaign.unreadable": "Campaign {campaign} cannot be read.",
     "error.campaign.inconsistent": "The data of campaign {campaign} is inconsistent.",
+    "error.campaign.name_taken": "This world already has a campaign called \"{name}\".",
     "error.campaign.busy": "Another operation is in progress for this campaign.",
     "error.campaign.operation_running": "An operation on this campaign is in progress: try again when it ends.",
     # Scenes and turns: storage.py, main.py, narration.py.
@@ -297,6 +298,10 @@ MESSAGES = {
     "campaign.first": "Create your first campaign.",
     "campaign.name": "Campaign name",
     "campaign.starting_season": "Starting season",
+    "campaign.direction": "Plot or direction (optional)",
+    "campaign.direction_hint": "For example: the king has been poisoned and my character wants to find out who did it before a war breaks out.",
+    "campaign.direction_note": "The narrator always receives it and uses it to steer the story. You can change it in Options › Saves.",
+    "campaign.saving": "Saving the campaign…",
     "campaign.create": "Create campaign",
     "campaign.creating": "Creating the campaign…",
     # scenes
@@ -748,6 +753,8 @@ MESSAGES = {
     "saves.loading": "Loading the saves…",
     "saves.default_name": "{date} · message {count}",
     "saves.load": "Load",
+    "saves.load_title": "Load into a new campaign",
+    "saves.load_name": "Name of the new campaign",
     "saves.loading_save": "Loading the save…",
     "saves.opening_loaded": "Opening the loaded campaign…",
     "saves.actions": "Save actions",
