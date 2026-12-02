@@ -90,6 +90,7 @@ def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
     assert (draft.start, draft.exit) == (OPENING + 3, OPENING + 7)
     request = provider.requests[0]
     assert request["subject"] == "Marta" and scene.location in [location["id"] for location in request["world_locations"]]
+    assert request["world"].startswith("# Mondo senza nome") and "Lia" in request["existing_names"]
     schema = provider.schemas[0]["$defs"]
     assert scene.location in schema["DraftSheet"]["properties"]["home"]["anyOf"][0]["enum"]
     assert schema["DraftFame"]["properties"]["area"]["enum"][-1] == "everywhere"

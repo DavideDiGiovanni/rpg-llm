@@ -6,7 +6,9 @@ objects received: they stay in the world state and in the memories. Draw the tra
 and events; where the sources are silent, complete them with sober and consistent details, without contradicting
 them.
 - sheet: the card, with these fields:
-  - name: the name the narrator calls them by.
+  - name: the name the narrator calls them by. If the narrator only uses a description, such as "the innkeeper's
+    daughter", propose a proper name that fits the genre, era and culture described in world, in the style of the
+    names of the world and different from those in existing_names, and put the description in aliases.
   - intro: a one-line introduction, with full name and title, age and role.
   - appearance: build, face, hair, eyes, clothes and equipment.
   - personality: temperament, values, habits, what they want and what they fear.

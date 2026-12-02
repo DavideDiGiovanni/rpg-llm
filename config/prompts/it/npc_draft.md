@@ -5,7 +5,9 @@ carattere e modo di parlare. Lascia fuori gli avvenimenti della scena, come gest
 ricevuti: restano nello stato del mondo e nei ricordi. Ricava i tratti da transcript, situation ed events; dove
 le fonti tacciono, completa con dettagli sobri e coerenti, senza contraddirle.
 - sheet: la scheda, con questi campi:
-  - name: il nome con cui il narratore lo chiama.
+  - name: il nome con cui il narratore lo chiama. Se lo indica solo con una descrizione, come «la figlia del
+    locandiere», proponi un nome proprio adatto al genere, all'epoca e alla cultura descritti in world, nello
+    stile dei nomi del mondo e diverso da quelli in existing_names, e metti la descrizione in aliases.
   - intro: una riga di presentazione, con nome completo e titolo, età e ruolo.
   - appearance: corporatura, volto, capelli, occhi, abiti ed equipaggiamento.
   - personality: indole, valori, abitudini, cosa desidera e cosa teme.

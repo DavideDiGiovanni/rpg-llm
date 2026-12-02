@@ -219,6 +219,8 @@ def draft_messages(
     except FileNotFoundError:
         location = session.location or ""
     sources = {
+        "world": project.world_card(session.world),
+        "existing_names": [card.name for kind in CAST for card in project.cast(session.cards, kind)],
         "subject": candidate.subject,
         "situation": candidate.situation,
         "events": [
