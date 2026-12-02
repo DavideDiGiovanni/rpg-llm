@@ -60,7 +60,7 @@ EDITOR_LOCK = Lock()
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40000)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
-Step = Literal["world", "locations", "characters", "knowledge", "relations", "players", "done"]
+Step = Literal["world", "locations", "characters", "knowledge", "players", "done"]
 
 
 class FameForm(BaseModel):
@@ -417,8 +417,6 @@ class WorldCards:
                 add("characters", character.id, "hint", "no_weakness")
             if not form.speech:
                 add("characters", character.id, "hint", "no_speech")
-            if not any(row.bond or row.text for row in form.relations):
-                add("characters", character.id, "hint", "no_relations")
             for row in form.relations:
                 if row.target and (row.target.kind, row.target.id) not in self.titles:
                     add("characters", character.id, "error", "broken_link", name=row.name)
@@ -626,8 +624,6 @@ def guided_step(editor: WorldEditor) -> Step:
         return "characters"
     if any(not any(entry.text for entry in form.public.fame) for form in characters):
         return "knowledge"
-    if any(not any(row.bond or row.text for row in form.relations) for form in characters):
-        return "relations"
     if not editor.players:
         return "players"
     return "done"

@@ -8,7 +8,7 @@ const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations
 const CHARACTER_CHECK_TABS = {
   no_weakness: "characters", no_speech: "characters",
   no_public_text: "knowledge", unknown_place: "knowledge",
-  no_relations: "relations", one_sided: "relations", broken_link: "relations",
+  one_sided: "relations", broken_link: "relations",
 };
 const WORLD_CHECK_TABS = { no_lore: "world", no_playable: "locations", no_characters: "characters", no_players: "players" };
 const EVERYWHERE = "*";

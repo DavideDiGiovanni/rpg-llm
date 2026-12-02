@@ -59,7 +59,7 @@ def test_a_world_is_built_step_by_step(endpoints, project):
         name="Mara", public=PublicForm(fame=[FameForm(place="isola", text="La pescatrice più brava.")]),
     ))
     # A character from elsewhere is complete without a home.
-    assert editor.step == "relations"
+    assert editor.step == "players"
     assert not any(check.severity == "missing" for check in editor.checks if check.id == "mara")
     editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
         name="Mara", public=PublicForm(home="isola/porto", fame=editor.characters[0].form.public.fame),

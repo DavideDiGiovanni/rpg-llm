@@ -901,7 +901,6 @@ MESSAGES = {
     "editor.check.no_speech": "The way of speaking is missing.",
     "editor.check.no_public_text": "What people say of them is missing.",
     "editor.check.unknown_place": "\"{place}\" is not a location of the world.",
-    "editor.check.no_relations": "No relationships yet.",
     "editor.check.one_sided": "What {name} feels in return is missing.",
     "editor.check.broken_link": "The relationship with \"{name}\" points to a card that does not exist.",
     "editor.check.no_players": "There are no player characters yet.",

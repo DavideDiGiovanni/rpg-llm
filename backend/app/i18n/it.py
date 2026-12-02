@@ -899,7 +899,6 @@ MESSAGES = {
     "editor.check.no_speech": "Manca il modo di parlare.",
     "editor.check.no_public_text": "Manca cosa si dice in giro di lui.",
     "editor.check.unknown_place": "«{place}» non è un luogo del mondo.",
-    "editor.check.no_relations": "Non ha ancora rapporti.",
     "editor.check.one_sided": "Manca cosa prova {name} in risposta.",
     "editor.check.broken_link": "Il rapporto con «{name}» punta a una scheda che non esiste.",
     "editor.check.no_players": "Non ci sono ancora personaggi giocanti.",
