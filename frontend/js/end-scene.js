@@ -591,7 +591,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function reviewOffscreen(ignoreAll) {
-    if (!ignoreAll && draft.plan.some(({ ignored, testo }) => !ignored && testo.trim().length < 8)) {
+    if (!ignoreAll && draft.plan.some(({ ignored, text }) => !ignored && text.trim().length < 8)) {
       showError(t("end_scene.action_too_short"));
       return;
     }
