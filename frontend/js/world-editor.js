@@ -150,7 +150,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     element.style.height = `${element.scrollHeight + 2}px`;
   }
 
-  function locationSelect(value, { empty = t("editor.no_place"), everywhere = false, exclude = null } = {}) {
+  function locationSelect(value, { empty = t("editor.elsewhere"), everywhere = false, exclude = null } = {}) {
     const options = [new Option(empty, "")];
     if (everywhere) options.push(new Option(t("editor.everywhere"), EVERYWHERE));
     for (const location of sortedLocations()) {

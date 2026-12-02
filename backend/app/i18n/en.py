@@ -859,7 +859,7 @@ MESSAGES = {
     "editor.knowledge_hint": "For each character: where they live and what is said of them, area by area. Each character knows of the others only what is said where they live, and nothing else of their card.",
     "editor.no_characters_yet": "There are no characters yet.",
     "editor.home": "Lives in",
-    "editor.no_place": "No location",
+    "editor.elsewhere": "Elsewhere",
     "editor.known_by": "Known to whoever lives here: {names}.",
     "editor.known_by_nobody": "Nobody lives here yet.",
     "editor.known_by_everyone": "Everyone knows it, wherever they live.",

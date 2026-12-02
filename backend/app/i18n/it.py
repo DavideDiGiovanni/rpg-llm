@@ -857,7 +857,7 @@ MESSAGES = {
     "editor.knowledge_hint": "Per ogni personaggio: dove vive e cosa si dice di lui, zona per zona. Ogni personaggio sa degli altri solo ciò che si dice dove vive, e nient'altro della loro scheda.",
     "editor.no_characters_yet": "Non ci sono ancora personaggi.",
     "editor.home": "Vive a",
-    "editor.no_place": "Nessun luogo",
+    "editor.elsewhere": "Altrove",
     "editor.known_by": "Lo sa chi vive qui: {names}.",
     "editor.known_by_nobody": "Nessuno vive ancora qui.",
     "editor.known_by_everyone": "Lo sanno tutti, ovunque vivano.",

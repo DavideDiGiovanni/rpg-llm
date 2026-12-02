@@ -219,7 +219,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       speech: draftField(t("editor.speech"), card.speech, 2),
     };
     const home = document.createElement("select");
-    home.append(new Option(t("editor.no_place"), ""),
+    home.append(new Option(t("editor.elsewhere"), ""),
       ...worldEntries("locations").map((location) => new Option(location.name, location.id)));
     home.value = card.public.home ?? "";
     const homeLabel = document.createElement("label");
