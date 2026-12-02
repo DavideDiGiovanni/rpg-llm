@@ -77,7 +77,7 @@ turns.npc_leaves: "Turno di {name}: esce di scena."
 turns.passed: "{name}, passa"
 turns.present: "# Presenti"
 turns.player: "- {name}: il personaggio del giocatore."
-turns.npc: "- {name}: PNG con una scheda, gioca i propri turni."
+turns.npc: "- {name}: personaggio con una scheda, gioca i propri turni."
 turns.portraits: "Di questi PNG conosci solo il ritratto nel prompt: carattere, modo di parlare, rapporti e ricordi appartengono a loro. Racconta come agiscono a partire da ciò che fanno nei loro turni."
 turns.here: |-
   # Chi è qui

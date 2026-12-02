@@ -77,7 +77,7 @@ turns.npc_leaves: "{name}'s turn: leaves the scene."
 turns.passed: "{name}, passes"
 turns.present: "# Present"
 turns.player: "- {name}: the player character."
-turns.npc: "- {name}: NPC with a card, plays their own turns."
+turns.npc: "- {name}: character with a card, plays their own turns."
 turns.portraits: "Of these NPCs you know only the outline in the prompt: their character, way of speaking, relationships and memories are their own. Tell how they act from what they do in their turns."
 turns.here: |-
   # Who is here
