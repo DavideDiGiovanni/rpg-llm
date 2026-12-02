@@ -933,8 +933,10 @@ function renderScene(visibleMessages = state.scene.messages) {
   const canEnter = !scene.closed && byId("stop").hidden && scene.messages.at(-1)?.role === "assistant";
   // In a scene in turns the player can always pass their own turn.
   byId("pass-turn").hidden = !canEnter && !(currentSeat(scene) === PLAYER_SEAT && byId("stop").hidden);
-  byId("entrance-toggle").hidden = !canEnter;
-  byId("turn-entrance").hidden = !canEnter;
+  // In a scene in turns an entrance can also wait for the narrator's turn that answers the player's message.
+  const canBringIn = canEnter || (scene.mode === "turns" && !scene.closed && byId("stop").hidden);
+  byId("entrance-toggle").hidden = !canBringIn;
+  byId("turn-entrance").hidden = !canBringIn;
   byId("closed-notice").hidden = !scene.closed;
   showComposerPortrait(scene);
 
@@ -1244,10 +1246,14 @@ let entranceScene = null;
 let queuedEntrance = [];
 
 function updateEntranceControls() {
-  const disabled = busy() || !entrance.ids().length || state.scene?.messages.at(-1)?.role !== "assistant";
-  byId("introduce-characters").disabled = disabled;
-  byId("queue-introduce-characters").disabled = disabled;
-  byId("mark-present-characters").disabled = disabled;
+  const scene = state.scene;
+  const unavailable = busy() || !entrance.ids().length;
+  const awaitingReply = scene?.messages.at(-1)?.role !== "assistant";
+  // In a scene in turns the player's message waiting for a reply can still bring the entrance with the narrator's turn.
+  const waitingAllowed = scene?.mode === "turns";
+  byId("introduce-characters").disabled = unavailable || (awaitingReply && !waitingAllowed);
+  byId("queue-introduce-characters").disabled = unavailable || (awaitingReply && !waitingAllowed);
+  byId("mark-present-characters").disabled = unavailable || (awaitingReply && !waitingAllowed);
 }
 
 function renderQueuedEntrance() {
@@ -1428,6 +1434,13 @@ byId("introduce-characters").addEventListener("click", () => {
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
   closeEntrance();
+  if (scene.mode === "turns" && scene.messages.at(-1)?.role !== "assistant") {
+    // The narrator answers the player's waiting message now, bringing the newcomers in.
+    queuedEntrance = [...new Set([...queuedEntrance, ...characters])];
+    renderQueuedEntrance();
+    playSceneTurn(true);
+    return;
+  }
   addCharacters(scene, { characters, expected_message_count: scene.messages.length });
 });
 byId("queue-introduce-characters").addEventListener("click", () => {

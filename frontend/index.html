@@ -176,6 +176,10 @@
         <p class="error" id="error" role="alert" hidden></p>
         <p class="progress" id="progress" role="status"></p>
         <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
+        <div class="composer-actions queued-entrance" id="queued-entrance" hidden>
+          <span class="notice" id="queued-entrance-text" role="status"></span>
+          <button class="secondary" type="button" id="cancel-queued-entrance" data-i18n="cast.cancel_queued_entrance"></button>
+        </div>
         <div class="turn-panel" id="turn-panel" hidden>
           <p class="turn-panel-who" id="turn-panel-who" role="status"></p>
           <div class="composer-actions">
@@ -196,10 +200,6 @@
             <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
           </div>
           <p class="notice" id="turns-waiting" hidden data-i18n="turns.awaiting_narrator"></p>
-          <div class="composer-actions" id="queued-entrance" hidden>
-            <span class="notice" id="queued-entrance-text" role="status"></span>
-            <button class="secondary" type="button" id="cancel-queued-entrance" data-i18n="cast.cancel_queued_entrance"></button>
-          </div>
           <div class="composer-actions">
             <div class="composer-secondary">
               <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>

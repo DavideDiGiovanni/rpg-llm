@@ -1347,7 +1347,8 @@ select {
   background: var(--sidebar);
 }
 
-.composer form, .composer .turn-panel, .composer .error, .composer .progress, .composer .scene-context {
+.composer form, .composer .turn-panel, .composer .queued-entrance, .composer .error, .composer .progress,
+.composer .scene-context {
   max-width: var(--reading-width);
   margin-inline: auto;
 }
