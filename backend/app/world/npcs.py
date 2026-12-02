@@ -6,7 +6,7 @@ from typing import Annotated, Callable
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
 
-from app.core.models import CardText, MessageIndex, ProjectDataError, Session, Slug
+from app.core.models import MessageIndex, ProjectDataError, Session, Slug
 from app.core.storage import FIRST_HEADING, Project, read_text
 from app.core.tasks import CLAIMS
 from app.i18n import WRITTEN_IN, AppError, Language
@@ -31,6 +31,7 @@ from app.world.aliases import (
     read_aliases,
     save_aliases,
 )
+from app.world.editor import CharacterForm, WorldCards, validate_character
 from app.world.state import WORLD_LOCK, facts_in_force, read_world
 
 
@@ -92,7 +93,7 @@ class NpcDraft(BaseModel):
     """A card to review, with the message from which the character is present and the reply in which they leave."""
 
     subject: str
-    markdown: str
+    form: CharacterForm
     aliases: list[str]
     start: MessageIndex
     exit: MessageIndex | None
@@ -100,7 +101,7 @@ class NpcDraft(BaseModel):
 
 class NpcCreation(BaseModel):
     subject: Subject
-    markdown: CardText
+    form: CharacterForm
     aliases: Annotated[list[AliasText], Field(max_length=ALIAS_LIMIT)] = []
     start: MessageIndex
     exit: MessageIndex | None = None
@@ -227,10 +228,27 @@ def draft_npc(
         session, proposal.uscita, start, end, lambda index: can_exit(session, index, entrance),
     )
     append_memory_log(project, {**record, "entrance": entrance, "exit": leaving})
-    markdown = proposal.scheda if FIRST_HEADING.match(proposal.scheda) else f"# {candidate.subject}\n\n{proposal.scheda}"
-    title = name_key(FIRST_HEADING.match(markdown)[1])
-    aliases = [alias for alias in dict.fromkeys(proposal.alias) if name_key(alias) not in {"", title}]
-    return NpcDraft(subject=candidate.subject, markdown=markdown, aliases=aliases, start=entrance, exit=leaving)
+    form = draft_form(project, session, candidate.subject, proposal.scheda)
+    aliases = [alias for alias in dict.fromkeys(proposal.alias) if name_key(alias) not in {"", name_key(form.name)}]
+    return NpcDraft(subject=candidate.subject, form=form, aliases=aliases, start=entrance, exit=leaving)
+
+
+def draft_form(project: Project, session: Session, subject: str, sheet: str) -> CharacterForm:
+    """The model's card as the fields of the World window.
+
+    An NPC needs a place to live: when the model names none the app knows, the draft starts from the scene's location.
+    What it says of a character in an area the app does not know is left out.
+    """
+    markdown = sheet if FIRST_HEADING.match(sheet) else f"# {subject}\n\n{sheet}"
+    cards = WorldCards(project, session.world)
+    form = cards.parse_character(project.card_path(session.world, "characters", "bozza"), markdown, [])
+    if form.public.home is None and session.location is not None:
+        form.public.home = session.location
+        for entry in form.public.fame[:1]:
+            if entry.place is None and not entry.everywhere:
+                entry.place = session.location
+    form.public.fame = [entry for entry in form.public.fame if entry.everywhere or entry.place is not None]
+    return form
 
 
 def link_card(archive: AliasArchive, people: list[PersonView], card: CardLink, title: str, names: list[str]) -> None:
@@ -270,11 +288,15 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
             request.exit >= len(session.messages) or not can_exit(session, request.exit, request.start)):
         raise AppError("error.scene.character_exit_invalid", status_code=422)
     candidate = find_candidate(project, session, request.subject)
+    validate_character(request.form, None)
     with ALIAS_LOCK:
         archive = read_aliases(project, session.world, session.campaign)
         people = campaign_people(project, session.world, archive)
         try:
-            entry = project.create_cast_card(session.world, "characters", request.markdown)
+            cards = WorldCards(project, session.world)
+            cards.validate_public(request.form.public)
+            markdown = cards.render_character(cards.card_path("characters", None, request.form.name), request.form)
+            entry = project.create_cast_card(session.world, "characters", markdown.strip())
         except ProjectDataError as error:
             raise AppError(error.key, status_code=422, **error.params) from error
         card = CardLink(kind="characters", id=entry.id)

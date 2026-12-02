@@ -123,10 +123,14 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     error.hidden = false;
   }
 
-  /** A character of the scene's world with the given id. */
+  /** The locations, NPCs ("characters") or player characters ("players") of the scene's world. */
+  function worldEntries(kind) {
+    return library().worlds.find(({ id: world }) => world === scene.world)?.[kind] ?? [];
+  }
+
+  /** An entry of the scene's world with the given id. */
   function worldEntry(kind, id) {
-    const entries = library().worlds.find(({ id: world }) => world === scene.world)?.[kind] ?? [];
-    return entries.find((entry) => entry.id === id) ?? { id, name: id };
+    return worldEntries(kind).find((entry) => entry.id === id) ?? { id, name: id };
   }
 
   /** Fill a step's list with the pending proposals that match, grouped by owner, and return them. */
@@ -188,15 +192,64 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     return { field, select };
   }
 
+  /** A labeled text box, or a one-line field when rows is 0. */
+  function draftField(label, value, rows = 0) {
+    const control = document.createElement(rows ? "textarea" : "input");
+    if (rows) control.rows = rows;
+    control.maxLength = 4000;
+    control.value = value;
+    const field = document.createElement("label");
+    field.append(label, control);
+    return { field, control };
+  }
+
+  /** The draft card in the fields of the World window; where else it is known and its relations show as text. */
   function npcDraftForm(candidate, npc) {
     const form = document.createElement("div");
     form.className = "npc-draft";
-    const sheetLabel = document.createElement("label");
-    const sheet = document.createElement("textarea");
-    sheet.rows = 14;
-    sheet.maxLength = 12000;
-    sheet.value = npc.markdown;
-    sheetLabel.append(t("end_scene.npc_sheet"), sheet);
+    const card = npc.form;
+    const homeEntry = card.public.fame.find((entry) => !entry.everywhere && entry.place === card.public.home);
+    const otherFame = card.public.fame.filter((entry) => entry !== homeEntry);
+    const fields = {
+      name: draftField(t("editor.npc_name"), card.name),
+      intro: draftField(t("editor.intro"), card.intro, 2),
+      appearance: draftField(t("editor.appearance"), card.appearance, 4),
+      personality: draftField(t("editor.personality"), card.personality, 5),
+      weakness: draftField(t("editor.weakness"), card.weakness),
+      speech: draftField(t("editor.speech"), card.speech, 2),
+    };
+    const home = document.createElement("select");
+    home.append(new Option(t("editor.no_place"), ""),
+      ...worldEntries("locations").map((location) => new Option(location.name, location.id)));
+    home.value = card.public.home ?? "";
+    const homeLabel = document.createElement("label");
+    homeLabel.append(t("editor.home"), home);
+    const homeText = draftField(t("end_scene.npc_home_text"), homeEntry?.text ?? "", 2);
+    const more = [
+      ...otherFame.map((entry) => `${entry.everywhere ? t("editor.everywhere") : worldEntry("locations", entry.place).name}: ${entry.text}`),
+      ...card.relations.map((row) => {
+        const name = row.name || (row.target ? worldEntry(row.target.kind, row.target.id).name : "");
+        return `${name}${row.bond ? `, ${row.bond}` : ""}${row.text ? `: ${row.text}` : ""}`;
+      }),
+    ];
+    const moreList = document.createElement("ul");
+    moreList.replaceChildren(...more.map((line) => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      return item;
+    }));
+    const moreNotice = document.createElement("p");
+    moreNotice.className = "notice";
+    moreNotice.textContent = t("end_scene.npc_more");
+    const moreBlock = document.createElement("div");
+    moreBlock.hidden = !more.length;
+    moreBlock.append(moreNotice, moreList);
+    const readForm = () => {
+      const values = Object.fromEntries(Object.entries(fields).map(([key, { control }]) => [key, control.value]));
+      const fame = homeText.control.value.trim() && home.value
+        ? [{ place: home.value, everywhere: false, text: homeText.control.value }, ...otherFame] : otherFame;
+      return { ...card, ...values, public: { home: home.value || null, fame } };
+    };
     const aliasLabel = document.createElement("label");
     const aliases = document.createElement("textarea");
     aliases.rows = 3;
@@ -211,7 +264,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     confirm.className = "primary";
     confirm.textContent = t("common.confirm");
     confirm.addEventListener("click", () => createNpc(candidate, {
-      markdown: sheet.value,
+      form: readForm(),
       aliases: aliases.value.split("\n").map((alias) => alias.trim()).filter(Boolean),
       start: Number(start.select.value),
       exit: exit.select.value === "" ? null : Number(exit.select.value),
@@ -225,7 +278,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       void run(t("end_scene.loading_npcs"), loadNpcs);
     });
     actions.append(confirm, cancel);
-    form.append(sheetLabel, aliasLabel, start.field, exit.field, actions);
+    form.append(...Object.values(fields).map(({ field }) => field), homeLabel, homeText.field, moreBlock,
+      aliasLabel, start.field, exit.field, actions);
     return form;
   }
 

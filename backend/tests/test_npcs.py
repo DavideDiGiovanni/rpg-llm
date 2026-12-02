@@ -5,7 +5,8 @@ import pytest
 
 from app.i18n import AppError
 from app.llm.provider import Settings
-from app.world.aliases import AliasName, Person, read_aliases, save_aliases
+from app.world.aliases import AliasName, CardLink, Person, read_aliases, save_aliases
+from app.world.editor import CharacterForm, RelationForm
 from app.world.npcs import NpcCreation, NpcSubject, create_npc, draft_npc, npc_candidates, npcs_router
 from app.world.state import WorldEvidence, WorldFact, read_world, save_world
 from tests.conftest import REPOSITORY, JsonProvider
@@ -20,7 +21,11 @@ TURNS = [
 ]
 # The scene opens with the narrator's opening, so the turns start at message index 1.
 OPENING = 1
-SHEET = "# Marta\n\nFiglia del locandiere, giovane cameriera della locanda."
+SHEET = (
+    "# Marta\n\nFiglia del locandiere, giovane cameriera della locanda.\n\n## Carattere\n\nTimida.\n\n"
+    "Debolezza: arrossisce.\n\n## Cosa si sa in giro\n\nVive a: Torre del Mago\n\nServe ai tavoli.\n\n"
+    "Noto a: ovunque\n\nCanta bene.\n\n## Rapporti\n\n- Lia, amica: la ammira.\n"
+)
 
 
 def add_fact(project, scene, subject, *, session=None, status="approved"):
@@ -69,7 +74,13 @@ def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
     provider = JsonProvider(draft_reply())
     game = Settings.read(project.settings_path).game
     draft = draft_npc(project, scene, "Marta", game, lambda _profile: provider, language="it")
-    assert draft.markdown == SHEET
+    assert (draft.form.name, draft.form.personality, draft.form.weakness) == ("Marta", "Timida.", "arrossisce.")
+    # A place the world does not have becomes the scene's location.
+    assert draft.form.public.home == scene.location
+    assert [(entry.place, entry.everywhere, entry.text) for entry in draft.form.public.fame] == [
+        (scene.location, False, "Serve ai tavoli."), (None, True, "Canta bene."),
+    ]
+    assert draft.form.relations[0].target.id == "lia"
     assert draft.aliases == ["la figlia del locandiere"]
     # The quote is found in the narrator reply after the wrongly numbered player message.
     assert (draft.start, draft.exit) == (OPENING + 3, OPENING + 7)
@@ -92,12 +103,17 @@ def test_creating_the_npc_links_its_names_and_brings_it_into_the_scene(project, 
         id="a1", name="Marta", status="approved", origin="model", created_at=datetime.now(UTC),
     )]))
     save_aliases(project, scene.world, scene.campaign, aliases)
+    form = CharacterForm(name="Marta", intro="Figlia del locandiere.", relations=[
+        RelationForm(target=CardLink(kind="characters", id="lia"), bond="amica", text="la ammira."),
+    ])
     created = create_npc(project, scene, NpcCreation(
-        subject="Marta", markdown=SHEET, aliases=["la figlia del locandiere"], start=OPENING + 3, exit=OPENING + 7,
+        subject="Marta", form=form, aliases=["la figlia del locandiere"], start=OPENING + 3, exit=OPENING + 7,
         expected_message_count=len(scene.messages),
     ))
     assert created.character == "marta"
-    assert project.card(scene.world, "characters", "marta").startswith("# Marta")
+    assert project.card_path(scene.world, "characters", "marta").read_text(encoding="utf-8") == (
+        "# Marta\n\nFiglia del locandiere.\n\n## Rapporti\n\n- [Lia](../lia/character.md), amica: la ammira.\n"
+    )
     session = project.read(scene.id)
     assert session.characters == ["lia", "marta"]
     assert (session.character_starts["marta"], session.character_exits["marta"]) == (OPENING + 3, OPENING + 8)
@@ -110,7 +126,7 @@ def test_creating_the_npc_links_its_names_and_brings_it_into_the_scene(project, 
 @pytest.mark.parametrize("start, exit", [(OPENING + 3, OPENING + 2), (OPENING + 5, OPENING + 3), (OPENING + 10, None)])
 def test_the_npc_needs_a_valid_entrance_and_exit(project, scene, start, exit):
     request = NpcCreation(
-        subject="Marta", markdown=SHEET, start=start, exit=exit, expected_message_count=len(scene.messages),
+        subject="Marta", form=CharacterForm(name="Marta"), start=start, exit=exit, expected_message_count=len(scene.messages),
     )
     with pytest.raises(AppError):
         create_npc(project, scene, request)
