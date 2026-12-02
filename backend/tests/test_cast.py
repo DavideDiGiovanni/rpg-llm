@@ -10,6 +10,7 @@ from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 def routes(project):
     return {
         route.path: route.endpoint
@@ -113,7 +114,7 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     scene = project.create(SceneSelection(campaign=campaign.id, location=garden))
     assert scene.messages[0].content == "*Il cancello è aperto.*"
     assert project.read(scene.id).location == garden
-    prompt = project.prompt(scene)
+    prompt = project.prompt(scene, "it")
     assert (
         "# Luogo della scena\nCollocazione, dal più interno al più esterno: Giardino › Castello reale › Città alta."
         "\n\n## Giardino\n\n## Luoghi che contengono quello della scena"
@@ -144,7 +145,7 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     assert sheet(campaign.id, garden).opening == scene.messages[0].content
 
     (folder / "opening.md").unlink()
-    assert "\n\n## Giardino\n\n" in project.prompt(project.read(scene.id))
+    assert "\n\n## Giardino\n\n" in project.prompt(project.read(scene.id), "it")
 
 
 def test_saved_order_comes_first_and_new_entries_follow_by_name(project):

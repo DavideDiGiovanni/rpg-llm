@@ -31,7 +31,7 @@ def record_entries(project, scene, status):
     world = read_world(project, scene)
     world.analyzed[scene.id] = number
     world.events.append(WorldEvent(
-        id=f"event-{status}-{scene.id}", text="Lia guarda la mappa.", known_by="presenti",
+        id=f"event-{status}-{scene.id}", text="Lia guarda la mappa.", known_by="present",
         evidence=WorldEvidence(session=scene.id, message_number=number, quote=quote), status=status,
     ))
     save_world(project, scene, world)

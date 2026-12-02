@@ -4,6 +4,7 @@ from app.core.models import SceneSelection
 from app.i18n import AppError
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 def test_worlds_list_their_locations_and_people(project):
     assert [
         (world.name, [entry.name for entry in world.locations + world.characters + world.players])
@@ -28,7 +29,7 @@ def test_scene_takes_world_and_player_from_campaign(project, campaign):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
     assert (scene.world, scene.player) == ("mondo-senza-nome", "viandante")
     assert scene.messages[0].role == "assistant"
-    prompt = project.prompt(scene)
+    prompt = project.prompt(scene, "it")
     assert "# Lore del mondo\n# Mondo senza nome" in prompt
     assert "# Luogo della scena\n## Valdombra" in prompt
     assert "Collocazione" not in prompt
@@ -47,7 +48,7 @@ def test_new_location_is_listed_and_opens_scenes(project, campaign):
     assert [location.name for location in project.worlds()[0].locations] == ["Porto Fumo", "Valdombra"]
     scene = project.create(SceneSelection(campaign=campaign.id, location="porto-fumo", character="lia"))
     assert scene.messages[0].content == "*La nebbia copre il molo.*"
-    assert "# Luogo della scena\n## Porto Fumo\n\nUn porto di contrabbandieri." in project.prompt(scene)
+    assert "# Luogo della scena\n## Porto Fumo\n\nUn porto di contrabbandieri." in project.prompt(scene, "it")
 
 
 def test_nested_location_lists_ancestors_without_cards_and_demotes_headings(project, campaign):
@@ -57,7 +58,7 @@ def test_nested_location_lists_ancestors_without_cards_and_demotes_headings(proj
     (locations / "regno" / "porto" / "opening.md").write_text("*Le navi.*", encoding="utf-8")
     scene = project.create(SceneSelection(campaign=campaign.id, location="regno/porto"))
     assert project.scene_location_names(scene) == ["Porto", "Regno"]
-    prompt = project.prompt(scene)
+    prompt = project.prompt(scene, "it")
     assert "# Luogo della scena\nCollocazione, dal più interno al più esterno: Porto › Regno.\n\n## Porto" in prompt
     assert "### Usanze" in prompt
     assert "Luoghi che contengono" not in prompt

@@ -21,18 +21,20 @@ TURNS = [
 ]
 # The scene opens with the narrator's opening, so the turns start at message index 1.
 OPENING = 1
-SHEET = (
-    "# Marta\n\nFiglia del locandiere, giovane cameriera della locanda.\n\n## Carattere\n\nTimida.\n\n"
-    "Debolezza: arrossisce.\n\n## Cosa si sa in giro\n\nVive a: Torre del Mago\n\nServe ai tavoli.\n\n"
-    "Noto a: ovunque\n\nCanta bene.\n\n## Rapporti\n\n- Lia, amica: la ammira.\n"
-)
+def sheet(home=None, area="unknown"):
+    return {
+        "name": "Marta", "intro": "Figlia del locandiere, giovane cameriera della locanda.", "appearance": "",
+        "personality": "Timida.", "weakness": "arrossisce.", "speech": "", "home": home,
+        "fame": [{"area": area, "text": "Serve ai tavoli."}, {"area": "everywhere", "text": "Canta bene."}],
+        "relations": [{"name": "Lia", "bond": "amica", "feeling": "la ammira."}],
+    }
 
 
 def add_fact(project, scene, subject, *, session=None, status="approved"):
     with_evidence = WorldEvidence(session=session or scene.id, message_number=OPENING + 8, quote="sale le scale")
     world = read_world(project, scene)
     world.facts.append(WorldFact(
-        id=f"fact-{subject.lower()}-{len(world.facts)}", kind="personaggio", subject=subject,
+        id=f"fact-{subject.lower()}-{len(world.facts)}", kind="character", subject=subject,
         text=f"{subject} si è ritirata al piano di sopra.", evidence=with_evidence, origin="model", status=status,
         created_at=datetime.now(UTC),
     ))
@@ -41,10 +43,10 @@ def add_fact(project, scene, subject, *, session=None, status="approved"):
 
 def draft_reply(entrance_number=OPENING + 2, exit_quote="Marta sale le scale"):
     return {
-        "scheda": SHEET,
-        "alias": ["la figlia del locandiere", "Marta"],
-        "ingresso": {"numero": entrance_number, "citazione": "La figlia del locandiere arriva"},
-        "uscita": {"numero": OPENING + 8, "citazione": exit_quote},
+        "sheet": sheet(),
+        "aliases": ["la figlia del locandiere", "Marta"],
+        "entrance": {"number": entrance_number, "quote": "La figlia del locandiere arriva"},
+        "exit": {"number": OPENING + 8, "quote": exit_quote},
     }
 
 
@@ -72,26 +74,30 @@ def test_an_extra_is_not_proposed_again(project, scene):
 
 def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
     provider = JsonProvider(draft_reply())
+    provider.reply["sheet"]["fame"].append({"area": scene.location, "text": "Porta il vino."})
     game = Settings.read(project.settings_path).game
     draft = draft_npc(project, scene, "Marta", game, lambda _profile: provider, language="it")
     assert (draft.form.name, draft.form.personality, draft.form.weakness) == ("Marta", "Timida.", "arrossisce.")
-    # A place the world does not have becomes the scene's location.
+    # Without a home the NPC lives in the scene's location; an area the world does not have is left out.
     assert draft.form.public.home == scene.location
     assert [(entry.place, entry.everywhere, entry.text) for entry in draft.form.public.fame] == [
-        (scene.location, False, "Serve ai tavoli."), (None, True, "Canta bene."),
+        (None, True, "Canta bene."), (scene.location, False, "Porta il vino."),
     ]
     assert draft.form.relations[0].target.id == "lia"
     assert draft.aliases == ["la figlia del locandiere"]
     # The quote is found in the narrator reply after the wrongly numbered player message.
     assert (draft.start, draft.exit) == (OPENING + 3, OPENING + 7)
     request = provider.requests[0]
-    assert request["soggetto"] == "Marta" and request["template"].startswith("# [Nome")
-    assert [message["message_number"] for message in request["trascrizione"]] == list(range(1, len(scene.messages) + 1))
+    assert request["subject"] == "Marta" and scene.location in [location["id"] for location in request["world_locations"]]
+    schema = provider.schemas[0]["$defs"]
+    assert scene.location in schema["DraftSheet"]["properties"]["home"]["anyOf"][0]["enum"]
+    assert schema["DraftFame"]["properties"]["area"]["enum"][-1] == "everywhere"
+    assert [message["message_number"] for message in request["transcript"]] == list(range(1, len(scene.messages) + 1))
 
 
 def test_a_quote_not_found_falls_back_to_the_first_message_and_no_exit(project, scene):
     provider = JsonProvider(draft_reply(exit_quote="Marta vola via"))
-    provider.reply["ingresso"]["citazione"] = "Non è mai successo"
+    provider.reply["entrance"]["quote"] = "Non è mai successo"
     game = Settings.read(project.settings_path).game
     draft = draft_npc(project, scene, "Marta", game, lambda _profile: provider, language="it")
     assert (draft.start, draft.exit) == (0, None)

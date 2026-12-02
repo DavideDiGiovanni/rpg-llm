@@ -68,6 +68,8 @@ MESSAGES = {
     "error.chatgpt.unreachable": "Impossibile contattare ChatGPT. Riprova.",
     # Project files and requests: storage.py, main.py.
     "error.storage.missing_file": "File richiesto {path} assente.",
+    "error.storage.missing_prompt": "Manca il testo di prompt {key} per la lingua {language}.",
+    "error.storage.invalid_prompts": "{path} deve associare a ogni chiave un testo.",
     "error.storage.file_not_found": "Manca un file del progetto.",
     "error.storage.not_utf8": "Il file {path} deve usare UTF-8.",
     "error.storage.access_failed": "Impossibile accedere ai file del progetto.",
@@ -493,9 +495,9 @@ MESSAGES = {
     "review.dismiss_reason.duplicate": "Duplicato",
     "review.dismiss_reason.trivial": "Banale",
     "review.dismiss_reason.wording": "Scritto male",
-    "known_by.pubblico": "noto a tutti",
-    "known_by.presenti": "noto solo ai presenti",
-    "known_by.segreto": "segreto",
+    "known_by.public": "noto a tutti",
+    "known_by.present": "noto solo ai presenti",
+    "known_by.secret": "segreto",
     # memories
     "memories.loading": "Caricamento memorie…",
     "memories.update_failed": "Impossibile aggiornare le memorie. Riprova.",

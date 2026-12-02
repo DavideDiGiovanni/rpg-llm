@@ -1,6 +1,7 @@
 import re
 
 from app.core.models import Session
+from app.core.prompts import prompt_text
 from app.core.storage import Project
 from app.i18n import Language
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryProposal, memory_id
@@ -8,22 +9,23 @@ from app.scenes.transcript import STORED_QUOTE_LENGTH, copies_words, find_quote,
 from app.world.aliases import alias_pattern, name_key, player_alias_keys, read_aliases
 
 
-QUOTE_CORRECTION = "Copia un passaggio continuo e identico di un messaggio del narratore e usa il suo message_number."
-FIRSTHAND = {"it": "vissuto in prima persona", "en": "experienced firsthand"}
 SECOND_PERSON = re.compile(r"(?<!\w)(?:tu|te|ti|tuo|tua|tuoi|tue|you|your|yours)(?!\w)", re.IGNORECASE)
 NARRATOR_SOURCE = re.compile(r"narrat|ricord|memor", re.IGNORECASE)
 
 
 class UnverifiedMemory(Exception):
-    """A rejected proposal; its message goes to the memory log, and the correction to the model's second attempt.
+    """A rejected proposal; its message goes to the memory log, and the check's correction to the model's second attempt.
 
-    The check is a stable key that names the failed check in the logs and the training data.
+    The check is a stable key that names the failed check in the logs and the training data, and the correction in
+    the prompt fragments, `check.<check>`.
     """
 
-    def __init__(self, message: str, correction: str = QUOTE_CORRECTION, *, check: str) -> None:
+    def __init__(self, message: str, *, check: str) -> None:
         super().__init__(message)
-        self.correction = correction
         self.check = check
+
+    def correction(self, language: Language, npc: str) -> str:
+        return prompt_text(f"check.{self.check}", language, npc=npc)
 
 
 class HeuristicMemory(UnverifiedMemory):
@@ -80,46 +82,24 @@ def validate_proposal(
         r"(?:is|was|remains?|remained)\s+(?:absent|unaware)\b)"
     )
     if SECOND_PERSON.search(proposal.text):
-        heuristic(HeuristicMemory(
-            "Il ricordo si rivolge al giocatore in seconda persona.",
-            "Al posto di tu, te o ti usa il nome del personaggio del giocatore o una breve descrizione.",
-            check="second_person",
-        ))
+        heuristic(HeuristicMemory("The memory addresses the player in the second person.", check="second_person"))
     if NARRATOR_SOURCE.search(proposal.source):
-        heuristic(HeuristicMemory(
-            "La fonte deve dire come il PNG ha appreso il fatto, senza il narratore.",
-            "In source scrivi come il PNG ha saputo il fatto, per esempio «vissuto in prima persona» o «detto da Milo».",
-            check="narrator_source",
-        ))
+        heuristic(HeuristicMemory("The source names the narrator.", check="narrator_source"))
     if len(proposal.evidence) != 1:
-        raise UnverifiedMemory(
-            "Ogni ricordo proposto deve avere una sola citazione che lo giustifichi.", check="evidence_count",
-        )
+        raise UnverifiedMemory("A memory needs exactly one quote.", check="evidence_count")
     evidence = proposal.evidence[0]
     index = evidence.message_number - 1
     if not start <= index < end or not session.messages[index].narrated:
-        raise UnverifiedMemory(
-            "Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore.", check="message_range",
-        )
+        raise UnverifiedMemory("The quoted message is not a new narrator message.", check="message_range")
     found = find_quote(session, evidence.message_number, evidence.quote, start, end)
     if found is None:
-        raise UnverifiedMemory(
-            "Il modello Memoria ha citato un passaggio che non coincide con la trascrizione.", check="quote_mismatch",
-        )
+        raise UnverifiedMemory("The quote does not match the transcript.", check="quote_mismatch")
     index, passage = found
     content = session.messages[index].content
     if re.search(not_known, passage, re.IGNORECASE):
-        heuristic(UnsupportedMemory(
-            f"La citazione afferma che {npc} non conosce il fatto.",
-            f"Ricorda solo ciò che {npc} ha percepito o vissuto.",
-            check="not_known",
-        ))
+        heuristic(UnsupportedMemory(f"The quote says that {npc} does not know the fact.", check="not_known"))
     if copies_words(proposal.text, content):
-        heuristic(HeuristicMemory(
-            "Il ricordo ricopia la narrazione invece di riassumere il fatto.",
-            "In text riassumi il fatto con parole nuove, in una frase breve al passato prossimo.",
-            check="copied_words",
-        ))
+        heuristic(HeuristicMemory("The memory copies the narration.", check="copied_words"))
     return MemoryEntry(
         text=proposal.text,
         source=proposal.source,
@@ -144,4 +124,4 @@ def copied_source(entry: MemoryEntry, session: Session) -> bool:
 def plain_source(entry: MemoryEntry, session: Session, language: Language) -> None:
     """Replace a source copied from the narration, or naming a message, with the firsthand source."""
     if copied_source(entry, session):
-        entry.source = FIRSTHAND[language]
+        entry.source = prompt_text("memory.lived", language)

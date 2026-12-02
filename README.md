@@ -84,7 +84,7 @@ The ⚙ button in the chat header opens **Options**, with three tabs: **General*
 
 ### Language
 
-**Language**, in the **General** tab, sets the language to English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads. The narrator and the analysis that proposes new memories use the corresponding prompts from `config/prompts/en/` or `config/prompts/it/`, and every text the models write follows that language. World cards, saved transcripts and evidence quotes retain their original text.
+**Language**, in the **General** tab, sets the language to English or Italian. The choice is saved as `language` in `config/settings.json` and the page reloads. Every model task uses the corresponding prompts from `config/prompts/en/` or `config/prompts/it/`, and every text the models write follows that language. World cards, saved transcripts and evidence quotes retain their original text.
 
 ### Memory training data
 
@@ -234,7 +234,7 @@ backend/tests/       tests, with the sample world in backend/tests/fixtures/worl
 frontend/            the web interface: index.html, css/, js/, vendor/ and assets/
 config/
   settings.json      models and parameters, local (example in settings.example.json)
-  prompts/{en,it}/   narration and memory prompts (roleplay.md, memory.md and memory_style.md)
+  prompts/{en,it}/   the prompts of every model task, and fragments.yaml for their short pieces
   templates/{en,it}/ card templates (world.md, location.md, opening.md, character.md, player.md)
 worlds/<world>/
   world.md           general rules of the world, with its name in the first heading

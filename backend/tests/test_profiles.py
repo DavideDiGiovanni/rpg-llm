@@ -13,8 +13,9 @@ from app.world.aliases import AliasName, Person, read_aliases, save_aliases
 from tests.conftest import JsonProvider
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 def profile_provider(proposals):
-    return JsonProvider({"proposte": proposals})
+    return JsonProvider({"proposals": proposals})
 
 
 def approved_memory(scene, number, text):
@@ -47,10 +48,10 @@ REGARD = "Lia stima Milo Ferri per la cura con cui riordina l'archivio."
 
 def test_proposals_are_validated(project, scene):
     provider = profile_provider([
-        {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]},
-        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [1, 2, 2]},
-        {"sezione": "rapporto", "persona": "", "testo": "Lia non sa chi sia questa persona misteriosa.", "ricordi": [1]},
-        {"sezione": "rapporto", "persona": "Berto", "testo": "Lia si fida di Berto come di un fratello.", "ricordi": [9]},
+        {"section": "now", "person": "", "text": NOW, "memories": [1]},
+        {"section": "relationship", "person": "Milo Ferri", "text": REGARD, "memories": [1, 2, 2]},
+        {"section": "relationship", "person": "", "text": "Lia non sa chi sia questa persona misteriosa.", "memories": [1]},
+        {"section": "relationship", "person": "Berto", "text": "Lia si fida di Berto come di un fratello.", "memories": [9]},
     ])
     result = routes(project, provider)["POST analyze"](scene.id)
     assert [(version.person, version.status) for version in result.profile] == [
@@ -58,20 +59,20 @@ def test_proposals_are_validated(project, scene):
     ]
     assert result.profile[1].memories == ["m1", "m2"]
     assert result.rejected_proposals == 2
-    assert [memory["numero"] for memory in provider.requests[0]["ricordi"]] == [1, 2]
+    assert [memory["number"] for memory in provider.requests[0]["memories"]] == [1, 2]
 
 
 def test_approved_profile_reaches_markdown_and_context(project, scene):
     endpoints = routes(project, profile_provider([
-        {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]},
-        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [2]},
+        {"section": "now", "person": "", "text": NOW, "memories": [1]},
+        {"section": "relationship", "person": "Milo Ferri", "text": REGARD, "memories": [2]},
     ]))
     for version in endpoints["POST analyze"](scene.id).profile:
         endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status="approved"))
     markdown = (memory_dir(project, scene) / "memories.md").read_text()
     assert f"## Chi è ora\n\n{NOW}" in markdown
     assert f"## Cosa pensa di…\n\n### Milo Ferri\n\n{REGARD}" in markdown
-    context = memory_context(project, scene, 1024)
+    context = memory_context(project, scene, 1024, "it")
     assert NOW in context and REGARD in context and "## Ricordi" in context
 
 
@@ -79,7 +80,7 @@ def test_editing_a_pending_profile_keeps_its_evidence_and_requires_approval(proj
     previous = "Lia conosce Milo Ferri da prima del suo arrivo in città."
     corrected = "Lia conosceva già Milo Ferri e apprezza come ha riordinato l'archivio."
     endpoints = routes(project, profile_provider([
-        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [1, 2]},
+        {"section": "relationship", "person": "Milo Ferri", "text": REGARD, "memories": [1, 2]},
     ]))
     endpoints["POST manual"](scene.id, ManualProfile(person="Milo Ferri", text=previous))
     version = endpoints["POST analyze"](scene.id).profile[-1]
@@ -92,7 +93,7 @@ def test_editing_a_pending_profile_keeps_its_evidence_and_requires_approval(proj
     assert (proposal.status, proposal.origin, proposal.text, proposal.proposed_text) == (
         "pending", "model", corrected, REGARD,
     )
-    context = memory_context(project, scene, 1024)
+    context = memory_context(project, scene, 1024, "it")
     assert previous in context and corrected not in context
 
     review = endpoints["PUT {version_id}"]
@@ -100,14 +101,14 @@ def test_editing_a_pending_profile_keeps_its_evidence_and_requires_approval(proj
         review(scene.id, version.id, ProfileReview(status="approved", expected_text=REGARD))
     assert error.value.status_code == 409
     review(scene.id, version.id, ProfileReview(status="approved", expected_text=corrected))
-    context = memory_context(project, scene, 1024)
+    context = memory_context(project, scene, 1024, "it")
     assert corrected in context and previous not in context and REGARD not in context
 
 
 @pytest.mark.parametrize("status", ["approved", "dismissed"])
 def test_editing_a_reviewed_profile_proposal_is_rejected(project, scene, status):
     endpoints = routes(project, profile_provider([
-        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": REGARD, "ricordi": [2]},
+        {"section": "relationship", "person": "Milo Ferri", "text": REGARD, "memories": [2]},
     ]))
     version, = endpoints["POST analyze"](scene.id).profile
     endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status=status))
@@ -144,7 +145,7 @@ def test_unchanged_section_is_rejected(project, scene):
     ))
     save_archive(project, scene, archive)
     result = routes(project, profile_provider([
-        {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]},
+        {"section": "now", "person": "", "text": NOW, "memories": [1]},
     ]))["POST analyze"](scene.id)
     assert result.rejected_proposals == 1 and len(result.profile) == 1
 
@@ -170,12 +171,12 @@ def regard_in_force(project, scene, cited):
 def test_a_proposal_must_cite_a_memory_new_to_the_profile(project, scene):
     regard_in_force(project, scene, ["m1"])
     provider = profile_provider([
-        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": "Lia stima molto Milo Ferri, che l'ha aiutata.",
-         "ricordi": [1]},
-        {"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1, 2]},
+        {"section": "relationship", "person": "Milo Ferri", "text": "Lia stima molto Milo Ferri, che l'ha aiutata.",
+         "memories": [1]},
+        {"section": "now", "person": "", "text": NOW, "memories": [1, 2]},
     ])
     result = routes(project, provider)["POST analyze"](scene.id)
-    assert [memory["nuovo"] for memory in provider.requests[0]["ricordi"]] == [False, True]
+    assert [memory["new"] for memory in provider.requests[0]["memories"]] == [False, True]
     assert [(version.person, version.status) for version in result.profile] == [
         ("Milo Ferri", "approved"), (None, "pending"),
     ]
@@ -184,7 +185,7 @@ def test_a_proposal_must_cite_a_memory_new_to_the_profile(project, scene):
 
 def test_without_new_memories_the_profile_is_not_asked(project, scene):
     regard_in_force(project, scene, ["m1", "m2"])
-    provider = profile_provider([{"sezione": "chi_e_ora", "persona": "", "testo": NOW, "ricordi": [1]}])
+    provider = profile_provider([{"section": "now", "person": "", "text": NOW, "memories": [1]}])
     result = routes(project, provider)["POST analyze"](scene.id)
     assert provider.requests == []
     assert [version.person for version in result.profile] == ["Milo Ferri"]
@@ -200,8 +201,8 @@ def test_a_relationship_keeps_the_spelling_of_the_one_in_force(project, scene, n
     save_aliases(project, scene.world, scene.campaign, aliases)
     regard_in_force(project, scene, ["m1"])
     provider = profile_provider([
-        {"sezione": "rapporto", "persona": named, "testo": "Lia si fida di Milo Ferri e conta sul suo aiuto.",
-         "ricordi": [2]},
+        {"section": "relationship", "person": named, "text": "Lia si fida di Milo Ferri e conta sul suo aiuto.",
+         "memories": [2]},
     ])
     result = routes(project, provider)["POST analyze"](scene.id)
     assert [(version.person, version.status) for version in result.profile] == [
@@ -212,22 +213,22 @@ def test_a_relationship_keeps_the_spelling_of_the_one_in_force(project, scene, n
 def test_with_first_person_memories_the_profile_speaks_in_the_first_person(project, scene):
     settings = Settings.read(project.settings_path).model_copy(update={"memory_voice": "first"})
     provider = profile_provider([
-        {"sezione": "rapporto", "persona": "Milo Ferri", "testo": "Mi fido di Milo Ferri e conto sul suo aiuto.",
-         "ricordi": [1]},
+        {"section": "relationship", "person": "Milo Ferri", "text": "Mi fido di Milo Ferri e conto sul suo aiuto.",
+         "memories": [1]},
     ])
     router = profiles_router(project, lambda: settings, lambda _profile: provider)
     analyze = next(route.endpoint for route in router.routes if route.path == router.prefix + "/analyze")
     result = analyze(scene.id)
     assert result.profile[0].voice == "first"
     assert "Scrivi in prima persona" in provider.system_prompts[0]
-    assert "«io» è Lia" in memory_markdown("Lia", result.profile, [])
+    assert "«io» è Lia" in memory_markdown("Lia", result.profile, [], "it")
 
 
 @pytest.mark.parametrize("named", ["mio padre", "Sua madre", "la mia vicina", "his brother"])
 def test_a_person_named_through_the_npc_is_rejected(project, scene, named):
     provider = profile_provider([
-        {"sezione": "rapporto", "persona": named, "testo": "Lia vuole bene a questa persona e si fida di lei.",
-         "ricordi": [1]},
+        {"section": "relationship", "person": named, "text": "Lia vuole bene a questa persona e si fida di lei.",
+         "memories": [1]},
     ])
     result = routes(project, provider)["POST analyze"](scene.id)
     assert result.profile == [] and result.rejected_proposals == 1
@@ -235,7 +236,7 @@ def test_a_person_named_through_the_npc_is_rejected(project, scene, named):
 
 def test_a_name_that_looks_like_a_possessive_is_kept(project, scene):
     provider = profile_provider([
-        {"sezione": "rapporto", "persona": "Mia Rossi", "testo": "Lia si fida di Mia Rossi e la stima.", "ricordi": [1]},
+        {"section": "relationship", "person": "Mia Rossi", "text": "Lia si fida di Mia Rossi e la stima.", "memories": [1]},
     ])
     result = routes(project, provider)["POST analyze"](scene.id)
     assert [version.person for version in result.profile] == ["Mia Rossi"]
@@ -243,14 +244,14 @@ def test_a_name_that_looks_like_a_possessive_is_kept(project, scene):
 
 def test_the_profile_knows_the_campaign_people_and_approving_gives_a_new_name_its_person(project, scene):
     provider = profile_provider([
-        {"sezione": "rapporto", "persona": "padre di Lia", "testo": "Mi fido di mio padre e conto su di lui.",
-         "ricordi": [1]},
-        {"sezione": "rapporto", "persona": "viandante", "testo": "Lia è curiosa del viandante e lo osserva.",
-         "ricordi": [2]},
+        {"section": "relationship", "person": "padre di Lia", "text": "Mi fido di mio padre e conto su di lui.",
+         "memories": [1]},
+        {"section": "relationship", "person": "viandante", "text": "Lia è curiosa del viandante e lo osserva.",
+         "memories": [2]},
     ])
     endpoints = routes(project, provider)
     result = endpoints["POST analyze"](scene.id)
-    known = provider.requests[0]["persone_note"]
+    known = provider.requests[0]["known_people"]
     assert ["Viandante"] in known and not any("Lia" in names for names in known)
     for version in result.profile:
         endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status="approved"))

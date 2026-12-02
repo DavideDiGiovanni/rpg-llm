@@ -93,7 +93,7 @@ def analyze_scene_memories(
         ]
         others = [project.npc_name(session, other) for other in other_characters]
         knower = public_face(project, session.world, "characters", character)
-        instructions = memory_instructions(project, language, voice)
+        instructions = memory_instructions(language, voice)
         unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
         authors = project.scene_authors(session)
@@ -116,7 +116,10 @@ def analyze_scene_memories(
         batches = (
             recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)
             if voice == "first"
-            else analyze(session, npc, state, stop, profile, provider_factory, log, collecting=collecting, **shared)
+            else analyze(
+                session, npc, state, stop, profile, provider_factory, log, language=language, collecting=collecting,
+                **shared,
+            )
         )
         for batch in batches:
             with ARCHIVE_LOCK:

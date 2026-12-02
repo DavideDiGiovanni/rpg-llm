@@ -23,6 +23,7 @@ from app.scenes.turns import split_pass
 from tests.conftest import all_routes, drain
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 class Players:
     """Answers each streamed turn with the next reply and keeps every request."""
 
@@ -236,7 +237,7 @@ def test_narrator_scenes_reach_the_model_as_before():
         Message(role="user", content="Il giocatore passa il turno.", opening_pass=True),
         Message(role="assistant", content="La sala tace."),
     ]
-    assert game_messages("Regole", history, "Saluto.", 0, None) == [
+    assert game_messages("Regole", history, "Saluto.", 0, None, language="it") == [
         {"role": "system", "content": "Regole\n\n# Apertura già avvenuta\nApertura."},
         {"role": "user", "content": "Il giocatore passa il turno."},
         {"role": "assistant", "content": "La sala tace."},
@@ -252,7 +253,7 @@ def test_analyses_name_the_author_of_each_turn(project, turns_scene):
         Message(role="assistant", content="*Tace.*", author="lia", passed=True),
     ]
     items = transcript_items(turns_scene, 0, len(turns_scene.messages), authors={"lia": "Lia (questo PNG)"})
-    assert [item["ruolo"] for item in items] == ["narratore", "Lia (questo PNG)"]
+    assert [item["role"] for item in items] == ["narrator", "Lia (questo PNG)"]
 
 
 def test_deleting_an_npc_turn_gives_the_turn_back_to_it(project, turns_scene, berto):

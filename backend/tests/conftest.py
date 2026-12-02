@@ -35,7 +35,7 @@ def drain(response):
     return asyncio.run(collect())
 
 
-NO_REPETITIONS = {"ripetizioni": []}
+NO_REPETITIONS = {"repetitions": []}
 
 
 class JsonProvider:
@@ -68,10 +68,10 @@ class FakeProvider:
 
     def structured_chat(self, messages, schema):
         sources = json.loads(messages[1]["content"])
-        if "primo_nuovo" in sources:
+        if "first_new" in sources:
             self.unify_requests.append(sources)
             return ChatResult(content=json.dumps(self.unify), done_reason="stop")
-        first_new = sources["nuovi_messaggi"][0]["message_number"]
+        first_new = sources["new_messages"][0]["message_number"]
         self.batches.append(first_new)
         return ChatResult(content=self.reply(first_new), done_reason="stop")
 
@@ -79,9 +79,16 @@ class FakeProvider:
 @pytest.fixture
 def project(tmp_path):
     copytree(FIXTURES / "worlds", tmp_path / "worlds")
-    copytree(REPOSITORY / "config" / "prompts", tmp_path / "config" / "prompts")
+    (tmp_path / "config").mkdir()
     copy(REPOSITORY / "config" / "settings.example.json", tmp_path / "config" / "settings.json")
     return Project(tmp_path)
+
+
+@pytest.fixture
+def italian(project):
+    """Italian settings, for the tests that check the Italian prompts."""
+    settings = json.loads(project.settings_path.read_text(encoding="utf-8"))
+    project.settings_path.write_text(json.dumps({**settings, "language": "it"}), encoding="utf-8")
 
 
 @pytest.fixture

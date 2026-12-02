@@ -39,8 +39,9 @@ from app.core.models import (
     WorldEntry,
 )
 from app.core.names import name_key
+from app.core.prompts import prompt_rules, prompt_text
 from app.core.story_time import StoryDate
-from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text, translate
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text, translate, weather_text
 
 
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
@@ -57,16 +58,6 @@ CAMPAIGNS = "campaigns"
 SCENES = "scenes"
 # The player's own notes on an NPC in a campaign.
 NPC_NOTES = "notes.md"
-REPUTATION_RULE = (
-    "È ciò che si dice del personaggio del giocatore, luogo per luogo. Un PNG conosce una voce se vive nel luogo "
-    "indicato o in uno al suo interno, ovunque si svolga la scena; le voci note ovunque le conoscono tutti. "
-    "Gli altri al massimo ne hanno sentito parlare vagamente."
-)
-DIRECTION_RULE = (
-    "È la storia che il giocatore vuole vivere in questa campagna. Orienta eventi, PNG e situazioni in quella "
-    "direzione, introducendola gradualmente quando la scena lo permette. Non decidere per il personaggio del "
-    "giocatore e non far sapere ai PNG ciò che non possono conoscere."
-)
 LOCATION_OPENING = "opening.md"
 # The folder of an NPC's, a player character's or a location's images: never the id of a location inside it.
 GALLERY_FOLDER = "images"
@@ -374,19 +365,19 @@ class Project:
         ancestors = reversed(self.location_ancestors(world, location))
         return [self.location_name(world, location), *(ancestor.name for ancestor in ancestors)]
 
-    def location_context(self, world: Slug, location: LocationId) -> str:
+    def location_context(self, world: Slug, location: LocationId, language: Language) -> str:
         """The card under the scene heading, with its placement and the cards of the locations containing it."""
         card = demote_headings(self.location_card(world, location) or f"# {self._location_folder_name(location)}", 1)
         names = self.location_names(world, location)
         if len(names) == 1:
             return card
-        sections = [f"Collocazione, dal più interno al più esterno: {' › '.join(names)}.", card]
+        sections = [prompt_text("location.placement", language, names=" › ".join(names)), card]
         parent_cards = [
             demote_headings(description, 2) for ancestor in self.location_ancestors(world, location)
             if (description := self.location_card(world, ancestor.id))
         ]
         if parent_cards:
-            sections += ["## Luoghi che contengono quello della scena", *parent_cards]
+            sections += [prompt_text("location.containing", language), *parent_cards]
         return "\n\n".join(sections)
 
     def create_card(self, directory: Path, card: str, markdown: str, extra: dict[str, str] | None = None) -> LibraryEntry:
@@ -538,15 +529,6 @@ class Project:
         sheet = self.card(session.world, "characters", character, language)
         return CharacterNotes(sheet=without_title(sheet), memories=self.npc_notes(session, character))
 
-    def prompt_rules(
-        self,
-        name: Literal[
-            "roleplay", "character_turn", "memory", "memory_style", "memory_first_person", "memory_style_first_person",
-        ],
-        language: Language,
-    ) -> str:
-        return read_text(self.config_dir / "prompts" / language / f"{name}.md")
-
     def template_path(self, name: Literal["world", "location", "opening", "character", "player"], language: Language) -> Path:
         return self.config_dir / "templates" / language / f"{name}.md"
 
@@ -567,14 +549,15 @@ class Project:
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),
         leaving: Collection[Slug] = (),
     ) -> str:
-        sections = [self.prompt_rules("roleplay", language), *self.setting_sections(session)]
+        text = partial(prompt_text, language=language)
+        sections = [prompt_rules("roleplay", language), *self.setting_sections(session, language)]
         if direction := self.campaign(session.campaign).direction:
-            sections.append(f"# Trama e direzione della campagna\n{DIRECTION_RULE}\n\n{direction}")
+            sections.append(f"{text('narrator.direction')}\n\n{direction}")
         present = [
             character for character in session.characters
             if character not in session.character_exits or character in leaving
         ]
-        heading = "PNG principale" if len(present) == 1 else "PNG della scena"
+        heading = text("narrator.main_npc" if len(present) == 1 else "narrator.scene_npcs")
         presence = []
         for character in session.characters:
             sheet = self.card(session.world, "characters", character, language)
@@ -583,45 +566,32 @@ class Project:
             if character not in present:
                 exit_at = session.character_exits[character]
                 excerpt = " ".join(session.messages[exit_at - 1].content.split())[:240]
-                presence.append(
-                    f"- {name}: ha lasciato la scena al messaggio {exit_at}, «{excerpt}». "
-                    "Da allora non prende parte alla scena: non parla, non agisce, nessuno gli si rivolge come se "
-                    "potesse rispondere e non sa cosa succede."
-                )
+                presence.append(text("presence.left", name=name, message=exit_at, excerpt=excerpt))
                 continue
-            sections.append(f"# {heading}\n{sheet}")
+            sections.append(f"{heading}\n{sheet}")
             if character in leaving:
-                presence.append(f"- {name}: è in scena e deve lasciarla nella prossima risposta.")
+                presence.append(text("presence.leaving", name=name))
                 continue
             start = session.character_starts[character]
             if start == 0:
-                presence.append(f"- {name}: è presente dall'inizio della scena.")
+                presence.append(text("presence.from_start", name=name))
             elif start < len(session.messages):
                 excerpt = " ".join(session.messages[start].content.split())[:240]
-                presence.append(f"- {name}: è presente dal messaggio {start + 1}, «{excerpt}». Era assente prima.")
+                presence.append(text("presence.from_message", name=name, message=start + 1, excerpt=excerpt))
             elif character in entering:
-                presence.append(f"- {name}: finora assente, deve entrare in scena nella prossima risposta.")
+                presence.append(text("presence.entering", name=name))
             elif start == len(session.messages):
-                presence.append(f"- {name}: è presente dal messaggio del giocatore a cui rispondi e lo ha sentito.")
+                presence.append(text("presence.heard_player", name=name))
             else:
-                presence.append(
-                    f"- {name}: è presente dalla risposta che stai per scrivere e non ha sentito il messaggio "
-                    "del giocatore a cui rispondi."
-                )
+                presence.append(text("presence.from_reply", name=name))
         if presence:
-            sections.append("\n".join([
-                "# Presenza e conoscenze dei PNG",
-                "Rispetta i punti di presenza anche quando ricostruisci gli eventi da un riepilogo. "
-                "Un PNG può conoscere fatti precedenti al suo arrivo se li conosceva già o ne è venuto a sapere in gioco. "
-                "Usa la scheda, i ricordi e il punto di vista di ciascun PNG soltanto per quel personaggio.",
-                *presence,
-            ]))
+            sections.append("\n".join([text("presence.rules"), *presence]))
         else:
-            sections.append("# Presenza dei PNG\nNessun PNG assegnato. Interpreta il mondo e chi emerge dalla situazione.")
+            sections.append(text("presence.none"))
         sections.extend(self.player_sections(session, language))
         return "\n\n".join(sections)
 
-    def setting_sections(self, session: Session) -> list[str]:
+    def setting_sections(self, session: Session, language: Language) -> list[str]:
         """The world lore and the scene's location, as the prompts of a scene receive them."""
         world = self.world_card(session.world)
         if session.custom_location is not None:
@@ -629,23 +599,24 @@ class Project:
             location = f"## {custom.name}\n\n{custom.introduction}"
         else:
             assert session.location is not None
-            location = self.location_context(session.world, session.location)
-        return [f"# Lore del mondo\n{world}", f"# Luogo della scena\n{location}"]
+            location = self.location_context(session.world, session.location, language)
+        text = partial(prompt_text, language=language)
+        return [f"{text('setting.world')}\n{world}", f"{text('setting.location')}\n{location}"]
 
     def player_sections(self, session: Session, language: Language) -> list[str]:
         """The player character's observable details and reputation, then the story moment."""
         # The title is library metadata, which may identify an otherwise unknown player.
         player = without_title(self.card_body(session.world, "players", session.player))
-        sections = [f"# Personaggio del giocatore: dettagli osservabili\n{player}"]
+        text = partial(prompt_text, language=language)
+        sections = [f"{text('player.details')}\n{player}"]
         if fame := self.card_data(session.world, "players", session.player).reputation:
-            text = self.fame_text(session.world, fame, language)
-            sections.append(f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{text}")
+            sections.append(f"{text('player.reputation')}\n\n{self.fame_text(session.world, fame, language)}")
         if session.date:
-            moment = f"# Momento della storia\n{session.date.label()}."
+            moment = text("moment.date", date=story_date_text(language, session.date))
             if session.time_note:
-                moment += f" Prima di questa scena: {session.time_note}"
+                moment += " " + text("moment.before_scene", note=session.time_note)
             if session.weather:
-                moment += f"\nCondizioni del giorno: {session.weather.label()}."
+                moment += "\n" + text("moment.weather", weather=weather_text(language, session.weather))
             sections.append(moment)
         return sections
 

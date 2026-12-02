@@ -26,14 +26,14 @@ class WorldProvider:
 
     def structured_chat(self, messages, schema):
         sources = json.loads(messages[1]["content"])
-        if "primo_nuovo" in sources:
+        if "first_new" in sources:
             return ChatResult(content=json.dumps(self.unify), done_reason="stop")
-        self.batches.append(sources["nuovi_messaggi"][0]["message_number"])
+        self.batches.append(sources["new_messages"][0]["message_number"])
         return ChatResult(content=json.dumps(self.reply(sources)), done_reason="stop")
 
 
-def analysis(eventi=(), personaggi=(), luoghi=()):
-    return {"eventi": list(eventi), "personaggi": list(personaggi), "luoghi": list(luoghi)}
+def analysis(events=(), characters=(), locations=()):
+    return {"events": list(events), "characters": list(characters), "locations": list(locations)}
 
 
 def routes(project, provider):
@@ -44,9 +44,9 @@ def routes(project, provider):
 
 def test_quote_with_a_wrong_number_is_found_in_another_narrator_message(project, make_scene):
     scene = make_scene([("Saluto.", "*Il ponte è deserto.*"), WAREHOUSE])
-    endpoints = routes(project, WorldProvider(lambda sources: analysis(eventi=[
-        {"testo": "Milo ha consegnato a Lia una mappa", "noto_a": "segreto", "message_number": 3,
-         "citazione": "Nel magazzino Lia riceve una mappa."},
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(events=[
+        {"text": "Milo ha consegnato a Lia una mappa", "known_by": "secret", "message_number": 3,
+         "quote": "Nel magazzino Lia riceve una mappa."},
     ])))
     state = endpoints["POST /analyze"](scene.id)
     assert [event.evidence.message_number for event in state.events] == [5]
@@ -55,14 +55,14 @@ def test_quote_with_a_wrong_number_is_found_in_another_narrator_message(project,
 def test_proposals_are_checked_against_the_transcript(project, make_scene):
     scene = make_scene([WAREHOUSE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis(
-        eventi=[
-            {"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "segreto", "message_number": 3,
-             "citazione": "Nel magazzino Lia riceve una mappa."},
-            {"testo": "Lia ha presentato la mappa in consiglio", "noto_a": "pubblico", "message_number": 3,
-             "citazione": "Lia corre dal consiglio."},
+        events=[
+            {"text": "Milo ha consegnato a Lia una mappa in segreto", "known_by": "secret", "message_number": 3,
+             "quote": "Nel magazzino Lia riceve una mappa."},
+            {"text": "Lia ha presentato la mappa in consiglio", "known_by": "public", "message_number": 3,
+             "quote": "Lia corre dal consiglio."},
         ],
-        personaggi=[{"nome": "Lia", "testo": "Lia è nel magazzino e custodisce una mappa.", "message_number": 3,
-                     "citazione": "«La custodirò!» promette Lia."}],
+        characters=[{"name": "Lia", "text": "Lia è nel magazzino e custodisce una mappa.", "message_number": 3,
+                     "quote": "«La custodirò!» promette Lia."}],
     )))
     state = endpoints["POST /analyze"](scene.id)
     assert [event.text for event in state.events] == ["Milo ha consegnato a Lia una mappa in segreto"]
@@ -77,18 +77,19 @@ def test_proposals_are_checked_against_the_transcript(project, make_scene):
 def test_approved_state_reaches_markdown_and_context(project, make_scene):
     scene = make_scene([WAREHOUSE, BRIDGE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis(
-        eventi=[{"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "segreto", "message_number": 3,
-                 "citazione": "Nel magazzino Lia riceve"}],
-        luoghi=[{"nome": "Valdombra", "testo": "Il consiglio ha raddoppiato le guardie al ponte.",
-                 "message_number": 5, "citazione": "il consiglio ha raddoppiato le guardie"}],
+        events=[{"text": "Milo ha consegnato a Lia una mappa in segreto", "known_by": "secret", "message_number": 3,
+                 "quote": "Nel magazzino Lia riceve"}],
+        locations=[{"name": "Valdombra", "text": "Il consiglio ha raddoppiato le guardie al ponte.",
+                    "message_number": 5, "quote": "il consiglio ha raddoppiato le guardie"}],
     )))
     state = endpoints["POST /analyze"](scene.id)
     endpoints["PUT /events/{event_id}"](scene.id, state.events[0].id, ProposalReview(status="approved"))
     endpoints["PUT /facts/{fact_id}"](scene.id, state.facts[0].id, ProposalReview(status="approved"))
     markdown = (world.campaign_dir(project, scene) / "world_state.md").read_text()
-    assert "## Luoghi\n\n### Valdombra\n\nIl consiglio ha raddoppiato le guardie al ponte." in markdown
-    assert "- Anno 1, primavera, giorno 1: Milo ha consegnato a Lia una mappa in segreto (segreto)" in markdown
-    context = world.world_context(project, scene, 1024)
+    # The page on disk is in the interface language.
+    assert "## Locations\n\n### Valdombra\n\nIl consiglio ha raddoppiato le guardie al ponte." in markdown
+    assert "- Year 1, spring, day 1: Milo ha consegnato a Lia una mappa in segreto (secret)" in markdown
+    context = world.world_context(project, scene, 1024, "it")
     assert "# Stato del mondo" in context and "(segreto)" in context
 
 
@@ -96,10 +97,10 @@ def test_approved_state_reaches_markdown_and_context(project, make_scene):
 def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, edit_body):
     scene = make_scene([WAREHOUSE, BRIDGE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis(
-        eventi=[{"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "segreto", "message_number": 3,
-                 "citazione": "Nel magazzino Lia riceve"}],
-        luoghi=[{"nome": "Valdombra", "testo": "Il consiglio ha raddoppiato le guardie al ponte.",
-                 "message_number": 5, "citazione": "il consiglio ha raddoppiato le guardie"}],
+        events=[{"text": "Milo ha consegnato a Lia una mappa in segreto", "known_by": "secret", "message_number": 3,
+                 "quote": "Nel magazzino Lia riceve"}],
+        locations=[{"name": "Valdombra", "text": "Il consiglio ha raddoppiato le guardie al ponte.",
+                    "message_number": 5, "quote": "il consiglio ha raddoppiato le guardie"}],
     )))
     collection_name = f"{kind}s"
     path = f"/{collection_name}/{{{kind}_id}}"
@@ -128,7 +129,7 @@ def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, 
     assert getattr(state, collection_name) == [edited.model_copy(update={"status": "approved"})]
     markdown = (world.campaign_dir(project, scene) / "world_state.md").read_text()
     assert final_text in markdown and original.text not in markdown
-    assert final_text in world.world_context(project, scene, 1024)
+    assert final_text in world.world_context(project, scene, 1024, "it")
 
     for status in ("approved", "dismissed"):
         review(scene.id, original.id, ProposalReview(status=status))
@@ -150,13 +151,13 @@ def test_world_proposal_edit_text_limits(edit_body, limit):
 
 def event(identifier, text, status="pending"):
     return world.WorldEvent(
-        id=identifier, text=text, known_by="pubblico", evidence=None, origin="offscreen", status=status,
+        id=identifier, text=text, known_by="public", evidence=None, origin="offscreen", status=status,
     )
 
 
 def fact(identifier, subject, text):
     return world.WorldFact(
-        id=identifier, kind="personaggio", subject=subject, text=text, origin="manual", status="approved",
+        id=identifier, kind="character", subject=subject, text=text, origin="manual", status="approved",
         created_at=datetime(2026, 11, 28, tzinfo=UTC),
     )
 
@@ -178,7 +179,7 @@ def test_context_prefers_the_facts_about_the_scene(project, make_scene):
         facts=[*distant, fact("lia", "Lia", "Lia custodisce la mappa.")],
         events=[event("e1", "Il consiglio ha chiuso il mercato", "approved")],
     ))
-    context = world.world_context(project, scene, 200)
+    context = world.world_context(project, scene, 200, "it")
     assert "Lia custodisce la mappa." in context
     assert "Il consiglio ha chiuso il mercato" in context
     assert "Persona7 Lontana" not in context
@@ -188,12 +189,12 @@ def test_context_prefers_the_facts_about_the_scene(project, make_scene):
 def test_world_context_includes_the_location_and_all_cast_members(project, campaign, characters):
     project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl custode del ponte.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=characters))
-    place = fact("place", "Valdombra", "Il ponte è interrotto.").model_copy(update={"kind": "luogo"})
+    place = fact("place", "Valdombra", "Il ponte è interrotto.").model_copy(update={"kind": "location"})
     distant = [fact(f"f{index}", f"Persona{index}", "Vive lontano dal ponte. " * 18) for index in range(10)]
     world.save_world(project, scene, world.WorldArchive(facts=[
         *distant, place, fact("lia", "Lia", "Lia custodisce la mappa."), fact("berto", "Berto", "Berto ha la chiave."),
     ]))
-    context = world.world_context(project, scene, 135)
+    context = world.world_context(project, scene, 135, "it")
     assert "Il ponte è interrotto." in context
     if characters:
         assert "Lia custodisce la mappa." in context and "Berto ha la chiave." in context
@@ -205,10 +206,10 @@ def test_world_context_follows_with_the_locations_containing_the_scene(project, 
     castle.mkdir(parents=True)
     (castle / "opening.md").write_text("*Le torri.*", encoding="utf-8")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valcrest/castello"))
-    city = fact("city", "Valcrest", "Le porte sono chiuse.").model_copy(update={"kind": "luogo"})
+    city = fact("city", "Valcrest", "Le porte sono chiuse.").model_copy(update={"kind": "location"})
     distant = [fact(f"f{index}", f"Persona{index}", "Vive lontano dal ponte. " * 18) for index in range(10)]
     world.save_world(project, scene, world.WorldArchive(facts=[*distant, city]))
-    context = world.world_context(project, scene, 135)
+    context = world.world_context(project, scene, 135, "it")
     assert "Le porte sono chiuse." in context
     assert "Persona0" not in context
 
@@ -216,8 +217,8 @@ def test_world_context_follows_with_the_locations_containing_the_scene(project, 
 def test_manual_fact_and_undo(project, make_scene):
     scene = make_scene([WAREHOUSE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis()))
-    first = world.ManualFact(kind="personaggio", subject="Lia", text="Lia è di guardia al ponte.")
-    second = world.ManualFact(kind="personaggio", subject="lia", text="Lia è a casa, in via del Forno.")
+    first = world.ManualFact(kind="character", subject="Lia", text="Lia è di guardia al ponte.")
+    second = world.ManualFact(kind="character", subject="lia", text="Lia è a casa, in via del Forno.")
     endpoints["POST /facts/manual"](scene.id, first)
     state = endpoints["POST /facts/manual"](scene.id, second)
     assert [fact.text for fact in world.facts_in_force(world.read_world(project, scene))] == [second.text]
@@ -236,9 +237,9 @@ def test_long_scene_is_saved_batch_by_batch(project, make_scene):
 
 def test_dismissed_event_cannot_be_restored(project, make_scene):
     scene = make_scene([WAREHOUSE])
-    endpoints = routes(project, WorldProvider(lambda sources: analysis(eventi=[
-        {"testo": "Milo ha consegnato a Lia una mappa in segreto", "noto_a": "presenti", "message_number": 3,
-         "citazione": "Nel magazzino Lia riceve"},
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(events=[
+        {"text": "Milo ha consegnato a Lia una mappa in segreto", "known_by": "present", "message_number": 3,
+         "quote": "Nel magazzino Lia riceve"},
     ])))
     event = endpoints["POST /analyze"](scene.id).events[0]
     endpoints["PUT /events/{event_id}"](scene.id, event.id, ProposalReview(status="dismissed"))
@@ -250,10 +251,10 @@ def test_dismissed_event_cannot_be_restored(project, make_scene):
 def test_newer_proposal_supersedes_only_uncorrected_pending_facts(project, make_scene, edited):
     scene = make_scene([WAREHOUSE])
     replies = iter([
-        analysis(personaggi=[{"nome": "Lia", "testo": "Lia è nel magazzino con una mappa.", "message_number": 3,
-                              "citazione": "Nel magazzino Lia riceve"}]),
-        analysis(personaggi=[{"nome": "lia", "testo": "Lia è tornata al ponte con la mappa.", "message_number": 5,
-                              "citazione": "Al ponte il consiglio ha raddoppiato le guardie"}]),
+        analysis(characters=[{"name": "Lia", "text": "Lia è nel magazzino con una mappa.", "message_number": 3,
+                              "quote": "Nel magazzino Lia riceve"}]),
+        analysis(characters=[{"name": "lia", "text": "Lia è tornata al ponte con la mappa.", "message_number": 5,
+                              "quote": "Al ponte il consiglio ha raddoppiato le guardie"}]),
     ])
     endpoints = routes(project, WorldProvider(lambda sources: next(replies)))
     original, = endpoints["POST /analyze"](scene.id).facts
@@ -273,7 +274,7 @@ def test_newer_proposal_supersedes_only_uncorrected_pending_facts(project, make_
 def test_markdown_endpoint_matches_the_file(project, make_scene):
     scene = make_scene([WAREHOUSE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis()))
-    endpoints["POST /facts/manual"](scene.id, world.ManualFact(kind="luogo", subject="Valdombra", text="Il ponte è chiuso."))
+    endpoints["POST /facts/manual"](scene.id, world.ManualFact(kind="location", subject="Valdombra", text="Il ponte è chiuso."))
     text = endpoints["GET /markdown"](scene.id).markdown
     assert text in (world.campaign_dir(project, scene) / "world_state.md").read_text()
     assert "### Valdombra" in text
@@ -283,13 +284,13 @@ def test_new_event_repeating_an_earlier_one_is_dismissed(project, make_scene):
     scene = make_scene([WAREHOUSE])
     archive = world.read_world(project, scene)
     archive.events.append(world.WorldEvent(
-        id="consegna", text="Milo ha consegnato a Lia una mappa in segreto", known_by="segreto", evidence=None, status="approved",
+        id="consegna", text="Milo ha consegnato a Lia una mappa in segreto", known_by="secret", evidence=None, status="approved",
     ))
     world.save_world(project, scene, archive)
     endpoints = routes(project, WorldProvider(
-        lambda sources: analysis(eventi=[{"testo": "Milo ha dato a Lia una mappa in privato", "noto_a": "segreto",
-                                          "message_number": 3, "citazione": "Nel magazzino Lia riceve"}]),
-        unify={"ripetizioni": [{"nuovo": 2, "precedente": 1}, {"nuovo": 1, "precedente": 2}]},
+        lambda sources: analysis(events=[{"text": "Milo ha dato a Lia una mappa in privato", "known_by": "secret",
+                                          "message_number": 3, "quote": "Nel magazzino Lia riceve"}]),
+        unify={"repetitions": [{"new": 2, "earlier": 1}, {"new": 1, "earlier": 2}]},
     ))
     state = endpoints["POST /analyze"](scene.id)
     assert [event.status for event in state.events] == ["approved", "dismissed"]
@@ -304,16 +305,16 @@ def test_world_deduplication_ignores_comparisons_changed_by_an_edit(project, mak
     scene = make_scene([WAREHOUSE])
     world.save_world(project, scene, world.WorldArchive(events=[event("e1", "Lia ha ricevuto una mappa.")]))
     provider = WorldProvider(
-        lambda sources: analysis(eventi=[{"testo": "Milo ha dato una mappa a Lia", "noto_a": "segreto",
-                                          "message_number": 3, "citazione": "Nel magazzino Lia riceve"}]),
-        unify={"ripetizioni": [{"nuovo": 2, "precedente": 1}]},
+        lambda sources: analysis(events=[{"text": "Milo ha dato una mappa a Lia", "known_by": "secret",
+                                          "message_number": 3, "quote": "Nel magazzino Lia riceve"}]),
+        unify={"repetitions": [{"new": 2, "earlier": 1}]},
     )
     endpoints = routes(project, provider)
     structured_chat = provider.structured_chat
     revised_text = "I soldati hanno controllato le casse."
 
     def edit_while_comparing(messages, schema):
-        if "primo_nuovo" in json.loads(messages[1]["content"]):
+        if "first_new" in json.loads(messages[1]["content"]):
             compared = world.read_world(project, scene).events[edited_index]
             endpoints["PATCH /events/{event_id}"](scene.id, compared.id, world.WorldEventEdit(text=revised_text))
         return structured_chat(messages, schema)
@@ -322,3 +323,12 @@ def test_world_deduplication_ignores_comparisons_changed_by_an_edit(project, mak
     state = endpoints["POST /analyze"](scene.id)
     assert [item.status for item in state.events] == ["pending", "pending"]
     assert state.events[edited_index].text == revised_text
+
+
+def test_archives_with_italian_values_are_read():
+    archive = world.WorldArchive.model_validate({
+        "events": [{"id": "e1", "text": "Prima", "known_by": "segreto", "evidence": None}],
+        "facts": [{"id": "f1", "kind": "luogo", "subject": "Ponte", "text": "Chiuso", "origin": "manual",
+                   "created_at": "2026-01-01T00:00:00Z"}],
+    })
+    assert (archive.events[0].known_by, archive.facts[0].kind) == ("secret", "location")

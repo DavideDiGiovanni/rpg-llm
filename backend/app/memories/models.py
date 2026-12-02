@@ -58,15 +58,15 @@ class RecalledMemory(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    ricordo: MemoryText
-    messaggio: Annotated[int, Field(strict=True, gt=0)]
-    intensita: Intensity
+    memory: MemoryText
+    message: Annotated[int, Field(strict=True, gt=0)]
+    intensity: Intensity
 
 
 class Recollection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    ricordi: Annotated[list[RecalledMemory], Field(max_length=RECALL_MAX)]
+    memories: Annotated[list[RecalledMemory], Field(max_length=RECALL_MAX)]
 
 
 class MemoryContent(BaseModel):
@@ -81,16 +81,16 @@ class MemoryEdit(MemoryContent):
 
 
 class MemoryRepetition(Repetition):
-    esito: Literal["duplicato", "integrazione"]
+    outcome: Literal["duplicate", "integration"]
     # The single memory that joins the two, for an integration.
-    testo: MemoryText | None = None
-    fonte: MemorySource | None = None
+    text: MemoryText | None = None
+    source: MemorySource | None = None
 
 
 class MemoryUnification(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    ripetizioni: Annotated[list[MemoryRepetition], Field(max_length=10)]
+    repetitions: Annotated[list[MemoryRepetition], Field(max_length=10)]
 
 
 EntryStatus = Literal["pending", "approved", "dismissed", "archived"]

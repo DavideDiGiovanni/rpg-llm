@@ -67,7 +67,7 @@ def memories_router(
         if character is None:
             return MarkdownText(markdown="")
         archive = read_archive(project, session, character)
-        return MarkdownText(markdown=archive_markdown(project, session, archive, character))
+        return MarkdownText(markdown=archive_markdown(project, session, archive, read_settings().language, character))
 
     @router.post("/analyze")
     def analyze_memories(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:

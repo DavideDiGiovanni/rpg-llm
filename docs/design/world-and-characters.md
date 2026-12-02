@@ -44,7 +44,6 @@
 - The models and the choice windows receive the card as text: the body, then its data with labels in the interface language, such as «Debolezza», «Cosa si sa in giro», «Presso chi vive a …» and «Rapporti», with places and people by name.
 - Location cards and `world.md` have no front matter.
 - The cards written before, with their data in Italian sections (`## Cosa si sa in giro` with `Vive a:` and `Noto a:`, `## Rapporti`, `Debolezza:` and `Modo di parlare:` in `## Carattere`), are converted at startup and on import (`backend/app/core/legacy.py`). A link becomes an id, a name without a link becomes the card with that title when no other card has it, a line with several names joined by «e» becomes one relation each, and a place the world does not have stays as written. Lines and text that fit no field stay in the body. Before the conversion each card is copied to `.local/migrations/<date and time>/`; a card that already has a front matter, or has no data to move, is left alone.
-- The draft of a new NPC in **End scene** still asks the model for the card in that older format (`config/templates/npc-draft.md`), converted in the same way, until its prompt moves to JSON fields in phase 29d.
 - Moving a location will have to rewrite every `home` and `place` that names it or a location inside it. No window moves locations yet.
 
 ## What characters know of each other

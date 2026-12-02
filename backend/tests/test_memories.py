@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app.core.models import Message, SceneSelection, TimeAdvance
+from app.core.prompts import prompt_rules
 from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import ChatResult, ProviderError, Settings, default_memory_profile
@@ -109,15 +110,15 @@ def test_english_quote_that_excludes_the_npc_is_not_evidence(dialogue, negation)
 
 
 def test_analysis_identifies_the_player_character_and_labels_roles(project, dialogue):
-    instructions = project.prompt_rules("memory", "it")
+    instructions = prompt_rules("memory", "it")
     messages = analysis_messages(
-        dialogue, "Lia", [], 0, 2, 0, instructions=instructions, player_name="Lasher", location="Ponte › Valdombra",
+        dialogue, "Lia", [], 0, 2, 0, instructions=instructions, language="it", player_name="Lasher", location="Ponte › Valdombra",
         others=["Berto"],
     )
     sources = json.loads(messages[1]["content"])
-    assert sources["png"] == "Lia" and sources["personaggio_del_giocatore"] == "Lasher"
-    assert sources["luogo_della_scena"] == "Ponte › Valdombra" and sources["altri_png_presenti"] == ["Berto"]
-    assert [message["ruolo"] for message in sources["nuovi_messaggi"]] == ["giocatore", "narratore"]
+    assert sources["npc"] == "Lia" and sources["player_character"] == "Lasher"
+    assert sources["scene_location"] == "Ponte › Valdombra" and sources["other_npcs_present"] == ["Berto"]
+    assert [message["role"] for message in sources["new_messages"]] == ["player", "narrator"]
 
 
 def reply(*proposals):
@@ -137,9 +138,10 @@ def test_rejected_batch_gets_a_second_attempt_with_the_error(dialogue):
             text = "Lia ti ha dato un consiglio" if len(requests) == 1 else "Lia ha consigliato il sentiero del canale"
             return ChatResult(content=reply((2, "Segui il sentiero lungo il canale", text)), done_reason="stop")
 
-    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", player_name="Ada")
+    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", language="it", player_name="Ada")
     batch = extract(
         default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", messages, 0, 2, 0, set(), records.append,
+        language="it",
     )
     assert [record["attempt"] for record in records] == [1, 2]
     assert "seconda persona" in requests[1]
@@ -225,7 +227,7 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     other = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
     view = read_memories(project, other)
     assert view.analyzed_messages == 0 and [item.session for item in view.entries] == [scene.id]
-    context = memory_context(project, other, 1024)
+    context = memory_context(project, other, 1024, "it")
     assert entry.text in context and "Lia ha una sorella al mulino." in context
 
 
@@ -248,9 +250,9 @@ def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
         def structured_chat(self, messages, schema):
             sources = json.loads(messages[1]["content"])
             self.requests.append(sources)
-            if sources["png"] == "Lia":
+            if sources["npc"] == "Lia":
                 content = reply((1, "Lia trova una chiave nel fango.", "Lia ha trovato una chiave"))
-            elif sources["numeri_validi_per_evidence"] == [5]:
+            elif sources["valid_evidence_numbers"] == [5]:
                 content = reply(
                     (3, "Berto ascolta il viandante da lontano.", "Berto ha appreso il nome del viandante"),
                     (5, "Berto raggiunge il ponte e vede la lanterna del viandante.", "Berto ha visto la lanterna"),
@@ -266,12 +268,12 @@ def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
     assert [entry.message_numbers for entry in berto.entries] == [[5]]
     assert read_memories(project, scene).analyzed_messages == 0
     assert last_turn_lock(project, scene) == "error.turn.memories_analyzed"
-    assert provider.requests[0]["raccordo"] == []
-    assert [message["message_number"] for message in provider.requests[0]["nuovi_messaggi"]] == [5]
+    assert provider.requests[0]["lead_in"] == []
+    assert [message["message_number"] for message in provider.requests[0]["new_messages"]] == [5]
 
     lia = analyze(scene.id)
     assert [entry.message_numbers for entry in lia.entries] == [[1]]
-    assert [message["message_number"] for message in provider.requests[1]["nuovi_messaggi"]] == [1, 2, 3, 5]
+    assert [message["message_number"] for message in provider.requests[1]["new_messages"]] == [1, 2, 3, 5]
     review(scene.id, berto.entries[0].id, EntryReview(status="approved"), character="berto")
     assert read_memories(project, scene).entries[0].status == "pending"
 
@@ -280,7 +282,7 @@ def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
     project.save(scene)
     assert analyze(scene.id, character="berto").analyzed_messages == 7
     assert read_memories(project, scene).analyzed_messages == 5
-    assert [message["message_number"] for message in provider.requests[-1]["raccordo"]] == [5]
+    assert [message["message_number"] for message in provider.requests[-1]["lead_in"]] == [5]
     assert analyze(scene.id, character="berto").analyzed_messages == 7
     assert len(provider.requests) == 3
 
@@ -291,7 +293,7 @@ def test_memory_reads_and_analyses_do_nothing_without_a_cast(project, campaign):
     analyze, _review = endpoints(project, provider)
     assert analyze(scene.id) == MemoryAnalysisResult()
     assert read_memories(project, scene) == MemoryState()
-    assert memory_context(project, scene, 1024) == ""
+    assert memory_context(project, scene, 1024, "it") == ""
     with pytest.raises(AppError) as error:
         analyze(scene.id, character="lia")
     assert error.value.status_code == 404
@@ -330,8 +332,8 @@ def test_extraction_retries_a_player_name_from_an_unused_card(project, make_scen
     class Provider:
         def structured_chat(self, messages, schema):
             sources = json.loads(messages[1]["content"])
-            assert sources["personaggio_del_giocatore"] == "Lasher"
-            retry = "Un tentativo ha prodotto questo errore" in messages[0]["content"]
+            assert sources["player_character"] == "Lasher"
+            retry = "An attempt produced this error" in messages[0]["content"]
             name = "Lasher" if retry else "Viandante"
             content = reply((3, scene.messages[2].content, f"{name} ha offerto una chiave a Lia"))
             return ChatResult(content=content, done_reason="stop")
@@ -471,21 +473,21 @@ def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
             (3, "«Che insolenza!» esclama Lia", "Lia si è indignata per l'insolenza del viandante"),
             (3, "Lia chiude il cancello", "Lia ha chiuso di nuovo il cancello"),
         ),
-        unify={"ripetizioni": [
-            {"nuovo": 3, "precedente": 1, "esito": "integrazione",
-             "testo": "Il viandante ha alzato la voce insultando il re", "fonte": "vissuto in prima persona"},
-            {"nuovo": 5, "precedente": 4, "esito": "integrazione",
-             "testo": "Lia si è indignata vedendo il viandante contestare il re", "fonte": "vissuto in prima persona"},
-            {"nuovo": 4, "precedente": 2, "esito": "duplicato"},
-            {"nuovo": 6, "precedente": 2, "esito": "duplicato"},
+        unify={"repetitions": [
+            {"new": 3, "earlier": 1, "outcome": "integration",
+             "text": "Il viandante ha alzato la voce insultando il re", "source": "vissuto in prima persona"},
+            {"new": 5, "earlier": 4, "outcome": "integration",
+             "text": "Lia si è indignata vedendo il viandante contestare il re", "source": "vissuto in prima persona"},
+            {"new": 4, "earlier": 2, "outcome": "duplicate"},
+            {"new": 6, "earlier": 2, "outcome": "duplicate"},
         ]},
     )
     analyze, review = endpoints(project, provider)
     result = analyze(scene.id)
-    assert [item["numero"] for item in provider.unify_requests[0]["voci"]] == [1, 2, 3, 4, 5, 6]
-    assert provider.unify_requests[0]["primo_nuovo"] == 3
-    assert provider.unify_requests[0]["voci"][2]["scena"] == provider.unify_requests[0]["voci"][3]["scena"]
-    assert provider.unify_requests[0]["voci"][2]["messaggi"] == [3]
+    assert [item["number"] for item in provider.unify_requests[0]["items"]] == [1, 2, 3, 4, 5, 6]
+    assert provider.unify_requests[0]["first_new"] == 3
+    assert provider.unify_requests[0]["items"][2]["scene"] == provider.unify_requests[0]["items"][3]["scene"]
+    assert provider.unify_requests[0]["items"][2]["messages"] == [3]
     pending = [entry for entry in result.entries if entry.status == "pending"]
     assert [(entry.text, entry.merged_from) for entry in pending] == [
         ("Il viandante ha alzato la voce insultando il re", ["insulto"]),
@@ -505,7 +507,7 @@ def test_failed_unification_keeps_the_proposals(project, make_scene):
     ]))
     provider = FakeProvider(
         lambda _first_new: reply((3, "Lia chiude il cancello", "Lia ha chiuso il cancello")),
-        unify={"ripetizioni": "nessuna"},
+        unify={"repetitions": "nessuna"},
     )
     analyze, _review = endpoints(project, provider)
     result = analyze(scene.id)

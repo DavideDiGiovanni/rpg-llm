@@ -14,8 +14,9 @@ from app.world.state import facts_in_force, read_world
 from tests.conftest import JsonProvider, all_routes
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 def plan_provider(actions):
-    return JsonProvider({"azioni": actions})
+    return JsonProvider({"actions": actions})
 
 
 def routes(project, provider=None):
@@ -24,7 +25,7 @@ def routes(project, provider=None):
 
 
 def action(who, text, situation=""):
-    return {"chi": who, "testo": text, "noto_a": "pubblico", "situazione": situation}
+    return {"who": who, "text": text, "known_by": "public", "situation": situation}
 
 
 def test_passing_time_marks_the_transcript_and_moves_both_dates(project, make_scene):
@@ -54,27 +55,27 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
         project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
         language="it",
     )
-    assert len(plan.azioni) == 2 and provider.requests[0]["massimo_azioni"] == 2
+    assert len(plan.actions) == 2 and provider.requests[0]["max_actions"] == 2
     plan = propose_offscreen(
         project, project.read(scene.id), OffscreenRequest(since=StoryDate(), note="Il viandante dorme."),
         game, lambda _profile: provider, language="it",
     )
-    assert len(plan.azioni) == 4
+    assert len(plan.actions) == 4
     request = provider.requests[1]
-    assert request["massimo_azioni"] == 8
-    assert request["nota_del_giocatore"] == "Il viandante dorme."
-    assert request["nome_del_personaggio_del_giocatore"] == "Viandante"
-    assert request["personaggio_del_giocatore"].startswith("Un mantello cerato")
-    assert [character["nome"] for character in request["personaggi"]] == ["Lia"]
-    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["chi"]["enum"] == ["Lia"]
-    assert (request["dal"], request["al"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
+    assert request["max_actions"] == 8
+    assert request["player_note"] == "Il viandante dorme."
+    assert request["player_character_name"] == "Viandante"
+    assert request["player_character"].startswith("Un mantello cerato")
+    assert [character["name"] for character in request["characters"]] == ["Lia"]
+    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] == ["Lia"]
+    assert (request["since"], request["until"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
 
 
 def test_no_proposal_when_no_time_passed(project, make_scene):
     scene = make_scene([])
     provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
     plan = propose_offscreen(project, scene, OffscreenRequest(since=StoryDate()), None, lambda _profile: provider, language="it")
-    assert plan.azioni == [] and provider.requests == []
+    assert plan.actions == [] and provider.requests == []
 
 
 def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(project, make_scene):
@@ -88,10 +89,10 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(project, scene, OffscreenRequest(since=since), game, lambda _profile: provider, language="it")
     request, = provider.requests
-    assert request["giorni_trascorsi"] == 1 and request["massimo_azioni"] == 5
-    assert request["al"] == "Anno 2, primavera, giorno 1, mattina"
-    assert request["condizioni_all_arrivo"] == campaign.weather(campaign.date).label()
-    apply_offscreen(project, scene, plan)
+    assert request["days_passed"] == 1 and request["max_actions"] == 5
+    assert request["until"] == "Anno 2, primavera, giorno 1, mattina"
+    assert request["weather_on_arrival"] == campaign.weather(campaign.date).label()
+    apply_offscreen(project, scene, plan, language="it")
     assert read_world(project, scene).events[-1].story_date == campaign.date
     assert read_archive(project, scene).entries[-1].story_date == campaign.date
 
@@ -99,11 +100,11 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
 def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(project, make_scene):
     scene = make_scene([])
     project.end_scene(scene.id, TimeAdvance(kind="giorni", days=2, moment="mattina"))
-    plan = OffscreenPlan(azioni=[
+    plan = OffscreenPlan(actions=[
         OffscreenAction(**action("Lia", "Lia è tornata a casa del padre.", "Lia è a casa del padre, con il braccio fasciato.")),
         OffscreenAction(**action("Berto", "Berto ha chiuso la locanda per tre giorni.")),
     ])
-    result = apply_offscreen(project, project.read(scene.id), plan)
+    result = apply_offscreen(project, project.read(scene.id), plan, language="it")
     assert (result.events, result.memories) == (2, 1)
 
     world = read_world(project, scene)
@@ -120,7 +121,7 @@ def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(projec
     ]
     assert "Lia è tornata a casa del padre." in (project.npc_campaign_dir(scene) / "memories.md").read_text()
 
-    again = apply_offscreen(project, project.read(scene.id), plan)
+    again = apply_offscreen(project, project.read(scene.id), plan, language="it")
     assert (again.events, again.memories) == (0, 0)
 
 
@@ -135,7 +136,7 @@ def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_
         project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
         language="it",
     )
-    apply_offscreen(project, project.read(scene.id), plan)
+    apply_offscreen(project, project.read(scene.id), plan, language="it")
 
     world = read_world(project, scene)
     assert world.events[-1].text == text
@@ -178,17 +179,17 @@ def test_offscreen_preview_can_be_retried_before_closing(project, campaign, make
     propose = endpoint["/api/sessions/{session_id}/offscreen"]
     request = OffscreenRequest(since=campaign.date, advance=TimeAdvance(kind="giorni", days=2))
     valid_reply = provider.reply
-    provider.reply = {"azioni": [{"chi": "Lia"}]}
+    provider.reply = {"actions": [{"who": "Lia"}]}
     with pytest.raises(ProviderError):
         propose(scene.id, request)
     assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
     provider.reply = valid_reply
     plan = propose(scene.id, request)
-    assert provider.requests[-1]["al"] == StoryDate(day=3).label()
+    assert provider.requests[-1]["until"] == StoryDate(day=3).label()
     assert project.read(scene.id) == scene and read_world(project, scene).events == []
 
     ended = endpoint["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(
-        kind="giorni", days=2, since=campaign.date, expected_updated_at=scene.updated_at, azioni=plan.azioni,
+        kind="giorni", days=2, since=campaign.date, expected_updated_at=scene.updated_at, actions=plan.actions,
     ))
     assert ended.session.closed and ended.campaign.date == StoryDate(day=3)
     assert read_world(project, scene).events[-1].story_date == ended.campaign.date
@@ -213,7 +214,7 @@ def test_failed_next_opening_allows_trying_end_scene_again(project, campaign, ma
     text = "Lia ha fatto la ronda."
     advance = EndSceneProgress(
         kind="giorni", since=campaign.date, expected_updated_at=scene.updated_at,
-        azioni=[OffscreenAction(**action("Lia", text))],
+        actions=[OffscreenAction(**action("Lia", text))],
         next_scene=SceneSelection(campaign=campaign.id, location="valdombra", character="lia"),
     )
     with pytest.raises(ProviderError):
@@ -237,7 +238,7 @@ def test_failed_time_write_restores_campaign_scene_and_actions(project, campaign
         raise OSError("could not finish saving")
 
     monkeypatch.setattr(Project, "close_scene", fail_after_close)
-    advance = EndSceneProgress(kind="giorni", azioni=[OffscreenAction(**action("Lia", "Lia ha chiuso il ponte."))])
+    advance = EndSceneProgress(kind="giorni", actions=[OffscreenAction(**action("Lia", "Lia ha chiuso il ponte."))])
     with pytest.raises(OSError):
         routes(project)["/api/sessions/{session_id}/end"](scene.id, advance)
 

@@ -1,0 +1,154 @@
+# Short pieces of the prompts: headings, one-line rules and labels. {name} placeholders are filled by the app.
+
+# Narrator prompt
+setting.world: "# World lore"
+setting.location: "# Scene location"
+location.placement: "Placement, from the innermost to the outermost: {names}."
+location.containing: "## Locations containing the scene's location"
+narrator.direction: |-
+  # Campaign plot and direction
+  This is the story the player wants to live in this campaign. Steer events, NPCs and situations in that direction, introducing it gradually when the scene allows. Do not decide for the player character and do not let the NPCs know what they cannot know.
+narrator.main_npc: "# Main NPC"
+narrator.scene_npcs: "# Scene NPC"
+presence.rules: |-
+  # NPC presence and knowledge
+  Respect the presence points even when you rebuild events from a summary. An NPC may know facts from before their arrival if they already knew them or learned them in play. Use each NPC's card, memories and point of view for that character only.
+presence.left: >-
+  - {name}: left the scene at message {message}, "{excerpt}". Since then they take no part in the scene: they do
+  not speak, do not act, nobody addresses them as if they could answer, and they do not know what happens.
+presence.leaving: "- {name}: is in the scene and must leave it in the next reply."
+presence.from_start: "- {name}: is present from the start of the scene."
+presence.from_message: "- {name}: is present from message {message}, \"{excerpt}\". They were absent before."
+presence.entering: "- {name}: absent so far, must enter the scene in the next reply."
+presence.heard_player: "- {name}: is present from the player's message you are answering and heard it."
+presence.from_reply: "- {name}: is present from the reply you are about to write and did not hear the player's message you are answering."
+presence.none: |-
+  # NPC presence
+  No NPC assigned. Portray the world and whoever emerges from the situation.
+player.details: "# Player character: observable details"
+player.reputation: |-
+  # Player character's reputation
+  This is what is said of the player character, place by place. An NPC knows a rumor if they live in the given location or in one inside it, wherever the scene takes place; the rumors known everywhere are known to everyone. The others have at most heard vague talk of it.
+moment.date: |-
+  # Story moment
+  {date}.
+moment.before_scene: "Before this scene: {note}"
+moment.weather: "Conditions of the day: {weather}."
+
+# Scene opening
+opening.task: "# Task for the opening"
+opening.actions: |-
+  # Actions confirmed before the opening
+  They have already happened. Their consequences update the earlier state. Respect who knows about them.
+opening.request: |-
+  # Location chosen for this opening
+  {location}
+
+  # Base text of the location
+
+  {opening}
+opening.past: "# Opening already happened"
+
+# Narrator requests
+list.and: "{items} and {last}"
+entrance.heading: "# NPC entrance"
+entrance.together: >-
+  Present them together, at the same moment and in the same situation, consistently with their roles and
+  relationships, without having them arrive one after the other.
+entrance.request: "Out-of-game request: bring {names} into the scene."
+exit.heading: "# NPC exit"
+exit.request: "Out-of-game request: have {name} leave the scene."
+pass_turn.heading: "# Turn passed"
+pass_turn.request: "The player passes the turn."
+pass_turn.direction: "The player's direction for this stretch: {direction}"
+out_of_game.heading: "# Out of game"
+out_of_game.reminder: "(Answer out of game, as the game master at the table: plain text, no italics, one or two sentences, then stop.)"
+regenerate.direction: |-
+  # Direction for this version
+  Rewrite the reply following this direction from the player: {direction}
+
+# Scenes in turns
+turns.heading: "# Scene in turns"
+turns.cast: "Do not have {names} speak or act: say only what can be perceived of them and the outcomes of their attempts."
+turns.narrator: "Narrator's turn."
+turns.npc_turn: "{name}'s turn."
+turns.npc_leaves: "{name}'s turn: leaves the scene."
+turns.passed: "{name}, passes"
+turns.present: "# Present"
+turns.player: "- {name}: the player character."
+turns.npc: "- {name}: NPC with a card, plays their own turns."
+turns.yours: "# Your turn: you are {name}"
+turns.write: "Now write {name}'s turn in the first person, as {name}, or pass."
+turn_entrance.now: "Bring {names} into the scene now. Start again from the last narrated moment and from the established facts. The request is out of game."
+turn_entrance.after: "First resolve the attempts left open. Then, in the same reply, bring {names} into the scene."
+
+# Scene summary
+summary.heading: |-
+  # Summary of earlier turns
+  Use these notes as past events. The later turns update the situation. When a detail is missing from both, keep the uncertainty.
+summary.request: |-
+  Turns to consolidate:
+  {turns}
+  Previous summary to update: {previous}
+summary.recorded: |-
+  Already recorded, do not repeat:
+  {recorded}
+summary.no_changes: "NO CHANGES"
+summary.unchanged: "The earlier turns did not change the situation."
+summary.narrator: "narrator"
+
+# What the characters know of each other
+knowledge.heading: |-
+  # What they know of each other
+  What each character knew of the others before this scene, besides the relationships on their card. The rest of an NPC's card is secret to the others until they discover it in play.
+knowledge.heard: "- {knower} knows of {known} only what is said around: \"{text}\""
+knowledge.unknown: "- {knower} does not know {known}'s reputation: they know only what the relationships on their card say, if any, and what they see or discover in play."
+knowledge.everywhere: "everywhere"
+knowledge.player_known: "- {name} knows the player character's reputation: {places}."
+knowledge.player_unknown: "- {name} does not know the player character's reputation."
+knowledge.player: "The player character"
+
+# World state
+world.heading: |-
+  # World state
+
+  What really happened in this campaign. The NPCs know only what they saw, heard or learned: a secret fact, or one known only to those present, stays unknown to the others.
+world.character_section: "## Characters"
+world.location_section: "## Locations"
+world.events: "## Events"
+world.no_events: "No approved events."
+world.known_by.public: "known to everyone"
+world.known_by.present: "known only to those present"
+world.known_by.secret: "secret"
+
+# Memory analysis
+memory.lived: "experienced firsthand"
+memory.turns_note: "The messages with role \"{npc} (this NPC)\" are what {npc} said and did; all the others are what {npc} perceived."
+memory.turns_note_first_person: "The messages with role \"{npc} (this NPC)\" are what you said and did; all the others are what you perceived."
+check.retry: 'An attempt produced this error: {correction} If the new messages hold no episode to remember, return {"proposals":[]}.'
+check.second_person: "The memory addresses the player in the second person. Instead of you or your, use the player character's name or a short description."
+check.narrator_source: "The source must say how the NPC learned the fact, without the narrator. In source write how the NPC learned the fact, for example \"experienced firsthand\" or \"told by Milo\"."
+check.evidence_count: "Each proposed memory must have exactly one quote that supports it. Copy a continuous, identical passage of a narrator message and use its message_number."
+check.message_range: "The Memory model quoted a message outside the narrator's new turns. Copy a continuous, identical passage of a narrator message and use its message_number."
+check.quote_mismatch: "The Memory model quoted a passage that does not match the transcript. Copy a continuous, identical passage of a narrator message and use its message_number."
+check.unreadable: "The Memory model returned no readable proposals. Copy a continuous, identical passage of a narrator message and use its message_number."
+check.not_known: "The quote states that {npc} does not know the fact. Remember only what {npc} perceived or lived through."
+check.copied_words: "The memory copies the narration instead of summing up the fact. In text sum up the fact in new words, in a short sentence in the past tense."
+check.unused_player: "The memory names another player character with no trace in the scene. Use only the names found in the messages or in the memories."
+
+# NPC profile
+profile.voice_third: "Write in the third person."
+profile.voice_first: "Write in the first person, as the NPC speaking of themselves: \"I am more wary than I used to be\", \"I trust Milo, but…\". Call other people by name and never use \"you\" or \"your\"."
+
+# Memories of an NPC
+memories.heading: |-
+  # Memories of {npc}
+
+  {npc}'s subjective memories and opinions in this campaign; the other characters know only what they have learned. When the profile contrasts with the base card, the profile prevails.
+memories.first_person: "The first-person parts were written by {npc}: \"I\" is {npc}."
+memories.now: "## Who they are now"
+memories.relationships: "## What they think of…"
+memories.pinned: "## Key memories"
+memories.list: "## Memories"
+memories.none: "No approved memories."
+memories.notes: "# Notes on {npc}"

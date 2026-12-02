@@ -19,7 +19,7 @@ function setupWorld(onChanged) {
     for (const fact of facts) {
       if (fact.status === "approved") inForce.set(`${fact.kind}|${fact.subject.toLowerCase()}`, fact);
     }
-    return [...inForce.values()].sort((a, b) => (a.kind !== "personaggio") - (b.kind !== "personaggio")
+    return [...inForce.values()].sort((a, b) => (a.kind !== "character") - (b.kind !== "character")
       || a.subject.localeCompare(b.subject, locale));
   }
 
@@ -55,9 +55,9 @@ function setupWorld(onChanged) {
     const events = view.data?.events ?? [];
     const inForce = factsInForce(facts);
     const approvedEvents = events.filter(({ status }) => status === "approved");
-    fillSection(byId("world-characters"), inForce.filter(({ kind }) => kind === "personaggio")
+    fillSection(byId("world-characters"), inForce.filter(({ kind }) => kind === "character")
       .map((fact) => factItem(view, fact)));
-    fillSection(byId("world-places"), inForce.filter(({ kind }) => kind === "luogo").map((fact) => factItem(view, fact)));
+    fillSection(byId("world-places"), inForce.filter(({ kind }) => kind === "location").map((fact) => factItem(view, fact)));
     fillSection(byId("world-events"), approvedEvents.map((event) => eventItem(view, event)));
     byId("world-empty").hidden = !view.data || Boolean(inForce.length || approvedEvents.length);
     updateStatus(view);
@@ -80,7 +80,7 @@ function setupWorld(onChanged) {
   }
 
   function openEditor(fact) {
-    editorKind.value = fact?.kind ?? "personaggio";
+    editorKind.value = fact?.kind ?? "character";
     editorSubject.value = fact?.subject ?? "";
     editorText.value = fact?.text ?? "";
     editor.hidden = false;

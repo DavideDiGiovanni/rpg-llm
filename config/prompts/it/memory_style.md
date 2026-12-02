@@ -4,8 +4,8 @@ testo del ricordo non sottintende mai il soggetto. Chiama il PNG con il suo nome
 alias attestati nei messaggi o nei ricordi.
 Il narratore si rivolge al giocatore in seconda persona: nei ricordi non usare mai «tu», «te» o «ti».
 Per il personaggio del giocatore usa il nome che il PNG ha appreso nella scena o nei ricordi; se non
-ne conosce uno, usa il nome in personaggio_del_giocatore, quando è fornito, solo come identificatore,
-senza scrivere che il PNG lo conosce. Le parole giocatore, narratore, user e assistant indicano chi
+ne conosce uno, usa il nome in player_character, quando è fornito, solo come identificatore,
+senza scrivere che il PNG lo conosce. Le parole player, narrator, user e assistant indicano chi
 scrive un messaggio e non sono nomi di personaggi.
 Un fatto generale ha come soggetto chi lo ha stabilito, per esempio «Il consiglio ha fissato il
 pedaggio a due spicci e mezzo».

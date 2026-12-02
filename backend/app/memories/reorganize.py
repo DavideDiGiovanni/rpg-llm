@@ -4,8 +4,10 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.models import Slug, scene_character
+from app.core.prompts import prompt_rules
 from app.core.storage import Project
 from app.core.tasks import CLAIMS
+from app.i18n import Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.llm.structured import ask_structured, json_request
@@ -29,37 +31,26 @@ class ReorganizeRequest(BaseModel):
 class MergeProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    numeri: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=2, max_length=3)]
-    testo: MemoryText
-    fonte: MemorySource
+    numbers: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=2, max_length=3)]
+    text: MemoryText
+    source: MemorySource
 
 
 class ArchiveProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    numero: Annotated[int, Field(strict=True, gt=0)]
-    motivo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)]
+    number: Annotated[int, Field(strict=True, gt=0)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)]
 
 
 class ReorganizeAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    fusioni: Annotated[list[MergeProposal], Field(max_length=8)]
-    archiviazioni: Annotated[list[ArchiveProposal], Field(max_length=10)]
+    merges: Annotated[list[MergeProposal], Field(max_length=8)]
+    archives: Annotated[list[ArchiveProposal], Field(max_length=10)]
 
 
 REORGANIZE_SCHEMA = ReorganizeAnalysis.model_json_schema()
-REORGANIZE_INSTRUCTIONS = """Riordina i ricordi del PNG indicato, così restano pochi e chiari in una campagna lunga.
-Ricevi i ricordi approvati, numerati dal più vecchio al più recente, ciascuno con la fonte.
-Proponi due tipi di modifiche:
-- fusioni: da due a tre ricordi che descrivono lo stesso episodio o lo stesso fatto diventano un ricordo
-  solo. Il testo fuso conserva tutti i fatti e i nomi dei ricordi d'origine e non aggiunge nulla. La fonte
-  unisce le fonti d'origine, per esempio «vissuto in prima persona e detto da Berto».
-- archiviazioni: un ricordo superato da uno più recente, per esempio una posizione o un accordo che
-  un ricordo successivo cambia. Indica il motivo in una frase. I ricordi lievi sbiadiscono da soli con
-  il tempo: non archiviarli solo perché sono poco importanti.
-Ogni ricordo indica la sua intensità. Ogni ricordo compare al massimo in una proposta. Se i ricordi sono già in ordine, restituisci {"fusioni":[],"archiviazioni":[]}.
-"""
 
 
 def reorganize_candidates(archive: MemoryArchive) -> list[MemoryEntry]:
@@ -74,15 +65,15 @@ def reorganize_candidates(archive: MemoryArchive) -> list[MemoryEntry]:
     return candidates[-REORGANIZE_LIMIT:]
 
 
-def reorganize_messages(npc: str, candidates: list[MemoryEntry], style: str) -> list[ChatMessage]:
+def reorganize_messages(npc: str, candidates: list[MemoryEntry], language: Language, style: str) -> list[ChatMessage]:
     sources = {
-        "png": npc,
-        "ricordi": [
-            {"numero": number, "testo": entry.text, "fonte": entry.source, "intensita": entry.intensity}
+        "npc": npc,
+        "memories": [
+            {"number": number, "text": entry.text, "source": entry.source, "intensity": entry.intensity}
             for number, entry in enumerate(candidates, start=1)
         ],
     }
-    return json_request(f"{REORGANIZE_INSTRUCTIONS}{style}", sources)
+    return json_request(f"{prompt_rules('memory_reorganize', language)}\n{style}", sources)
 
 
 def apply_proposals(
@@ -96,39 +87,39 @@ def apply_proposals(
 
     def unavailable(numbers: list[int]) -> str | None:
         if len(set(numbers)) != len(numbers) or any(number > len(candidates) for number in numbers):
-            return "Numeri di ricordo non validi."
+            return "Invalid memory numbers."
         if used & set(numbers):
-            return "Ricordo già usato in un'altra proposta."
+            return "Memory already used in another proposal."
         if any(by_id[candidates[number - 1].id].status != "approved" for number in numbers):
-            return "Ricordo non più approvato."
+            return "Memory no longer approved."
         return None
 
-    for merge in analysis.fusioni:
-        reason = unavailable(merge.numeri)
-        if reason is None and memory_id(merge.testo) in by_id:
-            reason = "Testo identico a un ricordo esistente."
+    for merge in analysis.merges:
+        reason = unavailable(merge.numbers)
+        if reason is None and memory_id(merge.text) in by_id:
+            reason = "Text identical to an existing memory."
         if reason:
-            outcomes.append({"kind": "merge", "numbers": merge.numeri, "outcome": "rejected", "reason": reason})
+            outcomes.append({"kind": "merge", "numbers": merge.numbers, "outcome": "rejected", "reason": reason})
             continue
-        used.update(merge.numeri)
-        sources = [candidates[number - 1] for number in merge.numeri]
+        used.update(merge.numbers)
+        sources = [candidates[number - 1] for number in merge.numbers]
         entry = MemoryEntry(
-            id=memory_id(merge.testo), text=merge.testo, source=merge.fonte, evidence=[], session=session_id,
+            id=memory_id(merge.text), text=merge.text, source=merge.source, evidence=[], session=session_id,
             message_numbers=[], origin="merge", merged_from=[source.id for source in sources], voice=voice,
             **joined_traits(sources),
         )
         archive.entries.append(entry)
         by_id[entry.id] = entry
-        outcomes.append({"kind": "merge", "numbers": merge.numeri, "outcome": "accepted", "id": entry.id})
-    for proposal in analysis.archiviazioni:
-        reason = unavailable([proposal.numero])
+        outcomes.append({"kind": "merge", "numbers": merge.numbers, "outcome": "accepted", "id": entry.id})
+    for proposal in analysis.archives:
+        reason = unavailable([proposal.number])
         if reason:
-            outcomes.append({"kind": "archive", "numbers": [proposal.numero], "outcome": "rejected", "reason": reason})
+            outcomes.append({"kind": "archive", "numbers": [proposal.number], "outcome": "rejected", "reason": reason})
             continue
-        used.add(proposal.numero)
-        archived = by_id[candidates[proposal.numero - 1].id]
-        archived.status, archived.archive_reason = "archived", proposal.motivo
-        outcomes.append({"kind": "archive", "numbers": [proposal.numero], "outcome": "accepted", "id": archived.id})
+        used.add(proposal.number)
+        archived = by_id[candidates[proposal.number - 1].id]
+        archived.status, archived.archive_reason = "archived", proposal.reason
+        outcomes.append({"kind": "archive", "numbers": [proposal.number], "outcome": "accepted", "id": archived.id})
     return outcomes
 
 
@@ -157,7 +148,9 @@ def reorganize_router(
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
             npc = project.npc_name(session, character)
             settings = read_settings()
-            messages = reorganize_messages(npc, candidates, memory_style(project, settings.language, settings.memory_voice))
+            messages = reorganize_messages(
+                npc, candidates, settings.language, memory_style(settings.language, settings.memory_voice),
+            )
             analysis, record = ask_structured(
                 project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
                 ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc, "character": character},

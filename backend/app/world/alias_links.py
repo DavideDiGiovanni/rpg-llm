@@ -10,10 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstra
 
 from app.campaign.cast import campaign_archive
 from app.core.models import Campaign, Slug
+from app.core.prompts import prompt_rules
 from app.core.schemas import ProposalReview
 from app.core.storage import Project, intro, without_title
 from app.core.tasks import CLAIMS
-from app.i18n import WRITTEN_IN, AppError, Language
+from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
@@ -45,17 +46,17 @@ AliasText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 class LinkProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    nomi: Annotated[list[AliasText], Field(min_length=1, max_length=6)]
+    names: Annotated[list[AliasText], Field(min_length=1, max_length=6)]
     # The number of a known person, or 0 for a new person without a card.
-    persona: Annotated[int, Field(strict=True, ge=0)]
-    ricordi: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=10)]
-    motivo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
+    person: Annotated[int, Field(strict=True, ge=0)]
+    memories: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=10)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=400)]
 
 
 class LinkAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    collegamenti: Annotated[list[LinkProposal], Field(max_length=8)]
+    links: Annotated[list[LinkProposal], Field(max_length=8)]
 
 
 class LinkRequest(BaseModel):
@@ -97,19 +98,6 @@ class CampaignNames(BaseModel):
 
 
 LINK_SCHEMA = LinkAnalysis.model_json_schema()
-LINK_INSTRUCTIONS = """Collega i nomi con cui i PNG di una campagna di gioco di ruolo indicano le persone.
-Ricevi le persone note, numerate, con i loro alias e la presentazione della scheda; i nomi da collegare,
-con i rapporti e lo stato del mondo in cui compaiono; i ricordi approvati dei PNG, numerati.
-Per ogni gruppo di nomi che indicano la stessa persona proponi un collegamento:
-- persona: il numero della persona nota a cui appartengono i nomi, oppure 0 per una persona nuova senza
-  scheda. Una persona nuova raccoglie almeno due nomi da collegare.
-- nomi: i nomi da collegare, scritti come in nomi_da_collegare.
-- ricordi: i numeri dei ricordi che provano il collegamento, fino a 10.
-- motivo: in una frase di al massimo 400 caratteri, perché i nomi indicano quella persona.
-Il personaggio del giocatore è spesso indicato con una descrizione, come «il viandante», oppure con il nome
-che ha dichiarato. Collega un nome soltanto quando almeno un ricordo lo prova: rapporti e stato del mondo aiutano a
-capire, ma la prova è un ricordo. Nel dubbio lascia fuori il nome. Ogni nome compare al massimo in un collegamento.
-Se non trovi collegamenti, restituisci {"collegamenti":[]}."""
 
 
 def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
@@ -134,8 +122,8 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
                 cited = [memory_id for memory_id in version.memories if memory_id in texts]
                 mention(version.person, Mention(who=npc, text=version.text, memories=cited))
     for fact in facts_in_force(read_campaign_world(project, campaign.world, campaign.id)):
-        if fact.kind == "personaggio":
-            mention(fact.subject, Mention(who="stato del mondo", text=fact.text))
+        if fact.kind == "character":
+            mention(fact.subject, Mention(who="world_state", text=fact.text))
     return names
 
 
@@ -167,28 +155,28 @@ def link_messages(
         return intro(without_title(project.card_body(world, person.card.kind, person.card.id)))
 
     sources = {
-        "persone": [
+        "people": [
             {
-                "numero": number, "nome": person.name, "alias": person.aliases,
-                "scheda": {"players": "personaggio del giocatore", "characters": "PNG"}.get(
-                    person.card.kind if person.card else "", "nessuna"),
-                "presentazione": presentation(person),
+                "number": number, "name": person.name, "aliases": person.aliases,
+                "card": {"players": "player_character", "characters": "npc"}.get(
+                    person.card.kind if person.card else "", "none"),
+                "introduction": presentation(person),
             }
             for number, person in enumerate(people, start=1)
         ],
-        "nomi_da_collegare": [
+        "names_to_link": [
             {
-                "nome": names.spelling[key],
-                "compare_in": [{"chi": found.who, "testo": found.text} for found in names.mentions[key]],
+                "name": names.spelling[key],
+                "appears_in": [{"who": found.who, "text": found.text} for found in names.mentions[key]],
             }
             for key in keys
         ],
-        "ricordi": [
-            {"numero": number, "png": names.memories[memory_id][0], "testo": names.memories[memory_id][1]}
+        "memories": [
+            {"number": number, "npc": names.memories[memory_id][0], "text": names.memories[memory_id][1]}
             for number, memory_id in enumerate(memory_ids, start=1)
         ],
     }
-    messages: list[ChatMessage] = json_request(f"{LINK_INSTRUCTIONS}\n{WRITTEN_IN[language]}", sources)
+    messages: list[ChatMessage] = json_request(prompt_rules("alias_links", language), sources)
     return messages, [names.memories[memory_id][1] for memory_id in memory_ids]
 
 
@@ -209,20 +197,20 @@ def apply_links(
     waiting = set(keys)
     now = datetime.now(UTC)
     outcomes: list[dict[str, Any]] = []
-    for proposal in analysis.collegamenti:
-        proposed = list(dict.fromkeys(key for key in map(name_key, proposal.nomi) if key in waiting))
-        cited = [memory_texts[number - 1] for number in dict.fromkeys(proposal.ricordi) if number <= len(memory_texts)]
+    for proposal in analysis.links:
+        proposed = list(dict.fromkeys(key for key in map(name_key, proposal.names) if key in waiting))
+        cited = [memory_texts[number - 1] for number in dict.fromkeys(proposal.memories) if number <= len(memory_texts)]
         if not proposed:
-            reason = "Nessuno dei nomi è da collegare."
-        elif proposal.persona > len(people):
-            reason = "La persona indicata non esiste."
-        elif proposal.persona == 0 and len(proposed) < 2:
-            reason = "Una persona nuova raccoglie almeno due nomi."
+            reason = "None of the names is waiting to be linked."
+        elif proposal.person > len(people):
+            reason = "The person does not exist."
+        elif proposal.person == 0 and len(proposed) < 2:
+            reason = "A new person gathers at least two names."
         elif not cited:
-            reason = "La proposta non cita ricordi approvati."
+            reason = "The proposal cites no approved memory."
         else:
-            if proposal.persona:
-                person = stored_person(archive, people[proposal.persona - 1])
+            if proposal.person:
+                person = stored_person(archive, people[proposal.person - 1])
             else:
                 person = Person(id=uuid4().hex)
                 archive.people.append(person)
@@ -233,13 +221,13 @@ def apply_links(
                 name_ids.append(name_id)
                 person.names = [alias for alias in person.names if alias.id != name_id]
                 person.names.append(AliasName(
-                    id=name_id, name=names.spelling[key], origin="model", reason=proposal.motivo, memories=cited,
+                    id=name_id, name=names.spelling[key], origin="model", reason=proposal.reason, memories=cited,
                     created_at=now,
                 ))
             waiting -= set(proposed)
             outcomes.append({"names": proposed, "ids": name_ids, "outcome": "accepted"})
             continue
-        outcomes.append({"names": proposal.nomi, "outcome": "rejected", "reason": reason})
+        outcomes.append({"names": proposal.names, "outcome": "rejected", "reason": reason})
     return outcomes
 
 

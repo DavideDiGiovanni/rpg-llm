@@ -6,8 +6,9 @@ from functools import partial
 from typing import Any, Callable
 
 from app.core.models import ProjectDataError, Session, Slug
+from app.core.prompts import PromptName, names_text, prompt_rules, prompt_text
 from app.core.storage import Project
-from app.i18n import AppError
+from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_chat
 from app.llm.tokens import estimate_tokens
@@ -21,38 +22,6 @@ from app.world.state import analyze_scene_world, world_context
 
 logger = logging.getLogger(__name__)
 
-OPENING_INSTRUCTIONS = """Scrivi soltanto una breve apertura della scena. Adatta il testo base, se presente,
-alla data, al momento della giornata e alle condizioni del giorno indicate nel contesto. Per il meteo, l'ora e la
-stagione valgono i dati del giorno. Conserva gli altri fatti dell'apertura e quelli già stabiliti nella campagna.
-Ambienta l'apertura nel luogo scelto per questa scena, indicato nella richiesta. Se lo stato del mondo,
-gli eventi o i ricordi collocano altrove il personaggio del giocatore o un PNG della scena, quella posizione
-vale per ciò che è successo prima dell'apertura. Descrivi il luogo scelto e ciò che si può osservare da lì.
-Nomina il momento della giornata nella prosa, per esempio «la luce del mattino». Rendi percepibili il meteo
-e la sensazione di caldo o freddo attraverso i dettagli della scena. Al chiuso usa ciò che si può osservare o sentire da lì.
-Se il testo base è vuoto, descrivi brevemente il luogo e la situazione iniziale a partire dal contesto.
-Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni.
-Qui sei tu a scrivere l'apertura: la regola che la tratta come già avvenuta vale per i turni successivi."""
-
-PASS_TURN_INSTRUCTIONS = """Il giocatore passa il turno fuori gioco: il suo personaggio resta in scena senza intervenire.
-Riparti dall'ultimo istante narrato e fai proseguire la scena per un breve tratto. I PNG presenti parlano, agiscono
-e reagiscono tra loro o verso il personaggio del giocatore secondo i loro obiettivi e ciò che sanno. Se non ci sono PNG,
-fai andare avanti il mondo con un evento o un cambiamento coerente con la situazione. Il personaggio del giocatore
-non parla, non agisce e non ha pensieri o reazioni narrate. Chiudi in un punto naturale in cui il giocatore può intervenire."""
-
-OUT_OF_GAME_INSTRUCTIONS = f"""Il giocatore ti scrive fuori gioco, come persona e non come il suo personaggio: una domanda,
-un chiarimento o un'osservazione sul racconto. I messaggi segnati con {OUT_OF_GAME_TAG} sono scambi fuori gioco.
-Rispondi come un master che parla al tavolo con il giocatore. Per questa risposta non valgono le regole di stile
-della narrazione: scrivi testo semplice, senza corsivo, senza virgolette di dialogo e senza descrizioni d'atmosfera,
-in una o due frasi dirette. Non far avanzare la scena: i PNG, il mondo e il personaggio del giocatore restano fermi.
-Se il giocatore segnala un errore, riconoscilo e tienine conto nei turni successivi. Rivela lo stato nascosto solo se
-il giocatore lo chiede esplicitamente. Per data, momento della giornata e meteo usa i dati della scena.
-Dopo la risposta fermati: niente narrazione. Esempio: alla domanda «Quanto dista il villaggio?» rispondi
-«Circa mezza giornata a piedi lungo la strada principale.»"""
-
-OUT_OF_GAME_REMINDER = (
-    "(Rispondi fuori gioco, come il master al tavolo: testo semplice, senza corsivo, una o due frasi, poi fermati.)"
-)
-
 
 def out_of_game_answer(text: str) -> str:
     """The first paragraph of the narrator's out-of-game answer.
@@ -63,30 +32,10 @@ def out_of_game_answer(text: str) -> str:
     return text if first.startswith("*") else first
 
 
-CHARACTER_ENTRANCE_INSTRUCTIONS = """Fai entrare in scena adesso {names}. Riparti dall'ultimo istante narrato
-e dai fatti già stabiliti. Mostra l'ingresso con un dettaglio osservabile, un gesto o una battuta adatta alla situazione.{together}
-Chi entra è stato assente fino a questo momento. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
-La richiesta è fuori gioco. Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
-
-ENTRANCE_AFTER_PLAYER_INSTRUCTIONS = """Rispondi prima all'azione del giocatore nel suo ultimo messaggio. Poi, nella stessa risposta,
-fai entrare in scena {names}. Mostra l'ingresso con un dettaglio osservabile, un gesto o una battuta adatta alla situazione.{together}
-Chi entra era assente durante l'azione del giocatore. Rispetta ciò che sanno i nuovi arrivati e chi è già in scena.
-Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
-
-CHARACTER_EXIT_INSTRUCTIONS = """Fai uscire di scena adesso {names}. Riparti dall'ultimo istante narrato
-e dai fatti già stabiliti, e mostra l'uscita nel modo coerente con la situazione: chi si sta addormentando si addormenta,
-chi è ferito o sfinito può perdere i sensi, chi ha un motivo per andarsene se ne va con un gesto o una battuta di congedo.
-Non farlo alzare e andare via se la situazione non lo porta a farlo.
-Dopo questa risposta {names} non prende più parte alla scena: chi resta non gli si rivolge più come se potesse rispondere.
-La richiesta è fuori gioco. Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."""
-
-GROUP_INSTRUCTIONS = """ Presentali insieme, nello stesso momento e nella stessa situazione, in modo coerente
-con i loro ruoli e rapporti, senza farli arrivare uno dopo l'altro."""
-
-
-def group_text(template: str, names: list[str]) -> str:
-    joined = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} e {names[-1]}"
-    return template.format(names=joined, together=GROUP_INSTRUCTIONS if len(names) > 1 else "")
+def group_instructions(language: Language, prompt: PromptName, names: list[str]) -> str:
+    """An entrance or exit prompt for the named NPCs, asking to present several of them together."""
+    together = " " + prompt_text("entrance.together", language) if len(names) > 1 else ""
+    return prompt_rules(prompt, language, names=names_text(language, names), together=together)
 
 
 def recorded_state(project: Project, session: Session, settings: Settings) -> str:
@@ -95,7 +44,7 @@ def recorded_state(project: Project, session: Session, settings: Settings) -> st
     budget = min(1024, settings.game.options.num_ctx // 10)
     for name, build in (("world state", world_context), ("memories", memory_context)):
         try:
-            sections.append(build(project, session, budget))
+            sections.append(build(project, session, budget, settings.language))
         except (ProjectDataError, OSError) as error:
             logger.warning("Could not load %s for scene %s. %s", name, session.id, error)
     return "\n\n".join(section for section in sections if section)
@@ -111,7 +60,7 @@ def scene_prompt(
         if character not in session.character_exits or character in (leaving or ())
     ]
     try:
-        knowledge = knowledge_section(project, session, present)
+        knowledge = knowledge_section(project, session, present, settings.language)
     except (ProjectDataError, OSError) as error:
         logger.warning("Could not load what the characters know of each other for scene %s. %s", session.id, error)
         knowledge = ""
@@ -126,16 +75,15 @@ def adapt_opening(
     settings = read_settings()
     system = scene_prompt(project, session, recorded_state(project, session, settings), settings)
     location = " › ".join(project.scene_location_names(session))
+    text = partial(prompt_text, language=settings.language)
     if actions:
         changes = json.dumps([action.model_dump() for action in actions], ensure_ascii=False)
-        system += (
-            "\n\n# Azioni confermate prima dell'apertura\n"
-            "Sono già avvenute. Le loro conseguenze aggiornano lo stato precedente. "
-            "Rispetta chi ne è a conoscenza.\n" + changes
-        )
+        system += f"\n\n{text('opening.actions')}\n{changes}"
+    task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language)}"
+    request = text("opening.request", location=location, opening=opening)
     messages: list[ChatMessage] = [
-        {"role": "system", "content": f"{system}\n\n# Compito per l'apertura\n{OPENING_INSTRUCTIONS}"},
-        {"role": "user", "content": f"# Luogo scelto per questa apertura\n{location}\n\n# Testo base del luogo\n\n{opening}"},
+        {"role": "system", "content": f"{system}\n\n{task}"},
+        {"role": "user", "content": request},
     ]
     if estimate_tokens(messages) > settings.game.options.num_ctx - settings.game.options.num_predict:
         raise ContextError("error.opening.context_too_small")

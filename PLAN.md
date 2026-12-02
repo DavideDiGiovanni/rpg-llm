@@ -17,8 +17,8 @@ This file tracks status, decisions on the way of working and what is left to do.
 
 The numbers refer to [Next phases](#next-phases).
 
-- **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs), 29 (language-independent worlds).
-- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 27 (what characters know of each other), 28 (World window).
+- **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
+- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
@@ -55,11 +55,11 @@ The numbers refer to [Next phases](#next-phases).
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
 27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.
 28. **Implemented, to try in the browser.** [World window](docs/design/world-and-characters.md#world-window): building and editing a world from the page, as forms, with a guided creation that resumes from the first step not completed, and the player character's reputation place by place. Next: the model drafts each step, approved like the other proposals.
-29. **In progress.** Language-independent worlds, so that a world can be written and played in any language:
+29. **Implemented, to be checked in play.** Language-independent worlds, so that a world can be written and played in any language:
     1. **29a, done.** [English folder and file names](docs/design/interface.md#project-layout-and-data-folders): `worlds/`, `locations/`, `characters/`, `players/`, `campaigns/`, `card.md` for every card; the worlds in the old `mondi/` move at startup, and old archives are converted on import.
     2. **29b, done.** [Card data](docs/design/world-and-characters.md#card-data): the structured data of the cards (`home`, `reputation`, `relations`, `weakness`, `speech`) in a YAML front matter with English keys, places and people named by id instead of relative links; the body headings recognized in every language; the narrator receives the front matter as text with labels in the game's language.
     3. **29c, done.** [Card templates per language](docs/design/interface.md#cards-templates-and-portraits), in `config/templates/{en,it}/` with English file names; the setting of a new world takes its sections from the template in the interface language, an existing world keeps its own.
-    4. **29d**: every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys for the models, including the draft of a new NPC, which still asks for the older Italian card format (`config/templates/npc-draft.md`, without an English version because the app parses its Italian labels); to do before collecting new training data.
+    4. **29d, done.** [Prompts per language](docs/design/saves-and-options.md#language): every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys and values for the models; the draft of a new NPC asks for the fields of the **World** window instead of the older Italian card format.
 30. Campaign NPCs, after 29 (see **Campaign characters** in the backlog):
     1. **30a**: the cards made with **Create NPC** go to `campaigns/<id>/characters/<id>/card.md`, next to the NPC's memories, so saves, export and deletion of the campaign carry them and a new campaign does not see them. A card is looked up in the world, then in the campaign; ids are unique across both, and when both have one (an old save loaded after a promotion, an import) the world wins. A campaign card's relations write the other side only on other cards of the same campaign, never on world cards.
     2. **30b**: the **Characters** tab lists them with an asterisk and a "Campaign NPC" line in the open card, and edits them with the forms of the **World** window; the **Portraits** window shows them in their own group.

@@ -2,6 +2,7 @@ import re
 from typing import Any, Callable
 
 from app.core.models import Session, Slug
+from app.core.prompts import prompt_rules
 from app.core.storage import Project
 from app.i18n import Language
 from app.llm.memory_log import record_analysis
@@ -16,25 +17,6 @@ from app.world.aliases import name_key
 
 
 UNIFY_SCHEMA = MemoryUnification.model_json_schema()
-# Style shared by the tasks that edit memories.
-UNIFY_INSTRUCTIONS = """Uniforma i ricordi del PNG indicato, così lo stesso fatto non compare due volte.
-Ricevi i ricordi numerati in ordine: prima quelli già presenti, poi le nuove proposte, a partire dal
-numero primo_nuovo. Le voci indicano la scena e i messaggi di origine, se disponibili. Per ogni nuova
-proposta che racconta lo stesso episodio di un ricordo con un numero
-più basso, indica in nuovo il suo numero e in precedente il numero del ricordo che ripete, con l'esito:
-- duplicato, se la nuova proposta non aggiunge nulla al ricordo precedente;
-- integrazione, se aggiunge dettagli importanti o racconta meglio il fatto principale: in testo scrivi
-  un solo ricordo che conserva i fatti significativi e i nomi, senza aggiungere informazioni.
-  In fonte unisci le fonti rilevanti.
-Quando due voci riguardano lo stesso incontro, un saluto o un congedo ordinario appartiene a quel ricordo
-e si può omettere. Esempio nella stessa scena: «Nora ha osservato Ada allontanarsi» e la nuova proposta
-«Nora ha incontrato Ada nel bosco» si integrano in «Nora ha incontrato Ada nel bosco».
-Un messaggio comune aiuta a riconoscere l'episodio; conserva fatti distinti anche se condividono una fonte.
-Ogni ricordo compare al massimo in un'indicazione. Se nessuna nuova proposta ripete un
-ricordo, restituisci {"ripetizioni":[]}.
-Per un'integrazione, scrivi testo e fonte secondo queste regole di scrittura.
-"""
-
 
 def repetition_problem(
     repetition: MemoryRepetition, original: MemoryEntry, target: MemoryEntry,
@@ -46,26 +28,26 @@ def repetition_problem(
     """
     if (not proposal or not earlier_entry or proposal.status != "pending" or earlier_entry.status != target.status
             or not proposal.matches_content(original) or not earlier_entry.matches_content(target)):
-        return "La voce è cambiata nel frattempo."
-    integration = repetition.esito == "integrazione"
+        return "The item changed in the meantime."
+    integration = repetition.outcome == "integration"
     if proposal.edited_by_hand or (integration and earlier_entry.status == "pending" and earlier_entry.edited_by_hand):
-        return "Una proposta è stata modificata a mano."
+        return "A proposal was edited by hand."
     if not integration:
         return None
-    if not (repetition.testo and repetition.fonte):
-        return "Integrazione senza testo o fonte."
+    if not (repetition.text and repetition.source):
+        return "Integration without text or source."
     if earlier_entry.pinned:
-        return "Il ricordo precedente è fissato."
+        return "The earlier memory is pinned."
     if (earlier_entry.status == "pending" and earlier_entry.session != proposal.session
             and (proposal.evidence or proposal.message_numbers)):
-        return "Le proposte in sospeso hanno riscontri in scene diverse."
+        return "The pending proposals have evidence in different scenes."
     if unused_players:
         old_names = set(unused_players.findall(name_key(
             f"{proposal.text} {proposal.source} {earlier_entry.text} {earlier_entry.source}",
         )))
-        new_names = set(unused_players.findall(name_key(f"{repetition.testo} {repetition.fonte}")))
+        new_names = set(unused_players.findall(name_key(f"{repetition.text} {repetition.source}")))
         if new_names - old_names:
-            return "L'integrazione introduce un altro personaggio giocante."
+            return "The integration introduces another player character."
     return None
 
 
@@ -97,15 +79,16 @@ def unify_memories(
     scene_numbers: dict[str, int] = {}
 
     def describe(entry: MemoryEntry) -> dict[str, Any]:
-        item: dict[str, Any] = {"testo": entry.text}
+        item: dict[str, Any] = {"text": entry.text}
         if entry.origin in ("scene", "manual") and entry.message_numbers:
-            item["scena"] = scene_numbers.setdefault(entry.session, len(scene_numbers) + 1)
-            item["messaggi"] = entry.message_numbers
+            item["scene"] = scene_numbers.setdefault(entry.session, len(scene_numbers) + 1)
+            item["messages"] = entry.message_numbers
         return item
 
     unification = ask_repetitions(
         project, provider_factory, profile, archive.entries, new_ids,
-        f"{UNIFY_INSTRUCTIONS}\n{memory_style(project, language, voice)}", {"png": npc, "personaggio_del_giocatore": player_name},
+        f"{prompt_rules('memory_unify', language)}\n{memory_style(language, voice)}",
+        {"npc": npc, "player_character": player_name},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc, "character": character},
         describe=describe, collecting=collecting,
     )
@@ -118,26 +101,26 @@ def unify_memories(
     with ARCHIVE_LOCK:
         latest = read_archive(project, session, character)
         by_id = {entry.id: entry for entry in latest.entries}
-        reasons = check_repetitions(unification.reply.ripetizioni, len(items), unification.first_new)
-        for repetition, reason in zip(unification.reply.ripetizioni, reasons):
+        reasons = check_repetitions(unification.reply.repetitions, len(items), unification.first_new)
+        for repetition, reason in zip(unification.reply.repetitions, reasons):
             if reason is None:
-                original, target = items[repetition.nuovo - 1], items[repetition.precedente - 1]
+                original, target = items[repetition.new - 1], items[repetition.earlier - 1]
                 proposal, earlier_entry = by_id.get(original.id), by_id.get(target.id)
                 reason = repetition_problem(repetition, original, target, proposal, earlier_entry, unused_players)
             if reason:
-                outcomes.append({"numbers": [repetition.nuovo, repetition.precedente], "outcome": "rejected", "reason": reason})
+                outcomes.append({"numbers": [repetition.new, repetition.earlier], "outcome": "rejected", "reason": reason})
                 continue
             if collecting:
                 app_events.append({
-                    "entry_id": proposal.id, "decision": "dismissed" if repetition.esito == "duplicato" else "edited",
-                    "reason": "duplicate" if repetition.esito == "duplicato" else "integration",
-                    "target": earlier_entry.id, "text": repetition.testo,
+                    "entry_id": proposal.id, "decision": "dismissed" if repetition.outcome == "duplicate" else "edited",
+                    "reason": "duplicate" if repetition.outcome == "duplicate" else "integration",
+                    "target": earlier_entry.id, "text": repetition.text,
                 })
-            if repetition.esito == "duplicato":
+            if repetition.outcome == "duplicate":
                 proposal.status = "dismissed"
                 discarded += 1
             elif earlier_entry.status == "pending":
-                reword(earlier_entry, repetition.testo, repetition.fonte, voice)
+                reword(earlier_entry, repetition.text, repetition.source, voice)
                 quotes = earlier_entry.evidence + proposal.evidence
                 if earlier_entry.session == proposal.session:
                     quotes = list({(evidence.message_number, evidence.quote): evidence for evidence in quotes}.values())
@@ -148,11 +131,11 @@ def unify_memories(
                 proposal.status = "dismissed"
                 discarded += 1
             else:
-                reword(proposal, repetition.testo, repetition.fonte, voice)
+                reword(proposal, repetition.text, repetition.source, voice)
                 proposal.merged_from = [earlier_entry.id]
                 take_traits(proposal, [earlier_entry, proposal])
                 plain_source(proposal, session, language)
-            outcomes.append({"numbers": [repetition.nuovo, repetition.precedente], "kind": repetition.esito,
+            outcomes.append({"numbers": [repetition.new, repetition.earlier], "kind": repetition.outcome,
                              "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
             save_archive(project, session, latest, character)

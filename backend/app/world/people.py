@@ -143,7 +143,7 @@ def world_situations(project: Project, campaign: Campaign, owners: dict[str, Per
     situations: dict[str, str] = {}
     for fact in facts_in_force(world):
         owner = owners.get(name_key(fact.subject))
-        if fact.kind == "personaggio" and owner is not None:
+        if fact.kind == "character" and owner is not None:
             situations[owner.id] = fact.text
     return situations
 

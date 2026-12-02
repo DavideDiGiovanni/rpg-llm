@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from itertools import zip_longest
 
 from app.core.models import ProjectDataError, Session, Slug
+from app.core.prompts import prompt_text
 from app.core.storage import Project
+from app.i18n import Language
 from app.llm.tokens import fill_budget
 from app.memories.archive import current_profile, faded, memory_markdown, read_archive
 from app.memories.models import MemoryEntry, ProfileVersion
@@ -22,6 +24,7 @@ class CharacterContext:
     memories: list[MemoryEntry]
     notes: str | None
     focus: SceneFocus
+    language: Language
 
     def rank(self, item: ContextItem) -> int:
         if isinstance(item, str) or (isinstance(item, ProfileVersion) and item.person is None):
@@ -42,14 +45,16 @@ class CharacterContext:
         if ids:
             sections.append(memory_markdown(
                 self.name, [version for version in self.profile if version.id in ids],
-                [entry for entry in self.memories if entry.id in ids],
+                [entry for entry in self.memories if entry.id in ids], self.language,
             ))
         if self.notes and self.notes in items:
-            sections.append(f"# Appunti su {self.name}\n\n{self.notes}")
+            sections.append(f"{prompt_text('memories.notes', self.language, npc=self.name)}\n\n{self.notes}")
         return "\n\n".join(sections)
 
 
-def memory_context(project: Project, session: Session, budget: int, characters: list[Slug] | None = None) -> str:
+def memory_context(
+    project: Project, session: Session, budget: int, language: Language, characters: list[Slug] | None = None,
+) -> str:
     """Choose from the distinct archives of the present NPCs, or of the given ones, under one context budget."""
     if not session.characters:
         return ""
@@ -67,7 +72,7 @@ def memory_context(project: Project, session: Session, budget: int, characters: 
         remembered = [entry for entry in archive.entries if entry.status == "approved" and not faded(entry, session.date)]
         contexts.append(CharacterContext(
             npc, current_profile(archive), remembered, notes,
-            scene_focus(project, session, location, npc, character, people=people),
+            scene_focus(project, session, location, npc, character, people=people), language,
         ))
 
     candidates = [sorted(context.candidates(), key=context.rank) for context in contexts]

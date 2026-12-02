@@ -14,11 +14,11 @@ from tests.conftest import JsonProvider
 
 
 WORLD_REPLY = {
-    "eventi": [{
-        "message_number": 3, "citazione": "Lia ti porge una mappa del canale",
-        "testo": "Lia ha dato al viandante una mappa del canale.", "noto_a": "presenti",
+    "events": [{
+        "message_number": 3, "quote": "Lia ti porge una mappa del canale",
+        "text": "Lia ha dato al viandante una mappa del canale.", "known_by": "present",
     }],
-    "personaggi": [], "luoghi": [],
+    "characters": [], "locations": [],
 }
 
 
@@ -71,9 +71,9 @@ def test_a_profile_review_joins_the_training_data(project, scene):
     )])
     save_archive(project, scene, archive)
     settings = settings_for(project, True)
-    provider = JsonProvider({"proposte": [{
-        "sezione": "rapporto", "persona": "Viandante", "testo": "Lia si fida del viandante e vuole aiutarlo.",
-        "ricordi": [1],
+    provider = JsonProvider({"proposals": [{
+        "section": "relationship", "person": "Viandante", "text": "Lia si fida del viandante e vuole aiutarlo.",
+        "memories": [1],
     }]})
     router = profiles_router(project, lambda: settings, lambda _profile: provider)
     version = endpoint(router, "POST", "/analyze")(scene.id).profile[0]
@@ -111,7 +111,7 @@ def test_the_export_drops_a_dismissed_profile_proposal(project, scene):
     counts = export(project.root)
     assert (counts["used: profile"], counts["preference pairs"]) == (1, 1)
     example, = exported(project)
-    assert chosen(example) == {"proposte": []}
+    assert chosen(example) == {"proposals": []}
     pair, = exported(project, "dpo.jsonl")
     assert "Lia si fida del viandante" in pair["rejected"]
 
@@ -135,22 +135,22 @@ def review(task, entry_id, decision, **details):
 
 
 def test_the_export_keeps_approved_names_merges_and_archivings_not_restored(project):
-    link = {"persona": 1, "nomi": ["Nessel", "il mercante"], "ricordi": [1], "motivo": "Lo chiamano così."}
+    link = {"person": 1, "names": ["Nessel", "il mercante"], "memories": [1], "reason": "Lo chiamano così."}
     reorganize = {
-        "fusioni": [{"numeri": [1, 2], "testo": "Lia ha venduto la mappa.", "fonte": "vissuto"}],
-        "archiviazioni": [{"numero": 3, "motivo": "Superato."}, {"numero": 4, "motivo": "Superato."}],
+        "merges": [{"numbers": [1, 2], "text": "Lia ha venduto la mappa.", "source": "vissuto"}],
+        "archives": [{"number": 3, "reason": "Superato."}, {"number": 4, "reason": "Superato."}],
     }
     write_jsonl(training_dir(project) / "proposals.jsonl", [
-        attempt("aliases", {"collegamenti": [link]}, [{"names": ["nessel", "il mercante"], "ids": ["a1", "a2"],
+        attempt("aliases", {"links": [link]}, [{"names": ["nessel", "il mercante"], "ids": ["a1", "a2"],
                                                         "outcome": "accepted"}]),
-        attempt("aliases", {"collegamenti": [link]}, [{"names": ["nessel"], "outcome": "accepted"}]),
+        attempt("aliases", {"links": [link]}, [{"names": ["nessel"], "outcome": "accepted"}]),
         attempt("reorganize", reorganize, [
             {"kind": "merge", "outcome": "accepted", "id": "m1"},
             {"kind": "archive", "outcome": "accepted", "id": "r3"},
             {"kind": "archive", "outcome": "accepted", "id": "r4"},
         ]),
         attempt("summary", {}, []),
-        attempt("unify", {"ripetizioni": []}, []),
+        attempt("unify", {"repetitions": []}, []),
     ])
     write_jsonl(training_dir(project) / "reviews.jsonl", [
         review("aliases", "a1", "approved", text="Nessel"),
@@ -163,9 +163,9 @@ def test_the_export_keeps_approved_names_merges_and_archivings_not_restored(proj
     assert counts["left out: summary: not reviewed by the tester"] == 1
     assert counts["left out: unify: not reviewed by the tester"] == 1
     aliases, reorganized = (chosen(example) for example in exported(project))
-    assert aliases == {"collegamenti": [{**link, "nomi": ["Nessel"]}]}
+    assert aliases == {"links": [{**link, "names": ["Nessel"]}]}
     assert reorganized == {
-        "fusioni": [{**reorganize["fusioni"][0], "testo": "Lia ha venduto la mappa al viandante."}],
-        "archiviazioni": [reorganize["archiviazioni"][0]],
+        "merges": [{**reorganize["merges"][0], "text": "Lia ha venduto la mappa al viandante."}],
+        "archives": [reorganize["archives"][0]],
     }
     assert counts["preference pairs"] == 2

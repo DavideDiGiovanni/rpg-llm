@@ -63,10 +63,10 @@ def test_collecting_flags_proposals_past_the_limit_without_a_second_attempt(dial
             ]
             return ChatResult(content=reply(*((2, quote, text) for text in texts)), done_reason="stop")
 
-    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", player_name="Ada")
+    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", language="it", player_name="Ada")
     batch = extract(
         default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", messages, 0, 2, 0, set(), log.append,
-        collecting=True,
+        language="it", collecting=True,
     )
     assert schemas[0]["properties"]["proposals"]["maxItems"] == COLLECTION_MAX_PROPOSALS
     assert [entry.flagged_by for entry in batch.additions] == [

@@ -17,7 +17,7 @@ from app.core.models import (
     TimeAdvance,
     TimeSkip,
 )
-from app.core.storage import REPUTATION_RULE
+from app.core.prompts import prompt_text
 from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
@@ -32,6 +32,7 @@ from app.world.state import ManualFact, read_world, world_messages
 from tests.conftest import all_routes, drain
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 def routes(project, provider=None):
     app = create_app(project.root, lambda _profile: provider)
     return {route.path: route.endpoint for route in all_routes(app) if hasattr(route, "endpoint")}
@@ -43,7 +44,7 @@ def test_scene_starts_at_the_campaign_date(project, campaign):
     ))
     assert scene.date == StoryDate(day=1, moment="mattina")
     assert "# Momento della storia\nAnno 1, primavera, giorno 1, mattina. Prima di questa scena: Sono passate tre settimane." in (
-        project.prompt(scene)
+        project.prompt(scene, "it")
     )
 
 
@@ -68,7 +69,7 @@ def test_custom_location_lives_in_the_scene_and_its_checkpoint(project, campaign
     assert summary.custom_location == selection.custom_location
     stored = project.read(scene.id)
     analysis = world_messages(project, stored, read_world(project, stored), 0, 1, language="it")
-    assert json.loads(analysis[-1]["content"])["luogo_della_scena"] == custom["name"]
+    assert json.loads(analysis[-1]["content"])["scene_location"] == custom["name"]
     checkpoint, = list_checkpoints(project, campaign)
     loaded = load_checkpoint(project, campaign, checkpoint.id)
     assert loaded.session.custom_location == selection.custom_location
@@ -88,7 +89,7 @@ def test_scene_requires_exactly_one_valid_location(campaign, selection):
 def test_scene_opening_uses_the_selected_cast(project, campaign, characters):
     project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl locandiere.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=characters))
-    prompt = project.prompt(scene)
+    prompt = project.prompt(scene, "it")
     assert ("# Lia" in prompt) == ("lia" in characters)
     assert ("# Berto" in prompt) == ("berto" in characters)
     summary, = project.summaries()
@@ -133,7 +134,7 @@ def test_attaching_a_character_keeps_the_transcript_and_rejects_invalid_requests
     assert updated.character_starts == {"lia": 0, "berto": 2}
     assert updated.messages == scene.messages
     history = updated.model_copy(update={"messages": updated.messages[:-2]})
-    assert "Berto: è presente dalla risposta che stai per scrivere e non ha sentito" in project.prompt(history)
+    assert "Berto: è presente dalla risposta che stai per scrivere e non ha sentito" in project.prompt(history, "it")
     assert notes(scene.id, "berto").sheet == "Il locandiere."
     with pytest.raises(AppError) as duplicate:
         add(scene.id, SceneCharacters(characters=["berto"], expected_message_count=count))
@@ -230,7 +231,7 @@ def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_sce
 
     updated = leave(scene.id, "lia", SceneExit(message=2, expected_message_count=count))
     assert updated.character_exits == {"lia": 3} and updated.present_characters() == []
-    prompt = project.prompt(updated)
+    prompt = project.prompt(updated, "it")
     assert "Lia: ha lasciato la scena al messaggio 3, «Lia annuisce ed esce dalla sala.»" in prompt
     assert "# PNG principale" not in prompt
     with pytest.raises(AppError) as again:
@@ -274,7 +275,7 @@ def test_narrated_exit_records_the_exit_on_the_reply(project, make_scene):
     system = narrator.requests[-1][0]["content"]
     assert "Fai uscire di scena adesso Lia." in system
     assert "Lia: è in scena e deve lasciarla nella prossima risposta." in system
-    assert "Lia: ha lasciato la scena al messaggio" in project.prompt(updated)
+    assert "Lia: ha lasciato la scena al messaggio" in project.prompt(updated, "it")
 
     regenerated = Session.model_validate(drain(endpoints["/api/sessions/{session_id}/regenerate"](
         scene.id, Regeneration(expected_message_count=len(updated.messages)),
@@ -342,7 +343,7 @@ def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(projec
 
     updated.compaction = SceneCompaction(summary="Berto è arrivato dopo una conversazione con Lia.", compacted_messages=count + 2)
     project.save(updated)
-    compacted_prompt = project.prompt(project.read(scene.id))
+    compacted_prompt = project.prompt(project.read(scene.id), "it")
     assert f"Berto: è presente dal messaggio {count + 2}" in compacted_prompt
     assert "Era assente prima" in compacted_prompt
 
@@ -455,7 +456,7 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
     moved = endpoints["/api/sessions/{session_id}/time"](scene.id, TimeProgress(kind="giorni", days=30))
     assert moved.session.date == StoryDate(year=2)
     assert moved.session.weather == moved.campaign.weather(moved.session.date)
-    assert moved.session.weather.label() in project.prompt(moved.session)
+    assert moved.session.weather.label() in project.prompt(moved.session, "it")
     assert moved.session.date_at(1) == day
     assert moved.session.date_at(2) == moved.session.date
 
@@ -474,7 +475,7 @@ def test_opening_gives_the_selected_location_priority_over_the_previous_scene(pr
 
     endpoints = routes(project, Narrator())
     endpoints["/api/sessions/{session_id}/world/facts/manual"](
-        previous.id, ManualFact(kind="personaggio", subject=project.player_name(previous), text=previous_position),
+        previous.id, ManualFact(kind="character", subject=project.player_name(previous), text=previous_position),
     )
     project.end_scene(previous.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
     scene = endpoints["/api/sessions"](SceneSelection(campaign=campaign.id, location="valdombra"))
@@ -502,10 +503,10 @@ def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project,
     card = project.card_path(scene.world, "players", scene.player)
     card.write_text(f"---\nreputation:\n  - place: everywhere\n    text: {reputation}\n---\n\n{card.read_text()}")
     prompt = project.prompt(scene, "it")
-    assert f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\nOvunque: {reputation}" in prompt
+    assert f"{prompt_text('player.reputation', 'it')}\n\nOvunque: {reputation}" in prompt
     lia = public_face(project, scene.world, "characters", "lia")
     messages = analysis_messages(
-        scene, "Lia", [], 0, 1, 0, instructions="Estrai", player_name="Viandante",
+        scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it", player_name="Viandante",
         player_reputation=known_reputation(project, scene.world, lia, scene.player),
     )
-    assert json.loads(messages[1]["content"])["reputazione_del_giocatore"] == reputation
+    assert json.loads(messages[1]["content"])["player_reputation"] == reputation

@@ -2,7 +2,7 @@
 
 // Every proposal of a scene that waits for review, shared by the pending proposals box and by the end of scene.
 
-const KNOWN_BY = Object.fromEntries(["pubblico", "presenti", "segreto"].map((code) => [code, t(`known_by.${code}`)]));
+const KNOWN_BY = Object.fromEntries(["public", "present", "secret"].map((code) => [code, t(`known_by.${code}`)]));
 const WORLD_GROUP = { key: "world", name: t("common.world") };
 const PEOPLE_GROUP = { key: "people", name: t("common.characters") };
 // The review groups the player has collapsed, kept while the lists are rebuilt.
@@ -169,7 +169,7 @@ async function pendingProposals(scene) {
     })),
     ...worldState.facts.filter(({ status }) => status === "pending").map((fact) => ({
       path: item(`${world}/facts`, fact.id),
-      title: `${t(fact.kind === "luogo" ? "common.location" : "common.character")} · ${fact.subject}`,
+      title: `${t(fact.kind === "location" ? "common.location" : "common.character")} · ${fact.subject}`,
       text: fact.text,
       edited: Boolean(fact.proposed_text),
       editor: { min: 8, max: 800 },

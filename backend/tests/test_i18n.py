@@ -1,9 +1,12 @@
 import asyncio
 import json
+from typing import get_args
 
 import pytest
+import yaml
 
 from app.core.models import SceneSelection
+from app.core.prompts import FRAGMENTS, PROMPTS_DIR, PromptName, prompt_rules
 from app.i18n import CATALOGS, PLACEHOLDER, AppError, translate
 from app.llm.provider import ChatResult, Settings
 from app.llm.settings_api import LanguageChoice, settings_router
@@ -83,9 +86,16 @@ def test_options_language_selects_narration_and_memory_prompts(project, campaign
         analyze(scene.id)
 
     opening, italian_turn, italian_memory, english_turn, english_memory = provider.prompts
-    assert opening.startswith(project.prompt_rules("roleplay", "en"))
+    assert opening.startswith(prompt_rules("roleplay", "en"))
     assert "apertura della scena in italiano" not in opening
-    assert english_turn.startswith(project.prompt_rules("roleplay", "en"))
-    assert italian_turn.startswith(project.prompt_rules("roleplay", "it"))
-    assert english_memory == memory_instructions(project, "en")
-    assert italian_memory == memory_instructions(project, "it")
+    assert english_turn.startswith(prompt_rules("roleplay", "en"))
+    assert italian_turn.startswith(prompt_rules("roleplay", "it"))
+    assert english_memory == memory_instructions("en")
+    assert italian_memory == memory_instructions("it")
+
+
+def test_every_language_has_the_same_prompts():
+    files = {language: {path.name for path in (PROMPTS_DIR / language).iterdir()} for language in ("en", "it")}
+    assert files["en"] == files["it"] == {f"{name}.md" for name in get_args(PromptName)} | {FRAGMENTS}
+    keys = {language: set(yaml.safe_load((PROMPTS_DIR / language / FRAGMENTS).read_text())) for language in files}
+    assert keys["en"] == keys["it"]

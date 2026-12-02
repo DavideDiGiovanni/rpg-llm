@@ -4,8 +4,10 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.models import ProjectDataError, Session, Slug, scene_character
+from app.core.prompts import prompt_rules
 from app.core.storage import Project
 from app.core.tasks import CLAIMS
+from app.i18n import Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
@@ -28,27 +30,18 @@ CONTEXT_CHARACTERS = 500
 class RewriteProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    numero: Annotated[int, Field(strict=True, gt=0)]
-    testo: MemoryText
-    fonte: MemorySource
+    number: Annotated[int, Field(strict=True, gt=0)]
+    text: MemoryText
+    source: MemorySource
 
 
 class RewriteAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    riscritture: Annotated[list[RewriteProposal], Field(max_length=REWRITE_LIMIT)]
+    rewrites: Annotated[list[RewriteProposal], Field(max_length=REWRITE_LIMIT)]
 
 
 REWRITE_SCHEMA = RewriteAnalysis.model_json_schema()
-REWRITE_INSTRUCTIONS = """Riscrivi i ricordi del PNG indicato perché siano chiari dal suo punto di vista.
-Ricevi i ricordi approvati, numerati, ciascuno con la fonte, il frammento del narratore che lo prova
-e il messaggio del giocatore che lo precede. Usali per capire chi ha parlato o agito e con quale
-nome il PNG conosce le persone.
-Correggi soltanto la forma: non aggiungere né togliere fatti. Correggi anche la fonte quando non
-segue le regole, per esempio quando contiene numeri di messaggio, frasi copiate dalla trascrizione
-o il nome del PNG stesso. Restituisci soltanto i ricordi con testo o fonte da correggere, con il loro
-numero, e ometti quelli già corretti. Se sono tutti corretti, restituisci {"riscritture":[]}.
-"""
 
 
 def player_context(
@@ -71,7 +64,8 @@ def player_context(
 
 
 def rewrite_messages(
-    project: Project, npc: str, archive: MemoryArchive, character: Slug | None = None, *, style: str = "",
+    project: Project, npc: str, archive: MemoryArchive, character: Slug | None = None, *, language: Language,
+    style: str = "",
 ) -> tuple[list[ChatMessage], list[MemoryEntry]]:
     """Build the request and return the memories in the order the model sees them, numbered from 1."""
     examined = set(archive.rewrite_examined)
@@ -82,15 +76,15 @@ def rewrite_messages(
     ][-REWRITE_LIMIT:]
     scenes: dict[str, Session | None] = {}
     sources = {
-        "png": npc,
-        "ricordi": [
-            {"numero": number, "testo": entry.text, "fonte": entry.source,
-             "citazione": entry.evidence[0].quote,
-             "messaggio_del_giocatore": player_context(scenes, project, entry, character)}
+        "npc": npc,
+        "memories": [
+            {"number": number, "text": entry.text, "source": entry.source,
+             "quote": entry.evidence[0].quote,
+             "player_message": player_context(scenes, project, entry, character)}
             for number, entry in enumerate(candidates, start=1)
         ],
     }
-    messages: list[ChatMessage] = json_request(f"{REWRITE_INSTRUCTIONS}{style}", sources)
+    messages: list[ChatMessage] = json_request(f"{prompt_rules('memory_rewrite', language)}\n{style}", sources)
     return messages, candidates
 
 
@@ -115,7 +109,8 @@ def rewrites_router(
             settings = read_settings()
             profile = settings.memory
             messages, candidates = rewrite_messages(
-                project, npc, archive, character, style=memory_style(project, settings.language, settings.memory_voice),
+                project, npc, archive, character, language=settings.language,
+                style=memory_style(settings.language, settings.memory_voice),
             )
             if not candidates:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
@@ -124,7 +119,7 @@ def rewrites_router(
                 {"task": "rewrite", "session": session_id, "npc": npc, "character": character},
                 collecting=settings.memory_data_collection,
             )
-            proposals = {proposal.numero: proposal for proposal in analysis.riscritture}
+            proposals = {proposal.number: proposal for proposal in analysis.rewrites}
             outcomes = []
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session, character)
@@ -132,11 +127,11 @@ def rewrites_router(
                 for number, proposal in proposals.items():
                     entry = by_id.get(candidates[number - 1].id) if number <= len(candidates) else None
                     if entry is None or entry.status != "approved":
-                        outcomes.append({"number": number, "outcome": "rejected", "reason": "Ricordo non disponibile."})
-                    elif (entry.text, entry.source) == (proposal.testo, proposal.fonte):
-                        outcomes.append({"number": number, "outcome": "rejected", "reason": "Testo invariato."})
+                        outcomes.append({"number": number, "outcome": "rejected", "reason": "Memory not available."})
+                    elif (entry.text, entry.source) == (proposal.text, proposal.source):
+                        outcomes.append({"number": number, "outcome": "rejected", "reason": "Text unchanged."})
                     else:
-                        rewrite = rewrite_entry(entry, proposal.testo, proposal.fonte, settings.memory_voice)
+                        rewrite = rewrite_entry(entry, proposal.text, proposal.source, settings.memory_voice)
                         if rewrite.id not in by_id:
                             latest.entries.append(rewrite)
                         outcomes.append({"number": number, "outcome": "accepted", "id": rewrite.id})

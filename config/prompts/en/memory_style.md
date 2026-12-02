@@ -4,7 +4,7 @@ memory text never leaves the subject implicit. Refer to the NPC by name. Keep th
 that the messages or memories establish.
 The narrator addresses the player in the second person: never use "you" or "your" in memories.
 For the player's character, use the name the NPC learned in the scene or from memories; if they know
-none, use the name in `personaggio_del_giocatore`, when given, only as an identifier, without stating
+none, use the name in `player_character`, when given, only as an identifier, without stating
 that the NPC knows it. The words player, narrator, user, and assistant identify who writes a message
 and are not character names.
 For a general fact, use whoever established it as the subject, for example "The council set the

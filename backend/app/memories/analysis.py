@@ -7,7 +7,8 @@ from typing import Any, Callable
 from pydantic import ValidationError
 
 from app.core.models import Session
-from app.i18n import AppError
+from app.core.prompts import prompt_text
+from app.i18n import AppError, Language
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderError
 from app.llm.structured import UNREADABLE_ANALYSIS, generate_with_output_retry, json_request
 from app.llm.tokens import estimate_tokens
@@ -26,32 +27,30 @@ COLLECTION_MAX_PROPOSALS = 5
 MAX_BATCH_TOKENS = 4_000
 CORRECTION_RESERVE = 160
 ANALYSIS_SCHEMA = MemoryAnalysis.model_json_schema()
-TURNS_NOTE = ("I messaggi con ruolo «{npc} (questo PNG)» sono ciò che {npc} ha detto e fatto; "
-              "tutti gli altri sono ciò che {npc} ha percepito.")
 
 
 def analysis_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
-    *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
+    *, instructions: str, language: Language, player_name: str, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
     authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
     transcript = transcript_items(session, carry, end, authors=authors)
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
     sources = {
-        "png": npc,
-        "chi_e_il_png": npc_intro,
-        **({"esce_al_messaggio": exit_message} if exit_message and start < exit_message <= end else {}),
-        "personaggio_del_giocatore": player_name,
-        **({"reputazione_del_giocatore": player_reputation} if player_reputation else {}),
-        "luogo_della_scena": location,
-        "altri_png_presenti": others or [],
-        **({"scena_a_turni": TURNS_NOTE.format(npc=npc)} if authors else {}),
-        **({"già_sapeva_di": prior_knowledge} if prior_knowledge else {}),
-        "ricordi_noti": known_text,
-        "numeri_validi_per_evidence": narrator_message_numbers(session, start, end),
-        "raccordo": [message for message in transcript if message["message_number"] <= start],
-        "nuovi_messaggi": [message for message in transcript if message["message_number"] > start],
+        "npc": npc,
+        "who_the_npc_is": npc_intro,
+        **({"exits_at_message": exit_message} if exit_message and start < exit_message <= end else {}),
+        "player_character": player_name,
+        **({"player_reputation": player_reputation} if player_reputation else {}),
+        "scene_location": location,
+        "other_npcs_present": others or [],
+        **({"scene_in_turns": prompt_text("memory.turns_note", language, npc=npc)} if authors else {}),
+        **({"already_knew_of": prior_knowledge} if prior_knowledge else {}),
+        "known_memories": known_text,
+        "valid_evidence_numbers": narrator_message_numbers(session, start, end),
+        "lead_in": [message for message in transcript if message["message_number"] <= start],
+        "new_messages": [message for message in transcript if message["message_number"] > start],
     }
     return json_request(instructions, sources)
 
@@ -59,7 +58,8 @@ def analysis_messages(
 def analyze(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
-    *, instructions: str, player_name: str, location: str, others: list[str] | None = None, joined_at: int = 0,
+    *, instructions: str, language: Language, player_name: str, location: str, others: list[str] | None = None,
+    joined_at: int = 0,
     unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
     player_reputation: str = "", collecting: bool = False, authors: dict[str, str] | None = None,
     prior_knowledge: dict[str, str] | None = None,
@@ -74,7 +74,8 @@ def analyze(
     carry = max(joined_at, start - MEMORY_CARRY_MESSAGES)
     batch_end = start
     request = partial(
-        analysis_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
+        analysis_messages, session, npc, instructions=instructions, language=language, player_name=player_name,
+        location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
         authors=authors, prior_knowledge=prior_knowledge,
     )
@@ -86,7 +87,7 @@ def analyze(
         if estimate_tokens(messages) > min(MAX_BATCH_TOKENS, max_prompt) and batch_end > start:
             batch = extract(
                 profile, provider_factory, session, npc, request(known, start, batch_end, carry), start, batch_end,
-                carry, known_ids, log, unused_players=unused_players, collecting=collecting,
+                carry, known_ids, log, language=language, unused_players=unused_players, collecting=collecting,
             )
             additions.extend(batch.additions)
             yield batch
@@ -102,14 +103,14 @@ def analyze(
     known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
     yield extract(
         profile, provider_factory, session, npc, request(known, start, batch_end, carry), start, batch_end, carry,
-        known_ids, log, unused_players=unused_players, collecting=collecting,
+        known_ids, log, language=language, unused_players=unused_players, collecting=collecting,
     )
 
 
 def extract(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider], session: Session, npc: str,
     messages: list[ChatMessage], start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog,
-    *, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
+    *, language: Language, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
 ) -> BatchResult:
     numbers = narrator_message_numbers(session, start, end)
     if not numbers:
@@ -128,10 +129,7 @@ def extract(
     )
     if not entries and rejections:
         issue = next((error for error in rejections if not isinstance(error, UnsupportedMemory)), rejections[0])
-        correction = (
-            f"\nUn tentativo ha prodotto questo errore: {issue} {issue.correction} "
-            'Se i nuovi messaggi non contengono un episodio da ricordare, restituisci {"proposals":[]}.'
-        )
+        correction = "\n" + prompt_text("check.retry", language, correction=issue.correction(language, npc))
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
         entries, remaining = verified_entries(
             profile, provider_factory, retry, schema, session, npc, start, end, batch_log, 2,
@@ -169,7 +167,7 @@ def verified_entries(
         except ValidationError as error:
             if attempt > 1:
                 raise ProviderError(UNREADABLE_ANALYSIS) from error
-            return [], [UnverifiedMemory("Il modello Memoria non ha restituito proposte leggibili.", check="unreadable")]
+            return [], [UnverifiedMemory("The Memory model returned no readable proposals.", check="unreadable")]
         entries: list[MemoryEntry] = []
         rejections: list[UnverifiedMemory] = []
         for position, proposal in enumerate(analysis.proposals):
@@ -178,9 +176,7 @@ def verified_entries(
                 flags = []
                 if unused_players and unused_players.search(name_key(f"{proposal.text} {proposal.source}")):
                     unused = HeuristicMemory(
-                        "Il ricordo nomina un altro personaggio giocante senza riscontro nella scena.",
-                        "Usa solo i nomi attestati nei messaggi o nei ricordi.",
-                        check="unused_player",
+                        "The memory names another player character absent from the scene.", check="unused_player",
                     )
                     if not collecting:
                         raise unused

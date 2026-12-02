@@ -50,7 +50,7 @@ class CampaignTime(TimeAdvance):
 class TimeProgress(TimeSkip):
     since: StoryDate | None = None
     expected_updated_at: AwareDatetime | None = None
-    azioni: Annotated[list[OffscreenAction], Field(max_length=NOTE_LIMIT)] = Field(default_factory=list)
+    actions: Annotated[list[OffscreenAction], Field(max_length=NOTE_LIMIT)] = Field(default_factory=list)
 
 
 class EndSceneProgress(TimeProgress):
@@ -67,7 +67,7 @@ def time_files(project: Project, session: Session, actions: list[OffscreenAction
     if actions:
         paths.extend(folder / filename for filename in (WORLD_STATE_FILE, WORLD_STATE_PAGE))
         actors = action_actors(project, session)
-        affected = {actors[action.chi.casefold()] for action in actions if action.chi.casefold() in actors}
+        affected = {actors[action.who.casefold()] for action in actions if action.who.casefold() in actors}
         for character in sorted(affected):
             memory = memory_dir(project, session, character)
             paths.extend(memory / filename for filename in (MEMORY_FILE, MEMORY_PAGE))
@@ -157,14 +157,14 @@ def campaigns_router(
 
             arrived = campaign.model_copy(update={"date": advance.apply(campaign.date)})
             next_session = None
-            files = time_files(project, session, advance.azioni)
+            files = time_files(project, session, advance.actions)
             if next_scene is not None:
                 if next_scene.campaign != campaign_id:
                     raise AppError("error.scene.changed", status_code=409)
-                if advance.note and not advance.azioni and not next_scene.time_note:
+                if advance.note and not advance.actions and not next_scene.time_note:
                     next_scene = next_scene.model_copy(update={"time_note": advance.note})
                 next_session = project.prepare_scene(next_scene, arrived, partial(
-                    adapt_opening, project, read_settings, provider_factory, actions=advance.azioni,
+                    adapt_opening, project, read_settings, provider_factory, actions=advance.actions,
                 ))
                 files.append(project.scene_path(next_session))
 
@@ -176,8 +176,11 @@ def campaigns_router(
 
                 if ending:
                     checkpoint(session, "Fine scena")
-                if advance.azioni:
-                    apply_offscreen(project, session, OffscreenPlan(azioni=advance.azioni), date=arrived.date)
+                if advance.actions:
+                    apply_offscreen(
+                        project, session, OffscreenPlan(actions=advance.actions), language=read_settings().language,
+                        date=arrived.date,
+                    )
 
                 if ending:
                     if next_session is not None:

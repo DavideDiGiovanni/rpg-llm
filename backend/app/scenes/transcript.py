@@ -14,7 +14,7 @@ FUZZY_QUOTE_SIMILARITY = 0.9
 # A memory that repeats this many consecutive words of the quoted message copies the narration.
 COPIED_WORDS = 12
 QUOTE_MARKS = str.maketrans({"«": '"', "»": '"', "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'"})
-ROLE_LABELS = {"user": "giocatore", "assistant": "narratore"}
+ROLE_LABELS = {"user": "player", "assistant": "narrator"}
 
 
 def message_label(message: Message, labels: dict[str, str] = ROLE_LABELS, authors: dict[str, str] | None = None) -> str:
@@ -32,7 +32,7 @@ def transcript_items(
     In a scene in turns, authors gives the name of each NPC, which labels its turns.
     """
     return [
-        {"message_number": index + 1, "ruolo": message_label(message, labels, authors), "content": message.content}
+        {"message_number": index + 1, "role": message_label(message, labels, authors), "content": message.content}
         for index, message in enumerate(session.messages[start:end], start=start)
         if message.in_story
     ]

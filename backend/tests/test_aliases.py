@@ -18,7 +18,7 @@ NOW = datetime(2026, 11, 28, tzinfo=UTC)
 
 
 def link_provider(links):
-    return JsonProvider({"collegamenti": links})
+    return JsonProvider({"links": links})
 
 
 class NoModel:
@@ -78,13 +78,13 @@ def test_names_matching_an_alias_are_linked_without_the_model(project, campaign,
 
 def test_proposals_link_names_after_approval(project, campaign, scene):
     provider = link_provider([
-        {"nomi": ["Milo Ferri"], "persona": 1, "ricordi": [1], "motivo": "Milo Ferri è il nome del viandante."},
+        {"names": ["Milo Ferri"], "person": 1, "memories": [1], "reason": "Milo Ferri è il nome del viandante."},
     ])
     endpoints = routes(project, provider)
     state = endpoints[("POST", "/link")](campaign.id, LinkRequest())
     request = provider.requests[0]
-    assert [name["nome"] for name in request["nomi_da_collegare"]] == ["Milo Ferri"]
-    assert request["ricordi"][0]["testo"].startswith("Milo Ferri ha restituito")
+    assert [name["name"] for name in request["names_to_link"]] == ["Milo Ferri"]
+    assert request["memories"][0]["text"].startswith("Milo Ferri ha restituito")
     viandante = state.people[0]
     assert [(alias.name, alias.status) for alias in viandante.names] == [("Milo Ferri", "pending")]
     assert viandante.names[0].memories == ["Milo Ferri ha restituito a Lia un lasciapassare smarrito"]
@@ -104,7 +104,7 @@ def test_the_end_of_scene_asks_only_about_new_names(project, campaign, scene):
 
 
 def test_a_dismissed_name_proposed_again_can_be_reviewed(project, campaign, scene):
-    link = {"nomi": ["Milo Ferri"], "persona": 1, "ricordi": [1], "motivo": "Milo Ferri è il nome del viandante."}
+    link = {"names": ["Milo Ferri"], "person": 1, "memories": [1], "reason": "Milo Ferri è il nome del viandante."}
     endpoints = routes(project, link_provider([link]))
     proposal = endpoints[("POST", "/link")](campaign.id, LinkRequest()).people[0].names[0]
     endpoints[("PUT", "/names/{name_id}")](campaign.id, proposal.id, ProposalReview(status="dismissed"))
@@ -115,10 +115,10 @@ def test_a_dismissed_name_proposed_again_can_be_reviewed(project, campaign, scen
 
 
 @pytest.mark.parametrize("link", [
-    {"nomi": ["Milo Ferri"], "persona": 0, "ricordi": [1], "motivo": "Una persona nuova con un nome solo."},
-    {"nomi": ["Milo Ferri"], "persona": 9, "ricordi": [1], "motivo": "Una persona che non esiste."},
-    {"nomi": ["Milo Ferri"], "persona": 1, "ricordi": [7], "motivo": "Un ricordo che non esiste."},
-    {"nomi": ["Berto"], "persona": 1, "ricordi": [1], "motivo": "Un nome che non è da collegare."},
+    {"names": ["Milo Ferri"], "person": 0, "memories": [1], "reason": "Una persona nuova con un nome solo."},
+    {"names": ["Milo Ferri"], "person": 9, "memories": [1], "reason": "Una persona che non esiste."},
+    {"names": ["Milo Ferri"], "person": 1, "memories": [7], "reason": "Un ricordo che non esiste."},
+    {"names": ["Berto"], "person": 1, "memories": [1], "reason": "Un nome che non è da collegare."},
 ])
 def test_invalid_proposals_are_rejected(project, campaign, scene, link):
     state = routes(project, link_provider([link]))[("POST", "/link")](campaign.id, LinkRequest())
@@ -156,7 +156,7 @@ def test_memories_with_an_alias_of_the_player_are_pertinent(project, campaign, m
         *[entry(f"routine{index}", f"Un mercante ha pagato il pedaggio numero {index} al ponte", scene)
           for index in range(30)],
     ]))
-    context = memory_context(project, project.read(scene.id), 200)
+    context = memory_context(project, project.read(scene.id), 200, "it")
     assert "Il viandante ha salvato Lia" in context
 
 

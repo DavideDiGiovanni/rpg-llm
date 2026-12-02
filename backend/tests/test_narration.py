@@ -53,7 +53,7 @@ def test_reply_is_streamed_and_saved(project, make_scene):
     assert [message.content for message in saved(events).messages[-2:]] == ["Saluto Lia.", "Lia alza la lanterna."]
 
 
-def test_pass_turn_lets_the_scene_go_on_and_can_be_regenerated(project, make_scene):
+def test_pass_turn_lets_the_scene_go_on_and_can_be_regenerated(project, make_scene, italian):
     scene = make_scene([])
 
     class OpeningNarrator:
@@ -166,7 +166,7 @@ def out_of_game_scene(project, make_scene):
     return scene
 
 
-def test_out_of_game_exchange_is_marked_for_the_narrator(project, make_scene):
+def test_out_of_game_exchange_is_marked_for_the_narrator(project, make_scene, italian):
     scene = make_scene([("Saluto Lia.", "Lia alza la lanterna.")])
 
     class Recorder:
@@ -198,7 +198,7 @@ def test_analyses_leave_out_the_out_of_game_exchange(project, make_scene):
     scene = out_of_game_scene(project, make_scene)
     end = len(scene.messages)
     assert narrator_message_numbers(scene, 0, end) == [1, 3, 7]
-    request = analysis_messages(scene, "Lia", [], 0, end, 0, instructions="", player_name="Viandante")
+    request = analysis_messages(scene, "Lia", [], 0, end, 0, instructions="", language="it", player_name="Viandante")
     assert "Lia mi conosce?" not in request[1]["content"] and "Sì, di vista." not in request[1]["content"]
     assert [entry["message_number"] for entry in transcript_items(scene, 0, end)] == [1, 2, 3, 6, 7]
     assert narrator_message_numbers(scene, 3, 5) == []
@@ -220,7 +220,7 @@ def test_summary_leaves_out_the_out_of_game_exchange(project, make_scene):
     assert "Lia mi conosce?" not in sent and "Sì, di vista." not in sent
 
 
-def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene):
+def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene, italian):
     scene = make_scene([("Chiedo a Lia del furto.", "Lia racconta del furto.")])
     requests = []
 

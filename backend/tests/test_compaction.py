@@ -34,9 +34,9 @@ class GameProvider:
         return "*Lia annuisce.*"
 
     def structured_chat(self, messages, schema):
-        if "eventi" in schema["properties"]:
+        if "events" in schema["properties"]:
             self.tasks.append("world")
-            return ChatResult(content=json.dumps({"eventi": [], "personaggi": [], "luoghi": []}), done_reason="stop")
+            return ChatResult(content=json.dumps({"events": [], "characters": [], "locations": []}), done_reason="stop")
         self.tasks.append("memories")
         self.memory_prompts.append(messages[0]["content"])
         return ChatResult(content=json.dumps({"proposals": []}), done_reason="stop")
@@ -63,7 +63,7 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
     phases = list(dict.fromkeys(provider.tasks))
     assert phases == ["memories", "world", "summary", "game"], provider.tasks
     assert provider.memory_prompts
-    assert all(prompt == memory_instructions(project, "it") for prompt in provider.memory_prompts)
+    assert all(prompt == memory_instructions("it") for prompt in provider.memory_prompts)
     assert "Già registrato, da non ripetere" in provider.summary_requests[0]
     assert "Lia ha chiesto il pedaggio al viandante" in provider.summary_requests[0]
     assert updated.compaction is not None

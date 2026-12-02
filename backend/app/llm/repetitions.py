@@ -14,8 +14,8 @@ class Repetition(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    nuovo: Annotated[int, Field(strict=True, gt=0)]
-    precedente: Annotated[int, Field(strict=True, gt=0)]
+    new: Annotated[int, Field(strict=True, gt=0)]
+    earlier: Annotated[int, Field(strict=True, gt=0)]
 
 
 UNIFY_LIMIT = 40
@@ -47,7 +47,7 @@ def ask_repetitions[T, M: BaseModel](
     if not new or len(items) < 2:
         return None
     first_new = len(items) - len(new) + 1
-    descriptions = [describe(item) if describe else {"testo": item.text} for item in items]
+    descriptions = [describe(item) if describe else {"text": item.text} for item in items]
     messages = unification_messages(instructions, subject, descriptions, first_new)
     try:
         reply, record = ask_structured(
@@ -63,8 +63,8 @@ def unification_messages(
 ) -> list[ChatMessage]:
     sources = {
         **subject,
-        "primo_nuovo": first_new,
-        "voci": [{"numero": number, **item} for number, item in enumerate(items, start=1)],
+        "first_new": first_new,
+        "items": [{"number": number, **item} for number, item in enumerate(items, start=1)],
     }
     return json_request(instructions, sources)
 
@@ -74,11 +74,11 @@ def check_repetitions(repetitions: list[Repetition], count: int, first_new: int)
     used: set[int] = set()
     reasons: list[str | None] = []
     for repetition in repetitions:
-        numbers = {repetition.nuovo, repetition.precedente}
-        if not first_new <= repetition.nuovo <= count or repetition.precedente >= repetition.nuovo:
-            reasons.append("Numeri non validi.")
+        numbers = {repetition.new, repetition.earlier}
+        if not first_new <= repetition.new <= count or repetition.earlier >= repetition.new:
+            reasons.append("Invalid numbers.")
         elif used & numbers:
-            reasons.append("Voce già usata in un'altra indicazione.")
+            reasons.append("Item already used in another repetition.")
         else:
             used |= numbers
             reasons.append(None)

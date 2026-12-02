@@ -11,15 +11,17 @@ DEFAULT_LANGUAGE: Language = "en"
 CATALOGS: dict[Language, dict[str, str]] = {"en": en.MESSAGES, "it": it.MESSAGES}
 LANGUAGE_NAMES: dict[Language, str] = {"en": en.NAME, "it": it.NAME}
 
-# The language the models write in, as a line of the Italian prompts.
-WRITTEN_IN: dict[Language, str] = {"en": "Scrivi i testi in inglese.", "it": "Scrivi i testi in italiano."}
-
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
 def translate(language: str, key: str, **params: object) -> str:
     """The text of a key in a language, with {name} placeholders filled; English when the language lacks it."""
     template = CATALOGS.get(language, {}).get(key) or CATALOGS[DEFAULT_LANGUAGE].get(key, key)
+    return fill(template, **params)
+
+
+def fill(template: str, **params: object) -> str:
+    """The template with its {name} placeholders filled; unknown ones, such as braces of a JSON example, stay."""
     return PLACEHOLDER.sub(lambda match: str(params.get(match[1], match[0])), template)
 
 
@@ -53,3 +55,8 @@ def story_date_text(language: str, date, *, include_moment: bool = True) -> str:
         "moment": translate(language, f"moment.{date.moment}"),
     }
     return translate(language, "date.full" if include_moment else "date.day", **parts)
+
+
+def weather_text(language: str, weather) -> str:
+    """A day's weather in the interface language; weather is a DailyWeather."""
+    return f"{translate(language, f'weather.{weather.condition}')}, {weather.temperature} °C"

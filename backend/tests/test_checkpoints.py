@@ -30,6 +30,7 @@ from app.memories.models import MemoryEntry, MemoryEvidence
 from tests.conftest import all_routes
 
 
+pytestmark = pytest.mark.usefixtures("italian")
 TURNS = [
     ("Saluto Lia.", "*Lia osserva il ponte.* «Buongiorno, viandante» *dice Lia.*"),
     ("Le chiedo di Berto.", "«Berto è partito all'alba» *risponde Lia.*"),
@@ -72,7 +73,7 @@ def remember(project, scene, identifier, message_number):
 def record_event(project, scene, identifier, message_number):
     archive = world.read_world(project, scene)
     archive.events.append(world.WorldEvent(
-        id=identifier, text=f"Evento {identifier}", known_by="pubblico", status="approved",
+        id=identifier, text=f"Evento {identifier}", known_by="public", status="approved",
         evidence=world.WorldEvidence(session=scene.id, message_number=message_number, quote="Lia osserva il ponte"),
     ))
     archive.analyzed[scene.id] = message_number
@@ -158,8 +159,8 @@ def test_a_campaign_is_edited_and_steered(project, campaign, make_scene):
     assert (changed.name, changed.direction) == ("La congiura", "Il re è stato avvelenato.")
     assert project.campaign(campaign.id).name == "La congiura"
     scene = make_scene([])
-    assert "# Trama e direzione della campagna\n" in project.prompt(project.read(scene.id))
-    assert "Il re è stato avvelenato." in project.prompt(project.read(scene.id))
+    assert "# Trama e direzione della campagna\n" in project.prompt(project.read(scene.id), "it")
+    assert "Il re è stato avvelenato." in project.prompt(project.read(scene.id), "it")
 
     project.create_campaign(CampaignRequest(name="Altra", world=campaign.world, player="viandante"))
     with pytest.raises(AppError) as error:
@@ -167,7 +168,7 @@ def test_a_campaign_is_edited_and_steered(project, campaign, make_scene):
     assert error.value.key == "error.campaign.name_taken"
 
     change(campaign.id, CampaignChange(name="La congiura", direction=""))
-    assert "# Trama e direzione della campagna\n" not in project.prompt(project.read(scene.id))
+    assert "# Trama e direzione della campagna\n" not in project.prompt(project.read(scene.id), "it")
 
 
 def test_load_reopens_a_closed_scene(project, campaign, make_scene):

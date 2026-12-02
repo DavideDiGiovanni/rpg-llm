@@ -8,10 +8,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.models import Session, Slug, scene_character
+from app.core.prompts import prompt_rules, prompt_text
 from app.core.schemas import ProposalReview
 from app.core.storage import Project, without_title
 from app.core.tasks import CLAIMS
-from app.i18n import WRITTEN_IN, AppError, Language
+from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.llm.structured import ask_structured, json_request
@@ -34,17 +35,17 @@ ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 class ProfileProposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sezione: Literal["chi_e_ora", "rapporto"]
+    section: Literal["now", "relationship"]
     # Required, so that structured output always fills it in.
-    persona: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
-    testo: ProfileText
-    ricordi: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=10)]
+    person: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
+    text: ProfileText
+    memories: Annotated[list[Annotated[int, Field(strict=True, gt=0)]], Field(min_length=1, max_length=10)]
 
 
 class ProfileAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    proposte: Annotated[list[ProfileProposal], Field(max_length=4)]
+    proposals: Annotated[list[ProfileProposal], Field(max_length=4)]
 
 
 class ManualProfile(BaseModel):
@@ -61,42 +62,6 @@ class ProfileReview(ProposalReview):
 
 
 PROFILE_SCHEMA = ProfileAnalysis.model_json_schema()
-PROFILE_INSTRUCTIONS = """Aggiorna il profilo del PNG indicato in una campagna di gioco di ruolo.
-Ricevi la scheda di base, il profilo in vigore e i ricordi approvati del PNG, numerati. Un ricordo con
-nuovo uguale a true non ha ancora contribuito al profilo in vigore; gli altri sono già considerati.
-Proponi soltanto le sezioni che i ricordi nuovi cambiano davvero, al massimo quattro:
-- chi_e_ora: chi è il PNG adesso, in due-cinque frasi. Descrivi carattere, umore duraturo,
-  abitudini, paure e obiettivi cambiati rispetto alla scheda di base. Descrivi tratti stabili,
-  non singoli episodi. Lascia persona vuota.
-- rapporto: che cosa pensa e prova il PNG verso una persona che conosce, in una-tre frasi: fiducia,
-  simpatia o diffidenza, ciò che si aspetta da lei e le sue riserve. È un giudizio, non una cronaca:
-  non raccontare gli episodi, che restano nei ricordi, ma ciò che hanno lasciato nel PNG. Scrivilo al
-  presente, come ciò che il PNG prova ora: «si sente rispettata da lui», non «ha apprezzato che lui…».
-  In persona, se la persona è tra persone_note, scrivi uno dei suoi nomi. Altrimenti scrivi il nome con
-  cui il PNG la conosce; se non ha un nome, legala a una persona che ce l'ha, nella forma «ruolo di Nome»,
-  come «padre di Lia» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare
-  descrizioni lunghe: il legame con il PNG va nel testo, come «Mi fido di mio padre».
-  Le parole giocatore, user e narratore non sono persone.
-sapeva_già_di dice ciò che il PNG sapeva per sentito dire di alcune persone prima dei ricordi: i ricordi
-con loro non sono una prima conoscenza, e il rapporto parte da ciò che il PNG ne sapeva.
-Ogni proposta riscrive per intero la sezione e sostituisce il testo in vigore: conserva ciò che resta
-vero, togli ciò che non lo è più e condensa invece di aggiungere frasi. Non riscrivere una sezione per
-riformularla: se i ricordi nuovi non cambiano ciò che dice, lasciala com'è.
-Scrivi al massimo 1.000 caratteri in testo. In ricordi elenca fino a 10 numeri dei ricordi che motivano
-la proposta, tra cui almeno un ricordo nuovo. Usa solo fatti presenti nei ricordi e nella scheda.
-Per ogni persona con cui il PNG ha avuto un'interazione significativa nei ricordi nuovi e che non ha
-ancora un rapporto in vigore, proponi il rapporto.
-Per chi_e_ora una reazione momentanea non basta: proponilo quando un episodio lascia il segno,
-come un'aggressione, un lutto o un tradimento, oppure quando più ricordi mostrano lo stesso cambiamento.
-{voice}
-Scrivi secondo ciò che il PNG sa. Se nulla cambia, restituisci {{"proposte":[]}}."""
-PROFILE_VOICES: dict[MemoryVoice, str] = {
-    "third": "Scrivi in terza persona.",
-    "first": (
-        "Scrivi in prima persona, come il PNG che parla di sé: «Sono più diffidente di un tempo», «Mi fido di "
-        "Milo, ma…». Chiama le altre persone per nome e non usare mai «tu», «te» o «ti»."
-    ),
-}
 
 
 def profile_memories(archive: MemoryArchive) -> list[MemoryEntry]:
@@ -118,20 +83,21 @@ def profile_messages(
     profile = current_profile(archive)
     considered = considered_memories(archive)
     sources = {
-        "png": npc,
-        "scheda_di_base": sheet,
-        "persone_note": [person.aliases for person in people or [] if person.aliases and npc not in person.aliases],
-        **({"sapeva_già_di": prior_knowledge} if prior_knowledge else {}),
-        "profilo_in_vigore": {
-            "chi_e_ora": next((version.text for version in profile if version.person is None), ""),
-            "rapporti": {version.person: version.text for version in profile if version.person is not None},
+        "npc": npc,
+        "base_card": sheet,
+        "known_people": [person.aliases for person in people or [] if person.aliases and npc not in person.aliases],
+        **({"already_knew_of": prior_knowledge} if prior_knowledge else {}),
+        "profile_in_force": {
+            "now": next((version.text for version in profile if version.person is None), ""),
+            "relationships": {version.person: version.text for version in profile if version.person is not None},
         },
-        "ricordi": [
-            {"numero": number, "testo": entry.text, "fonte": entry.source, "nuovo": entry.id not in considered}
+        "memories": [
+            {"number": number, "text": entry.text, "source": entry.source, "new": entry.id not in considered}
             for number, entry in enumerate(approved, start=1)
         ],
     }
-    messages: list[ChatMessage] = json_request(f"{PROFILE_INSTRUCTIONS.format(voice=PROFILE_VOICES[voice])}\n{WRITTEN_IN[language]}", sources)
+    instructions = prompt_rules("profile", language, voice=prompt_text(f"profile.voice_{voice}", language))
+    messages: list[ChatMessage] = json_request(instructions, sources)
     return messages, [entry.id for entry in approved]
 
 
@@ -163,27 +129,27 @@ def profile_versions(
     now = datetime.now(UTC)
     versions: list[ProfileVersion] = []
     outcomes: list[dict[str, Any]] = []
-    for proposal in analysis.proposte:
-        person = (proposal.persona or None) if proposal.sezione == "rapporto" else None
+    for proposal in analysis.proposals:
+        person = (proposal.person or None) if proposal.section == "relationship" else None
         if person is not None:
             person = known_person(person, people, owners or {})
-        cited = [memory_ids[number - 1] for number in dict.fromkeys(proposal.ricordi) if number <= len(memory_ids)]
-        identifier = profile_version_id(person, proposal.testo, "model")
-        if proposal.sezione == "rapporto" and person is None:
-            reason = "Un rapporto deve indicare la persona."
+        cited = [memory_ids[number - 1] for number in dict.fromkeys(proposal.memories) if number <= len(memory_ids)]
+        identifier = profile_version_id(person, proposal.text, "model")
+        if proposal.section == "relationship" and person is None:
+            reason = "A relationship needs the person."
         elif person is not None and RELATIVE_PERSON.match(person):
-            reason = "La persona è indicata in relazione al PNG."
+            reason = "The person is named in relation to the NPC."
         elif not cited:
-            reason = "La proposta non cita ricordi approvati."
+            reason = "The proposal cites no approved memory."
         elif considered.issuperset(cited):
-            reason = "La proposta non cita ricordi nuovi."
-        elif in_force.get(person) == " ".join(proposal.testo.split()):
-            reason = "Il testo coincide con quello in vigore."
+            reason = "The proposal cites no new memory."
+        elif in_force.get(person) == " ".join(proposal.text.split()):
+            reason = "The text matches the one in force."
         elif identifier in known:
-            reason = "La proposta è già nell'archivio."
+            reason = "The proposal is already in the archive."
         else:
             versions.append(ProfileVersion(
-                id=identifier, person=person, text=proposal.testo, memories=cited, origin="model", created_at=now,
+                id=identifier, person=person, text=proposal.text, memories=cited, origin="model", created_at=now,
                 voice=voice,
             ))
             known.add(identifier)

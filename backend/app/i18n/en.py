@@ -68,6 +68,8 @@ MESSAGES = {
     "error.chatgpt.unreachable": "Could not reach ChatGPT. Try again.",
     # Project files and requests: storage.py, main.py.
     "error.storage.missing_file": "Required file {path} is missing.",
+    "error.storage.missing_prompt": "The prompt text {key} is missing for the language {language}.",
+    "error.storage.invalid_prompts": "{path} must map each key to a text.",
     "error.storage.file_not_found": "A project file is missing.",
     "error.storage.not_utf8": "The file {path} must use UTF-8.",
     "error.storage.access_failed": "Could not access the project files.",
@@ -493,9 +495,9 @@ MESSAGES = {
     "review.dismiss_reason.duplicate": "Duplicate",
     "review.dismiss_reason.trivial": "Trivial",
     "review.dismiss_reason.wording": "Badly written",
-    "known_by.pubblico": "known to everyone",
-    "known_by.presenti": "known only to those present",
-    "known_by.segreto": "secret",
+    "known_by.public": "known to everyone",
+    "known_by.present": "known only to those present",
+    "known_by.secret": "secret",
     # memories
     "memories.loading": "Loading memories…",
     "memories.update_failed": "Cannot update the memories. Try again.",

@@ -126,7 +126,7 @@ def memories_reply(batch: Batch, reviews: Reviews) -> list[Record]:
 
 def recall_reply(batch: Batch, reviews: Reviews) -> list[Record]:
     """The memories the NPC should have recalled in the first person."""
-    proposed = {memory_id(memory["ricordo"]): memory for memory in reply_of(batch.last)["ricordi"]}
+    proposed = {memory_id(memory["memory"]): memory for memory in reply_of(batch.last)["memories"]}
     memories = []
     for proposal_id in analysis_ids(batch.last):
         review = kept(reviews, None, proposal_id)
@@ -134,13 +134,13 @@ def recall_reply(batch: Batch, reviews: Reviews) -> list[Record]:
             continue
         original = proposed[proposal_id]
         memories.append({
-            "ricordo": review.get("text", original["ricordo"]),
-            "messaggio": original["messaggio"],
-            "intensita": review.get("intensity", original["intensita"]),
+            "memory": review.get("text", original["memory"]),
+            "message": original["message"],
+            "intensity": review.get("intensity", original["intensity"]),
         })
     for added in batch.manual:
-        memories.append({"ricordo": added["text"], "messaggio": added["message_number"], "intensita": added["intensity"]})
-    return sorted(memories, key=lambda memory: memory["messaggio"])
+        memories.append({"memory": added["text"], "message": added["message_number"], "intensity": added["intensity"]})
+    return sorted(memories, key=lambda memory: memory["message"])
 
 
 def analysis_ids(record: Record) -> list[str]:
@@ -153,65 +153,65 @@ def world_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
     """The approved events and entries; an entry later replaced by a new version was true at the time."""
     outcomes = iter(record["proposals"])
     chosen: Record = {}
-    for section in ("eventi", "personaggi", "luoghi"):
+    for section in ("events", "characters", "locations"):
         chosen[section] = []
         for item in reply[section]:
             outcome = next(outcomes)
             if outcome["outcome"] == "accepted" and (review := kept(reviews, "world", entry_id(outcome))):
-                chosen[section].append({**item, "testo": review.get("text", item["testo"])})
+                chosen[section].append({**item, "text": review.get("text", item["text"])})
     return chosen
 
 
 def profile_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
     chosen = []
-    for item, outcome in zip(reply["proposte"], record["proposals"], strict=True):
+    for item, outcome in zip(reply["proposals"], record["proposals"], strict=True):
         if outcome["outcome"] == "accepted" and (review := kept(reviews, "profile", entry_id(outcome))):
-            chosen.append({**item, "testo": review.get("text", item["testo"])})
-    return {"proposte": chosen}
+            chosen.append({**item, "text": review.get("text", item["text"])})
+    return {"proposals": chosen}
 
 
 def aliases_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
     """Each link with the names the tester approved; a link without approved names is left out."""
     chosen = []
-    for item, outcome in zip(reply["collegamenti"], record["proposals"], strict=True):
+    for item, outcome in zip(reply["links"], record["proposals"], strict=True):
         if outcome["outcome"] != "accepted":
             continue
         if "ids" not in outcome:
             raise LeftOut(BEFORE_IDS)
         names = [review["text"] for name_id in outcome["ids"] if (review := kept(reviews, "aliases", name_id))]
         if names:
-            chosen.append({**item, "nomi": names})
-    return {"collegamenti": chosen}
+            chosen.append({**item, "names": names})
+    return {"links": chosen}
 
 
 def merged(item: Record, review: dict[str, Any]) -> Record:
-    return {**item, "testo": review.get("text", item["testo"]), "fonte": review.get("source", item["fonte"])}
+    return {**item, "text": review.get("text", item["text"]), "source": review.get("source", item["source"])}
 
 
 def rewrite_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
-    by_number = {item["numero"]: item for item in reply["riscritture"]}
+    by_number = {item["number"]: item for item in reply["rewrites"]}
     chosen = [
         merged(by_number[outcome["number"]], review) for outcome in accepted(record)
         if (review := kept(reviews, "merge", entry_id(outcome)))
     ]
-    return {"riscritture": chosen}
+    return {"rewrites": chosen}
 
 
 def reorganize_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
     """The approved merges and the archivings the tester did not restore."""
     outcomes = iter(record["proposals"])
     merges, archivings = [], []
-    for item in reply["fusioni"]:
+    for item in reply["merges"]:
         outcome = next(outcomes)
         if outcome["outcome"] == "accepted" and (review := kept(reviews, "merge", entry_id(outcome))):
             merges.append(merged(item, review))
-    for item in reply["archiviazioni"]:
+    for item in reply["archives"]:
         outcome = next(outcomes)
         if outcome["outcome"] != "accepted":
             continue
         if reviews.get(("archive", entry_id(outcome)), {}).get("status") != "approved":
             archivings.append(item)
-    return {"fusioni": merges, "archiviazioni": archivings}
+    return {"merges": merges, "archives": archivings}
 
 
 # The tasks the tester reviews. The others, such as the unifications and the compaction summary, have no known
@@ -270,7 +270,7 @@ def same_items(left: list[Record], right: list[Record]) -> bool:
 
 def add_analysis(examples: Examples, task: str, batches: dict[tuple, Batch], reviews: Reviews) -> None:
     """The examples of the memory analysis: the prompt of each batch's first attempt, the proposals of its last."""
-    reply, items = (memories_reply, "proposals") if task == THIRD_PERSON else (recall_reply, "ricordi")
+    reply, items = (memories_reply, "proposals") if task == THIRD_PERSON else (recall_reply, "memories")
     for batch in batches.values():
         try:
             memories = reply(batch, reviews)

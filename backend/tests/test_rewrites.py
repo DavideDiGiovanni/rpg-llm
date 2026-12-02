@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from app.core.prompts import prompt_rules
 from app.llm.provider import Settings
 from app.memories.archive import memory_dir, read_archive, save_archive
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence
@@ -13,7 +14,7 @@ from tests.conftest import JsonProvider
 
 
 def rewrite_provider(rewrites):
-    return JsonProvider({"riscritture": rewrites})
+    return JsonProvider({"rewrites": rewrites})
 
 
 @pytest.fixture
@@ -57,13 +58,13 @@ def proposed_rewrite(state):
 
 def test_rewrites_are_proposed_as_merges_with_context(project, scene):
     provider = rewrite_provider([
-        {"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"},
-        {"numero": 2, "testo": "Lia ha verificato l'incarico di Milo Ferri", "fonte": "vissuto in prima persona"},
-        {"numero": 7, "testo": "Un ricordo che non esiste affatto", "fonte": "vissuto in prima persona"},
+        {"number": 1, "text": CLEAR, "source": "detto da Milo Ferri"},
+        {"number": 2, "text": "Lia ha verificato l'incarico di Milo Ferri", "source": "vissuto in prima persona"},
+        {"number": 7, "text": "Un ricordo che non esiste affatto", "source": "vissuto in prima persona"},
     ])
     propose, _review = routes(project, provider)
     state = propose(scene.id)
-    assert provider.requests[0]["ricordi"][0]["messaggio_del_giocatore"].startswith("«Sono Milo Ferri")
+    assert provider.requests[0]["memories"][0]["player_message"].startswith("«Sono Milo Ferri")
     rewrite = proposed_rewrite(state)
     assert (rewrite.text, rewrite.status, rewrite.origin) == (CLEAR, "pending", "merge")
     assert rewrite.evidence == state.entries[0].evidence
@@ -71,7 +72,7 @@ def test_rewrites_are_proposed_as_merges_with_context(project, scene):
 
 
 def test_approved_rewrite_archives_the_old_wording_until_undone(project, scene):
-    propose, review = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
+    propose, review = routes(project, rewrite_provider([{"number": 1, "text": CLEAR, "source": "detto da Milo Ferri"}]))
     rewrite = proposed_rewrite(propose(scene.id))
     state = review(scene.id, rewrite.id, EntryReview(status="approved"))
     assert [(entry.id, entry.status) for entry in state.entries][:1] == [("m1", "archived")]
@@ -85,7 +86,7 @@ def test_a_rewrite_of_a_pinned_memory_stays_pinned(project, scene):
     archive = read_archive(project, scene)
     archive.entries[0].pinned = True
     save_archive(project, scene, archive)
-    propose, review = routes(project, rewrite_provider([{"numero": 1, "testo": CLEAR, "fonte": "detto da Milo Ferri"}]))
+    propose, review = routes(project, rewrite_provider([{"number": 1, "text": CLEAR, "source": "detto da Milo Ferri"}]))
     rewrite = proposed_rewrite(propose(scene.id))
     state = review(scene.id, rewrite.id, EntryReview(status="approved"))
     assert [entry.pinned for entry in state.entries if entry.id in ("m1", rewrite.id)] == [False, True]
@@ -98,7 +99,7 @@ def test_examined_memories_are_not_sent_again(project, scene):
     propose, _review = routes(project, provider)
     propose(scene.id)
     propose(scene.id)
-    assert [len(request["ricordi"]) for request in provider.requests] == [2]
+    assert [len(request["memories"]) for request in provider.requests] == [2]
 
 
 def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
@@ -112,18 +113,18 @@ def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
 
 
 def test_analysis_instructions_ask_for_explicit_subjects(project):
-    assert "soggetto esplicito" in project.prompt_rules("memory_style", "it")
-    assert "explicit subject" in project.prompt_rules("memory_style", "en")
+    assert "soggetto esplicito" in prompt_rules("memory_style", "it")
+    assert "explicit subject" in prompt_rules("memory_style", "en")
 
 
 def test_with_first_person_memories_rewrites_speak_in_the_first_person(project, scene):
     settings = Settings.read(project.settings_path).model_copy(update={"memory_voice": "first"})
-    provider = rewrite_provider([{"numero": 1, "testo": "Milo Ferri mi ha detto di essere un cartografo",
-                                  "fonte": "detto da Milo Ferri"}])
+    provider = rewrite_provider([{"number": 1, "text": "Milo Ferri mi ha detto di essere un cartografo",
+                                  "source": "detto da Milo Ferri"}])
     propose = rewrites_router(project, lambda: settings, lambda _profile: provider).routes[0].endpoint
     rewrite = proposed_rewrite(propose(scene.id))
     assert rewrite.voice == "first"
-    assert memory_style(project, settings.language, "first") in provider.system_prompts[0]
+    assert memory_style(settings.language, "first") in provider.system_prompts[0]
 
 
 def test_with_first_person_memories_merges_speak_in_the_first_person(scene):
@@ -134,8 +135,8 @@ def test_with_first_person_memories_merges_speak_in_the_first_person(scene):
         for number, text in enumerate(["Milo Ferri mi ha mostrato l'incarico", "Ho verificato l'incarico di Milo"])
     ]
     archive.entries.extend(candidates)
-    analysis = ReorganizeAnalysis(archiviazioni=[], fusioni=[MergeProposal(
-        numeri=[1, 2], testo="Milo Ferri mi ha mostrato l'incarico e l'ho verificato", fonte="vissuto in prima persona",
+    analysis = ReorganizeAnalysis(archives=[], merges=[MergeProposal(
+        numbers=[1, 2], text="Milo Ferri mi ha mostrato l'incarico e l'ho verificato", source="vissuto in prima persona",
     )])
     apply_proposals(analysis, candidates, archive, scene.id, "first")
     merged = next(entry for entry in archive.entries if entry.origin == "merge")

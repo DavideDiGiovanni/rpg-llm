@@ -40,7 +40,7 @@ def test_the_narrator_learns_who_knows_whom(project, make_scene):
     setup_world(project)
     scene = make_scene([])
 
-    section = knowledge_section(project, scene, ["lia", "corvo", "nuovo"])
+    section = knowledge_section(project, scene, ["lia", "corvo", "nuovo"], "it")
 
     assert f"- Lia sa di Corvo soltanto ciò che si dice in giro: «{RUMOR}»" in section
     assert "- Nuovo non conosce la reputazione di Corvo" in section
@@ -57,7 +57,7 @@ def test_a_relationship_in_the_card_replaces_the_rumor(project, make_scene):
     ))
     scene = make_scene([])
 
-    section = knowledge_section(project, scene, ["capo", "corvo"])
+    section = knowledge_section(project, scene, ["capo", "corvo"], "it")
 
     assert "Capo" not in section.split("\n", 2)[2]
 
@@ -65,7 +65,7 @@ def test_a_relationship_in_the_card_replaces_the_rumor(project, make_scene):
 def test_without_public_sections_the_narrator_gets_nothing(project, make_scene):
     scene = make_scene([])
 
-    assert knowledge_section(project, scene, ["lia"]) == ""
+    assert knowledge_section(project, scene, ["lia"], "it") == ""
 
 
 def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, make_scene):
@@ -95,7 +95,7 @@ def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, 
     assert "Ovunque" not in prompt.split("# Personaggio del giocatore: dettagli osservabili")[1].split("# Reputazione")[0]
     assert "Presso chi vive a Locanda del Ponte: Ha offerto da bere a tutti." in prompt
     assert "Presso chi vive a Rocca perduta: Nessuno lo sa." in prompt
-    section = knowledge_section(project, scene, ["lia", "nuovo"])
+    section = knowledge_section(project, scene, ["lia", "nuovo"], "it")
     assert "- Lia conosce la reputazione del personaggio del giocatore: ovunque, Locanda del Ponte." in section
     assert "- Nuovo conosce la reputazione del personaggio del giocatore: ovunque." in section
 

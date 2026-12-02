@@ -482,7 +482,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function offscreenItem(action) {
-    const { chi, testo, noto_a, situazione, ignored } = action;
+    const { who, text: actionText, known_by: knownBy, situation: actionSituation, ignored } = action;
     const item = document.createElement("li");
     item.className = "memory-entry offscreen-action";
     const heading = document.createElement("label");
@@ -496,23 +496,23 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       item.classList.toggle("ignored", ignore.checked);
       changeOffscreen(action, "ignored", ignore.checked);
     });
-    heading.append(chi, " · ", ignore, ` ${t("end_scene.ignore")}`);
+    heading.append(who, " · ", ignore, ` ${t("end_scene.ignore")}`);
     const text = document.createElement("textarea");
     text.className = "offscreen-text";
     text.rows = 2;
     text.maxLength = 500;
-    text.value = testo;
+    text.value = actionText;
     text.addEventListener("input", () => {
       fitText(text);
-      changeOffscreen(action, "testo", text.value);
+      changeOffscreen(action, "text", text.value);
     });
-    text.setAttribute("aria-label", t("end_scene.what_they_do", { name: chi }));
+    text.setAttribute("aria-label", t("end_scene.what_they_do", { name: who }));
     const known = document.createElement("select");
     known.className = "offscreen-known";
     known.setAttribute("aria-label", t("end_scene.who_knows"));
     known.replaceChildren(...Object.entries(KNOWN_BY).map(([value, label]) => new Option(label, value)));
-    known.value = noto_a;
-    known.addEventListener("change", () => changeOffscreen(action, "noto_a", known.value));
+    known.value = knownBy;
+    known.addEventListener("change", () => changeOffscreen(action, "known_by", known.value));
     const situationLabel = document.createElement("label");
     situationLabel.className = "memory-evidence";
     situationLabel.textContent = t("end_scene.situation");
@@ -520,10 +520,10 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     situation.className = "offscreen-situation";
     situation.rows = 2;
     situation.maxLength = 800;
-    situation.value = situazione;
+    situation.value = actionSituation;
     situation.addEventListener("input", () => {
       fitText(situation);
-      changeOffscreen(action, "situazione", situation.value);
+      changeOffscreen(action, "situation", situation.value);
     });
     situationLabel.append(situation);
     item.append(heading, text, known, situationLabel);
@@ -557,7 +557,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       const plan = await api(sceneApi(scene.id, "offscreen"), {
         since: draft.since, note: draft.time.note.trim(), advance: draft.time.advance,
       });
-      draft.plan = plan.azioni;
+      draft.plan = plan.actions;
       draft.reviewed = false;
       renderOffscreen();
       updateSteps();
@@ -567,7 +567,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function acceptedActions() {
     return draft.time.enabled && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
-      .map(({ chi, testo, noto_a, situazione }) => ({ chi, testo: testo.trim(), noto_a, situazione: situazione.trim() })) : [];
+      .map(({ who, text, known_by, situation }) => ({ who, text: text.trim(), known_by, situation: situation.trim() })) : [];
   }
 
   function finish(nextScene = null) {
@@ -577,7 +577,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       if (mode === modes.campaign) {
         onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/time`, advance));
       } else {
-        const request = { ...advance, expected_updated_at: draft.updatedAt, azioni: acceptedActions(), note: draft.time.note.trim() };
+        const request = { ...advance, expected_updated_at: draft.updatedAt, actions: acceptedActions(), note: draft.time.note.trim() };
         if (opening) request.next_scene = nextScene;
         const result = await api(sceneApi(scene.id, mode === modes.end ? "end" : "time"), request);
         scene = result.session;

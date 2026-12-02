@@ -48,7 +48,7 @@ def test_pinned_memories_have_their_own_section(scene):
     text = memory_markdown("Lia", [], [
         entry("a", "Milo Ferri ha risarcito Lia", scene, pinned=True),
         entry("b", "Il consiglio ha fissato il pedaggio", scene),
-    ])
+    ], "it")
     assert text.index("## Ricordi importanti\n\nMilo Ferri ha risarcito Lia.") < text.index("## Ricordi\n\nIl consiglio")
 
 
@@ -63,7 +63,7 @@ def test_light_and_strong_memories_fade_unless_pinned(project, scene):
     save_archive(project, scene, archive)
     session = project.read(scene.id)
     session.date = then.advance(40, "sera")
-    context = memory_context(project, session, 1024)
+    context = memory_context(project, session, 1024, "it")
     assert "nel bosco" not in context
     assert all(text in context for text in ("litigato", "fischietto", "colpito"))
     assert scene_view(archive, session).faded == ["light"]
@@ -86,7 +86,7 @@ def test_context_prefers_pinned_then_pertinent_memories(project, scene):
           for index in range(30)],
     ])
     save_archive(project, scene, archive)
-    context = memory_context(project, project.read(scene.id), 200)
+    context = memory_context(project, project.read(scene.id), 200, "it")
     assert "astrolabio" in context
     assert "Berto ha promesso" in context
     assert "numero 29" in context
@@ -109,7 +109,7 @@ def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
         profile=[version("now", None, "Lia è la guardia del ponte."), version("berto", "Berto", "Lia si fida di Berto."),
                  *absent],
     ))
-    context = memory_context(project, project.read(scene.id), 200)
+    context = memory_context(project, project.read(scene.id), 200, "it")
     assert "Lia è la guardia del ponte." in context
     assert "astrolabio" in context
     assert "Lia si fida di Berto." in context
@@ -128,14 +128,14 @@ def test_multi_character_context_keeps_memories_distinct_under_one_budget(projec
         entry("pending", "Berto riceve una mappa segreta", scene, status="pending"),
     ]), "berto")
     budget = 250
-    context = memory_context(project, scene, budget)
+    context = memory_context(project, scene, budget, "it")
     assert estimate_tokens([{"role": "system", "content": context}]) <= budget
     lia, berto = context.split("# Memorie di Berto")
     assert "# Memorie di Lia" in lia and "Lia nasconde l'astrolabio" in lia
     assert "Berto riconosce la lanterna" in berto and "mappa segreta" not in context
 
     (memory_dir(project, scene, "lia") / "memories.json").write_text("{")
-    assert "Berto riconosce la lanterna" in memory_context(project, scene, budget)
+    assert "Berto riconosce la lanterna" in memory_context(project, scene, budget, "it")
 
 
 def test_archive_and_restore(project, scene, memory_routes):
@@ -149,7 +149,7 @@ def test_archive_and_restore(project, scene, memory_routes):
     pin(scene.id, "a", PinRequest(pinned=False))
     state = review(scene.id, "a", EntryReview(status="archived"))
     assert state.entries[0].status == "archived"
-    assert "Berto ha salutato" not in memory_context(project, project.read(scene.id), 1024)
+    assert "Berto ha salutato" not in memory_context(project, project.read(scene.id), 1024, "it")
     with pytest.raises(AppError):
         review(scene.id, "a", EntryReview(status="pending"))
     state = review(scene.id, "a", EntryReview(status="approved"))
@@ -182,16 +182,16 @@ def test_reorganize_proposes_merges_and_archives_at_once(project, scene, memory_
         entry("d", "Milo Ferri ha risarcito Lia", scene, pinned=True),
     ]))
     provider = JsonProvider({
-        "fusioni": [
-            {"numeri": [1, 2], "testo": "Berto ha promesso due volte un carro a Lia", "fonte": "detto da Berto"},
-            {"numeri": [2, 3], "testo": "Berto e un mercante sono passati dal ponte", "fonte": "vissuto in prima persona"},
+        "merges": [
+            {"numbers": [1, 2], "text": "Berto ha promesso due volte un carro a Lia", "source": "detto da Berto"},
+            {"numbers": [2, 3], "text": "Berto e un mercante sono passati dal ponte", "source": "vissuto in prima persona"},
         ],
-        "archiviazioni": [{"numero": 3, "motivo": "Pedaggio di routine."}, {"numero": 9, "motivo": "Numero errato."}],
+        "archives": [{"number": 3, "reason": "Pedaggio di routine."}, {"number": 9, "reason": "Numero errato."}],
     })
     settings = Settings.read(project.settings_path)
     endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
     result = endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](scene.id)
-    assert [item["testo"] for item in provider.requests[0]["ricordi"]] == [
+    assert [item["text"] for item in provider.requests[0]["memories"]] == [
         "Berto ha promesso un carro a Lia", "Berto ha ripetuto la promessa del carro", "Un mercante ha pagato il pedaggio",
     ]
     assert result.rejected_proposals == 2
@@ -216,7 +216,7 @@ def test_end_scene_reorganizes_only_past_the_threshold(project, scene, count, re
     save_archive(project, scene, MemoryArchive(entries=[
         entry(f"r{index}", f"Un mercante ha pagato il pedaggio numero {index}", scene) for index in range(count)
     ]))
-    provider = JsonProvider({"fusioni": [], "archiviazioni": []})
+    provider = JsonProvider({"merges": [], "archives": []})
     settings = Settings.read(project.settings_path)
     endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
     endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](

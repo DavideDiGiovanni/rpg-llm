@@ -5,12 +5,13 @@ from functools import partial
 from typing import Any, Callable
 
 from app.core.models import Session
+from app.core.prompts import prompt_text
 from app.i18n import AppError, Language
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile
 from app.llm.structured import generate_with_output_retry, json_request, parse_reply
 from app.llm.tokens import estimate_tokens
 from app.memories.batches import MEMORY_CARRY_MESSAGES, RECENT_MEMORY_LIMIT, BatchResult, MemoryLog
-from app.memories.checks import FIRSTHAND, SECOND_PERSON
+from app.memories.checks import SECOND_PERSON
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryState, RecalledMemory, Recollection, memory_id
 from app.scenes.context import cut_points
 from app.scenes.transcript import (
@@ -24,13 +25,11 @@ from app.world.aliases import name_key
 
 
 RECALL_SCHEMA = Recollection.model_json_schema()
-TURNS_NOTE = ("I messaggi con ruolo «{npc} (questo PNG)» sono ciò che hai detto e fatto tu; "
-              "tutti gli altri sono ciò che hai percepito.")
 
 
 def recall_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
-    *, instructions: str, player_name: str, location: str = "", others: list[str] | None = None,
+    *, instructions: str, language: Language, player_name: str, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
     authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
@@ -41,18 +40,18 @@ def recall_messages(
     roles = {**ROLE_LABELS, "user": f"{ROLE_LABELS['user']} ({player_name})"}
     transcript = transcript_items(session, carry, end, roles, authors)
     sources = {
-        "tu_sei": npc,
-        "chi_sei": npc_intro,
-        "personaggio_del_giocatore": player_name,
-        **({"reputazione_del_giocatore": player_reputation} if player_reputation else {}),
-        "luogo": location,
-        "altri_presenti": others or [],
-        **({"scena_a_turni": TURNS_NOTE.format(npc=npc)} if authors else {}),
-        **({"sapevi_già_di": prior_knowledge} if prior_knowledge else {}),
-        "ricordi_che_hai_già": [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]],
-        **({"esci_al_messaggio": exit_message} if exit_message and start < exit_message <= end else {}),
-        "prima": [message for message in transcript if message["message_number"] <= start],
-        "scena": [message for message in transcript if message["message_number"] > start],
+        "you_are": npc,
+        "who_you_are": npc_intro,
+        "player_character": player_name,
+        **({"player_reputation": player_reputation} if player_reputation else {}),
+        "location": location,
+        "others_present": others or [],
+        **({"scene_in_turns": prompt_text("memory.turns_note_first_person", language, npc=npc)} if authors else {}),
+        **({"you_already_knew_of": prior_knowledge} if prior_knowledge else {}),
+        "memories_you_have": [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]],
+        **({"you_leave_at_message": exit_message} if exit_message and start < exit_message <= end else {}),
+        "before": [message for message in transcript if message["message_number"] <= start],
+        "scene": [message for message in transcript if message["message_number"] > start],
     }
     return json_request(instructions, sources)
 
@@ -64,13 +63,14 @@ def recalled_entry(
     """The pending memory of a recollection; the heuristic checks only flag it, as warnings for the review."""
     content = session.messages[index].content
     checks = [
-        ("second_person", SECOND_PERSON.search(memory.ricordo)),
-        ("copied_words", copies_words(memory.ricordo, content)),
-        ("unused_player", unused_players and unused_players.search(name_key(memory.ricordo))),
+        ("second_person", SECOND_PERSON.search(memory.memory)),
+        ("copied_words", copies_words(memory.memory, content)),
+        ("unused_player", unused_players and unused_players.search(name_key(memory.memory))),
     ]
     excerpt = content.strip()[:STORED_QUOTE_LENGTH]
     return MemoryEntry(
-        id=memory_id(memory.ricordo), text=memory.ricordo, source=FIRSTHAND[language], intensity=memory.intensita,
+        id=memory_id(memory.memory), text=memory.memory, source=prompt_text("memory.lived", language),
+        intensity=memory.intensity,
         evidence=[MemoryEvidence(message_number=index + 1, quote=excerpt)] if len(excerpt) >= 8 else [],
         session=session.id, message_numbers=[index + 1], story_date=session.date_at(index + 1),
         flagged_by=next((check for check, failed in checks if failed), None), voice="first",
@@ -87,16 +87,16 @@ def recall_batch(
     if not numbers:
         return BatchResult(end=end, additions=[], rejected=0)
     schema = deepcopy(RECALL_SCHEMA)
-    schema["$defs"]["RecalledMemory"]["properties"]["messaggio"]["enum"] = numbers
+    schema["$defs"]["RecalledMemory"]["properties"]["message"]["enum"] = numbers
     result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
     outcomes: list[dict[str, Any]] = []
     additions: list[MemoryEntry] = []
     rejected = 0
     try:
         recollection = parse_reply(result, Recollection)
-        for memory in recollection.ricordi:
-            outcome: dict[str, Any] = {"id": memory_id(memory.ricordo), "text": memory.ricordo}
-            index = memory.messaggio - 1
+        for memory in recollection.memories:
+            outcome: dict[str, Any] = {"id": memory_id(memory.memory), "text": memory.memory}
+            index = memory.message - 1
             if not start <= index < end or not session.messages[index].in_story:
                 rejected += 1
                 outcomes.append({**outcome, "outcome": "rejected", "check": "message_range"})
@@ -132,7 +132,8 @@ def recall(
     additions: list[MemoryEntry] = []
     max_prompt = profile.options.num_ctx - profile.options.num_predict
     request = partial(
-        recall_messages, session, npc, instructions=instructions, player_name=player_name, location=location,
+        recall_messages, session, npc, instructions=instructions, language=language, player_name=player_name,
+        location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
         authors=authors, prior_knowledge=prior_knowledge,
     )
