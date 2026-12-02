@@ -9,6 +9,7 @@ from app.core.storage import Project, without_title
 from app.i18n import Language
 from app.llm.provider import Settings
 from app.memories.narrator import memory_context
+from app.world.knowledge import known_reputation, public_face
 
 
 # An NPC with nothing to add opens its reply with a marker, in either prompt language.
@@ -45,7 +46,7 @@ def character_system(project: Project, session: Session, settings: Settings) -> 
         prompt_rules("character_turn", settings.language),
         *project.setting_sections(session, settings.language),
         presence,
-        *project.player_sections(session, settings.language),
+        *project.player_sections(session, settings.language, reputation=False),
     ]
     return "\n\n".join(sections)
 
@@ -63,7 +64,8 @@ def character_memories(project: Project, session: Session, character: Slug, sett
 def character_turn(
     project: Project, session: Session, character: Slug, memories: str, language: Language, *, leaving: bool = False,
 ) -> str:
-    """The last part of an NPC's prompt: who it is, its card, profile and memories, and the request for its turn.
+    """The last part of an NPC's prompt: who it is, its card, what it heard of the player character, its profile and
+    memories, and the request for its turn.
 
     When leaving, the turn is the NPC's exit from the scene.
     """
@@ -72,6 +74,9 @@ def character_turn(
         prompt_text("turns.yours", language, name=name),
         without_title(project.card(session.world, "characters", character, language)),
     ]
+    if heard := known_reputation(project, session.world, public_face(project, session.world, "characters", character),
+                                 session.player):
+        sections.append(f"{prompt_text('turns.reputation', language)}\n{heard}")
     if memories:
         sections.append(memories)
     if leaving:

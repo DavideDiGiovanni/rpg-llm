@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from app.core.cards import without_front_matter
 from app.core.models import NARRATOR_SEAT, PLAYER_SEAT, Message, SceneSelection, Session
 from app.core.storage import without_title
 from app.i18n import AppError
@@ -346,3 +347,54 @@ def test_deleting_a_first_entrance_takes_the_newcomer_back_out(project, campaign
     assert updated.messages == scene.messages
     assert updated.characters == ["lia"] and berto not in updated.character_starts
     assert updated.turn_order == scene.turn_order and updated.current_seat() == "lia"
+
+
+def test_an_npc_receives_nothing_from_before_its_entrance_nor_out_of_game(project, campaign, berto):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"], mode="turns"))
+    scene.messages += [
+        Message(role="user", content="Confido un segreto a Lia."),
+        Message(role="assistant", content="*Lia annuisce.*"),
+        Message(role="user", content="Domanda al master.", out_of_game=True),
+        Message(role="assistant", content="Risposta del master.", out_of_game=True),
+    ]
+    players = Players("*Entra Berto.*", "«Buonasera.»", "«Dimmi.»")
+    endpoints = routes(project, players)
+    project.save(scene)
+    drain(endpoints["/api/sessions/{session_id}/characters"](
+        scene.id, SceneCharacters(characters=[berto], expected_message_count=len(scene.messages)),
+    ))
+    play = endpoints["/api/sessions/{session_id}/turns/play"]
+    newcomer = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=7)))[-1]["session"])
+    assert newcomer.messages[-1].author == berto
+
+    seen = "\n".join(message["content"] for message in players.requests[1])
+    assert "*Entra Berto.*" in seen
+    for hidden in ("Confido un segreto", "*Lia annuisce.*", "al master", "del master", scene.messages[0].content):
+        assert hidden not in seen
+
+
+@pytest.mark.parametrize(("present_from", "summarized"), [(0, True), (1, True), (2, False), (4, False)])
+def test_an_npc_gets_the_summary_only_if_it_was_there_for_part_of_it(present_from, summarized):
+    history = [Message(role=role, content=f"Messaggio {index}.") for index, role in
+               enumerate(("assistant", "user", "assistant", "user"))]
+
+    messages = game_messages(
+        "Regole", history, None, 2, "Riassunto.", {PLAYER_SEAT: "Viandante"}, language="it", present_from=present_from,
+    )
+
+    assert ("Riassunto." in messages[0]["content"]) == summarized
+
+
+def test_an_npc_hears_only_the_reputation_of_where_it_lives(project, turns_scene, berto):
+    card = project.card_path("mondo-senza-nome", "players", "viandante")
+    card.write_text(
+        "---\nreputation:\n- place: everywhere\n  text: Paga sempre i debiti.\n"
+        "- place: valdombra\n  text: Ha rotto il ponte.\n---\n" + without_front_matter(card.read_text(encoding="utf-8")),
+        encoding="utf-8",
+    )
+    players = Players("«Salve.»")
+
+    drain(routes(project, players)["/api/sessions/{session_id}/turns/play"](turns_scene.id, TurnPlay(expected_message_count=1)))
+
+    seen = "\n".join(message["content"] for message in players.requests[0])
+    assert "Paga sempre i debiti." in seen and "Ha rotto il ponte." not in seen

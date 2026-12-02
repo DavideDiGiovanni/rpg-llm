@@ -262,6 +262,7 @@ def scenes_router(
             language = settings.language
             text = partial(prompt_text, language=language)
             authors = project.scene_authors(history)
+            present_from = None if author is None else history.character_starts[author]
             if author is not None:
                 recorded = character_memories(project, history, author, settings)
                 system = character_system(project, history, settings)
@@ -309,11 +310,11 @@ def scenes_router(
                 content = "\n\n".join(part for part in (turn_content(turn, authors, language)[1], request) if part)
             if turn.out_of_game:
                 content += "\n\n" + text("out_of_game.reminder")
-            if needs_compaction(system, history, content, settings, authors):
+            if needs_compaction(system, history, content, settings, authors, present_from):
                 consolidate_scene(project, provider_factory, session_id, settings, len(history.messages))
             summary_log = partial(record_summary, project, session_id) if settings.memory_data_collection else None
             prepared = prepare_turn(
-                system, history, content, settings, provider_factory, recorded, summary_log, authors,
+                system, history, content, settings, provider_factory, recorded, summary_log, authors, present_from,
             )
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
         except BaseException:

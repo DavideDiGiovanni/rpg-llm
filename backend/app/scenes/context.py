@@ -120,16 +120,22 @@ def story_messages(history: list[Message], language: Language, authors: Authors 
 
 def game_messages(
     system: str, history: list[Message], content: str | None, cut: int, summary: str | None, authors: Authors = None,
-    *, language: Language,
+    *, language: Language, present_from: int | None = None,
 ) -> list[ChatMessage]:
-    if summary is not None:
+    """The messages of a request to the Game profile: the narrator's, or, with present_from, an NPC's turn.
+
+    An NPC receives nothing from before the message it is present from, nor the out-of-game exchanges.
+    """
+    # A summary of messages that all precede the NPC's entrance would tell it what it never saw.
+    if summary is not None and (present_from is None or present_from < cut):
         system = f"{system}\n\n{prompt_text('summary.heading', language)}\n{summary}"
-    if cut == 0 and history and history[0].role == "assistant":
+    if cut == 0 and not present_from and history and history[0].role == "assistant":
         system = f"{system}\n\n{prompt_text('opening.past', language)}\n{history[0].content}"
         cut = 1
-    messages: list[ChatMessage] = [
-        {"role": "system", "content": system}, *story_messages(history[cut:], language, authors),
-    ]
+    visible = history[max(cut, present_from or 0):]
+    if present_from is not None:
+        visible = [message for message in visible if not message.out_of_game]
+    messages: list[ChatMessage] = [{"role": "system", "content": system}, *story_messages(visible, language, authors)]
     if content is None:
         return messages
     if authors is not None and messages[-1]["role"] == "user":
@@ -298,26 +304,30 @@ def compaction_plans(
 
 def turn_usage(
     system: str, session: Session, content: str, settings: Settings, authors: Authors = None,
+    present_from: int | None = None,
 ) -> tuple[list[ChatMessage], int, int]:
     """The game messages of the next turn, their estimated tokens with the response reserve, and the threshold."""
     previous = session.compaction
     messages = game_messages(
         system, session.messages, content, previous.compacted_messages if previous else 0,
-        previous.summary if previous else None, authors, language=settings.language,
+        previous.summary if previous else None, authors, language=settings.language, present_from=present_from,
     )
     used = ceil(estimate_tokens(messages) * calibration_factor(session, settings.game)) + settings.game.options.num_predict
     return messages, used, ceil(settings.compaction_threshold * settings.game.options.num_ctx)
 
 
-def needs_compaction(system: str, session: Session, content: str, settings: Settings, authors: Authors = None) -> bool:
-    _messages, used, threshold = turn_usage(system, session, content, settings, authors)
+def needs_compaction(
+    system: str, session: Session, content: str, settings: Settings, authors: Authors = None,
+    present_from: int | None = None,
+) -> bool:
+    _messages, used, threshold = turn_usage(system, session, content, settings, authors, present_from)
     return used >= threshold
 
 
 def prepare_turn(
     system: str, session: Session, content: str, settings: Settings,
     provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
-    authors: Authors = None,
+    authors: Authors = None, present_from: int | None = None,
 ) -> PreparedTurn:
     """Build the game messages, compacting older turns when they reach the threshold.
 
@@ -328,7 +338,7 @@ def prepare_turn(
     start = previous.compacted_messages if previous else 0
     summary = previous.summary if previous else None
     history = session.messages
-    messages, used, threshold = turn_usage(system, session, content, settings, authors)
+    messages, used, threshold = turn_usage(system, session, content, settings, authors, present_from)
     factor = calibration_factor(session, settings.game)
     reserve = settings.game.options.num_predict
     context = settings.game.options.num_ctx
@@ -346,7 +356,10 @@ def prepare_turn(
     memory_error = None
     if cuts:
         fixed_tokens = estimate_tokens(
-            game_messages(system, history, content, len(history), "", authors, language=settings.language),
+            game_messages(
+                system, history, content, len(history), "", authors, language=settings.language,
+                present_from=present_from,
+            ),
         )
         plans = compaction_plans(history, cuts, fixed_tokens, present, factor, reserve, context, threshold, max_summary)
         for cut, budget, limit in plans:
@@ -363,7 +376,10 @@ def prepare_turn(
             except ContextError as error:
                 memory_error = error
                 continue
-            reduced = game_messages(system, history, content, cut, compacted.summary, authors, language=settings.language)
+            reduced = game_messages(
+                system, history, content, cut, compacted.summary, authors, language=settings.language,
+                present_from=present_from,
+            )
             reduced_tokens = estimate_tokens(reduced)
             new_usage = ceil(reduced_tokens * factor) + reserve
             if new_usage <= context and reduced_tokens < best_tokens:
