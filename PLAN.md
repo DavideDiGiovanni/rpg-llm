@@ -79,6 +79,10 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
 
 ## Backlog
 
+### Known bugs
+
+- After a scene ends, the cast proposed again from the last scene shows no portrait thumbnails, only initials or nothing; removing a character and adding it back shows the thumbnail. Reported on 2026-12-02.
+
 ### Decided, to implement
 
 - **First person as the only memory voice** (decided on 2026-12-01; first-person memories are already exported with step 22), in this order:
