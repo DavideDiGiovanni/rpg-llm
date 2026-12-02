@@ -618,6 +618,50 @@ select {
   margin-bottom: 0.35rem;
 }
 
+/* The page draws the open list: Chromium on Linux can open the native one under the pointer, where
+   releasing the button already picks an option. */
+@supports (appearance: base-select) {
+  select, ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    position: relative;
+    align-items: center;
+    min-height: 2.6rem;
+    padding-inline-end: 2rem;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Out of the flow, so a long choice runs under the arrow instead of pushing it out. */
+  select::picker-icon {
+    position: absolute;
+    inset-inline-end: 0;
+    padding-inline: 0.5rem 0.65rem;
+    background: var(--panel);
+  }
+
+  ::picker(select) {
+    max-height: 22rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--ink);
+    background: var(--panel);
+    box-shadow: 0 0.6rem 2rem #0f0b08a6;
+  }
+
+  option {
+    padding: 0.35rem 0.5rem;
+    font-weight: 400;
+  }
+
+  option:hover, option:focus-visible {
+    background: var(--border);
+  }
+}
+
 .primary, .secondary {
   min-height: 2.6rem;
   padding: 0.5rem 0.8rem;
