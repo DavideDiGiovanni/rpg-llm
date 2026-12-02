@@ -2237,6 +2237,10 @@ details[open] > summary.people-card-header::before {
 
 .world-editor-dialog {
   width: min(68rem, calc(100% - 2rem));
+  min-width: min(40rem, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+  min-height: min(20rem, calc(100dvh - 2rem));
+  resize: both;
 }
 
 .world-cards {
@@ -2367,7 +2371,7 @@ details[open] > summary.people-card-header::before {
 }
 
 .editor-relation-fields > select, .editor-relation-fields > input {
-  flex: 1 1 10rem;
+  flex: 1 1 8rem;
   width: auto;
   margin: 0;
 }
