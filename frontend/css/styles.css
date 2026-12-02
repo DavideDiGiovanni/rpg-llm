@@ -990,6 +990,10 @@ select {
   display: none;
 }
 
+#review-toggle {
+  display: none;
+}
+
 #review-approve-all {
   justify-self: start;
 }
@@ -1711,6 +1715,22 @@ textarea::placeholder {
 
   .sidebar-content {
     padding: 0.75rem 0 0.4rem;
+  }
+
+  #review-toggle {
+    display: block;
+  }
+
+  .review-header h2 {
+    margin-inline-end: auto;
+  }
+
+  .review-box.collapsed :is(#review-empty, #review-list, #review-approve-all) {
+    display: none;
+  }
+
+  .review-box.collapsed #review-toggle {
+    rotate: -90deg;
   }
 }
 

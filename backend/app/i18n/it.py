@@ -463,6 +463,7 @@ MESSAGES = {
     "review.title_count": "Proposte da approvare · {count}",
     "review.pending_memories": "Memorie da approvare",
     "review.update": "Aggiorna",
+    "review.toggle": "Mostra o nascondi le proposte",
     "review.text_in_force": "Testo in vigore",
     "review.cited_memories": "Ricordi citati",
     "review.memory_merge": "Fusione di ricordi",

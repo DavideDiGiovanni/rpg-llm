@@ -463,6 +463,7 @@ MESSAGES = {
     "review.title_count": "Pending proposals · {count}",
     "review.pending_memories": "Memories to approve",
     "review.update": "Update",
+    "review.toggle": "Show or hide the proposals",
     "review.text_in_force": "Current text",
     "review.cited_memories": "Cited memories",
     "review.memory_merge": "Merge of memories",

@@ -384,7 +384,7 @@ function setupReview(onChanged) {
 
   function setBusy(value) {
     busy = value;
-    for (const button of box.querySelectorAll("button")) button.disabled = value;
+    for (const button of box.querySelectorAll("button:not(#review-toggle)")) button.disabled = value;
   }
 
   async function perform(message, action) {
@@ -446,6 +446,11 @@ function setupReview(onChanged) {
     if (rejected) message += ` ${t("common.rejected_proposals", { count: rejected })}`;
     return message;
   }));
+  // Only narrow screens show the button and hide the proposals of a collapsed box.
+  byId("review-toggle").addEventListener("click", (event) => {
+    const collapsed = box.classList.toggle("collapsed");
+    event.currentTarget.setAttribute("aria-expanded", String(!collapsed));
+  });
   byId("review-approve-all").addEventListener("click", () => perform(t("common.approving"), async () => {
     for (const proposal of proposals) await decideProposal(proposal, "approved");
   }));
