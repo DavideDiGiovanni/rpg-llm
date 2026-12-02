@@ -592,7 +592,7 @@ function setupWorldEditor({ onChanged, openImages }) {
       node("optgroup", { label: t("common.characters") }, characters().filter((entry) => entry.id !== id)
         .map((entry) => new Option(entry.form.name, `characters:${entry.id}`))),
       node("optgroup", { label: t("editor.players") }, players().map((entry) => new Option(entry.form.name, `players:${entry.id}`))),
-      new Option(t("editor.other_person"), "other"));
+      node("optgroup", { label: t("editor.others") }, new Option(t("editor.other_person"), "other")));
     person.value = relation.target ? targetKey(relation.target) : relation.name ? "other" : "";
     const otherName = input(relation.target ? "" : relation.name, { placeholder: t("editor.other_person_hint"), maxlength: 200 });
     const bond = input(relation.bond, { placeholder: t("editor.bond_hint"), maxlength: 80 });
