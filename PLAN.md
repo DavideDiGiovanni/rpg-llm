@@ -64,7 +64,7 @@ The numbers refer to [Next phases](#next-phases).
     1. **30a**: the cards made with **Create NPC** go to `campaigns/<id>/characters/<id>/card.md`, next to the NPC's memories, so saves, export and deletion of the campaign carry them and a new campaign does not see them. A card is looked up in the world, then in the campaign; ids are unique across both, and when both have one (an old save loaded after a promotion, an import) the world wins. A campaign card's relations write the other side only on other cards of the same campaign, never on world cards.
     2. **30b**: the **Characters** tab lists them with an asterisk and a "Campaign NPC" line in the open card, and edits them with the forms of the **World** window; the **Portraits** window shows them in their own group.
     3. **30c**: **Promote to fixed NPC** in a campaign NPC's card, with a confirmation: the card and its portraits move to the world, the memories and notes stay in the campaign, relations with other NPCs of the campaign stay as names without a card. No way back.
-    4. **30d**: the draft of a new NPC knows every section of the world's NPC cards, the template's and the extra ones, with a short sample of each, plus an example card with neutral names in `config/templates/{en,it}/`; the draft in **End scene** shows a field for each extra section. Together with 29d if that is still open.
+    4. **30d**: the draft of a new NPC knows every section of the world's NPC cards, the template's and the extra ones, with a short sample of each, plus an example card with neutral names in `config/templates/{en,it}/`; the draft in **End scene** shows a field for each extra section.
 
 ## Backlog
 
@@ -76,8 +76,8 @@ The numbers refer to [Next phases](#next-phases).
   3. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   4. design documents, README and tests.
 - **Campaign characters** (decided on 2026-12-01). The NPCs in `worlds/<world>/characters/` are the world's original characters, always available to every campaign. The NPCs created during a campaign, today with **Create NPC** in **End scene** and later with the **Identity proposal**, belong only to that campaign: their cards live in a dedicated section of the campaign folder and are not visible to the other campaigns. The same will apply to the locations, once their creation during play is introduced. Decided on 2026-12-02, to implement as phase 30. Dave moves the NPCs already created during play by hand.
-- Simplify the world analysis (`WORLD_INSTRUCTIONS` in `backend/app/world/state.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
-- Review the narrator, compaction summary (`backend/app/scenes/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
+- Simplify the world analysis (`config/prompts/{en,it}/world_update.md`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
+- Review the narrator, compaction summary (`scene_summary.md`) and name linking (`alias_links.md`) prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
 ### Technical
 
@@ -90,6 +90,7 @@ The numbers refer to [Next phases](#next-phases).
 
 ### To evaluate
 
+- **Out-of-game marker in every language**: the transcript marks out-of-game exchanges with `[Fuori gioco]` (`OUT_OF_GAME_TAG` in `backend/app/scenes/context.py`), which the narrator and the NPC turns read in English games too. A marker per language, or a neutral one, needs the scenes already saved with the Italian one to keep working. Left open by phase 29.
 - Play as the narrator.
 - New NPCs: recover memories from closed scenes where the character already appeared, and propose an NPC when the narrator introduces a new name during a turn.
 
