@@ -41,6 +41,8 @@ function setupWorldEditor({ onChanged, openImages }) {
   let tab = "world";
   // The card shown in each tab with a list: an id, or null for a new card.
   const selected = {};
+  // The NPCs open in the Knowledge tab, kept across saves.
+  const openKnowledge = new Set();
   let dirty = false;
   let changed = false;
   let working = false;
@@ -162,17 +164,20 @@ function setupWorldEditor({ onChanged, openImages }) {
     return select;
   }
 
+  const loadGallery = (kind, id) => api(galleryPath(data.id, kind, id)).catch(() => null);
+  const primaryImage = (gallery) => gallery?.images.find((entry) => entry.name === gallery.primary) ?? null;
+
   /** The main image of a card, with the button that opens its gallery unless the gallery is managed elsewhere. */
-  function imagesBlock(kind, id, name, { withButton = true } = {}) {
+  function imagesBlock(kind, id, name, { withButton = true, gallery = loadGallery(kind, id) } = {}) {
     const image = node("img", { class: "editor-image", alt: t("portraits.image_of", { name }), hidden: true });
-    const show = (gallery) => {
-      const primary = gallery?.images.find((entry) => entry.name === gallery.primary);
+    const show = (loaded) => {
+      const primary = primaryImage(loaded);
       if (primary) image.src = primary.url;
       image.hidden = !primary;
     };
     const button = withButton ? node("button", { type: "button", class: "secondary" }, t("common.portraits")) : null;
     button?.addEventListener("click", () => openImages(data.id, kind, id, name, show));
-    void api(galleryPath(data.id, kind, id)).then(show, () => show(null));
+    void gallery.then(show);
     return node("div", { class: "editor-images" }, image, button);
   }
 
@@ -436,22 +441,49 @@ function setupWorldEditor({ onChanged, openImages }) {
   function knowledgeTab() {
     const intro = node("p", { class: "notice" }, t("editor.knowledge_hint"));
     if (!characters().length) return node("div", {}, intro, node("p", { class: "notice" }, t("editor.no_characters_yet")));
-    const sorted = [...characters()].sort((a, b) => (
-      (a.form.public.home ? locationLabel(a.form.public.home) : "").localeCompare(
-        b.form.public.home ? locationLabel(b.form.public.home) : "") || a.form.name.localeCompare(b.form.name)
-    ));
-    return node("div", { class: "editor-knowledge" }, intro, sorted.map(({ id, form }) => knowledgeForm(id, form)));
+    const byHome = new Map();
+    for (const character of characters()) {
+      const home = character.form.public.home ?? "";
+      if (!byHome.has(home)) byHome.set(home, []);
+      byHome.get(home).push(character);
+    }
+    // Those who live elsewhere come first: a missing home holds the guided creation.
+    const homeLabel = (home) => (home ? locationLabel(home) : "");
+    const homes = [...byHome.keys()].sort((a, b) => homeLabel(a).localeCompare(homeLabel(b)));
+    return node("div", { class: "editor-knowledge" }, intro, homes.map((home) => node("section", { class: "editor-knowledge-group" },
+      node("h3", {}, home ? locationLabel(home) : t("editor.elsewhere")),
+      byHome.get(home).sort((a, b) => a.form.name.localeCompare(b.form.name)).map(({ id, form }) => knowledgeCard(id, form)))));
   }
 
-  function knowledgeForm(id, form) {
+  /** A collapsible card: closed it shows the thumbnail and name; it opens by itself while something is to fix. */
+  function knowledgeCard(id, form) {
+    const checks = checksFor("characters", id, "knowledge");
+    const gallery = loadGallery("characters", id);
+    const thumbnail = node("img", { class: "avatar", alt: "", hidden: true });
+    void gallery.then((loaded) => {
+      const primary = primaryImage(loaded);
+      if (!primary) return;
+      thumbnail.src = `${primary.url}/thumbnail`;
+      thumbnail.hidden = false;
+    });
+    const open = openKnowledge.has(id) || checks.some(({ severity }) => severity !== "hint");
+    const card = node("details", { class: "editor-card editor-knowledge-card", open },
+      node("summary", {}, thumbnail, node("span", {}, form.name), badge(checks)),
+      node("div", { class: "editor-knowledge-body" },
+        imagesBlock("characters", id, form.name, { withButton: false, gallery }), knowledgeForm(id, form, checks)));
+    card.addEventListener("toggle", () => {
+      if (card.open) openKnowledge.add(id);
+      else openKnowledge.delete(id);
+    });
+    return card;
+  }
+
+  function knowledgeForm(id, form, checks) {
     const publicFields = fameFields(form.public, { kind: "characters", id });
-    const element = formElement(() => saveCharacter(id, { public: publicFields.value() }),
-    node("h3", {}, form.name),
-    checkList(checksFor("characters", id, "knowledge")),
+    return formElement(() => saveCharacter(id, { public: publicFields.value() }),
+    checkList(checks),
     publicFields.element,
     actions(submitButton(t("common.save"))));
-    element.classList.add("editor-card");
-    return element;
   }
 
   /**
