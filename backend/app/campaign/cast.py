@@ -44,12 +44,14 @@ class Place(LocationEntry):
 
     intro: str
     description: str
+    thumbnail: str | None
     scenes: int
     ancestors: list[LocationLabel]
 
 
 class PlaceSheet(Place):
     opening: str
+    gallery: Gallery
 
 
 class NewOrder(BaseModel):
@@ -98,11 +100,17 @@ def cast_router(project: Project) -> APIRouter:
             memories=sum(entry.status == "approved" for entry in archive.entries),
         )
 
+    def place_gallery(world: Slug, location: LocationId) -> tuple[Owner, Gallery]:
+        owner = Owner(world, "locations", location)
+        return owner, read_gallery(gallery_folder(project, owner), owner)
+
     def place(world: Slug, entry: LocationEntry, scenes: Counter[str]) -> Place:
         description = without_title(project.location_card(world, entry.id))
+        owner, gallery = place_gallery(world, entry.id)
         return Place(
             **entry.model_dump(), intro=intro(description), scenes=scenes[entry.id],
             ancestors=project.location_ancestors(world, entry.id), description=description,
+            thumbnail=thumbnail_url(owner, gallery.primary) if gallery.primary else None,
         )
 
     def ordered(save: Callable[[list[str]], list[Entry]], order: NewOrder) -> list[Entry]:
@@ -151,7 +159,10 @@ def cast_router(project: Project) -> APIRouter:
         world = project.campaign(campaign_id).world
         entry = project.location_entry(world, location)
         details = place(world, entry, scene_counts(campaign_id, "location"))
-        return PlaceSheet(**details.model_dump(), opening=project.location_opening(world, location) or "")
+        return PlaceSheet(
+            **details.model_dump(), opening=project.location_opening(world, location) or "",
+            gallery=place_gallery(world, location)[1],
+        )
 
     def order_cast(world: Slug, kind: CastKind, order: NewOrder) -> list[LibraryEntry]:
         project.world_card(world)

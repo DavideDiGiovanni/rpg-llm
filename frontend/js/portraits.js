@@ -1,8 +1,23 @@
 "use strict";
 
+// The words of the window for the portraits of a character and for the images of a location.
+const GALLERY_WORDS = {
+  portraits: {
+    title: "common.portraits_of", primary: "portraits.primary", setPrimary: "portraits.set_primary",
+    remove: "portraits.remove", list: "portraits.images", empty: "portraits.empty",
+    loading: "portraits.loading", saving: "portraits.saving", removing: "portraits.removing",
+  },
+  location: {
+    title: "location_images.title", primary: "location_images.primary", setPrimary: "location_images.set_primary",
+    remove: "location_images.remove", list: "location_images.images", empty: "location_images.empty",
+    loading: "location_images.loading", saving: "location_images.saving", removing: "location_images.removing",
+  },
+};
+
 /**
- * The Portraits window: the gallery of the scene's NPC, opened from the side panel, or of any other character.
- * Returns showScene(path, name) for the NPC of the open scene and open(path, name, onChange) for the others.
+ * The Portraits window: the gallery of the scene's NPC, opened from the side panel, of any other character or of
+ * a location. Returns showScene(path, name) for the NPC of the open scene and open(path, name, onChange, words)
+ * for the others, with words "location" for a location.
  */
 function setupPortraits() {
   const dialog = byId("portraits-dialog");
@@ -19,8 +34,11 @@ function setupPortraits() {
   let current;
   let sceneView;
 
-  function view(path, characterName, onChange) {
-    return { path, characterName, onChange, gallery: null, selected: null, busy: false, error: "", progress: "" };
+  function view(path, characterName, onChange, words = "portraits") {
+    return {
+      path, characterName, onChange, words: GALLERY_WORDS[words],
+      gallery: null, selected: null, busy: false, error: "", progress: "",
+    };
   }
 
   function showImage(element, image) {
@@ -46,9 +64,14 @@ function setupPortraits() {
   }
 
   function renderGallery() {
-    const { gallery, busy, error, characterName } = current;
+    const { gallery, busy, error, characterName, words } = current;
     const images = gallery?.images ?? [];
-    byId("portraits-title").textContent = t("common.portraits_of", { name: characterName });
+    byId("portraits-title").textContent = t(words.title, { name: characterName });
+    byId("portrait-primary").textContent = t(words.primary);
+    setPrimary.textContent = t(words.setPrimary);
+    removePortrait.textContent = t(words.remove);
+    list.setAttribute("aria-label", t(words.list));
+    byId("portraits-empty").textContent = t(words.empty);
     byId("portraits-progress").textContent = current.progress;
     byId("portraits-error").textContent = error;
     byId("portraits-error").hidden = !error;
@@ -110,7 +133,7 @@ function setupPortraits() {
   }
 
   function loadGallery() {
-    return changeGallery(t("portraits.loading"), (path) => api(path));
+    return changeGallery(t(current.words.loading), (path) => api(path));
   }
 
   trigger.addEventListener("click", () => {
@@ -132,11 +155,11 @@ function setupPortraits() {
   });
   setPrimary.addEventListener("click", () => {
     const name = current.selected;
-    changeGallery(t("portraits.saving"), (path) => api(`${path}/primary`, { name }, "PUT"));
+    changeGallery(t(current.words.saving), (path) => api(`${path}/primary`, { name }, "PUT"));
   });
   removePortrait.addEventListener("click", () => {
     const name = current.selected;
-    changeGallery(t("portraits.removing"), (path) => requestJson(`${path}/${encodeURIComponent(name)}`, { method: "DELETE" }));
+    changeGallery(t(current.words.removing), (path) => requestJson(`${path}/${encodeURIComponent(name)}`, { method: "DELETE" }));
   });
 
   return {
@@ -155,8 +178,8 @@ function setupPortraits() {
       trigger.hidden = false;
       loadGallery();
     },
-    open(path, characterName, onChange) {
-      current = view(path, characterName, onChange);
+    open(path, characterName, onChange, words) {
+      current = view(path, characterName, onChange, words);
       dialog.showModal();
       loadGallery();
     },

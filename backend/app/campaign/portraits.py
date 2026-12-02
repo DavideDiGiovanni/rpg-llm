@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile, mkdtemp
 from threading import Lock
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Request, Response, status
@@ -16,8 +17,8 @@ from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel
 
-from app.core.models import Slug
-from app.core.storage import CastKind, Project, write_atomically
+from app.core.models import LocationId, Slug
+from app.core.storage import GALLERY_FOLDER, Project, write_atomically
 from app.i18n import AppError
 
 
@@ -27,19 +28,21 @@ FORMATS = {"JPEG": (".jpg", ".jpeg"), "PNG": (".png",), "WEBP": (".webp",)}
 MEDIA_TYPES = {format_name: f"image/{format_name.lower()}" for format_name in FORMATS}
 FORMAT_BY_SUFFIX = {suffix: format_name for format_name, suffixes in FORMATS.items() for suffix in suffixes}
 THUMBNAIL_SIZE = 160
+# Whose images: the NPCs and the player characters, by slug, or the locations, by id.
+GalleryKind = Literal["characters", "players", "locations"]
 
 
 @dataclass(frozen=True)
 class Owner:
-    """Whose gallery it is: an NPC or a player character of a world."""
+    """Whose gallery it is: an NPC, a player character or a location of a world."""
 
     world: str
-    kind: CastKind
+    kind: GalleryKind
     slug: str
 
     @property
     def url(self) -> str:
-        return f"/api/worlds/{self.world}/{self.kind}/{self.slug}/portraits"
+        return f"/api/worlds/{self.world}/{self.kind}/{quote(self.slug)}/portraits"
 
     def local_dir(self, root: Path, purpose: str) -> Path:
         """The owner's folder in .local for the given purpose, such as thumbnails."""
@@ -117,11 +120,18 @@ def image_path(folder: Path, name: str) -> Path:
     return path
 
 
-def gallery_folder(project: Project, owner: Owner) -> Path:
+def owner_folder(project: Project, owner: Owner) -> Path | None:
+    if owner.kind == "locations":
+        return project.location_folder(owner.world, owner.slug)
     card = project.card_path(owner.world, owner.kind, owner.slug)
-    if card.resolve() != card or not card.is_file():
+    return card.parent if card.is_file() and card.resolve() == card else None
+
+
+def gallery_folder(project: Project, owner: Owner) -> Path:
+    parent = owner_folder(project, owner)
+    if parent is None or parent.resolve() != parent:
         raise AppError("error.portrait.owner_not_found", status_code=404)
-    folder = card.parent / "images"
+    folder = parent / GALLERY_FOLDER
     if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
         raise AppError("error.portrait.folder_unavailable", status_code=409)
     return folder
@@ -276,20 +286,23 @@ def thumbnail_url(owner: Owner, name: str) -> str:
     return f"{owner.url}/{quote(name, safe='')}/thumbnail"
 
 
-def portraits_router(project: Project, kind: CastKind) -> APIRouter:
-    """The galleries of the NPCs or of the player characters of each world."""
+def portraits_router(project: Project, kind: GalleryKind) -> APIRouter:
+    """The galleries of the NPCs, of the player characters or of the locations of each world."""
     root = project.root
-    route = f"/api/worlds/{{world}}/{kind}/{{slug}}/portraits"
+    # A location id is a path, such as "valcrest/castello-reale".
+    OwnerId = LocationId if kind == "locations" else Slug
+    slug_part = "{slug:path}" if kind == "locations" else "{slug}"
+    route = f"/api/worlds/{{world}}/{kind}/{slug_part}/portraits"
     router = APIRouter()
     gallery_lock = Lock()
 
     @router.get(route)
-    def gallery(world: Slug, slug: Slug) -> Gallery:
+    def gallery(world: Slug, slug: OwnerId) -> Gallery:
         owner = Owner(world, kind, slug)
         return read_gallery(gallery_folder(project, owner), owner)
 
     @router.post(route, status_code=status.HTTP_201_CREATED)
-    async def upload(world: Slug, slug: Slug, request: Request, response: Response) -> Gallery:
+    async def upload(world: Slug, slug: OwnerId, request: Request, response: Response) -> Gallery:
         data = await upload_bytes(request)
         gallery, created = await run_in_threadpool(store_portrait, project, Owner(world, kind, slug), data)
         if not created:
@@ -297,7 +310,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
         return gallery
 
     @router.put(route + "/primary")
-    def set_primary(world: Slug, slug: Slug, selection: PrimaryPortrait) -> Gallery:
+    def set_primary(world: Slug, slug: OwnerId, selection: PrimaryPortrait) -> Gallery:
         owner = Owner(world, kind, slug)
         with gallery_lock:
             folder = gallery_folder(project, owner)
@@ -308,7 +321,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
             return read_gallery(folder, owner)
 
     @router.delete(route + "/{name}")
-    def remove(world: Slug, slug: Slug, name: str) -> Gallery:
+    def remove(world: Slug, slug: OwnerId, name: str) -> Gallery:
         owner = Owner(world, kind, slug)
         with gallery_lock:
             folder = gallery_folder(project, owner)
@@ -324,7 +337,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
             return gallery
 
     @router.get(route + "/{name}/thumbnail", response_class=FileResponse)
-    def show_thumbnail(world: Slug, slug: Slug, name: str) -> FileResponse:
+    def show_thumbnail(world: Slug, slug: OwnerId, name: str) -> FileResponse:
         owner = Owner(world, kind, slug)
         source = image_path(gallery_folder(project, owner), name)
         if not file_format(source):
@@ -333,7 +346,7 @@ def portraits_router(project: Project, kind: CastKind) -> APIRouter:
         return FileResponse(path, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
 
     @router.get(route + "/{name}", response_class=FileResponse)
-    def show(world: Slug, slug: Slug, name: str) -> FileResponse:
+    def show(world: Slug, slug: OwnerId, name: str) -> FileResponse:
         path = image_path(gallery_folder(project, Owner(world, kind, slug)), name)
         format_name = file_format(path)
         if not format_name:

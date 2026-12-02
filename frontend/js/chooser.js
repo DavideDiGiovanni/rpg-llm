@@ -79,8 +79,9 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
       card: "location",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/locations/order`,
       status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_visited")),
+      images: t("common.images"),
       fill(entry) {
-        showPortraits(null);
+        showPortraits(entry.gallery);
         renderMarkdown(byId("sheet-text"), entry.description);
         showExtra(t("chooser.scene_opening"), entry.opening);
       },
@@ -135,6 +136,28 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     return pick;
   }
 
+  function openImages(entry) {
+    openPortraits(campaign, kind, entry, () => {
+      if (shown?.id === entry.id) void showSheet(entry.id);
+      void load(reloadList, "");
+    });
+  }
+
+  /** The buttons of a location's row: Choose when it is playable, then Images. */
+  function locationActions(entry) {
+    const actions = document.createElement("div");
+    actions.className = "location-actions";
+    if (canChoose(entry)) actions.append(chooseButton(entry));
+    const images = document.createElement("button");
+    images.type = "button";
+    images.className = "secondary";
+    images.textContent = t("common.images");
+    images.setAttribute("aria-label", `${images.textContent} · ${entry.name}`);
+    images.addEventListener("click", () => openImages(entry));
+    actions.append(images);
+    return actions;
+  }
+
   function dragHandle(name) {
     const handle = document.createElement("button");
     handle.type = "button";
@@ -167,7 +190,8 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     open.append(text);
     open.addEventListener("click", () => void showSheet(entry.id));
     item.append(dragHandle(entry.name), open);
-    if (canChoose(entry)) item.append(chooseButton(entry));
+    if (kind === "locations") item.append(locationActions(entry));
+    else if (canChoose(entry)) item.append(chooseButton(entry));
     return item;
   }
 
@@ -221,10 +245,10 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
         renderMarkdown(description, entry.description);
         folder.append(description);
       }
-      if (entry?.selectable) {
-        const pick = chooseButton(entry);
-        pick.classList.add("location-branch-pick");
-        item.append(pick);
+      if (entry) {
+        const actions = locationActions(entry);
+        actions.classList.add("location-branch-actions");
+        item.append(actions);
       }
       const nested = document.createElement("ul");
       nested.className = "cast-list location-children";
@@ -287,7 +311,7 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
       pick.disabled = selected.has(shown.id);
       pick.textContent = t(pick.disabled ? "cast.selected" : "common.choose");
       kinds[kind].fill(shown);
-      byId("chooser-portraits").hidden = kind === "locations";
+      byId("chooser-portraits").textContent = kinds[kind].images ?? t("common.portraits");
       showPart(sheet);
     }, t("common.loading_card"));
   }
@@ -342,12 +366,7 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     choose({ id: "", name, custom_location: { name, introduction } });
   });
   byId("chooser-portraits").addEventListener("click", () => {
-    if (!shown) return;
-    const entry = shown;
-    openPortraits(campaign, kind, entry, () => {
-      if (shown?.id === entry.id) void showSheet(entry.id);
-      void load(reloadList, "");
-    });
+    if (shown) openImages(shown);
   });
   byId("chooser-choose").addEventListener("click", () => {
     if (shown) choose(shown);

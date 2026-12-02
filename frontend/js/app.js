@@ -384,6 +384,31 @@ function openPlayerPortraits() {
     () => playerPortraitChanged(scene.world, scene.player));
 }
 
+/** The main image of the scene's location at the top of the side column, hidden without one. */
+function showLocationImage(scene, gallery) {
+  const primary = gallery?.images.find(({ name }) => name === gallery.primary);
+  byId("location-image").hidden = !primary;
+  if (!primary) return;
+  const image = byId("location-image-picture");
+  if (image.getAttribute("src") !== primary.url) image.src = primary.url;
+  image.alt = t("portraits.image_of", { name: sceneLocationLabel(scene) });
+}
+
+async function loadLocationImage(scene) {
+  showLocationImage(scene, null);
+  if (!scene.location) return;
+  const gallery = await api(galleryPath(scene.world, "locations", scene.location)).catch(() => null);
+  if (state.scene?.id === scene.id) showLocationImage(scene, gallery);
+}
+
+function openLocationImages() {
+  const scene = state.scene;
+  if (!scene?.location) return;
+  portraits.open(galleryPath(scene.world, "locations", scene.location), sceneLocationLabel(scene), (gallery) => {
+    if (state.scene?.id === scene.id) showLocationImage(scene, gallery);
+  }, "location");
+}
+
 /** Follow a change of a player character's portraits wherever their thumbnail shows. */
 function playerPortraitChanged(world, player) {
   if (state.scene?.world === world && state.scene.player === player) void loadPlayerPortrait(state.scene);
@@ -1060,6 +1085,7 @@ function showScene(scene, { collapseTools = true, character = null } = {}) {
     if (compactCharacter.matches) byId("character-panel").open = false;
     state.playerThumbnail = null;
     void loadPlayerPortrait(scene);
+    void loadLocationImage(scene);
     showWorld(scene);
   }
   if (changedScene || changedCast) {
@@ -1186,11 +1212,13 @@ const openChooser = setupChooser({
     if (index === -1) entries.push(entry);
     else entries[index] = entry;
   },
-  openPortraits: (campaign, kind, entry, onChange) => portraits.open(galleryPath(campaign.world, kind, entry.id), entry.name, () => {
+  openPortraits: (campaign, kind, entry, onChange) => portraits.open(galleryPath(campaign.world, kind, entry.id), entry.name, (gallery) => {
     onChange();
+    const inScene = state.scene?.world === campaign.world;
     if (kind === "players") playerPortraitChanged(campaign.world, entry.id);
-    else if (state.scene?.world === campaign.world && state.sidebarCharacter === entry.id) showSidebarCharacter(entry.id);
-  }),
+    else if (kind === "locations" && inScene && state.scene.location === entry.id) showLocationImage(state.scene, gallery);
+    else if (kind === "characters" && inScene && state.sidebarCharacter === entry.id) showSidebarCharacter(entry.id);
+  }, kind === "locations" ? "location" : "portraits"),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign);
 const entranceDialog = byId("entrance-dialog");
@@ -1724,6 +1752,7 @@ const turns = setupTurns({
   },
 });
 byId("composer-portrait").addEventListener("click", openPlayerPortraits);
+byId("location-image").addEventListener("click", openLocationImages);
 const refreshContext = (sceneId) => {
   if (state.scene?.id !== sceneId) return;
   loadContextUsage(state.scene);

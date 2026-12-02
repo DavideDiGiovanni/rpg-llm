@@ -88,6 +88,7 @@ def create_app(
     provider_factory = provider_factory or project_provider
     app.include_router(portraits_router(project, "characters"))
     app.include_router(portraits_router(project, "players"))
+    app.include_router(portraits_router(project, "locations"))
     app.include_router(settings_router(project, chatgpt_auth))
     app.include_router(chatgpt_router(project, chatgpt_auth))
     app.include_router(cast_router(project))

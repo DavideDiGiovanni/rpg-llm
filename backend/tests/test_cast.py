@@ -3,7 +3,7 @@ from PIL import Image
 
 from app.campaign.cast import NewLocationOrder, NewOrder, cast_router
 from app.campaign.portraits import portraits_router
-from app.core.models import LocationRequest, SceneSelection, TimeAdvance
+from app.core.models import LocationRequest, ProjectDataError, SceneSelection, TimeAdvance
 from app.core.storage import intro
 from app.i18n import AppError
 from app.memories.archive import save_archive
@@ -176,3 +176,35 @@ def test_each_scene_chooses_its_player_and_the_campaign_remembers_it(project, ca
     assert [(hero.id, hero.scenes) for hero in heroes] == [("ada", 2), ("viandante", 0)]
     sheet = all_routes(project)[("GET", "/api/campaigns/{campaign_id}/players/{player}")](campaign.id, "ada")
     assert (sheet.intro, sheet.gallery.images) == ("Una mercante di Pianbosco.", [])
+
+
+def test_locations_have_galleries_whose_folder_is_not_a_location(project, campaign):
+    castle = "Città alta/castello"
+    folder = project.location_dir(campaign.world) / castle
+    (folder / "images").mkdir(parents=True)
+    (folder / "luogo.md").write_text("# Castello\n\nLe torri sono di pietra.", encoding="utf-8")
+    (folder / "opening.md").write_text("*Il ponte levatoio scende.*", encoding="utf-8")
+    Image.new("RGB", (800, 600), "green").save(folder / "images" / "torri.png")
+    assert all("images" not in entry.id for entry in project.location_folders(campaign.world))
+
+    url = "/api/worlds/mondo-senza-nome/locations/Citt%C3%A0%20alta/castello/portraits/torri.png"
+    endpoints = all_routes(project)
+    places = endpoints[("GET", "/api/campaigns/{campaign_id}/locations")](campaign.id)
+    assert next(place for place in places if place.id == castle).thumbnail == f"{url}/thumbnail"
+    sheet = endpoints[("GET", "/api/campaigns/{campaign_id}/locations/{location:path}")](campaign.id, castle)
+    assert (sheet.gallery.primary, [image.url for image in sheet.gallery.images]) == ("torri.png", [url])
+
+    gallery = {
+        route.path: route.endpoint for route in portraits_router(project, "locations").routes if "GET" in route.methods
+    }["/api/worlds/{world}/locations/{slug:path}/portraits"]
+    assert gallery(campaign.world, castle).primary == "torri.png"
+    for missing in ("Città alta", f"{castle}/images"):
+        with pytest.raises(AppError) as error:
+            gallery(campaign.world, missing)
+        assert error.value.status_code == 404
+
+
+def test_a_location_cannot_be_called_images(project):
+    with pytest.raises(ProjectDataError) as error:
+        add_location(project, "Images")
+    assert error.value.key == "error.card.reserved_name"

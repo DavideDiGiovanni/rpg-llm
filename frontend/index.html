@@ -215,10 +215,9 @@
     </main>
 
     <aside class="character-sidebar" id="character-sidebar" data-i18n-aria-label="panel.label" hidden>
-      <figure class="turn-portrait" id="turn-portrait" hidden>
-        <img id="turn-portrait-image" alt="" hidden>
-        <figcaption id="turn-portrait-name"></figcaption>
-      </figure>
+      <button class="location-image" id="location-image" type="button" hidden data-i18n-title="location_images.images">
+        <img id="location-image-picture" alt="">
+      </button>
       <section class="review-box" id="review-box" aria-labelledby="review-title">
         <div class="review-header">
           <h2 id="review-title" data-i18n="review.title"></h2>
@@ -277,6 +276,10 @@
         <select id="scene-character" data-i18n-aria-label="cast.panel_character" hidden></select>
         <button class="secondary" id="exit-scene-character" type="button" aria-haspopup="dialog" data-i18n="cast.exit"></button>
       </section>
+      <figure class="turn-portrait" id="turn-portrait" hidden>
+        <figcaption id="turn-portrait-name"></figcaption>
+        <img id="turn-portrait-image" alt="" hidden>
+      </figure>
       <details class="side-panel" id="character-panel" open>
         <summary id="character-name"></summary>
         <details class="item-menu panel-tools">
@@ -438,12 +441,15 @@
       <p class="progress" id="chooser-progress" role="status"></p>
       <p class="error" id="chooser-error" role="alert" hidden></p>
       <ul class="cast-list" id="chooser-list"></ul>
-      <button class="secondary" type="button" id="chooser-new" data-i18n="chooser.new"></button>
       <div class="cast-item" id="chooser-custom" hidden>
-        <span class="cast-text"><strong id="chooser-custom-title" data-i18n="chooser.custom_location"></strong></span>
+        <span class="cast-text">
+          <strong id="chooser-custom-title" data-i18n="chooser.custom_location"></strong>
+          <span data-i18n="chooser.custom_location_hint"></span>
+        </span>
         <button class="primary" type="button" id="chooser-custom-open" aria-describedby="chooser-custom-title"
           data-i18n="common.choose"></button>
       </div>
+      <button class="secondary" type="button" id="chooser-new" data-i18n="chooser.new"></button>
       <form class="campaign-form" id="chooser-custom-form" hidden>
         <h3 data-i18n="chooser.custom_location"></h3>
         <label for="chooser-custom-name" data-i18n="common.name"></label>
@@ -471,7 +477,7 @@
         </section>
         <div class="modal-actions">
           <button class="primary" type="button" id="chooser-choose" data-i18n="common.choose"></button>
-          <button class="secondary" type="button" id="chooser-portraits" hidden data-i18n="common.portraits"></button>
+          <button class="secondary" type="button" id="chooser-portraits"></button>
           <button class="secondary" type="button" id="chooser-back" data-i18n="common.back"></button>
         </div>
       </article>
@@ -523,13 +529,13 @@
         <img id="portrait-preview-image" alt="">
         <div class="portrait-caption">
           <p id="portrait-preview-name"></p>
-          <p class="notice" id="portrait-primary" hidden data-i18n="portraits.primary"></p>
-          <button class="secondary" id="set-primary" type="button" hidden data-i18n="portraits.set_primary"></button>
-          <button class="secondary" id="remove-portrait" type="button" hidden data-i18n="portraits.remove"></button>
+          <p class="notice" id="portrait-primary" hidden></p>
+          <button class="secondary" id="set-primary" type="button" hidden></button>
+          <button class="secondary" id="remove-portrait" type="button" hidden></button>
         </div>
       </div>
-      <ul class="portrait-list" id="portrait-list" data-i18n-aria-label="portraits.images" hidden></ul>
-      <p class="notice" id="portraits-empty" hidden data-i18n="portraits.empty"></p>
+      <ul class="portrait-list" id="portrait-list" hidden></ul>
+      <p class="notice" id="portraits-empty" hidden></p>
       <p class="error" id="portraits-error" role="alert" hidden></p>
       <p class="progress" id="portraits-progress" role="status"></p>
       <div class="modal-actions">

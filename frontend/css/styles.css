@@ -431,11 +431,23 @@ button:disabled, select:disabled {
   background: var(--panel);
 }
 
-.location-branch:has(> .location-branch-pick) > details > summary {
-  padding-inline-end: 6.25rem;
+.location-branch:has(> .location-branch-actions) > details > summary {
+  min-height: calc(2 * 2.6rem + 0.3rem);
+  padding-inline-end: 7rem;
 }
 
-.location-branch-pick {
+/* Choose, when the location is playable, with Images below it. */
+.location-actions {
+  display: grid;
+  flex: none;
+  gap: 0.3rem;
+}
+
+.location-actions .secondary {
+  margin-top: 0;
+}
+
+.location-branch-actions {
   position: absolute;
   inset-block-start: 0.5rem;
   inset-inline-end: 0.5rem;
@@ -870,7 +882,7 @@ select {
   min-width: 0;
 }
 
-.side-panel > summary {
+.side-panel > summary, .turn-portrait figcaption {
   padding-block: 0.25rem;
   color: var(--ink);
   font: 600 1.33rem Georgia, serif;
@@ -1164,13 +1176,23 @@ select {
   width: 100%;
 }
 
-.portrait-trigger img {
+.portrait-trigger img, .turn-portrait img, .location-image img {
   display: block;
   width: 100%;
   max-height: min(30vh, 18rem);
   border-radius: 0.38rem;
   background: var(--sidebar);
   object-fit: contain;
+}
+
+/* The main image of the scene's location, always at the top of the side column; a click opens its gallery. */
+.location-image {
+  display: block;
+  width: 100%;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .transcript-pane {
@@ -1597,11 +1619,11 @@ textarea::placeholder {
     border-bottom: 1px solid var(--border);
   }
 
-  .side-panel > summary {
+  .side-panel > summary, .turn-portrait figcaption {
     font-size: 1.1rem;
   }
 
-  .portrait-trigger img {
+  .portrait-trigger img, .turn-portrait img, .location-image img {
     width: auto;
     max-width: 100%;
     max-height: 11rem;
@@ -2147,22 +2169,16 @@ details[open] > summary.people-card-header::before {
   vertical-align: middle;
 }
 
-/* Scenes in turns: the picture of whoever plays now, at the top of the side column. */
+/*
+ * Scenes in turns: the picture of the narrator or of the player while they play, laid out as an NPC's panel
+ * and its portrait button, so that the picture stands where the NPC's portrait would.
+ */
 .turn-portrait {
-  display: grid;
-  justify-items: center;
-  gap: 0.45rem;
-  margin: 0 0 1rem;
+  margin: 0;
 }
 
 .turn-portrait img {
-  display: block;
-  width: 100%;
-  max-height: min(30vh, 18rem);
-  border-radius: 0.38rem;
-  object-fit: contain;
-}
-
-.turn-portrait figcaption {
-  font-weight: 650;
+  /* The panel's top padding, then the portrait button's border and padding. */
+  margin: calc(0.85rem + 1px + 0.5rem) auto 0;
+  width: calc(100% - 2 * (0.8rem + 1px));
 }

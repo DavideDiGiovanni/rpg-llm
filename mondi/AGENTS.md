@@ -27,6 +27,7 @@ mondi/<world>/
   lore.md                      # the setting (template: mondo.md)
   luoghi/<location>/           # one folder per location, nested to place it inside another
     luogo.md                   # what the location is like (template: luogo.md)
+    images/, portraits.json    # optional: the location's images, managed by the user and the app
     opening.md                 # how every scene there opens (template: apertura.md)
     <sub-location>/...
   luoghi/ordine.json           # optional: the order of the locations in the app, as a list of ids
@@ -38,6 +39,7 @@ mondi/<world>/
 ```
 
 - Folder names are ids: lowercase letters, digits and hyphens, no accents or spaces (`castello-reale`).
+  `images` is reserved for the images, so never use it as a location id.
   The display name is the card's `#` title. For an NPC it is the name the narrator calls them by, such as
   «Aldric»: full name, rank and house go in the line below.
 - A location id is its path under `luoghi/`: `valcrest/castello-reale/stanze-reali`. A location is

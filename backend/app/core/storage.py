@@ -60,6 +60,8 @@ REPUTATION_RULE = (
 )
 LOCATION_CARD = "luogo.md"
 LOCATION_OPENING = "opening.md"
+# The folder of an NPC's, a player character's or a location's images: never the id of a location inside it.
+GALLERY_FOLDER = "images"
 CAMPAIGN_FILE = "campagna.json"
 # The order chosen by the player for the entries of a folder, as a list of their ids.
 ORDER_FILE = "ordine.json"
@@ -92,6 +94,10 @@ def read_text(path: Path) -> str:
         raise MissingFile("error.storage.missing_file", path=f"{path.parent.name}/{path.name}") from error
     except UnicodeDecodeError as error:
         raise ProjectDataError("error.storage.not_utf8", path=f"{path.parent.name}/{path.name}") from error
+
+
+def is_location_id(location: str) -> bool:
+    return re.fullmatch(LOCATION_ID_PATTERN, location) is not None and GALLERY_FOLDER not in location.split("/")
 
 
 def slugify(name: str) -> str:
@@ -248,7 +254,7 @@ class Project:
         folders = []
         for path in directory.rglob("*"):
             location = path.relative_to(directory).as_posix()
-            if not re.fullmatch(LOCATION_ID_PATTERN, location) or not path.is_dir() or path.resolve() != path:
+            if not is_location_id(location) or not path.is_dir() or path.resolve() != path:
                 continue
             card = self._location_file(world, location, LOCATION_CARD)
             folders.append(LocationFolder(
@@ -280,12 +286,18 @@ class Project:
         directory = self.location_dir(world)
         path = directory / location / filename
         if (
-            re.fullmatch(LOCATION_ID_PATTERN, location)
+            is_location_id(location)
             and path.is_file()
             and path.resolve().is_relative_to(directory.resolve())
         ):
             return path
         return None
+
+    def location_folder(self, world: Slug, location: LocationId) -> Path | None:
+        """The folder of a location with a card or an opening, None for any other id."""
+        files = (self._location_file(world, location, filename) for filename in (LOCATION_CARD, LOCATION_OPENING))
+        path = next((path for path in files if path is not None), None)
+        return path.parent if path is not None else None
 
     @staticmethod
     def _location_folder_name(location: LocationId) -> str:
@@ -349,6 +361,8 @@ class Project:
         slug = slugify(name)
         if not slug:
             raise ProjectDataError("error.card.invalid_name")
+        if slug == GALLERY_FOLDER and card == LOCATION_CARD:
+            raise ProjectDataError("error.card.reserved_name", name=name)
         folder = directory / slug
         try:
             folder.mkdir(parents=True)
@@ -370,7 +384,7 @@ class Project:
             directory /= parent
             # The chooser uses the real folder paths, without following directory links.
             if (
-                not re.fullmatch(LOCATION_ID_PATTERN, parent)
+                not is_location_id(parent)
                 or not directory.is_dir()
                 or directory.resolve() != directory
             ):

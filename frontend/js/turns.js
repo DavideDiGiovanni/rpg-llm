@@ -52,7 +52,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     return avatar(thumbnail(scene, "characters", character), label(scene, "characters", character));
   }
 
-  /** The picture and name of the narrator or of the player while they play, at the top of the side column. */
+  /** The picture and name of the narrator or of the player while they play, where an NPC's panel would be. */
   function renderPortrait(scene, seat) {
     const figure = byId("turn-portrait");
     // On an NPC's turn the side column shows the NPC's whole panel instead.

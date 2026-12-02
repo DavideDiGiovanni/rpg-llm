@@ -2,9 +2,10 @@
 
 // Building blocks shared by the side panels that review model proposals: memories, NPC profile and world state.
 
-/** The portrait gallery of an NPC ("characters") or of a player character ("players") of a world. */
+/** The image gallery of an NPC ("characters"), a player character ("players") or a location ("locations") of a world. */
 function galleryPath(world, kind, id) {
-  return `/api/worlds/${encodeURIComponent(world)}/${kind}/${encodeURIComponent(id)}/portraits`;
+  const owner = id.split("/").map(encodeURIComponent).join("/");
+  return `/api/worlds/${encodeURIComponent(world)}/${kind}/${owner}/portraits`;
 }
 
 function actionButton(label, onClick, primary = false) {
