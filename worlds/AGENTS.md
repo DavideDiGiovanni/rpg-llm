@@ -41,6 +41,9 @@ worlds/<world>/
   campaigns/                   # created by the app while playing: never edit it
 ```
 
+- The NPC cards are templates: each campaign copies them when it starts and plays its own copies. Changing a
+  world's NPC does not change the campaigns already started, only the ones created afterwards.
+
 - Folder names are ids: lowercase letters, digits and hyphens, no accents or spaces (`castello-reale`).
   `images` is reserved for the images, so never use it as a location id.
   The folder name is also how the cards refer to each other: never rename a folder.
@@ -69,8 +72,10 @@ the window drops those marks at the first save.
   A nested location states only its position inside its parent: the parents' cards reach the narrator too.
 - **`opening.md`**: one short italic paragraph in the third person, with no specific NPC, describing what
   is happening as a scene there starts.
-- **An NPC's `card.md`**: the narrator plays the NPC from this card. The front matter holds its data
-  (below); the body holds the `#` title, a line of presentation, `## Aspetto` and `## Carattere`.
+- **An NPC's `card.md`**: the NPC is played from this card, by the narrator or, in a scene in turns, by
+  itself. There the narrator sees only the line of presentation, `## Aspetto`, `strengths`, `weakness` and
+  what is said of it where the scene is: write in `## Aspetto` whether it carries a weapon. The front matter
+  holds its data (below); the body holds the `#` title, a line of presentation, `## Aspetto` and `## Carattere`.
   Everything except `home` and `reputation` is secret to the other characters, so goals, fears and secrets
   belong in `## Carattere`. The two headings are recognized in the app's languages (`## Appearance` and
   `## Personality` in English); other `##` sections are kept as notes.
@@ -90,7 +95,8 @@ reputation:
     text: Ciò che si dice di lui in tutto il borgo.
   - place: everywhere
     text: Ciò che sanno tutti.
-weakness: un difetto che lo mette in difficoltà.
+strengths: ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati.
+weakness: i difetti o i limiti che lo mettono in difficoltà.
 speech: tono, ritmo, espressioni ricorrenti.
 relations:
   - character: eleonora
@@ -107,7 +113,8 @@ relations:
 # Aldric
 ```
 
-- The keys stay in English; the values are in the world's language. Leave out a key with nothing to say.
+- The keys stay in English; the values are in the world's language. Leave out a key with nothing to say,
+  except `strengths` and `weakness` in an NPC's card: keep them, empty (`strengths: ""`) if undecided.
 - A place is a location id, its path under `locations/` (`borgo/locanda`), or `everywhere` in `reputation`.
   A person is the id of their card: `character:` for an NPC, `player:` for a player character, and `name:`
   with the plain name for a person without a card.
@@ -153,7 +160,7 @@ The app works out who knows whom from these keys; no model decides it.
 ## Updating an existing world
 
 - Bring each card to the current template: add the missing keys (`home`, `reputation`, `relations`,
-  `weakness`, `speech`) and move public knowledge out of the secret sections when the user agrees.
+  `strengths`, `weakness`, `speech`) and move public knowledge out of the secret sections when the user agrees.
 - Cards still in the older format, with `## Cosa si sa in giro` (`Vive a:`, `Noto a:`), `## Rapporti`
   and `Debolezza:` / `Modo di parlare:` paragraphs, are converted by the app when it starts, keeping a copy
   in `.local/migrations/`. Let the app convert them rather than doing it by hand, then check the result:
