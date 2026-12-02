@@ -68,7 +68,7 @@ def test_approved_profile_reaches_markdown_and_context(project, scene):
     ]))
     for version in endpoints["POST analyze"](scene.id).profile:
         endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status="approved"))
-    markdown = (memory_dir(project, scene) / "memorie.md").read_text()
+    markdown = (memory_dir(project, scene) / "memories.md").read_text()
     assert f"## Chi è ora\n\n{NOW}" in markdown
     assert f"## Cosa pensa di…\n\n### Milo Ferri\n\n{REGARD}" in markdown
     context = memory_context(project, scene, 1024)
@@ -154,7 +154,7 @@ def test_markdown_endpoint_matches_the_file(project, scene):
     router = memories_router(project, lambda: settings, lambda _profile: None)
     endpoint = next(route.endpoint for route in router.routes if route.path.endswith("/markdown"))
     text = endpoint(scene.id).markdown
-    assert text in (memory_dir(project, scene) / "memorie.md").read_text()
+    assert text in (memory_dir(project, scene) / "memories.md").read_text()
     assert "\nMilo Ferri ha restituito a Lia un lasciapassare smarrito.\n" in text
 
 

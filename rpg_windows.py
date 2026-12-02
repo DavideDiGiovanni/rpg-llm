@@ -38,7 +38,7 @@ def prepare_environment() -> Path:
                 output.write(example)
         except FileExistsError:
             pass
-    (ROOT / "mondi").mkdir(exist_ok=True)
+    (ROOT / "worlds").mkdir(exist_ok=True)
     return executable
 
 

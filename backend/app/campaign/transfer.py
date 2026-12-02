@@ -17,8 +17,9 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.campaign.checkpoints import numbered_name
+from app.core.legacy import LEGACY_WORLDS, modern_card, modern_path
 from app.core.models import SLUG_PATTERN, Campaign, Session, Slug
-from app.core.storage import CAMPAIGN_FILE, WORLD_CARD, Project, slugify, write_atomically
+from app.core.storage import CAMPAIGN_FILE, CAMPAIGNS, SCENES, WORLD_CARD, WORLDS, Project, slugify, write_atomically
 from app.core.tasks import whole_campaign
 from app.i18n import AppError, translate
 from app.llm.settings_api import interface_language
@@ -27,9 +28,6 @@ from app.world.aliases import ALIAS_LOCK
 from app.world.state import WORLD_LOCK
 
 
-ARCHIVE_ROOT = "mondi"
-CAMPAIGNS = "campagne"
-SCENES = "scene"
 MAX_IMPORT_BYTES = 500 * 1024 * 1024
 ARCHIVE_TYPES = ("application/zip", "application/x-zip-compressed", "application/octet-stream")
 TOO_LARGE = "error.import.too_large"
@@ -89,7 +87,7 @@ def export_archive(project: Project, world: Slug, campaigns: list[str]) -> Path:
         # The locks keep memories, world state and aliases consistent while they are copied.
         with WORLD_LOCK, ARCHIVE_LOCK, ALIAS_LOCK, handle, ZipFile(handle, "w", ZIP_DEFLATED) as archive:
             for file in world_files(world_dir, campaigns):
-                archive.write(file, f"{ARCHIVE_ROOT}/{world}/{file.relative_to(world_dir).as_posix()}")
+                archive.write(file, f"{WORLDS}/{world}/{file.relative_to(world_dir).as_posix()}")
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -101,9 +99,9 @@ def archive_response(path: Path, name: str) -> FileResponse:
                         background=BackgroundTask(path.unlink, missing_ok=True))
 
 
-def archive_members(archive: ZipFile) -> tuple[Slug, ArchiveFiles]:
-    """The world of the archive and its files, refusing anything outside a single world folder."""
-    world = None
+def archive_members(archive: ZipFile) -> tuple[Slug, ArchiveFiles, bool]:
+    """The world of the archive, its files and whether it has the Italian layout, refusing anything outside a world."""
+    world = root = None
     files: ArchiveFiles = {}
     total = 0
     for info in archive.infolist():
@@ -112,22 +110,22 @@ def archive_members(archive: ZipFile) -> tuple[Slug, ArchiveFiles]:
         if stat.S_ISLNK(info.external_attr >> 16):
             raise TransferError("error.import.symlink", file=info.filename)
         parts = info.filename.split("/")
-        if "\\" in info.filename or len(parts) < 3 or parts[0] != ARCHIVE_ROOT \
+        if "\\" in info.filename or len(parts) < 3 or parts[0] not in (WORLDS, LEGACY_WORLDS) \
                 or any(part in ("", ".", "..") for part in parts) or not re.fullmatch(SLUG_PATTERN, parts[1]):
             raise TransferError("error.import.path_not_allowed", file=info.filename)
         if world is None:
-            world = parts[1]
-        elif world != parts[1]:
+            world, root = parts[1], parts[0]
+        elif (world, root) != (parts[1], parts[0]):
             raise TransferError("error.import.several_worlds")
         total += info.file_size
         if total > MAX_IMPORT_BYTES:
             raise TransferError(TOO_LARGE)
-        files[PurePosixPath(*parts[2:])] = info
+        files[PurePosixPath(*(modern_path(parts[2:]) if root == LEGACY_WORLDS else parts[2:]))] = info
     if world is None:
         raise TransferError("error.import.empty")
     if PurePosixPath(WORLD_CARD) not in files:
         raise TransferError("error.import.missing_world_card", file=WORLD_CARD)
-    return world, files
+    return world, files, root == LEGACY_WORLDS
 
 
 def campaign_groups(files: ArchiveFiles) -> dict[str, ArchiveFiles]:
@@ -168,7 +166,7 @@ def read_campaign(archive: ZipFile, world: Slug, campaign_id: str, files: Archiv
 
 
 def extract(project: Project, archive: ZipFile) -> ImportResult:
-    world, files = archive_members(archive)
+    world, files, legacy = archive_members(archive)
     # Every campaign is checked before anything is written.
     campaigns = [
         (*read_campaign(archive, world, campaign_id, group), group)
@@ -182,6 +180,8 @@ def extract(project: Project, archive: ZipFile) -> ImportResult:
     for relative in sorted(world_paths, key=lambda relative: relative == PurePosixPath(WORLD_CARD)):
         target = world_dir.joinpath(*relative.parts)
         data = archive.read(files[relative])
+        if legacy and relative.suffix == ".md":
+            data = modern_card(data.decode("utf-8")).encode("utf-8")
         if target.exists():
             if not target.is_file() or target.read_bytes() != data:
                 result.different_files.append(f"{world}/{relative}")

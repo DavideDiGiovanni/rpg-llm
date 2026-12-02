@@ -26,10 +26,10 @@ from app.core.story_time import StoryDate
 from app.core.tasks import campaign_change, whole_campaign
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
-from app.memories.archive import ARCHIVE_LOCK, memory_dir
+from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
 from app.scenes.prompting import adapt_opening
 from app.world.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, apply_offscreen
-from app.world.state import WORLD_LOCK
+from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, WORLD_STATE_PAGE
 
 
 logger = logging.getLogger(__name__)
@@ -65,12 +65,12 @@ def time_files(project: Project, session: Session, actions: list[OffscreenAction
     folder = project.campaign_dir(session.world, session.campaign)
     paths = [project.scene_path(session), folder / CAMPAIGN_FILE]
     if actions:
-        paths.extend(folder / filename for filename in ("stato.json", "stato.md"))
+        paths.extend(folder / filename for filename in (WORLD_STATE_FILE, WORLD_STATE_PAGE))
         actors = action_actors(project, session)
         affected = {actors[action.chi.casefold()] for action in actions if action.chi.casefold() in actors}
         for character in sorted(affected):
             memory = memory_dir(project, session, character)
-            paths.extend(memory / filename for filename in ("memorie.json", "memorie.md"))
+            paths.extend(memory / filename for filename in (MEMORY_FILE, MEMORY_PAGE))
     return paths
 
 

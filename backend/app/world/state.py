@@ -37,6 +37,9 @@ from app.world.aliases import name_key
 
 
 KnownBy = Literal["pubblico", "presenti", "segreto"]
+WORLD_STATE_FILE = "world_state.json"
+# The world state as Markdown, regenerated from WORLD_STATE_FILE.
+WORLD_STATE_PAGE = "world_state.md"
 FactKind = Literal["personaggio", "luogo"]
 Status = Literal["pending", "approved", "dismissed"]
 KNOWN_BY_LABELS = {"pubblico": "noto a tutti", "presenti": "noto solo ai presenti", "segreto": "segreto"}
@@ -206,7 +209,7 @@ def campaign_dir(project: Project, session: SessionSummary) -> Path:
 
 def read_campaign_world(project: Project, world: Slug, campaign: Slug) -> WorldArchive:
     """The world state of a campaign, empty before the first analysis."""
-    path = project.campaign_dir(world, campaign) / "stato.json"
+    path = project.campaign_dir(world, campaign) / WORLD_STATE_FILE
     try:
         return WorldArchive.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -255,15 +258,15 @@ def world_markdown(facts: list[WorldFact], events: list[WorldEvent]) -> str:
 
 
 def save_world(project: Project, session: SessionSummary, archive: WorldArchive) -> None:
-    """Save the archive and regenerate stato.md from what is approved."""
+    """Save the archive and regenerate world_state.md from what is approved."""
     folder = campaign_dir(project, session)
-    write_atomically(project.root, folder / "stato.json", (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
+    write_atomically(project.root, folder / WORLD_STATE_FILE, (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
     markdown = f"{GENERATED_NOTICE}\n\n{archive_markdown(archive)}\n"
-    write_atomically(project.root, folder / "stato.md", markdown.encode("utf-8"))
+    write_atomically(project.root, folder / WORLD_STATE_PAGE, markdown.encode("utf-8"))
 
 
 def archive_markdown(archive: WorldArchive) -> str:
-    """The text of stato.md: the facts in force and every approved event."""
+    """The text of world_state.md: the facts in force and every approved event."""
     return world_markdown(facts_in_force(archive), [event for event in archive.events if event.status == "approved"])
 
 
@@ -275,11 +278,11 @@ def world_view(archive: WorldArchive, session: SessionSummary, rejected: int = 0
 
 
 def world_context(project: Project, session: Session, budget: int) -> str:
-    """The world state as in stato.md, filling the budget in order of priority.
+    """The world state as in world_state.md, filling the budget in order of priority.
 
     First the facts about the location, the cast, the player character and the people in the scene,
     then those about the locations containing the scene's location, then the approved events, recent first,
-    then the other facts. The text keeps the order of stato.md.
+    then the other facts. The text keeps the order of world_state.md.
     """
     archive = read_world(project, session)
     facts = facts_in_force(archive)

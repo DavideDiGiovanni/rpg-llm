@@ -20,7 +20,7 @@ def names(path):
 
 
 def other_project(tmp_path):
-    (tmp_path / "altro" / "mondi").mkdir(parents=True)
+    (tmp_path / "altro" / "worlds").mkdir(parents=True)
     return Project(tmp_path / "altro")
 
 
@@ -37,18 +37,18 @@ def test_campaign_export_holds_the_world_and_only_that_campaign(project, campaig
     checkpoint = save_checkpoint(project, scene.id, "manual", "Inizio")
     other = project.create_campaign(CampaignRequest(name="Altra", world=WORLD, player="viandante"))
     archive = names(export_archive(project, WORLD, [campaign.id]))
-    root = f"mondi/{WORLD}"
-    assert {f"{root}/lore.md", f"{root}/personaggi/lia/character.md", f"{root}/giocatori/viandante/player.md",
-            f"{root}/luoghi/valdombra/opening.md"} <= archive
-    assert f"{root}/campagne/{campaign.id}/scene/{scene.id}.json" in archive
-    assert f"{root}/campagne/{campaign.id}/checkpoint/{checkpoint.id}/checkpoint.json" in archive
+    root = f"worlds/{WORLD}"
+    assert {f"{root}/world.md", f"{root}/characters/lia/card.md", f"{root}/players/viandante/card.md",
+            f"{root}/locations/valdombra/opening.md"} <= archive
+    assert f"{root}/campaigns/{campaign.id}/scenes/{scene.id}.json" in archive
+    assert f"{root}/campaigns/{campaign.id}/checkpoints/{checkpoint.id}/checkpoint.json" in archive
     assert not any(other.id in name for name in archive)
 
 
 def test_world_export_holds_every_campaign(project, campaign):
     other = project.create_campaign(CampaignRequest(name="Altra", world=WORLD, player="viandante"))
     archive = names(export_archive(project, WORLD, [campaign.id, other.id]))
-    assert {f"mondi/{WORLD}/campagne/{entry.id}/campagna.json" for entry in (campaign, other)} <= archive
+    assert {f"worlds/{WORLD}/campaigns/{entry.id}/campaign.json" for entry in (campaign, other)} <= archive
 
 
 def test_import_into_another_project_restores_world_and_campaign(project, campaign, make_scene, tmp_path):
@@ -108,15 +108,15 @@ def test_campaign_archive_and_checkpoint_preserve_cast_entry_points(project, cam
 
 def test_import_keeps_existing_files_and_campaigns(project, campaign, tmp_path):
     archive = export_archive(project, WORLD, [campaign.id])
-    lore = project.worlds_dir / WORLD / "lore.md"
+    lore = project.worlds_dir / WORLD / "world.md"
     lore.write_text("# Mondo cambiato\n", encoding="utf-8")
-    (project.worlds_dir / WORLD / "personaggi" / "lia" / "character.md").unlink()
+    (project.worlds_dir / WORLD / "characters" / "lia" / "card.md").unlink()
     result = import_archive(project, archive)
     assert not result.world_created and not result.campaigns
     assert [skipped.name for skipped in result.skipped] == ["Prova"]
-    assert result.different_files == [f"{WORLD}/lore.md"] and result.added_files == 1
+    assert result.different_files == [f"{WORLD}/world.md"] and result.added_files == 1
     assert lore.read_text(encoding="utf-8") == "# Mondo cambiato\n"
-    assert (project.worlds_dir / WORLD / "personaggi" / "lia" / "character.md").is_file()
+    assert (project.worlds_dir / WORLD / "characters" / "lia" / "card.md").is_file()
 
 
 def test_import_numbers_a_taken_campaign_name(project, campaign, tmp_path):
@@ -129,11 +129,12 @@ def test_import_numbers_a_taken_campaign_name(project, campaign, tmp_path):
 
 
 @pytest.mark.parametrize("files", [
-    {"mondi/a/lore.md": "# A", "mondi/a/../../fuori.md": "x"},
-    {"mondi/a/lore.md": "# A", "mondi/b/lore.md": "# B"},
-    {"altro/a/lore.md": "# A"},
-    {"mondi/a/luoghi/x/luogo.md": "# X"},
-    {"mondi/a/lore.md": "# A", "mondi/a/campagne/c1/scene/s.json": "{}"},
+    {"worlds/a/world.md": "# A", "worlds/a/../../fuori.md": "x"},
+    {"worlds/a/world.md": "# A", "worlds/b/world.md": "# B"},
+    {"worlds/a/world.md": "# A", "mondi/a/lore.md": "# A"},
+    {"altro/a/world.md": "# A"},
+    {"worlds/a/locations/x/card.md": "# X"},
+    {"worlds/a/world.md": "# A", "worlds/a/campaigns/c1/scenes/s.json": "{}"},
 ])
 def test_import_refuses_unsafe_or_incomplete_archives(project, tmp_path, files):
     with pytest.raises(TransferError):
@@ -151,8 +152,8 @@ def test_import_refuses_a_file_that_is_not_a_zip(project, tmp_path):
 def test_delete_moves_the_campaign_to_the_trash(project, campaign, make_scene):
     scene = make_scene([])
     trash = delete_campaign(project, campaign.id)
-    assert trash == project.root / ".trash" / WORLD / "campagne" / campaign.id
-    assert (trash / "scene" / f"{scene.id}.json").is_file()
+    assert trash == project.root / ".trash" / WORLD / "campaigns" / campaign.id
+    assert (trash / "scenes" / f"{scene.id}.json").is_file()
     assert campaign.id not in {entry.id for entry in project.campaigns()}
 
 

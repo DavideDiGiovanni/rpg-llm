@@ -85,7 +85,7 @@ def test_approved_state_reaches_markdown_and_context(project, make_scene):
     state = endpoints["POST /analyze"](scene.id)
     endpoints["PUT /events/{event_id}"](scene.id, state.events[0].id, ProposalReview(status="approved"))
     endpoints["PUT /facts/{fact_id}"](scene.id, state.facts[0].id, ProposalReview(status="approved"))
-    markdown = (world.campaign_dir(project, scene) / "stato.md").read_text()
+    markdown = (world.campaign_dir(project, scene) / "world_state.md").read_text()
     assert "## Luoghi\n\n### Valdombra\n\nIl consiglio ha raddoppiato le guardie al ponte." in markdown
     assert "- Anno 1, primavera, giorno 1: Milo ha consegnato a Lia una mappa in segreto (segreto)" in markdown
     context = world.world_context(project, scene, 1024)
@@ -126,7 +126,7 @@ def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, 
 
     state = review(scene.id, original.id, world.WorldReview(status="approved", expected_text=final_text))
     assert getattr(state, collection_name) == [edited.model_copy(update={"status": "approved"})]
-    markdown = (world.campaign_dir(project, scene) / "stato.md").read_text()
+    markdown = (world.campaign_dir(project, scene) / "world_state.md").read_text()
     assert final_text in markdown and original.text not in markdown
     assert final_text in world.world_context(project, scene, 1024)
 
@@ -275,7 +275,7 @@ def test_markdown_endpoint_matches_the_file(project, make_scene):
     endpoints = routes(project, WorldProvider(lambda sources: analysis()))
     endpoints["POST /facts/manual"](scene.id, world.ManualFact(kind="luogo", subject="Valdombra", text="Il ponte è chiuso."))
     text = endpoints["GET /markdown"](scene.id).markdown
-    assert text in (world.campaign_dir(project, scene) / "stato.md").read_text()
+    assert text in (world.campaign_dir(project, scene) / "world_state.md").read_text()
     assert "### Valdombra" in text
 
 

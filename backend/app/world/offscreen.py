@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
 from app.core.models import Campaign, Session, Slug, TimeAdvance, TimeNote
-from app.core.storage import CAST, FIRST_HEADING, Project
+from app.core.storage import FIRST_HEADING, Project
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.i18n import WRITTEN_IN, AppError, Language
@@ -124,7 +124,7 @@ def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
     for scene in project.summaries():
         if scene.campaign == session.campaign:
             slugs.update(scene.characters)
-    campaign_cast = project.campaign_dir(session.world, session.campaign) / CAST["characters"][0]
+    campaign_cast = project.campaign_dir(session.world, session.campaign) / "characters"
     slugs.update(path.name for path in campaign_cast.glob("*/"))
     paths = {slug: project.card_path(session.world, "characters", slug) for slug in sorted(slugs)}
     return {slug: project.display_name(path) for slug, path in paths.items() if path.is_file()}

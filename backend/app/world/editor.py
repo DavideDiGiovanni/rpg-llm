@@ -18,10 +18,10 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.core.models import LocationId, ProjectDataError, Slug
 from app.core.names import name_key
 from app.core.storage import (
+    CARD_FILE,
     CAST,
     EVERYWHERE,
     FIRST_HEADING,
-    LOCATION_CARD,
     LOCATION_OPENING,
     ORDER_FILE,
     WORLD_CARD,
@@ -349,7 +349,7 @@ class WorldCards:
 
     def read_location(self, location: LocationId) -> LocationForm:
         folder = self.project.location_dir(self.world) / location
-        card = folder / LOCATION_CARD
+        card = folder / CARD_FILE
         title, body = "", ""
         if card.is_file():
             heading = FIRST_HEADING.search(text := read_text(card))
@@ -472,7 +472,7 @@ class WorldCards:
         if location not in self.folders:
             raise AppError("error.editor.unknown_location", status_code=422, location=location)
         folder = self.project.location_dir(self.world) / location
-        target = folder / LOCATION_CARD if (folder / LOCATION_CARD).is_file() else folder
+        target = folder / CARD_FILE if (folder / CARD_FILE).is_file() else folder
         return relative_link(card, target, self.folders[location].name)
 
     def person_link(self, card: Path, target: CardLink) -> str:
@@ -579,7 +579,7 @@ class WorldCards:
         if location not in self.folders:
             raise AppError("error.editor.unknown_location", status_code=422, location=location)
         folder = self.project.location_dir(self.world) / location
-        self.write(folder / LOCATION_CARD, joined(f"# {form.name}", card_text(form.description)))
+        self.write(folder / CARD_FILE, joined(f"# {form.name}", card_text(form.description)))
         kept, dropped = (LOCATION_OPENING, SUSPENDED_OPENING) if form.playable else (SUSPENDED_OPENING, LOCATION_OPENING)
         if form.playable or form.opening:
             self.write(folder / kept, italic(form.opening))

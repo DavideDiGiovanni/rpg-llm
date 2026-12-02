@@ -134,7 +134,7 @@ def test_multi_character_context_keeps_memories_distinct_under_one_budget(projec
     assert "# Memorie di Lia" in lia and "Lia nasconde l'astrolabio" in lia
     assert "Berto riconosce la lanterna" in berto and "mappa segreta" not in context
 
-    (memory_dir(project, scene, "lia") / "memorie.json").write_text("{")
+    (memory_dir(project, scene, "lia") / "memories.json").write_text("{")
     assert "Berto riconosce la lanterna" in memory_context(project, scene, budget)
 
 

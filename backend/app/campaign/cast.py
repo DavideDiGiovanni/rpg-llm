@@ -8,9 +8,9 @@ from pydantic import BaseModel, ValidationError
 
 from app.campaign.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
 from app.core.models import LibraryEntry, LocationEntry, LocationId, LocationLabel, ProjectDataError, Slug
-from app.core.storage import CAST, CastKind, Entry, Project, intro, without_title
+from app.core.storage import CARD_FILE, CastKind, Entry, Project, intro, without_title
 from app.i18n import AppError
-from app.memories.archive import current_profile
+from app.memories.archive import MEMORY_FILE, current_profile
 from app.memories.models import MemoryArchive, ProfileVersion
 
 
@@ -63,7 +63,7 @@ class NewLocationOrder(NewOrder):
 
 
 def campaign_archive(project: Project, world: str, campaign: str, character: str) -> MemoryArchive:
-    path = project.campaign_dir(world, campaign) / CAST["characters"][0] / character / "memorie.json"
+    path = project.campaign_dir(world, campaign) / "characters" / character / MEMORY_FILE
     try:
         return MemoryArchive.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -167,7 +167,7 @@ def cast_router(project: Project) -> APIRouter:
     def order_cast(world: Slug, kind: CastKind, order: NewOrder) -> list[LibraryEntry]:
         project.world_card(world)
         folder = project.cast_dir(world, kind)
-        return ordered(lambda ids: project.save_order(folder, CAST[kind][1], ids), order)
+        return ordered(lambda ids: project.save_order(folder, CARD_FILE, ids), order)
 
     @router.put("/api/worlds/{world}/characters/order")
     def order_characters(world: Slug, order: NewOrder) -> list[LibraryEntry]:

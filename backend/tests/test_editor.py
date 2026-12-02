@@ -82,8 +82,8 @@ def test_the_public_section_is_written_as_links_the_app_reads(endpoints, project
     card = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
     assert card == (
         "# Lia\n\nUna guardia.\n\n## Carattere\n\nSevera.\n\nDebolezza: si fida troppo\n\nModo di parlare: frasi brevi\n\n"
-        "## Cosa si sa in giro\n\nVive a: [Locanda](../../luoghi/valdombra/locanda/luogo.md)\n\nBeve poco.\n\n"
-        "Noto a: [Valdombra](../../luoghi/valdombra/luogo.md)\n\nUna guardia onesta.\n\n"
+        "## Cosa si sa in giro\n\nVive a: [Locanda](../../locations/valdombra/locanda/card.md)\n\nBeve poco.\n\n"
+        "Noto a: [Valdombra](../../locations/valdombra/card.md)\n\nUna guardia onesta.\n\n"
         "Noto a: ovunque\n\nPorta una spada antica.\n"
     )
     face = public_face(project, WORLD, "characters", "lia")
@@ -108,7 +108,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
     )]))
 
     lia = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
-    assert "## Rapporti\n\n- [Berto](../berto/character.md), collega: lo sopporta.\n" in lia
+    assert "## Rapporti\n\n- [Berto](../berto/card.md), collega: lo sopporta.\n" in lia
     berto = next(view.form for view in editor.characters if view.id == "berto")
     assert berto.relations[0].reverse == RelationSide(bond="collega", text="lo sopporta.")
     lia_form = next(view.form for view in editor.characters if view.id == "lia")
@@ -164,7 +164,7 @@ def test_unknown_sections_are_kept_as_sections(endpoints, project):
 
 
 def test_fields_hold_plain_text(endpoints, project):
-    path = project.worlds_dir / WORLD / "lore.md"
+    path = project.worlds_dir / WORLD / "world.md"
     path.write_text(
         "# Mondo\n\nUn mondo\ndi valli.\n\n## Geografia\n\n- **Valdombra**: una valle.\n- **Colli**: pascoli.\n\n"
         "### Il fiume\n\nScorre a sud.\n",
@@ -196,7 +196,7 @@ def test_the_reputation_is_written_in_the_player_card(endpoints, project):
     card = project.card_path(WORLD, "players", "viandante")
     assert card.read_text(encoding="utf-8") == (
         "# Viandante\n\nUn mantello grigio.\n\n## Cosa si sa in giro\n\n"
-        "Noto a: [Valdombra](../../luoghi/valdombra/luogo.md)\n\nHa salvato un bambino.\n\n"
+        "Noto a: [Valdombra](../../locations/valdombra/card.md)\n\nHa salvato un bambino.\n\n"
         "Noto a: ovunque\n\nViaggia sempre solo.\n"
     )
     assert card.with_name("private.md").read_text(encoding="utf-8") == "È il figlio del conte.\n"

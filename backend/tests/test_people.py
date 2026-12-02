@@ -24,7 +24,7 @@ Tranquillo.
 def write_card(project, campaign, slug, name, relations, intro="Un abitante di Valdombra."):
     folder = project.cast_dir(campaign.world, "characters") / slug
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "character.md").write_text(CARD.format(name=name, intro=intro, relations=relations), encoding="utf-8")
+    (folder / "card.md").write_text(CARD.format(name=name, intro=intro, relations=relations), encoding="utf-8")
 
 
 def by_id(view):
@@ -37,7 +37,7 @@ def test_card_relations_read_names_labels_and_texts():
         "- Tobia e Dalia, gli altri figli: affetto protettivo.",
         "- Ada: amicizia sincera.",
         "- Sua madre, sarta della casa reale.",
-        "- [Ada](../ada/character.md) e [Viandante](../../giocatori/viandante/player.md), gli ospiti: curiosità.",
+        "- [Ada](../ada/card.md) e [Viandante](../../players/viandante/card.md), gli ospiti: curiosità.",
     ])))
     assert [(relation.names, relation.label, relation.text) for relation in relations] == [
         (["Ruggero"], "il marito", "amore consolidato."),
@@ -52,7 +52,7 @@ def test_card_relations_read_names_labels_and_texts():
 
 
 def test_linked_names_reach_their_card_whatever_the_written_name(project, campaign, make_scene, world):
-    write_card(project, campaign, "lia", "Lia", "- [Re Berto](../berto/character.md), il fratello: gli vuole bene.")
+    write_card(project, campaign, "lia", "Lia", "- [Re Berto](../berto/card.md), il fratello: gli vuole bene.")
     make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
     view = people_view(project, campaign)
     relation = next(relation for relation in view.relations if relation.source == "characters-lia")

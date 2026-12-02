@@ -11,13 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstra
 from app.campaign.cast import campaign_archive
 from app.core.models import Campaign, Slug
 from app.core.schemas import ProposalReview
-from app.core.storage import CAST, Project, intro, without_title
+from app.core.storage import Project, intro, without_title
 from app.core.tasks import CLAIMS
 from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import current_profile
+from app.memories.archive import MEMORY_FILE, current_profile
 from app.training.collection import append_review
 from app.world.aliases import (
     ALIAS_LOCK,
@@ -121,8 +121,8 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
             names.spelling.setdefault(key, name)
             names.mentions.setdefault(key, []).append(found)
 
-    npc_folder = project.campaign_dir(campaign.world, campaign.id) / CAST["characters"][0]
-    for path in sorted(npc_folder.glob("*/memorie.json")):
+    npc_folder = project.campaign_dir(campaign.world, campaign.id) / "characters"
+    for path in sorted(npc_folder.glob(f"*/{MEMORY_FILE}")):
         slug = path.parent.name
         card = project.card_path(campaign.world, "characters", slug)
         npc = project.display_name(card) if card.is_file() else slug

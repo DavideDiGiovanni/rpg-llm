@@ -1,4 +1,6 @@
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Callable
 
@@ -14,6 +16,7 @@ from app.campaign.checkpoints import checkpoints_router
 from app.campaign.portraits import portraits_router
 from app.campaign.routes import campaigns_router
 from app.campaign.transfer import transfer_router
+from app.core.legacy import migrate_worlds
 from app.core.models import Campaign, WorldEntry
 from app.core.storage import Project
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
@@ -75,8 +78,15 @@ def create_app(
     root: Path = REPO_ROOT,
     provider_factory: Callable[[GameProfile], ChatProvider] | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="RPG LLM", dependencies=[Depends(chatgpt_request_scope)])
     project = Project(root)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # At startup, not on import: importing app.main must not touch the worlds of the repository.
+        migrate_worlds(project.root)
+        yield
+
+    app = FastAPI(title="RPG LLM", dependencies=[Depends(chatgpt_request_scope)], lifespan=lifespan)
     chatgpt_auth = ChatGPTAuth(project.root)
 
     def project_provider(profile: GameProfile) -> ChatProvider:

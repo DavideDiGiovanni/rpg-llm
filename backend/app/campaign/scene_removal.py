@@ -11,8 +11,8 @@ from app.campaign.checkpoints import CHECKPOINTS, checkpoints_dir, list_checkpoi
 from app.core.models import SceneClosed, Session, Slug
 from app.core.storage import Project, write_atomically
 from app.core.tasks import whole_campaign
-from app.memories.archive import ARCHIVE_LOCK, memory_dir, read_archive
-from app.world.state import WORLD_LOCK, read_world
+from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, memory_dir, read_archive
+from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, read_world
 
 
 def archive_updates(project: Project, scene: Session) -> Iterator[tuple[Path, BaseModel]]:
@@ -27,7 +27,7 @@ def archive_updates(project: Project, scene: Session) -> Iterator[tuple[Path, Ba
             proposals[:] = kept
             changed = True
     if changed:
-        yield project.campaign_dir(scene.world, scene.campaign) / "stato.json", world
+        yield project.campaign_dir(scene.world, scene.campaign) / WORLD_STATE_FILE, world
 
     for character in scene.characters:
         archive = read_archive(project, scene, character)
@@ -37,7 +37,7 @@ def archive_updates(project: Project, scene: Session) -> Iterator[tuple[Path, Ba
         )]
         if analyzed is not None or len(archive.entries) != len(kept):
             archive.entries = kept
-            yield memory_dir(project, scene, character) / "memorie.json", archive
+            yield memory_dir(project, scene, character) / MEMORY_FILE, archive
 
 
 def trash_open_scene(project: Project, scene_id: Slug) -> Path:

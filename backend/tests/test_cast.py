@@ -106,8 +106,8 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     locations = project.location_dir(campaign.world)
     folder = locations / garden
     folder.mkdir(parents=True)
-    (locations / city / "luogo.md").write_text("# Città alta\n\nLe mura dominano la vallata.", encoding="utf-8")
-    (locations / castle / "luogo.md").write_text("# Castello reale\n\nLe torri sono di pietra.", encoding="utf-8")
+    (locations / city / "card.md").write_text("# Città alta\n\nLe mura dominano la vallata.", encoding="utf-8")
+    (locations / castle / "card.md").write_text("# Castello reale\n\nLe torri sono di pietra.", encoding="utf-8")
     (locations / castle / "opening.md").write_text("*Il ponte levatoio scende.*", encoding="utf-8")
     (folder / "opening.md").write_text("*Il cancello è aperto.*", encoding="utf-8")
     scene = project.create(SceneSelection(campaign=campaign.id, location=garden))
@@ -182,7 +182,7 @@ def test_locations_have_galleries_whose_folder_is_not_a_location(project, campai
     castle = "Città alta/castello"
     folder = project.location_dir(campaign.world) / castle
     (folder / "images").mkdir(parents=True)
-    (folder / "luogo.md").write_text("# Castello\n\nLe torri sono di pietra.", encoding="utf-8")
+    (folder / "card.md").write_text("# Castello\n\nLe torri sono di pietra.", encoding="utf-8")
     (folder / "opening.md").write_text("*Il ponte levatoio scende.*", encoding="utf-8")
     Image.new("RGB", (800, 600), "green").save(folder / "images" / "torri.png")
     assert all("images" not in entry.id for entry in project.location_folders(campaign.world))

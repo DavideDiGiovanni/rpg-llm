@@ -12,21 +12,21 @@ from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, NonNegativeInt, StringConstraints, ValidationError
 
 from app.core.models import Campaign, CampaignName, CampaignOrigin, MissingFile, ProjectDataError, Session, Slug
-from app.core.storage import CAMPAIGN_FILE, CAST, Project, read_text, write_atomically
+from app.core.storage import CAMPAIGN_FILE, SCENES, Project, read_text, write_atomically
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.i18n import AppError
-from app.memories.archive import ARCHIVE_LOCK
+from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE
 from app.memories.models import MemoryArchive
 from app.world.aliases import ALIAS_FILE, ALIAS_LOCK
-from app.world.state import WORLD_LOCK, WorldArchive
+from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, WORLD_STATE_PAGE, WorldArchive
 
 
-CHECKPOINTS = "checkpoint"
+CHECKPOINTS = "checkpoints"
 CHECKPOINT_FILE = "checkpoint.json"
-SCENE_FILE = "scena.json"
-WORLD_FILES = ("stato.json", "stato.md", ALIAS_FILE)
-NPC_FOLDER = CAST["characters"][0]
+SCENE_FILE = "scene.json"
+WORLD_FILES = (WORLD_STATE_FILE, WORLD_STATE_PAGE, ALIAS_FILE)
+NPC_FOLDER = "characters"
 NUMBER_SUFFIX = re.compile(r" \(\d+\)$")
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ def save_checkpoint(project: Project, session_id: Slug, kind: Literal["manual", 
         source = project.campaign_dir(session.world, session.campaign)
         checkpoint = Checkpoint(
             id=uuid4().hex, name=name, session=session.id, message_count=len(session.messages), date=session.date,
-            created_at=datetime.now(UTC), kind=kind, scenes=sorted(path.stem for path in source.glob("scene/*.json")),
+            created_at=datetime.now(UTC), kind=kind, scenes=sorted(path.stem for path in source.glob(f"{SCENES}/*.json")),
         )
         folder = source / CHECKPOINTS / checkpoint.id
         folder.mkdir(parents=True)
@@ -162,16 +162,16 @@ def write_json(project: Project, path: Path, model: BaseModel) -> None:
 
 def copy_campaign_state(project: Project, source: Path, target: Path, ids: dict[str, str]) -> None:
     """Copy world state and NPC folders, pointing their scene references to the new scene ids."""
-    for filename in ("stato.md", ALIAS_FILE):
+    for filename in (WORLD_STATE_PAGE, ALIAS_FILE):
         if (source / filename).is_file():
             copy2(source / filename, target / filename)
-    if (source / "stato.json").is_file():
-        world = WorldArchive.model_validate_json(read_text(source / "stato.json"))
+    if (source / WORLD_STATE_FILE).is_file():
+        world = WorldArchive.model_validate_json(read_text(source / WORLD_STATE_FILE))
         remap_world(world, ids)
-        write_json(project, target / "stato.json", world)
+        write_json(project, target / WORLD_STATE_FILE, world)
     if (source / NPC_FOLDER).is_dir():
         copytree(source / NPC_FOLDER, target / NPC_FOLDER)
-        for path in (target / NPC_FOLDER).glob("*/memorie.json"):
+        for path in (target / NPC_FOLDER).glob(f"*/{MEMORY_FILE}"):
             memories = MemoryArchive.model_validate_json(read_text(path))
             remap_memories(memories, ids)
             write_json(project, path, memories)

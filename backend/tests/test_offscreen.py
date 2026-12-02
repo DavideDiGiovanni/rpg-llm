@@ -118,7 +118,7 @@ def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(projec
     assert [(entry.text, entry.day, entry.status, entry.evidence) for entry in memories.entries] == [
         ("Lia è tornata a casa del padre.", 3, "approved", []),
     ]
-    assert "Lia è tornata a casa del padre." in (project.npc_campaign_dir(scene) / "memorie.md").read_text()
+    assert "Lia è tornata a casa del padre." in (project.npc_campaign_dir(scene) / "memories.md").read_text()
 
     again = apply_offscreen(project, project.read(scene.id), plan)
     assert (again.events, again.memories) == (0, 0)

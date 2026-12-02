@@ -75,7 +75,7 @@ def test_approved_rewrite_archives_the_old_wording_until_undone(project, scene):
     rewrite = proposed_rewrite(propose(scene.id))
     state = review(scene.id, rewrite.id, EntryReview(status="approved"))
     assert [(entry.id, entry.status) for entry in state.entries][:1] == [("m1", "archived")]
-    markdown = (memory_dir(project, scene) / "memorie.md").read_text()
+    markdown = (memory_dir(project, scene) / "memories.md").read_text()
     assert f"\n{CLEAR}.\n" in markdown and ORIGINAL not in markdown
     state = review(scene.id, rewrite.id, EntryReview(status="pending"))
     assert state.entries[0].status == "approved"
@@ -102,7 +102,7 @@ def test_examined_memories_are_not_sent_again(project, scene):
 
 
 def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
-    path = memory_dir(project, scene) / "memorie.json"
+    path = memory_dir(project, scene) / "memories.json"
     data = json.loads(path.read_text())
     data["entries"][0]["rewrite"] = {"text": CLEAR, "source": "detto da Milo Ferri"}
     path.write_text(json.dumps(data))

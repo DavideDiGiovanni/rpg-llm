@@ -112,7 +112,7 @@ def test_creating_the_npc_links_its_names_and_brings_it_into_the_scene(project, 
     ))
     assert created.character == "marta"
     assert project.card_path(scene.world, "characters", "marta").read_text(encoding="utf-8") == (
-        "# Marta\n\nFiglia del locandiere.\n\n## Rapporti\n\n- [Lia](../lia/character.md), amica: la ammira.\n"
+        "# Marta\n\nFiglia del locandiere.\n\n## Rapporti\n\n- [Lia](../lia/card.md), amica: la ammira.\n"
     )
     session = project.read(scene.id)
     assert session.characters == ["lia", "marta"]

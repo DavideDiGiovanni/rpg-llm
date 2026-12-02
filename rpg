@@ -35,7 +35,7 @@ setup() {
     touch "$installed"
   fi
   [[ -f config/settings.json ]] || cp config/settings.example.json config/settings.json
-  mkdir -p .local/logs mondi
+  mkdir -p .local/logs worlds
 }
 
 find_server() {

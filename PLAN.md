@@ -17,7 +17,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 
 The numbers refer to [Next phases](#next-phases).
 
-- **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
+- **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs), 29 (language-independent worlds).
 - **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 27 (what characters know of each other), 28 (World window).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
@@ -55,6 +55,11 @@ The numbers refer to [Next phases](#next-phases).
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
 27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.
 28. **Implemented, to try in the browser.** [World window](docs/design/world-and-characters.md#world-window): building and editing a world from the page, as forms, with a guided creation that resumes from the first step not completed, and the player character's reputation place by place. Next: the model drafts each step, approved like the other proposals.
+29. **In progress.** Language-independent worlds, so that a world can be written and played in any language:
+    1. **29a, done.** [English folder and file names](docs/design/interface.md#project-layout-and-data-folders): `worlds/`, `locations/`, `characters/`, `players/`, `campaigns/`, `card.md` for every card; the worlds in the old `mondi/` move at startup, and old archives are converted on import.
+    2. **29b**: the structured data of the cards (`home`, `reputation`, `relations`, `weakness`, `speech`) in a YAML front matter with English keys, places and people named by id instead of relative links; the body headings recognized in every language; the narrator receives the front matter as text with labels in the game's language.
+    3. **29c**: card templates per language, in `config/templates/{en,it}/` with English file names.
+    4. **29d**: every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys for the models; to do before collecting new training data.
 
 ## Backlog
 
@@ -65,7 +70,7 @@ The numbers refer to [Next phases](#next-phases).
   2. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
   3. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   4. design documents, README and tests.
-- **Campaign characters** (decided on 2026-12-01). The NPCs in `mondi/<mondo>/personaggi/` are the world's original characters, always available to every campaign. The NPCs created during a campaign, today with **Create NPC** in **End scene** and later with the **Identity proposal**, belong only to that campaign: their cards live in a dedicated section of the campaign folder and are not visible to the other campaigns. The same will apply to the locations, once their creation during play is introduced. To decide before implementing: the folder layout, how the **Characters** and **Portraits** windows show the two groups, and whether a campaign character can be promoted to the world.
+- **Campaign characters** (decided on 2026-12-01). The NPCs in `worlds/<world>/characters/` are the world's original characters, always available to every campaign. The NPCs created during a campaign, today with **Create NPC** in **End scene** and later with the **Identity proposal**, belong only to that campaign: their cards live in a dedicated section of the campaign folder and are not visible to the other campaigns. The same will apply to the locations, once their creation during play is introduced. To decide before implementing: the folder layout, how the **Characters** and **Portraits** windows show the two groups, and whether a campaign character can be promoted to the world.
 - Simplify the world analysis (`WORLD_INSTRUCTIONS` in `backend/app/world/state.py`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
 - Review the narrator, compaction summary (`backend/app/scenes/context.py`) and name linking prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
@@ -102,7 +107,7 @@ Design: [interface.md](docs/design/interface.md).
 
 - To implement with the maps of step 15: the location image in the **Choose location** window.
 - To improve: the interface has many buttons with different functions and feels crowded. It should be simplified as much as possible: group actions by purpose, show only the frequently used ones up front, move the others into menus or into the **End scene** flow, and use consistent names across memories, profile and world.
-- To implement: **maps** in the **World** panel. The images in `mondi/<mondo>/mappe/` can be viewed from the page; a location's map is shown when the scene takes place there.
+- To implement: **maps** in the **World** panel. The images in `worlds/<world>/maps/` can be viewed from the page; a location's map is shown when the scene takes place there.
 - To evaluate: when the lore exceeds its share of the context, split it into sections and send the narrator only those relevant to the scene, with the same criterion as memories. Today the lore enters in full.
 - To implement: the checks that do not need a model move to `backend/tests/` with pytest and a fake provider, so they stay in the repository.
 
@@ -113,7 +118,7 @@ Design: [memories.md](docs/design/memories.md).
 - To verify in play: whether a meeting in a place unusual for the NPC reliably becomes a memory that also says how it went, for example «Aveline ha incontrato Lasher nel Bosco Antico e ha rifiutato la sua scorta».
 - To do if the variant is confirmed: move off-screen actions and memories added by hand to the first person; propose the conversion of third-person archives, approved like the other proposals; show the NPC's memories on its card as personal experience.
 - **Linking people mentioned in a memory**:
-  - Planned. A memory can link each mention to a person in the campaign, using the person's identifier. The app generates a Markdown link to the character card, when available, using the name or description in the memory as its label. For example, Eleonora's «Nessel» and «the master merchant» can both open Borwick's `character.md`. The text keeps Eleonora's wording and point of view.
+  - Planned. A memory can link each mention to a person in the campaign, using the person's identifier. The app generates a Markdown link to the character card, when available, using the name or description in the memory as its label. For example, Eleonora's «Nessel» and «the master merchant» can both open Borwick's `card.md`. The text keeps Eleonora's wording and point of view.
   - Link unambiguous approved aliases automatically. In the review and editing views for pending and approved memories, show **Person referred to** for each mention. Suggest Borwick when «Nessel» is a unique surname match. The player can confirm the suggestion, choose another person or leave the mention unresolved, with the source quote visible.
   - Use confirmed links to prioritize memories about a person who returns to the scene. A confirmation applies to the specific mention. The player can also choose to add its wording as a campaign alias. An old memory can be linked when opened.
   - Start with automatic alias matches, surname suggestions and the review control. Then evaluate whether the Memory model should propose links for descriptions such as «the master merchant» from the scene context.

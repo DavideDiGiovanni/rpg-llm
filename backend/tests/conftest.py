@@ -78,7 +78,7 @@ class FakeProvider:
 
 @pytest.fixture
 def project(tmp_path):
-    copytree(FIXTURES / "mondi", tmp_path / "mondi")
+    copytree(FIXTURES / "worlds", tmp_path / "worlds")
     copytree(REPOSITORY / "config" / "prompts", tmp_path / "config" / "prompts")
     copy(REPOSITORY / "config" / "settings.example.json", tmp_path / "config" / "settings.json")
     return Project(tmp_path)

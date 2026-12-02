@@ -1,7 +1,7 @@
 """The people of a campaign as the Personaggi window shows them: who has entered the story and their relations."""
 
+import posixpath
 import re
-from pathlib import PurePosixPath
 from typing import Literal
 
 from fastapi import APIRouter
@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 from app.campaign.cast import campaign_archive
 from app.campaign.portraits import Owner, gallery_folder, read_gallery, thumbnail_url
 from app.core.models import SLUG_PATTERN, Campaign, Slug
-from app.core.storage import CAST, MARKDOWN_LINK, Project
-from app.memories.archive import current_profile
+from app.core.storage import CARD_FILE, CAST, MARKDOWN_LINK, Project
+from app.memories.archive import MEMORY_FILE, current_profile
 from app.world.alias_links import campaign_names
 from app.world.aliases import (
     AliasName,
@@ -96,15 +96,15 @@ def card_relations(card: str) -> list[CardRelation]:
 
 
 def linked_card(name: str) -> CardLink | None:
-    """The card a relation name links to, as in «[Ruggero](../ruggero/character.md)»."""
+    """The card a relation name links to, as in «[Ruggero](../ruggero/card.md)»."""
     link = re.fullmatch(r"\[[^\]]+\]\(([^)]+)\)", name)
     if link is None:
         return None
-    path = PurePosixPath(link[1])
-    kinds = {card: kind for kind, (_folder, card) in CAST.items()}
-    if path.name not in kinds or not re.fullmatch(SLUG_PATTERN, path.parent.name):
+    # Relations are in NPC cards, so the link is relative to a folder in characters/.
+    parts = posixpath.normpath(posixpath.join("characters", "card", link[1])).split("/")
+    if len(parts) != 3 or parts[0] not in CAST or parts[2] != CARD_FILE or not re.fullmatch(SLUG_PATTERN, parts[1]):
         return None
-    return CardLink(kind=kinds[path.name], id=path.parent.name)
+    return CardLink(kind=parts[0], id=parts[1])
 
 
 def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
@@ -141,8 +141,8 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
 
     names = campaign_names(project, campaign)
     unlinked: dict[str, CampaignPerson] = {}
-    npc_folder = project.campaign_dir(campaign.world, campaign.id) / CAST["characters"][0]
-    for path in sorted(npc_folder.glob("*/memorie.json")):
+    npc_folder = project.campaign_dir(campaign.world, campaign.id) / "characters"
+    for path in sorted(npc_folder.glob(f"*/{MEMORY_FILE}")):
         source = card_owners.get(("characters", path.parent.name))
         if source is None:
             continue

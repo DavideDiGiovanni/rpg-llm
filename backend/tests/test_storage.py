@@ -13,7 +13,7 @@ def test_worlds_list_their_locations_and_people(project):
 
 def test_scenes_are_saved_in_their_campaign(project, campaign):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
-    path = project.worlds_dir / "mondo-senza-nome" / "campagne" / campaign.id / "scene" / f"{scene.id}.json"
+    path = project.worlds_dir / "mondo-senza-nome" / "campaigns" / campaign.id / "scenes" / f"{scene.id}.json"
     assert path.is_file()
     assert project.read(scene.id) == scene
     assert [summary.id for summary in project.summaries()] == [scene.id]
@@ -53,7 +53,7 @@ def test_new_location_is_listed_and_opens_scenes(project, campaign):
 def test_nested_location_lists_ancestors_without_cards_and_demotes_headings(project, campaign):
     locations = project.location_dir(campaign.world)
     (locations / "regno" / "porto").mkdir(parents=True)
-    (locations / "regno" / "porto" / "luogo.md").write_text("# Porto\n\nIl molo.\n\n## Usanze\n\nSi paga.", encoding="utf-8")
+    (locations / "regno" / "porto" / "card.md").write_text("# Porto\n\nIl molo.\n\n## Usanze\n\nSi paga.", encoding="utf-8")
     (locations / "regno" / "porto" / "opening.md").write_text("*Le navi.*", encoding="utf-8")
     scene = project.create(SceneSelection(campaign=campaign.id, location="regno/porto"))
     assert project.scene_location_names(scene) == ["Porto", "Regno"]

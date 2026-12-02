@@ -218,8 +218,8 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, EntryReview(status="approved"))
     folder = memory_dir(project, scene)
-    assert f"\n{entry.text}.\n" in (folder / "memorie.md").read_text()
-    (folder / "appunti.md").write_text("Lia ha una sorella al mulino.")
+    assert f"\n{entry.text}.\n" in (folder / "memories.md").read_text()
+    (folder / "notes.md").write_text("Lia ha una sorella al mulino.")
 
     project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
     other = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
@@ -404,7 +404,7 @@ def test_memory_can_be_rewritten(project, make_scene):
     text = "Il viandante le ha chiesto un consiglio e lei lo ha mandato alla Taverna del Falco."
     state = rewrite(scene.id, entry.id, MemoryEdit(text=text, source="detto da Lia"))
     assert (state.entries[0].text, state.entries[0].proposed_text) == (text, entry.text)
-    assert f"\n{text}\n" in (memory_dir(project, scene) / "memorie.md").read_text()
+    assert f"\n{text}\n" in (memory_dir(project, scene) / "memories.md").read_text()
     review(scene.id, entry.id, EntryReview(status="dismissed"))
     with pytest.raises(AppError):
         rewrite(scene.id, entry.id, MemoryEdit(text=text, source="detto da Lia"))
@@ -425,7 +425,7 @@ def test_editing_a_pending_memory_keeps_its_evidence_and_requires_a_fresh_approv
     updated = rewrite(scene.id, entry.id, edit).entries[0]
     assert (updated.status, updated.proposed_text, updated.evidence) == ("pending", entry.text, entry.evidence)
     assert updated.edited_by_hand
-    markdown = memory_dir(project, scene) / "memorie.md"
+    markdown = memory_dir(project, scene) / "memories.md"
     assert edit.text not in markdown.read_text()
     for snapshot in (stale, stale.model_copy(update={"text": edit.text})):
         with pytest.raises(AppError) as error:

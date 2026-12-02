@@ -33,7 +33,7 @@ def repositories(tmp_path, monkeypatch):
     upstream.mkdir()
     git(upstream, "init", "-b", "game")
     git(upstream, "remote", "add", "origin", str(remote))
-    write(upstream, ".gitignore", "/mondi/\n/config/settings.json\n*.zip\n")
+    write(upstream, ".gitignore", "/worlds/\n/config/settings.json\n*.zip\n")
     write(upstream, "config/prompts/roleplay.md", "original prompt")
     write(upstream, "app.py", "initial app")
     git(upstream, "add", ".")
@@ -57,7 +57,7 @@ def publish(upstream, name):
 def test_offer_update(repositories, monkeypatch, answer, updated):
     local, upstream = repositories
     original = git(local, "rev-parse", "HEAD")
-    write(local, "mondi/world/campagne/campaign/save.json", "saved campaign")
+    write(local, "worlds/world/campaigns/campaign/save.json", "saved campaign")
     write(local, "config/settings.json", "local settings")
     publish(upstream, "app.py")
 
@@ -69,11 +69,11 @@ def test_offer_update(repositories, monkeypatch, answer, updated):
     assert rpg_update.offer_update() is updated
     expected = git(upstream, "rev-parse", "HEAD") if updated else original
     assert git(local, "rev-parse", "HEAD") == expected
-    assert (local / "mondi/world/campagne/campaign/save.json").read_text() == "saved campaign"
+    assert (local / "worlds/world/campaigns/campaign/save.json").read_text() == "saved campaign"
     assert (local / "config/settings.json").read_text() == "local settings"
 
 
-@pytest.mark.parametrize("filename", ["mondi/new-world/lore.md", "config/settings.json", "config"])
+@pytest.mark.parametrize("filename", ["worlds/new-world/world.md", "config/settings.json", "config"])
 def test_blocks_remote_changes_to_protected_paths(repositories, monkeypatch, capsys, filename):
     local, upstream = repositories
     original = git(local, "rev-parse", "HEAD")
@@ -88,12 +88,12 @@ def test_blocks_remote_changes_to_protected_paths(repositories, monkeypatch, cap
 
 def test_updates_the_world_building_instructions(repositories, monkeypatch):
     local, upstream = repositories
-    write(local, "mondi/world/lore.md", "local world")
-    publish(upstream, "mondi/AGENTS.md")
+    write(local, "worlds/world/world.md", "local world")
+    publish(upstream, "worlds/AGENTS.md")
     monkeypatch.setattr("builtins.input", lambda _: "")
     assert rpg_update.offer_update()
-    assert (local / "mondi/AGENTS.md").read_text() == "updated upstream"
-    assert (local / "mondi/world/lore.md").read_text() == "local world"
+    assert (local / "worlds/AGENTS.md").read_text() == "updated upstream"
+    assert (local / "worlds/world/world.md").read_text() == "local world"
 
 
 def test_blocks_updates_with_local_prompt_edits(repositories, monkeypatch):

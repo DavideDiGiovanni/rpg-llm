@@ -58,7 +58,7 @@ def test_removing_an_open_scene_keeps_approved_state_and_manual_saves(project, c
     assert list_checkpoints(project, campaign) == [unrelated, manual]
     trash = project.root / ".trash" / "scenes" / scene.world / campaign.id / scene.id
     assert (trash / scene_file.name).is_file()
-    assert (trash / "checkpoint" / autosave.id / SCENE_FILE).is_file()
+    assert (trash / "checkpoints" / autosave.id / SCENE_FILE).is_file()
     archive = read_archive(project, other)
     world = read_world(project, other)
     assert scene.id not in archive.analyzed and scene.id not in world.analyzed

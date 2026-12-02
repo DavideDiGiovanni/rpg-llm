@@ -16,7 +16,10 @@ from app.memories.models import INTENSITIES, MemoryArchive, MemoryEntry, MemoryS
 FADE_DAYS = {"light": 30, "strong": 120}
 # Guards every read-modify-write of a memory archive, from memory analysis and profile updates alike.
 ARCHIVE_LOCK = RLock()
-GENERATED_NOTICE = "<!-- Generato dall'app dalle memorie approvate. Scrivi gli appunti in appunti.md. -->"
+MEMORY_FILE = "memories.json"
+# The approved memories as Markdown, regenerated from MEMORY_FILE.
+MEMORY_PAGE = "memories.md"
+GENERATED_NOTICE = "<!-- Generato dall'app dalle memorie approvate. Scrivi gli appunti in notes.md. -->"
 
 
 def memory_dir(project: Project, session: SessionSummary, character: Slug | None = None) -> Path:
@@ -27,7 +30,7 @@ def memory_dir(project: Project, session: SessionSummary, character: Slug | None
 
 
 def read_archive(project: Project, session: Session, character: Slug | None = None) -> MemoryArchive:
-    path = memory_dir(project, session, character) / "memorie.json"
+    path = memory_dir(project, session, character) / MEMORY_FILE
     try:
         archive = MemoryArchive.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -83,17 +86,17 @@ def read_memories(project: Project, session: Session, character: Slug | None = N
 def save_archive(
     project: Project, session: SessionSummary, archive: MemoryArchive, character: Slug | None = None,
 ) -> None:
-    """Save the archive and regenerate memorie.md from the approved entries."""
+    """Save the archive and regenerate memories.md from the approved entries."""
     folder = memory_dir(project, session, character)
-    write_atomically(project.root, folder / "memorie.json", (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
+    write_atomically(project.root, folder / MEMORY_FILE, (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
     markdown = f"{GENERATED_NOTICE}\n\n{archive_markdown(project, session, archive, character)}\n"
-    write_atomically(project.root, folder / "memorie.md", markdown.encode("utf-8"))
+    write_atomically(project.root, folder / MEMORY_PAGE, markdown.encode("utf-8"))
 
 
 def archive_markdown(
     project: Project, session: SessionSummary, archive: MemoryArchive, character: Slug | None = None,
 ) -> str:
-    """The text of memorie.md: the profile in force and every approved memory."""
+    """The text of memories.md: the profile in force and every approved memory."""
     npc = project.npc_name(session, character)
     approved = [entry for entry in archive.entries if entry.status == "approved"]
     return memory_markdown(npc, current_profile(archive), approved)

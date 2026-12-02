@@ -18,7 +18,7 @@ def test_templates_are_served(endpoints):
 
 
 def test_world_lore_reads_the_requested_world(project, endpoints):
-    created = project.create_card(project.worlds_dir, "lore.md", "# Terre Grigie\n\nUn mondo.")
+    created = project.create_card(project.worlds_dir, "world.md", "# Terre Grigie\n\nUn mondo.")
     lore = endpoints[("GET", "/api/worlds/{world}/lore")]
     assert lore(created.id).markdown == "# Terre Grigie\n\nUn mondo."
     assert "# Terre Grigie" not in lore("mondo-senza-nome").markdown

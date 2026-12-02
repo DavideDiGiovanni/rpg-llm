@@ -26,4 +26,4 @@ Noto a: [un'altra zona in cui si parla di lui, come la città o la regione, oppu
 
 ## Rapporti
 
-- [Nome](../[cartella della persona]/character.md), [legame al singolare, in una o due parole senza articolo, come padre]: [cosa prova per questa persona.]
+- [Nome](../[cartella della persona]/card.md), [legame al singolare, in una o due parole senza articolo, come padre]: [cosa prova per questa persona.]

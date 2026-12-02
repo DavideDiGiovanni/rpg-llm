@@ -8,9 +8,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SKIP_UPDATE = "RPG_SKIP_UPDATE"
-PROTECTED_PATHS = {b"mondi", b".trash", b".local", b"config/settings.json"}
-# The instructions for agents that build worlds are part of the app, though they live in mondi/.
-APP_PATHS = {b"mondi/agents.md", b"mondi/claude.md"}
+# mondi/ holds the worlds until the app moves them to worlds/.
+PROTECTED_PATHS = {b"worlds", b"mondi", b".trash", b".local", b"config/settings.json"}
+# The instructions for agents that build worlds are part of the app, though they live in worlds/.
+APP_PATHS = {b"worlds/agents.md", b"worlds/claude.md", b"mondi/agents.md", b"mondi/claude.md"}
 
 
 def offer_update() -> bool:

@@ -52,7 +52,7 @@ def test_failed_checkpoint_removes_its_incomplete_folder(project, campaign, make
     monkeypatch.setattr("app.campaign.checkpoints.write_checkpoint", fail_write)
     with pytest.raises(OSError):
         save_checkpoint(project, scene.id, "auto", "Fine scena")
-    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoint"
+    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoints"
     assert list(folder.iterdir()) == []
 
 
@@ -86,9 +86,9 @@ def test_checkpoint_copies_the_campaign_state(project, make_scene):
     # The opening of Valdombra is the first message.
     assert checkpoint.message_count == 3 and checkpoint.scenes == [scene.id]
     assert list_checkpoints(project, project.campaign(scene.campaign)) == [checkpoint]
-    folder = project.campaign_dir(scene.world, scene.campaign) / "checkpoint" / checkpoint.id
-    assert {path.name for path in folder.iterdir()} == {"campagna.json", "personaggi", "scena.json", "checkpoint.json"}
-    assert (folder / "personaggi" / "lia" / "memorie.json").is_file()
+    folder = project.campaign_dir(scene.world, scene.campaign) / "checkpoints" / checkpoint.id
+    assert {path.name for path in folder.iterdir()} == {"campaign.json", "characters", "scene.json", "checkpoint.json"}
+    assert (folder / "characters" / "lia" / "memories.json").is_file()
 
 
 def test_load_continues_from_the_checkpoint_in_a_new_campaign(project, campaign, make_scene):
@@ -208,9 +208,9 @@ def test_scene_flow_saves_automatic_checkpoints(project, campaign):
     ]
     assert saved[1].date == StoryDate(day=1, moment="sera")
     assert all(checkpoint.kind == "auto" for checkpoint in saved)
-    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoint" / saved[2].id
-    assert not Session.model_validate_json((folder / "scena.json").read_text()).closed
-    assert Campaign.model_validate_json((folder / "campagna.json").read_text()).date == StoryDate(day=1, moment="sera")
+    folder = project.campaign_dir(campaign.world, campaign.id) / "checkpoints" / saved[2].id
+    assert not Session.model_validate_json((folder / "scene.json").read_text()).closed
+    assert Campaign.model_validate_json((folder / "campaign.json").read_text()).date == StoryDate(day=1, moment="sera")
 
 
 def test_busy_campaign_refuses_checkpoints(project, make_scene):

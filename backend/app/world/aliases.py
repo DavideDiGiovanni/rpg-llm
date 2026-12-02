@@ -15,7 +15,7 @@ from app.core.names import name_key, plain
 from app.core.storage import CastKind, Project, read_text, write_atomically
 
 
-ALIAS_FILE = "alias.json"
+ALIAS_FILE = "aliases.json"
 # Guards every read-modify-write of an alias archive.
 ALIAS_LOCK = Lock()
 AliasStatus = Literal["pending", "approved", "dismissed"]

@@ -5,15 +5,15 @@ RUMOR = "Un forestiero che gira armato per la città: meglio stargli alla larga.
 
 
 def add_card(project, slug, markdown):
-    folder = project.worlds_dir / "mondo-senza-nome" / "personaggi" / slug
+    folder = project.worlds_dir / "mondo-senza-nome" / "characters" / slug
     folder.mkdir()
-    (folder / "character.md").write_text(markdown, encoding="utf-8")
+    (folder / "card.md").write_text(markdown, encoding="utf-8")
 
 
 def setup_world(project):
-    inn = project.worlds_dir / "mondo-senza-nome" / "luoghi" / "valdombra" / "locanda"
+    inn = project.worlds_dir / "mondo-senza-nome" / "locations" / "valdombra" / "locanda"
     inn.mkdir()
-    (inn / "luogo.md").write_text("# Locanda del Ponte\n\nUna locanda sul ponte.", encoding="utf-8")
+    (inn / "card.md").write_text("# Locanda del Ponte\n\nUna locanda sul ponte.", encoding="utf-8")
     lia = project.card_path("mondo-senza-nome", "characters", "lia")
     lia.write_text(
         f"{lia.read_text(encoding='utf-8')}\n\n## Cosa si sa in giro\n\nVive a: Locanda del Ponte\n",
@@ -21,7 +21,7 @@ def setup_world(project):
     )
     add_card(project, "corvo", (
         "# Corvo\n\nCorvo, sicario.\n\n## Cosa si sa in giro\n\n"
-        f"Vive a: [Valdombra](../../luoghi/valdombra/luogo.md)\n\n{RUMOR}\n\n## Rapporti\n\n- Nessuno."
+        f"Vive a: [Valdombra](../../locations/valdombra/card.md)\n\n{RUMOR}\n\n## Rapporti\n\n- Nessuno."
     ))
     add_card(project, "nuovo", "# Nuovo\n\nNuovo, appena arrivato.")
 
@@ -56,7 +56,7 @@ def test_a_relationship_in_the_card_replaces_the_rumor(project, make_scene):
     setup_world(project)
     add_card(project, "capo", (
         "# Capo\n\nCapo, mandante.\n\n## Cosa si sa in giro\n\nVive a: Valdombra\n\n"
-        "## Rapporti\n\n- [Corvo](../corvo/character.md), sicario: lo paga bene."
+        "## Rapporti\n\n- [Corvo](../corvo/card.md), sicario: lo paga bene."
     ))
     scene = make_scene([])
 
@@ -77,7 +77,7 @@ def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, 
     card = project.card_path(scene.world, "players", scene.player)
     card.write_text(
         f"{card.read_text(encoding='utf-8')}\n\n## Cosa si sa in giro\n\nNoto a: ovunque\n\nUn viandante dai modi gentili.\n\n"
-        "Noto a: [Locanda del Ponte](../../luoghi/valdombra/locanda/luogo.md)\n\nHa offerto da bere a tutti.\n\n"
+        "Noto a: [Locanda del Ponte](../../locations/valdombra/locanda/card.md)\n\nHa offerto da bere a tutti.\n\n"
         "Noto a: Rocca perduta\n\nNessuno lo sa.",
         encoding="utf-8",
     )
