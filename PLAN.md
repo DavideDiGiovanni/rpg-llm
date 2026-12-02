@@ -58,8 +58,8 @@ The numbers refer to [Next phases](#next-phases).
 29. **In progress.** Language-independent worlds, so that a world can be written and played in any language:
     1. **29a, done.** [English folder and file names](docs/design/interface.md#project-layout-and-data-folders): `worlds/`, `locations/`, `characters/`, `players/`, `campaigns/`, `card.md` for every card; the worlds in the old `mondi/` move at startup, and old archives are converted on import.
     2. **29b, done.** [Card data](docs/design/world-and-characters.md#card-data): the structured data of the cards (`home`, `reputation`, `relations`, `weakness`, `speech`) in a YAML front matter with English keys, places and people named by id instead of relative links; the body headings recognized in every language; the narrator receives the front matter as text with labels in the game's language.
-    3. **29c**: card templates per language, in `config/templates/{en,it}/` with English file names.
-    4. **29d**: every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys for the models, including the draft of a new NPC, which still asks for the older card format (`config/templates/npc-draft.md`); to do before collecting new training data.
+    3. **29c, done.** [Card templates per language](docs/design/interface.md#cards-templates-and-portraits), in `config/templates/{en,it}/` with English file names; the setting of a new world takes its sections from the template in the interface language, an existing world keeps its own.
+    4. **29d**: every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys for the models, including the draft of a new NPC, which still asks for the older Italian card format (`config/templates/npc-draft.md`, without an English version because the app parses its Italian labels); to do before collecting new training data.
 
 ## Backlog
 
