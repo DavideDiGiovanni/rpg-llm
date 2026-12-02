@@ -833,10 +833,6 @@
           <form class="campaign-form" id="campaign-edit-form">
             <label for="campaign-edit-name" data-i18n="campaign.name"></label>
             <input type="text" id="campaign-edit-name" maxlength="80" autocomplete="off" required>
-            <label for="campaign-edit-direction" data-i18n="campaign.direction"></label>
-            <textarea id="campaign-edit-direction" rows="4" maxlength="4000"
-              data-i18n-placeholder="campaign.direction_hint"></textarea>
-            <p class="notice" data-i18n="campaign.direction_note"></p>
             <div class="modal-actions">
               <button class="primary" id="campaign-edit-save" type="submit" data-i18n="common.save"></button>
             </div>
@@ -844,7 +840,6 @@
         </section>
         <section class="options-section" id="saves-game" aria-labelledby="saves-game-heading">
           <h3 id="saves-game-heading" data-i18n="saves.game"></h3>
-          <p class="notice" id="saves-origin" hidden></p>
           <p class="notice" id="saves-no-scene" hidden data-i18n="saves.no_scene"></p>
           <form class="campaign-form" id="save-form" hidden>
             <label for="save-name" data-i18n="saves.new_save"></label>
@@ -853,7 +848,6 @@
               <button class="primary" id="save-now" type="submit" data-i18n="common.save"></button>
             </div>
           </form>
-          <p class="notice" data-i18n="saves.load_note"></p>
           <p class="notice" id="saves-empty" hidden data-i18n="saves.empty"></p>
           <ul class="memory-list" id="saves-list"></ul>
           <details class="saves-auto" id="saves-auto-section" hidden>

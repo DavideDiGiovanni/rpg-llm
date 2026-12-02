@@ -1576,7 +1576,6 @@ async function reloadCampaigns(selected = campaignField.value) {
 
 const showSaves = setupSaves({
   current: () => ({ scene: state.scene, campaign: selectedCampaign() }),
-  campaignName: (id) => state.library?.campaigns.find((campaign) => campaign.id === id)?.name ?? null,
   sceneLabel,
   onLoaded: (loaded) => perform(t("saves.opening_loaded"), async () => {
     state.library.campaigns.push(loaded.campaign);

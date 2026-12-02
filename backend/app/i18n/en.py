@@ -738,7 +738,6 @@ MESSAGES = {
     "saves.game": "Game",
     "saves.no_scene": "Open a scene to save.",
     "saves.new_save": "New save",
-    "saves.load_note": "Load continues the game in a new campaign; this one stays as it is.",
     "saves.empty": "No manual saves.",
     "saves.autosaves": "Autosaves",
     "saves.transfer": "Export and import",
@@ -780,8 +779,6 @@ MESSAGES = {
         "Move the campaign “{name}” to the trash? You can recover it from the project’s .trash/ folder."
     ),
     "saves.deleting_campaign": "Deleting the campaign…",
-    "saves.origin": "Campaign loaded from “{save}” of {campaign}.",
-    "saves.origin_save": "Campaign loaded from the save “{save}”.",
     # people
     "people.tools": "Tools for the characters",
     "people.link_names": "Link names",

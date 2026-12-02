@@ -215,7 +215,7 @@ def campaigns_router(
         with campaign_change(campaign_id):
             campaign = project.campaign(campaign_id)
             project.check_campaign_name(campaign.world, change.name, campaign.id)
-            campaign.name, campaign.direction = change.name, change.direction
+            campaign.name = change.name
             project.save_campaign(campaign)
             return campaign
 

@@ -154,7 +154,9 @@ def test_a_loaded_campaign_takes_the_chosen_name(project, campaign, make_scene):
 def test_a_campaign_is_renamed_and_steered(project, campaign, make_scene):
     endpoints = routes(project)
     change = endpoints["PUT", "/api/campaigns/{campaign_id}"]
-    changed = change(campaign.id, CampaignChange(name="La congiura", direction="Il re è stato avvelenato."))
+    campaign.direction = "Il re è stato avvelenato."
+    project.save_campaign(campaign)
+    changed = change(campaign.id, CampaignChange(name="La congiura"))
     assert (changed.name, changed.direction) == ("La congiura", "Il re è stato avvelenato.")
     assert project.campaign(campaign.id).name == "La congiura"
     scene = make_scene([])
@@ -165,7 +167,6 @@ def test_a_campaign_is_renamed_and_steered(project, campaign, make_scene):
     with pytest.raises(AppError) as error:
         change(campaign.id, CampaignChange(name="Altra"))
     assert error.value.key == "error.campaign.name_taken"
-    assert change(campaign.id, CampaignChange(name="La congiura")).direction == ""
 
 
 def test_load_reopens_a_closed_scene(project, campaign, make_scene):

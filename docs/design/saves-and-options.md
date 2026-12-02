@@ -4,7 +4,7 @@
 
 - A campaign has a name, unique within its world, and an optional **plot or direction**: a text of the player, up to 4,000 characters, on the story they want to live, such as "the king has been poisoned and my character wants to find out who did it". Both are chosen in the campaign form and saved in `campaign.json` (`name`, `direction`).
 - The narrator always receives the direction, after the world lore and the scene's location, as a section «Trama e direzione della campagna» that asks it to steer events and NPCs gradually that way, without deciding for the player character and without letting NPCs know what they cannot know. The NPCs' own turns and the Memory model do not receive it.
-- The **Campaign** section, at the top of the **Saves** tab of the **Options** window, changes the name and the direction of the selected campaign.
+- The **Campaign** section, at the top of the **Saves** tab of the **Options** window, renames the selected campaign. The direction is chosen only when the campaign is created.
 
 ## Saves
 

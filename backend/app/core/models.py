@@ -59,7 +59,6 @@ class CampaignChange(BaseModel):
     """What the player can change of a campaign after creating it."""
 
     name: CampaignName
-    direction: CampaignDirection = ""
 
 
 CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]

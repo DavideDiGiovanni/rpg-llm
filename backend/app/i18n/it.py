@@ -738,7 +738,6 @@ MESSAGES = {
     "saves.game": "Partita",
     "saves.no_scene": "Apri una scena per salvare.",
     "saves.new_save": "Nuovo salvataggio",
-    "saves.load_note": "Carica continua il gioco in una nuova campagna; questa resta com’è.",
     "saves.empty": "Nessun salvataggio manuale.",
     "saves.autosaves": "Salvataggi automatici",
     "saves.transfer": "Esporta e importa",
@@ -778,8 +777,6 @@ MESSAGES = {
         "Spostare la campagna «{name}» nel cestino? Potrai recuperarla dalla cartella .trash/ del progetto."
     ),
     "saves.deleting_campaign": "Eliminazione della campagna…",
-    "saves.origin": "Campagna caricata da «{save}» di {campaign}.",
-    "saves.origin_save": "Campagna caricata dal salvataggio «{save}».",
     # people
     "people.tools": "Strumenti dei personaggi",
     "people.link_names": "Collega nomi",
