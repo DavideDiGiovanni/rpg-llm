@@ -838,7 +838,7 @@ MESSAGES = {
     "editor.inside_field": "Si trova in",
     "editor.description": "Descrizione",
     "editor.location_hint": "Com'è il luogo, chi lo frequenta, regole e tensioni. Un luogo interno a un altro dice solo dove si trova al suo interno.",
-    "editor.playable": "Si gioca qui: le scene possono svolgersi in questo luogo",
+    "editor.playable": "Giocabile: le scene possono svolgersi in questo luogo",
     "editor.opening_hint": "Un breve paragrafo in terza persona, senza PNG precisi: cosa succede quando una scena comincia qui.",
     "editor.npc_name": "Nome con cui il narratore lo chiama",
     "editor.npc_name_hint": "Solo il nome, come «Aldric»: nome completo, titolo e casata vanno nella presentazione.",
