@@ -151,12 +151,10 @@ def test_a_loaded_campaign_takes_the_chosen_name(project, campaign, make_scene):
     assert error.value.key == "error.campaign.name_taken"
 
 
-def test_a_campaign_is_renamed_and_steered(project, campaign, make_scene):
+def test_a_campaign_is_edited_and_steered(project, campaign, make_scene):
     endpoints = routes(project)
     change = endpoints["PUT", "/api/campaigns/{campaign_id}"]
-    campaign.direction = "Il re è stato avvelenato."
-    project.save_campaign(campaign)
-    changed = change(campaign.id, CampaignChange(name="La congiura"))
+    changed = change(campaign.id, CampaignChange(name="La congiura", direction="Il re è stato avvelenato."))
     assert (changed.name, changed.direction) == ("La congiura", "Il re è stato avvelenato.")
     assert project.campaign(campaign.id).name == "La congiura"
     scene = make_scene([])
@@ -165,8 +163,11 @@ def test_a_campaign_is_renamed_and_steered(project, campaign, make_scene):
 
     project.create_campaign(CampaignRequest(name="Altra", world=campaign.world, player="viandante"))
     with pytest.raises(AppError) as error:
-        change(campaign.id, CampaignChange(name="Altra"))
+        change(campaign.id, CampaignChange(name="Altra", direction=""))
     assert error.value.key == "error.campaign.name_taken"
+
+    change(campaign.id, CampaignChange(name="La congiura", direction=""))
+    assert "# Trama e direzione della campagna\n" not in project.prompt(project.read(scene.id))
 
 
 def test_load_reopens_a_closed_scene(project, campaign, make_scene):

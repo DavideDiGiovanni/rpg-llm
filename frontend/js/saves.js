@@ -1,6 +1,6 @@
 "use strict";
 
-// The Saves tab of the Options window: rename the campaign, save the open scene with its
+// The Saves tab of the Options window: edit the campaign, save the open scene with its
 // campaign, load a save into a new campaign, export and import campaigns and worlds, and move a campaign to the trash.
 
 /** Ask for a name in a small window: the trimmed name, or null when the player cancels. */
@@ -46,6 +46,7 @@ function setupSaves({ current, sceneLabel, onLoaded, onChanged, onImported, onDe
   const importFile = byId("import-file");
   const campaignForm = byId("campaign-edit-form");
   const campaignNameField = byId("campaign-edit-name");
+  const campaignDirectionField = byId("campaign-edit-direction");
   let saves = [];
   let working = false;
 
@@ -97,7 +98,7 @@ function setupSaves({ current, sceneLabel, onLoaded, onChanged, onImported, onDe
     if (!campaign) return;
     work(t("campaign.saving"), async () => {
       const changed = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}`, {
-        name: campaignNameField.value.trim(),
+        name: campaignNameField.value.trim(), direction: campaignDirectionField.value.trim(),
       }, "PUT");
       await onChanged(changed);
     });
@@ -271,6 +272,7 @@ function setupSaves({ current, sceneLabel, onLoaded, onChanged, onImported, onDe
     saves = [];
     if (scene) nameField.value = defaultName(scene);
     campaignNameField.value = campaign?.name ?? "";
+    campaignDirectionField.value = campaign?.direction ?? "";
     byId("saves-auto-section").open = false;
     byId("import-result").hidden = true;
     error.hidden = true;
