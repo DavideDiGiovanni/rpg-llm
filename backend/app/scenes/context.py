@@ -1,8 +1,9 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from math import ceil, floor
-from typing import Any, Callable
+from typing import Any
 
 from pydantic import BaseModel
 

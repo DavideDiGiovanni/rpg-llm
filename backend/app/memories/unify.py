@@ -1,5 +1,6 @@
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from app.core.models import Session, Slug
 from app.core.prompts import prompt_rules

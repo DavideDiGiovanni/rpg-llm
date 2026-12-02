@@ -8,7 +8,6 @@ from app.world.editor import (
     CardSection,
     CharacterForm,
     FameForm,
-    LocationForm,
     LoreForm,
     LoreSection,
     NewLocation,

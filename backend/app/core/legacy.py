@@ -268,6 +268,6 @@ def migrate_world_cards(project: Project, world: str, backup: Path | None = None
 
 def migrate_card_data(project: Project) -> None:
     """Convert the cards of every world, keeping a copy of each converted card in .local/migrations/."""
-    backup = project.root / CARD_BACKUPS / datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = project.root / CARD_BACKUPS / datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     for world_card in sorted(project.worlds_dir.glob(f"*/{WORLD_CARD}")):
         migrate_world_cards(project, world_card.parent.name, backup)

@@ -20,6 +20,7 @@ Usage: ./rpg <command>
   status          shows the running server's bind address and port
   logs [-f]      shows the last lines of the server log (-f follows it)
   test [args]    runs the tests, for example ./rpg test backend/tests/test_world.py
+  lint [args]    checks the Python code with ruff, for example ./rpg lint --fix
   training-export [--model M] [--since DATE]
                   turns the memory training data into examples in .local/training/export/
 
@@ -120,6 +121,7 @@ case "${1:-}" in
   status) status ;;
   logs) shift; tail -n 50 "$@" "$LOG" ;;
   test) shift; setup; exec "$PYTHON" -m pytest -q "$@" ;;
+  lint) shift; setup; exec "$PYTHON" -m ruff check backend rpg_update.py rpg_windows.py "$@" ;;
   training-export) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m app.training.export "$@" ;;
   *) usage; [[ -z ${1:-} ]] || exit 1 ;;
 esac

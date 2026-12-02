@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
 
 from app.core.models import Session, Slug, scene_character
 from app.core.storage import Project, intro, without_title

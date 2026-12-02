@@ -1,10 +1,10 @@
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from shutil import rmtree
-from typing import Annotated, Callable
+from typing import Annotated
 
 from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, Field

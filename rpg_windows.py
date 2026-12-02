@@ -76,10 +76,10 @@ def main() -> int:
 
     if offer_update():
         environment = dict(os.environ, **{SKIP_UPDATE: "1"})
-        return subprocess.run([sys.executable, __file__, *sys.argv[1:]], env=environment).returncode
+        return subprocess.run([sys.executable, __file__, *sys.argv[1:]], env=environment, check=False).returncode
 
     executable = prepare_environment()
-    return subprocess.run([executable, __file__, *sys.argv[1:]]).returncode
+    return subprocess.run([executable, __file__, *sys.argv[1:]], check=False).returncode
 
 
 if __name__ == "__main__":

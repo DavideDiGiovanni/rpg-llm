@@ -26,6 +26,7 @@ def offer_update() -> bool:
         return subprocess.run(
             ["git", "-c", "submodule.recurse=false", *args],
             cwd=ROOT,
+            check=False,
             env=environment,
             stdin=subprocess.DEVNULL,
             capture_output=True,

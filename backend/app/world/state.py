@@ -1,11 +1,12 @@
 import json
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from threading import RLock
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter
 from pydantic import (
@@ -237,7 +238,7 @@ def save_world(project: Project, session: SessionSummary, archive: WorldArchive)
     folder = campaign_dir(project, session)
     write_atomically(project.root, folder / WORLD_STATE_FILE, (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
     page = archive_markdown(archive, interface_language(project.settings_path))
-    write_atomically(project.root, folder / WORLD_STATE_PAGE, f"{GENERATED_NOTICE}\n\n{page}\n".encode("utf-8"))
+    write_atomically(project.root, folder / WORLD_STATE_PAGE, f"{GENERATED_NOTICE}\n\n{page}\n".encode())
 
 
 def archive_markdown(archive: WorldArchive, language: Language) -> str:

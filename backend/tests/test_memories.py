@@ -449,8 +449,11 @@ def test_editing_a_pending_memory_keeps_its_evidence_and_requires_a_fresh_approv
     assert error.value.key == "error.proposal.not_pending"
 
 
-INSULT = ("Insulto il re.", "*Lia vede il viandante alzare la voce contro il re.* «Che insolenza!» *esclama Lia.* "
-                            "*Lia chiude il cancello.*")
+INSULT = (
+    "Insulto il re.",
+    ("*Lia vede il viandante alzare la voce contro il re.* «Che insolenza!» *esclama Lia.* "
+     "*Lia chiude il cancello.*"),
+)
 
 
 def approved(entry_id, text, scene):

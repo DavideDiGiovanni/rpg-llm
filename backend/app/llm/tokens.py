@@ -1,6 +1,6 @@
 import re
+from collections.abc import Callable
 from math import ceil
-from typing import Callable
 
 from app.llm.provider import ChatMessage
 

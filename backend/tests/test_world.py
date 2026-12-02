@@ -243,7 +243,7 @@ def test_dismissed_event_cannot_be_restored(project, make_scene):
     ])))
     event = endpoints["POST /analyze"](scene.id).events[0]
     endpoints["PUT /events/{event_id}"](scene.id, event.id, ProposalReview(status="dismissed"))
-    with pytest.raises(Exception):
+    with pytest.raises(AppError):
         endpoints["PUT /events/{event_id}"](scene.id, event.id, ProposalReview(status="approved"))
 
 

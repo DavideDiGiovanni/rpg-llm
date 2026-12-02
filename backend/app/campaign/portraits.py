@@ -170,7 +170,7 @@ def write_file(root: Path, data: bytes) -> Path:
     if directory.resolve() != directory:
         raise AppError("error.portrait.temporary_folder_unavailable", status_code=409)
     directory.mkdir(parents=True, exist_ok=True)
-    handle = NamedTemporaryFile(dir=directory, delete=False)
+    handle = NamedTemporaryFile(dir=directory, delete=False)  # noqa: SIM115
     temporary = Path(handle.name)
     try:
         with handle:

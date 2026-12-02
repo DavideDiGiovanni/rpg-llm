@@ -1,8 +1,9 @@
 """New NPCs at the end of a scene: characters of the world state without a card become NPCs with memories."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
-from typing import Annotated, Callable
+from typing import Annotated
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints

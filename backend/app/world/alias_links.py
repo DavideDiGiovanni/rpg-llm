@@ -1,8 +1,9 @@
 """Linking the names the NPCs use to the people of a campaign: automatic matches, proposals of the Memoria profile
 and changes by hand."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import APIRouter

@@ -1,8 +1,8 @@
 import re
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from copy import deepcopy
 from functools import partial
-from typing import Any, Callable
+from typing import Any
 
 from pydantic import ValidationError
 

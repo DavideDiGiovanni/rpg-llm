@@ -3,9 +3,10 @@
 import argparse
 import json
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from app.memories.models import memory_id
 from app.paths import REPO_ROOT

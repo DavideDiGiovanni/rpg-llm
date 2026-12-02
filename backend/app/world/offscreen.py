@@ -1,8 +1,9 @@
 """What the characters do off screen while story time passes, proposed by the Gioco profile."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
-from typing import Annotated, Callable
+from typing import Annotated
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints

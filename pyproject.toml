@@ -6,6 +6,14 @@ pythonpath = ["backend", "."]
 line-length = 120
 src = ["backend", "."]
 
+[tool.ruff.lint]
+# PLR1704: the routes replace the optional `character` parameter with the one resolved by the scene.
+extend-ignore = ["PLR1704"]
+
+[tool.ruff.lint.per-file-ignores]
+# The fake providers record their calls in a class attribute that the test reads.
+"backend/tests/*" = ["RUF012"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["app", "tests"]
 lines-after-imports = 2

@@ -222,7 +222,7 @@ def test_busy_campaign_refuses_checkpoints(project, make_scene):
         route.endpoint for route in checkpoints_router(project).routes
         if route.path == "/api/sessions/{session_id}/checkpoints"
     )
-    with CLAIMS.claim(("memory-analysis", scene.id), scene.campaign, "error.memories.analysis_running"):
-        with pytest.raises(AppError) as error:
-            save_session(scene.id, CheckpointRequest(name="Ora"))
+    claim = CLAIMS.claim(("memory-analysis", scene.id), scene.campaign, "error.memories.analysis_running")
+    with claim, pytest.raises(AppError) as error:
+        save_session(scene.id, CheckpointRequest(name="Ora"))
     assert error.value.status_code == 409

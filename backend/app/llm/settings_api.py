@@ -95,7 +95,7 @@ def require_revision(contents: bytes, expected_revision: str) -> None:
 
 def save_settings(path: Path, temporary_dir: Path, contents: bytes, expected_revision: str) -> None:
     temporary_dir.mkdir(parents=True, exist_ok=True)
-    handle = NamedTemporaryFile(dir=temporary_dir, delete=False)
+    handle = NamedTemporaryFile(dir=temporary_dir, delete=False)  # noqa: SIM115
     temporary = Path(handle.name)
     try:
         with handle:

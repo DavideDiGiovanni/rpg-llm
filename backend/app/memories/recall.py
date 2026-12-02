@@ -1,8 +1,8 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from copy import deepcopy
 from functools import partial
-from typing import Any, Callable
+from typing import Any
 
 from app.core.models import Session
 from app.core.prompts import prompt_text

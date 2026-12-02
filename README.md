@@ -31,6 +31,7 @@ On the first run the script creates the Python environment in `.local/venv`, ins
 | `./rpg status` | shows the running server's bind address and port |
 | `./rpg logs` | shows the last lines of `.local/logs/uvicorn.log`; `./rpg logs -f` follows them |
 | `./rpg test` | runs the tests |
+| `./rpg lint` | checks the Python code with ruff |
 
 By default the server listens on `127.0.0.1:8000`. Set `PORT` to use another port. To make the server reachable from other devices on your LAN, run `PORT=8010 ./rpg start --lan` and open `http://<server-LAN-IP>:8010` on those devices. If the server is already running, use `PORT=8010 ./rpg restart --lan`. Use `./rpg stop --lan` to stop a server listening on the LAN. Plain `./rpg stop` stops either mode, and plain `./rpg restart` starts it on localhost.
 
@@ -137,6 +138,8 @@ The tests need no Ollama: they use a fake provider and a temporary copy of the s
 ```
 
 Arguments are passed to pytest, for example `./rpg test backend/tests/test_world.py` or `./rpg test -k ritratti`.
+
+`./rpg lint` checks the Python code with ruff; `./rpg lint --fix` also applies the automatic fixes, including the import order.
 
 ## Portraits and memories
 

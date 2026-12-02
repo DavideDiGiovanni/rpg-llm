@@ -1,9 +1,10 @@
 import json
 import logging
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any, Callable
+from typing import Any
 
 from app.core.models import ProjectDataError, Session, Slug
 from app.core.prompts import PromptName, names_text, prompt_rules, prompt_text

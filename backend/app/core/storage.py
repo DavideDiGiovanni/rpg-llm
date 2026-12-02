@@ -1,12 +1,12 @@
 import logging
 import os
 import re
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Callable, Literal, TypeVar
+from typing import Literal, TypeVar
 from unicodedata import normalize
 from uuid import uuid4
 
@@ -108,7 +108,7 @@ def write_atomically(project_root: Path, destination: Path, data: bytes) -> None
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_dir = project_root / ".local" / "writes"
     temporary_dir.mkdir(parents=True, exist_ok=True)
-    handle = NamedTemporaryFile(dir=temporary_dir, delete=False)
+    handle = NamedTemporaryFile(dir=temporary_dir, delete=False)  # noqa: SIM115
     temporary = Path(handle.name)
     try:
         with handle:
@@ -396,9 +396,9 @@ class Project:
             folder.mkdir(parents=True)
         except FileExistsError as error:
             raise AppError("error.card.exists", status_code=409, name=name) from error
-        write_atomically(self.root, folder / card, f"{markdown}\n".encode("utf-8"))
+        write_atomically(self.root, folder / card, f"{markdown}\n".encode())
         for filename, text in (extra or {}).items():
-            write_atomically(self.root, folder / filename, f"{text}\n".encode("utf-8") if text else b"")
+            write_atomically(self.root, folder / filename, f"{text}\n".encode() if text else b"")
         return LibraryEntry(id=slug, name=name)
 
     def create_location(
@@ -603,13 +603,13 @@ class Project:
         text = partial(prompt_text, language=language)
         return [f"{text('setting.world')}\n{world}", f"{text('setting.location')}\n{location}"]
 
-    def player_sections(self, session: Session, language: Language) -> list[str]:
-        """The player character's observable details and reputation, then the story moment."""
+    def player_sections(self, session: Session, language: Language, *, reputation: bool = True) -> list[str]:
+        """The player character's observable details and, with reputation, what is said of them; the story moment."""
         # The title is library metadata, which may identify an otherwise unknown player.
         player = without_title(self.card_body(session.world, "players", session.player))
         text = partial(prompt_text, language=language)
         sections = [f"{text('player.details')}\n{player}"]
-        if fame := self.card_data(session.world, "players", session.player).reputation:
+        if reputation and (fame := self.card_data(session.world, "players", session.player).reputation):
             sections.append(f"{text('player.reputation')}\n\n{self.fame_text(session.world, fame, language)}")
         if session.date:
             moment = text("moment.date", date=story_date_text(language, session.date))

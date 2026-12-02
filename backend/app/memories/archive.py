@@ -94,7 +94,7 @@ def save_archive(
     folder = memory_dir(project, session, character)
     write_atomically(project.root, folder / MEMORY_FILE, (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
     page = archive_markdown(project, session, archive, interface_language(project.settings_path), character)
-    write_atomically(project.root, folder / MEMORY_PAGE, f"{GENERATED_NOTICE}\n\n{page}\n".encode("utf-8"))
+    write_atomically(project.root, folder / MEMORY_PAGE, f"{GENERATED_NOTICE}\n\n{page}\n".encode())
 
 
 def archive_markdown(

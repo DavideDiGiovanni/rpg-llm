@@ -163,8 +163,7 @@ def test_delete_waits_for_operations_on_the_campaign(project, campaign, key):
         route.endpoint for route in transfer_router(project).routes
         if route.path == "/api/campaigns/{campaign_id}" and "DELETE" in route.methods
     )
-    with CLAIMS.claim(key, campaign.id, "error.campaign.busy"):
-        with pytest.raises(AppError) as error:
-            delete(campaign.id)
+    with CLAIMS.claim(key, campaign.id, "error.campaign.busy"), pytest.raises(AppError) as error:
+        delete(campaign.id)
     assert error.value.status_code == 409
     assert project.campaign(campaign.id)

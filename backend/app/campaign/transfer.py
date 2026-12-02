@@ -58,7 +58,7 @@ class ImportResult(BaseModel):
 def temporary_archive(project: Project) -> tuple[Path, IO[bytes]]:
     folder = project.root / ".local" / "writes"
     folder.mkdir(parents=True, exist_ok=True)
-    handle = NamedTemporaryFile(dir=folder, suffix=".zip", delete=False)
+    handle = NamedTemporaryFile(dir=folder, suffix=".zip", delete=False)  # noqa: SIM115
     return Path(handle.name), handle
 
 

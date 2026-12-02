@@ -161,7 +161,7 @@ def test_memories_with_an_alias_of_the_player_are_pertinent(project, campaign, m
 
 
 def test_other_people_are_present_through_any_of_their_aliases(project, campaign, make_scene):
-    scene = make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
+    make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
     routes(project, NoModel())[("POST", "/people/{person_id}/names")](campaign.id, "characters-lia", NewAlias(name="la guardia"))
     people = campaign_people(project, campaign.world, read_aliases(project, campaign.world, campaign.id))
     assert present_aliases(people, ["Parlo con la guardia."], "viandante", "nessuno") == ["viandante", "lia", "guardia"]

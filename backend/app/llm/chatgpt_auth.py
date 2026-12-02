@@ -272,7 +272,7 @@ class ChatGPTAuth:
             raise OAuthError("auth_storage", status_code=500) from None
 
     def _save(self, state: LocalState) -> None:
-        file = NamedTemporaryFile(dir=self.directory, delete=False)
+        file = NamedTemporaryFile(dir=self.directory, delete=False)  # noqa: SIM115
         path = Path(file.name)
         try:
             with file:

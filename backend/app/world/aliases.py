@@ -66,7 +66,7 @@ def card_person_id(card: CardLink) -> str:
 
 
 def alias_id(person_id: str, name: str) -> str:
-    return sha256(f"{person_id}|{name_key(name)}".encode("utf-8")).hexdigest()
+    return sha256(f"{person_id}|{name_key(name)}".encode()).hexdigest()
 
 
 def alias_path(project: Project, world: Slug, campaign: Slug) -> Path:
