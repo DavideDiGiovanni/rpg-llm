@@ -2,7 +2,7 @@ import pytest
 
 from app.i18n import AppError
 from app.llm import settings_api
-from app.llm.settings_api import LanguageChoice, SettingsSnapshot, interface_language, settings_router
+from app.llm.settings_api import CampaignChoice, LanguageChoice, SettingsSnapshot, interface_language, settings_router
 
 
 @pytest.fixture
@@ -36,6 +36,12 @@ def test_saving_how_long_the_model_stays_loaded(routes):
     routes["PUT", ""](SettingsSnapshot.model_validate(changed.model_dump(mode="json")))
 
     assert routes["GET", ""]().settings.ollama_keep_alive == "1h"
+
+
+def test_saving_the_last_campaign(routes):
+    routes["PUT", "/last-campaign"](CampaignChoice(campaign="valdombra"))
+
+    assert routes["GET", ""]().settings.last_campaign == "valdombra"
 
 
 def test_a_model_that_is_not_installed_is_refused(project, routes, monkeypatch):

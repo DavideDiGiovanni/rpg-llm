@@ -6,6 +6,8 @@
 - The narrator always receives the direction, after the world lore and the scene's location, as a section «Trama e direzione della campagna» that asks it to steer events and NPCs gradually that way, without deciding for the player character and without letting NPCs know what they cannot know. The NPCs' own turns and the Memory model do not receive it.
 - The **Campaign** section, at the top of the **Saves** tab of the **Options** window, edits the name and the plot or direction of the selected campaign, saved together with **Save**; an empty field removes the direction.
 
+- The selected campaign is saved as `last_campaign` in `config/settings.json` whenever it changes, and the page starts from it. The browser reopens its last scene only if it belongs to that campaign.
+
 ## Saves
 
 - The **Game** section of the **Saves** tab, in the **Options** window, works like the save and load menu of a video game. It is the only place in the interface for saving and loading, and it applies to the selected campaign.

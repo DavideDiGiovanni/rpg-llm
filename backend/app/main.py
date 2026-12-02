@@ -65,6 +65,7 @@ class Library(BaseModel):
     model: str
     num_ctx: int
     memory_data_collection: bool = False
+    last_campaign: str | None = None
 
 
 class ModelCatalogRequest(BaseModel):
@@ -173,6 +174,7 @@ def create_app(
             model=settings.game.model,
             num_ctx=settings.game.options.num_ctx,
             memory_data_collection=settings.memory_data_collection,
+            last_campaign=settings.last_campaign,
         )
 
     @app.post("/api/settings/models")

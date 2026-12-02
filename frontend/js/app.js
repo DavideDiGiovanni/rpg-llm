@@ -194,6 +194,17 @@ function rememberScene(id) {
   }
 }
 
+let campaignSave = Promise.resolve();
+
+/** Save the selected campaign in the settings, to start from it the next time. */
+function rememberCampaign() {
+  const campaign = campaignField.value;
+  if (!state.library || !campaign || campaign === state.library.last_campaign) return;
+  state.library.last_campaign = campaign;
+  // One write at a time, so that the latest choice is the one saved.
+  campaignSave = campaignSave.then(() => api("/api/settings/last-campaign", { campaign }, "PUT")).catch(showError);
+}
+
 function showError(error) {
   const target = byId("error");
   target.textContent = error?.message ?? "";
@@ -296,7 +307,7 @@ function fillLibrary() {
   fillField(fields.worlds, state.library?.worlds ?? []);
   fillPlayers();
 
-  const previousCampaign = campaignField.value;
+  const previousCampaign = campaignField.value || state.library?.last_campaign;
   const campaigns = (state.library?.campaigns ?? []).map(
     ({ id, name, world }) => new Option(`${name} · ${labelFor("worlds", world)}`, id),
   );
@@ -1040,6 +1051,7 @@ function selectCampaign() {
   if (state.scene && state.scene.campaign !== campaignField.value) closeScene();
   fillLocations();
   renderSavedScenes();
+  rememberCampaign();
 }
 
 function showSelectedMemories(scene, options) {
@@ -1102,6 +1114,7 @@ function showScene(scene, { collapseTools = true, character = null } = {}) {
     campaignField.value = scene.campaign;
     fillLocations();
   }
+  rememberCampaign();
   state.sessions = [...state.sessions.filter(({ id }) => id !== scene.id), scene];
   byId("message").value = state.drafts.get(scene.id) ?? "";
   rememberScene(scene.id);
@@ -1151,9 +1164,11 @@ function load() {
     if (sessions.status === "fulfilled") {
       state.sessions = sessions.value;
       renderSavedScenes();
-      const previous = lastSceneId();
-      if (!state.scene && state.sessions.some(({ id }) => id === previous)) {
-        showScene(await api(`/api/sessions/${encodeURIComponent(previous)}`));
+      const previous = state.sessions.find(({ id }) => id === lastSceneId());
+      const saved = state.library?.last_campaign;
+      // The scene remembered by this browser may belong to a campaign left since, for example from another device.
+      if (!state.scene && previous && (!saved || previous.campaign === saved)) {
+        showScene(await api(`/api/sessions/${encodeURIComponent(previous.id)}`));
       }
     } else {
       const notice = byId("saved-notice");
