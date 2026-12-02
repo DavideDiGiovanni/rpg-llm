@@ -211,6 +211,7 @@ def extract(project: Project, archive: ZipFile) -> ImportResult:
             for relative, info in group.items():
                 if relative != PurePosixPath(CAMPAIGN_FILE):
                     write_atomically(project.root, target.joinpath(*relative.parts), archive.read(info))
+            project.copy_world_cards(campaign)
             # Saved last: the campaign appears in the list only once complete.
             project.save_campaign(campaign)
         except BaseException:

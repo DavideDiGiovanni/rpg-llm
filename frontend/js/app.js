@@ -99,6 +99,12 @@ function entryLabel(world, kind, id) {
   return worldList(world, kind).find((entry) => entry.id === id)?.name ?? id;
 }
 
+/** The name of an NPC of the scene's campaign, from the campaign's own copy of its card. */
+function npcLabel(scene, id) {
+  const entry = state.library?.cast?.[scene.campaign]?.find((npc) => npc.id === id);
+  return entry?.name ?? entryLabel(scene.world, "characters", id);
+}
+
 function sceneLocationLabel(scene) {
   return scene.custom_location?.name ?? entryLabel(scene.world, "locations", scene.location);
 }
@@ -116,7 +122,7 @@ function hasLeft(scene, character) {
 }
 
 function sceneCastNames(scene) {
-  return listFormat.format(sceneCharacters(scene).map((id) => entryLabel(scene.world, "characters", id)));
+  return listFormat.format(sceneCharacters(scene).map((id) => npcLabel(scene, id)));
 }
 
 function hasOpenScene(sessions, campaign) {
@@ -416,9 +422,10 @@ function openLocationImages() {
   }, "location");
 }
 
-/** Open the images of a card of a world, following a change wherever they show. */
-function openGallery(world, kind, id, name, onChange) {
-  portraits.open(galleryPath(world, kind, id), name, (gallery) => {
+/** Open the images of a card of a world, or of a campaign when given, following a change wherever they show. */
+function openGallery(world, kind, id, name, onChange, campaign = null) {
+  const path = campaign ? castGalleryPath(world, campaign, kind, id) : galleryPath(world, kind, id);
+  portraits.open(path, name, (gallery) => {
     onChange(gallery);
     const inScene = state.scene?.world === world;
     if (kind === "players") playerPortraitChanged(world, id);
@@ -944,7 +951,7 @@ function renderScene(visibleMessages = state.scene.messages) {
       continue;
     }
     if (message.passed) {
-      const name = entryLabel(scene.world, "characters", message.author);
+      const name = npcLabel(scene, message.author);
       item.className = "direction-note pass-note";
       item.dataset.index = index;
       item.append(turns.authorAvatar(scene, message.author),
@@ -960,7 +967,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     if (role === "user") speaker.append(avatar(state.playerThumbnail, player), player);
     else if (message.author) {
       item.dataset.author = message.author;
-      const name = entryLabel(scene.world, "characters", message.author);
+      const name = npcLabel(scene, message.author);
       speaker.append(turns.authorAvatar(scene, message.author), name);
     } else speaker.textContent = t("stage.narrator");
     const body = document.createElement("p");
@@ -1039,12 +1046,12 @@ function showSelectedMemories(scene, options) {
 
 function showSidebarCharacter(character) {
   const scene = state.scene;
-  const name = entryLabel(scene.world, "characters", character);
+  const name = npcLabel(scene, character);
   state.sidebarCharacter = character;
   byId("scene-character").value = character;
   byId("character-panel").hidden = false;
   byId("character-name").textContent = name;
-  portraits.showScene(galleryPath(scene.world, "characters", character), name);
+  portraits.showScene(castGalleryPath(scene.world, scene.campaign, "characters", character), name);
   void loadCharacterNotes(scene, character);
   showSelectedMemories(scene);
   const exit = byId("exit-scene-character");
@@ -1061,7 +1068,7 @@ function renderSceneCast(scene, characters, character, previousScene) {
     ? previous : characters.find((id) => !hasLeft(scene, id)));
   const select = byId("scene-character");
   select.replaceChildren(...characters.map((id) => {
-    const name = entryLabel(scene.world, "characters", id);
+    const name = npcLabel(scene, id);
     return new Option(hasLeft(scene, id) ? t("cast.left_name", { name }) : name, id);
   }));
   if (!selected && characters.length) {
@@ -1225,7 +1232,7 @@ const openChooser = setupChooser({
     }
   },
 
-  openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange),
+  openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange, campaign.id),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign);
 const entranceDialog = byId("entrance-dialog");
@@ -1248,7 +1255,7 @@ function renderQueuedEntrance() {
   const present = new Set(presentCharacters());
   queuedEntrance = scene.closed ? [] : queuedEntrance.filter((id) => !present.has(id));
   byId("queued-entrance").hidden = !queuedEntrance.length;
-  const names = listFormat.format(queuedEntrance.map((id) => entryLabel(scene.world, "characters", id)));
+  const names = listFormat.format(queuedEntrance.map((id) => npcLabel(scene, id)));
   byId("queued-entrance-text").textContent = names ? t("cast.queued_entrance", { names }) : "";
 }
 
@@ -1266,7 +1273,7 @@ let exitingCharacter = null;
 /** Offer the two ways an NPC leaves: an exit narrated now, or the narrator message in which they already left. */
 function showExitChoice(scene, character) {
   exitingCharacter = character;
-  byId("exit-title").textContent = t("cast.exit_title", { name: entryLabel(scene.world, "characters", character) });
+  byId("exit-title").textContent = t("cast.exit_title", { name: npcLabel(scene, character) });
   byId("narrate-exit").hidden = scene.messages.at(-1)?.role !== "assistant";
   // In a scene in turns the NPC can tell its own exit, even right after the player's message.
   byId("own-exit").hidden = currentSeat(scene) === null;
@@ -1322,7 +1329,7 @@ function renderMessagePick() {
 }
 
 function exitCharacter(scene, character, message) {
-  const name = entryLabel(scene.world, "characters", character);
+  const name = npcLabel(scene, character);
   void perform(t("cast.exiting", { name }), async () => {
     const updated = await api(sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`), {
       message, expected_message_count: scene.messages.length,
@@ -1374,7 +1381,7 @@ async function analyzeBeforeReturning(scene, returning) {
 /** Have the narrator write the reply in which the NPC leaves; the exit is recorded on that reply. */
 function narrateExit(scene, character) {
   const path = sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`);
-  const name = entryLabel(scene.world, "characters", character);
+  const name = npcLabel(scene, character);
   void perform(t("cast.narrating_exit", { name }), () => changeCast(scene, null, () => narrate(
     path, { expected_message_count: scene.messages.length }, scene.messages, { discardOnStop: true },
   )));
@@ -1391,7 +1398,7 @@ byId("mark-present-characters").addEventListener("click", () => {
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
   closeEntrance();
-  const name = listFormat.format(characters.map((id) => entryLabel(scene.world, "characters", id)));
+  const name = listFormat.format(characters.map((id) => npcLabel(scene, id)));
   startMessagePick(scene, {
     choosable: storyMessage,
     prompt: t("cast.pick_present", { name }),
@@ -1441,7 +1448,7 @@ byId("own-exit").addEventListener("click", () => {
   exitDialog.close();
   if (!scene || scene.closed || busy()) return;
   const path = sceneApi(scene.id, `characters/${encodeURIComponent(character)}/exit`);
-  const name = entryLabel(scene.world, "characters", character);
+  const name = npcLabel(scene, character);
   void perform(t("cast.leaving", { name }), () => changeCast(scene, null, () => narrate(
     path, { expected_message_count: scene.messages.length, own_turn: true }, scene.messages,
     { discardOnStop: true, author: character },
@@ -1460,7 +1467,7 @@ byId("mark-gone").addEventListener("click", () => {
   const character = exitingCharacter;
   startMessagePick(scene, {
     choosable: (message, index) => livedReply(scene, character, message, index),
-    prompt: t("cast.pick_exit", { name: entryLabel(scene.world, "characters", character) }),
+    prompt: t("cast.pick_exit", { name: npcLabel(scene, character) }),
     onConfirm: (message) => exitCharacter(scene, character, message),
   });
 });
@@ -1526,7 +1533,7 @@ const openEndScene = setupEndScene({
     // Time passing between scenes leaves the page where it is.
     if (state.scene?.id === session.id) showScene(session, { collapseTools: false });
   },
-  // A new NPC changes the world's cards and the scene's cast.
+  // A new NPC changes the campaign's cards and the scene's cast.
   onCastChanged: async (session) => {
     state.library = await api("/api/library");
     showScene(session, { collapseTools: false });
@@ -1723,7 +1730,7 @@ function playSceneTurn(callNarrator) {
   const returning = entering.filter((character) => hasLeft(scene, character));
   const author = seat === NARRATOR_SEAT ? null : seat;
   const progress = returning.length ? t("cast.returning") : state.nearThreshold ? t("turn.compacting")
-    : author ? t("turns.playing", { name: entryLabel(scene.world, "characters", author) }) : t("turn.replying");
+    : author ? t("turns.playing", { name: npcLabel(scene, author) }) : t("turn.replying");
   perform(progress, async () => {
     await analyzeBeforeReturning(scene, returning);
     const updated = await narrate(`/api/sessions/${encodeURIComponent(scene.id)}/turns/play`, {
@@ -1760,7 +1767,7 @@ byId("out-of-game").addEventListener("click", () => sendPlayerTurn("out_of_game"
 
 const portraits = setupPortraits();
 const turns = setupTurns({
-  label: (scene, kind, id) => entryLabel(scene.world, kind, id),
+  label: (scene, kind, id) => (kind === "characters" ? npcLabel(scene, id) : entryLabel(scene.world, kind, id)),
   avatar,
   onPlay: playSceneTurn,
   onMove: moveSceneTurn,

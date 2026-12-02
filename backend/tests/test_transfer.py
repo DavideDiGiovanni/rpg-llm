@@ -4,7 +4,7 @@ import pytest
 
 from app.campaign.checkpoints import load_checkpoint, save_checkpoint
 from app.campaign.transfer import TransferError, delete_campaign, export_archive, import_archive, transfer_router
-from app.core.models import CampaignRequest, Message, SceneSelection
+from app.core.models import CampaignRequest, CardSource, Message, SceneSelection
 from app.core.storage import Project
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
@@ -95,7 +95,7 @@ def test_campaign_archive_preserves_calendar_and_weather(project, tmp_path):
 
 
 def test_campaign_archive_and_checkpoint_preserve_cast_entry_points(project, campaign, make_scene, tmp_path):
-    project.create_cast_card(WORLD, "characters", "# Berto\n\nCustode del ponte.")
+    project.create_cast_card(CardSource(WORLD), "characters", "# Berto\n\nCustode del ponte.")
     scene = make_scene([("Aspetto Berto.", "*Berto si avvicina a Lia.*")])
     scene.add_character("berto", 2)
     project.save(scene)

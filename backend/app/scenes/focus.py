@@ -40,7 +40,7 @@ def scene_focus(
     *, people: list[PersonView] | None = None,
 ) -> SceneFocus:
     if people is None:
-        people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+        people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
     recent = [location, *(message.content for message in session.messages[-RELEVANCE_MESSAGES:] if message.in_story)]
     keys = present_aliases(people, recent, session.player, character)
     other_cast = set(session.characters) - {character}

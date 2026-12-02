@@ -244,7 +244,7 @@ def scenes_router(
             if read_memories(project, session, character).analyzed_messages < session.character_exits[character]:
                 raise AppError("error.scene.exit_memories_pending", status_code=409)
         for character in characters:
-            project.read_card(session.world, "characters", character)
+            project.read_card(session.cards, "characters", character)
 
     def narrate(
         claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,

@@ -122,13 +122,13 @@ function decideProposal({ path, onlyPending, editor, memory, text, kind }, statu
 
 async function pendingNpcProposals(scene, character) {
   const memories = (part) => sceneMemories(scene.id, character, part);
-  const portraits = galleryPath(scene.world, "characters", character);
+  const portraits = castGalleryPath(scene.world, scene.campaign, "characters", character);
   const [memoryState, gallery] = await Promise.all([
     api(memories()), api(portraits).catch(() => null),
   ]);
   const profileInForce = inForce(memoryState.profile, (version) => version.person);
   const thumbnail = gallery?.primary ? `${portraits}/${encodeURIComponent(gallery.primary)}/thumbnail` : null;
-  const group = { key: `npc:${character}`, name: entryLabel(scene.world, "characters", character), thumbnail };
+  const group = { key: `npc:${character}`, name: npcLabel(scene, character), thumbnail };
   const proposals = [
     ...memoryState.entries.filter(({ status }) => status === "pending").map((entry) => ({
       ...memoryProposal(entry, memoryState.entries, memories),

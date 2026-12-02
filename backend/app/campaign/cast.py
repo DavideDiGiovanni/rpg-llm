@@ -6,8 +6,8 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel, ValidationError
 
-from app.campaign.portraits import Gallery, Owner, gallery_folder, read_gallery, thumbnail_url
-from app.core.models import LibraryEntry, LocationEntry, LocationId, LocationLabel, ProjectDataError, Slug
+from app.campaign.portraits import Gallery, Owner, card_owner, gallery_folder, read_gallery, thumbnail_url
+from app.core.models import CardSource, LibraryEntry, LocationEntry, LocationId, LocationLabel, ProjectDataError, Slug
 from app.core.storage import CARD_FILE, CastKind, Entry, Project, intro, without_title
 from app.i18n import AppError
 from app.llm.settings_api import interface_language
@@ -85,19 +85,20 @@ def cast_router(project: Project) -> APIRouter:
             character for scene in project.summaries() if scene.campaign == campaign for character in scene.characters
         )
 
-    def hero_sheet(world: str, kind: CastKind, slug: str, name: str, scenes: Counter[str]) -> HeroSheet:
-        body = without_title(project.card(world, kind, slug, interface_language(project.settings_path)))
-        owner = Owner(world, kind, slug)
+    def hero_sheet(cards: CardSource, kind: CastKind, slug: str, name: str, scenes: Counter[str]) -> HeroSheet:
+        body = without_title(project.card(cards, kind, slug, interface_language(project.settings_path)))
+        owner = card_owner(project, cards, kind, slug)
         gallery = read_gallery(gallery_folder(project, owner), owner)
         return HeroSheet(
             id=slug, name=name, intro=intro(body), sheet=body, gallery=gallery, scenes=scenes[slug],
             thumbnail=thumbnail_url(owner, gallery.primary) if gallery.primary else None,
         )
 
-    def cast_sheet(world: str, campaign: str, character: str, name: str, scenes: Counter[str]) -> CastSheet:
-        archive = campaign_archive(project, world, campaign, character)
+    def cast_sheet(cards: CardSource, character: str, name: str, scenes: Counter[str]) -> CastSheet:
+        assert cards.campaign is not None
+        archive = campaign_archive(project, cards.world, cards.campaign, character)
         return CastSheet(
-            **hero_sheet(world, "characters", character, name, scenes).model_dump(), profile=current_profile(archive),
+            **hero_sheet(cards, "characters", character, name, scenes).model_dump(), profile=current_profile(archive),
             memories=sum(entry.status == "approved" for entry in archive.entries),
         )
 
@@ -122,31 +123,31 @@ def cast_router(project: Project) -> APIRouter:
 
     @router.get(campaign_route + "/characters")
     def list_cast(campaign_id: Slug) -> list[CastMember]:
-        """The NPCs of the campaign's world; the response keeps only the fields of CastMember."""
-        world = project.campaign(campaign_id).world
+        """The NPCs of the campaign; the response keeps only the fields of CastMember."""
+        campaign = project.campaign(campaign_id)
         scenes = npc_scene_counts(campaign_id)
         return [
-            cast_sheet(world, campaign_id, entry.id, entry.name, scenes) for entry in project.cast(world, "characters")
+            cast_sheet(campaign.cards, entry.id, entry.name, scenes) for entry in project.campaign_cast(campaign)
         ]
 
     @router.get(campaign_route + "/characters/{character}")
     def show_member(campaign_id: Slug, character: Slug) -> CastSheet:
-        world = project.campaign(campaign_id).world
-        name = project.display_name(project.card_path(world, "characters", character))
-        return cast_sheet(world, campaign_id, character, name, npc_scene_counts(campaign_id))
+        cards = project.campaign(campaign_id).cards
+        name = project.display_name(project.card_path(cards, "characters", character))
+        return cast_sheet(cards, character, name, npc_scene_counts(campaign_id))
 
     @router.get(campaign_route + "/players")
     def list_heroes(campaign_id: Slug) -> list[Hero]:
-        """The player characters of the campaign's world; the response keeps only the fields of Hero."""
-        world = project.campaign(campaign_id).world
+        """The player characters of the campaign; the response keeps only the fields of Hero."""
+        cards = project.campaign(campaign_id).cards
         scenes = scene_counts(campaign_id, "player")
-        return [hero_sheet(world, "players", entry.id, entry.name, scenes) for entry in project.cast(world, "players")]
+        return [hero_sheet(cards, "players", entry.id, entry.name, scenes) for entry in project.cast(cards, "players")]
 
     @router.get(campaign_route + "/players/{player}")
     def show_hero(campaign_id: Slug, player: Slug) -> HeroSheet:
-        world = project.campaign(campaign_id).world
-        name = project.display_name(project.card_path(world, "players", player))
-        return hero_sheet(world, "players", player, name, scene_counts(campaign_id, "player"))
+        cards = project.campaign(campaign_id).cards
+        name = project.display_name(project.card_path(cards, "players", player))
+        return hero_sheet(cards, "players", player, name, scene_counts(campaign_id, "player"))
 
     @router.get(campaign_route + "/locations")
     def list_places(campaign_id: Slug) -> list[Place]:
@@ -167,7 +168,7 @@ def cast_router(project: Project) -> APIRouter:
 
     def order_cast(world: Slug, kind: CastKind, order: NewOrder) -> list[LibraryEntry]:
         project.world_card(world)
-        folder = project.cast_dir(world, kind)
+        folder = project.cast_dir(CardSource(world), kind)
         return ordered(lambda ids: project.save_order(folder, CARD_FILE, ids), order)
 
     @router.put("/api/worlds/{world}/characters/order")

@@ -298,7 +298,7 @@ function setupMemories(onChanged) {
     byId("character-panel").querySelector(".panel-tools").open = false;
     startMessagePick(scene, {
       choosable: (message, index) => livedReply(scene, character, message, index),
-      prompt: t("memories.pick_reply", { name: entryLabel(scene.world, "characters", character) }),
+      prompt: t("memories.pick_reply", { name: npcLabel(scene, character) }),
       onConfirm: (reply) => openMemoryEditor(null, reply),
     });
   });

@@ -17,8 +17,8 @@ from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel
 
-from app.core.models import LocationId, Slug
-from app.core.storage import GALLERY_FOLDER, Project, write_atomically
+from app.core.models import CardSource, LocationId, Slug
+from app.core.storage import CAMPAIGNS, GALLERY_FOLDER, CastKind, Project, write_atomically
 from app.i18n import AppError
 
 
@@ -34,19 +34,30 @@ GalleryKind = Literal["characters", "players", "locations"]
 
 @dataclass(frozen=True)
 class Owner:
-    """Whose gallery it is: an NPC, a player character or a location of a world."""
+    """Whose gallery it is: an NPC, a player character or a location of a world, or a person created in a campaign."""
 
     world: str
     kind: GalleryKind
     slug: str
+    campaign: str | None = None
 
     @property
     def url(self) -> str:
-        return f"/api/worlds/{self.world}/{self.kind}/{quote(self.slug)}/portraits"
+        scope = f"campaigns/{self.campaign}" if self.campaign else f"worlds/{self.world}"
+        return f"/api/{scope}/{self.kind}/{quote(self.slug)}/portraits"
 
     def local_dir(self, root: Path, purpose: str) -> Path:
         """The owner's folder in .local for the given purpose, such as thumbnails."""
-        return root / ".local" / purpose / self.world / self.kind / self.slug
+        scope = Path(self.world) / CAMPAIGNS / self.campaign if self.campaign else Path(self.world)
+        return root / ".local" / purpose / scope / self.kind / self.slug
+
+
+def card_owner(project: Project, cards: CardSource, kind: CastKind, slug: str) -> Owner:
+    """Whose gallery a card of the source shows: the world's card of the same id keeps the portraits; a person
+    created in a campaign has them in the campaign."""
+    if cards.campaign is None or project.card_path(CardSource(cards.world), kind, slug).is_file():
+        return Owner(cards.world, kind, slug)
+    return Owner(cards.world, kind, slug, cards.campaign)
 
 
 class Portrait(BaseModel):
@@ -123,7 +134,7 @@ def image_path(folder: Path, name: str) -> Path:
 def owner_folder(project: Project, owner: Owner) -> Path | None:
     if owner.kind == "locations":
         return project.location_folder(owner.world, owner.slug)
-    card = project.card_path(owner.world, owner.kind, owner.slug)
+    card = project.card_path(CardSource(owner.world, owner.campaign), owner.kind, owner.slug)
     return card.parent if card.is_file() and card.resolve() == card else None
 
 
@@ -286,32 +297,43 @@ def thumbnail_url(owner: Owner, name: str) -> str:
     return f"{owner.url}/{quote(name, safe='')}/thumbnail"
 
 
-def portraits_router(project: Project, kind: GalleryKind) -> APIRouter:
-    """The galleries of the NPCs, of the player characters or of the locations of each world."""
+def portraits_router(project: Project, kind: GalleryKind, scope: Literal["worlds", "campaigns"] = "worlds") -> APIRouter:
+    """The galleries of the NPCs, of the player characters or of the locations of each world.
+
+    In the campaigns scope, the gallery of a person of the campaign: the world's for a copied card, its own for one
+    created in the campaign.
+    """
     root = project.root
     # A location id is a path, such as "valcrest/castello-reale".
     OwnerId = LocationId if kind == "locations" else Slug
     slug_part = "{slug:path}" if kind == "locations" else "{slug}"
-    route = f"/api/worlds/{{world}}/{kind}/{slug_part}/portraits"
+    route = f"/api/{scope}/{{place}}/{kind}/{slug_part}/portraits"
     router = APIRouter()
     gallery_lock = Lock()
 
+    def owner_of(place: Slug, slug: str) -> Owner:
+        """The owner named by a route: place is the world, or the campaign in the campaigns scope."""
+        if scope == "worlds":
+            return Owner(place, kind, slug)
+        assert kind != "locations"
+        return card_owner(project, project.campaign(place).cards, kind, slug)
+
     @router.get(route)
-    def gallery(world: Slug, slug: OwnerId) -> Gallery:
-        owner = Owner(world, kind, slug)
+    def gallery(place: Slug, slug: OwnerId) -> Gallery:
+        owner = owner_of(place, slug)
         return read_gallery(gallery_folder(project, owner), owner)
 
     @router.post(route, status_code=status.HTTP_201_CREATED)
-    async def upload(world: Slug, slug: OwnerId, request: Request, response: Response) -> Gallery:
+    async def upload(place: Slug, slug: OwnerId, request: Request, response: Response) -> Gallery:
         data = await upload_bytes(request)
-        gallery, created = await run_in_threadpool(store_portrait, project, Owner(world, kind, slug), data)
+        gallery, created = await run_in_threadpool(store_portrait, project, owner_of(place, slug), data)
         if not created:
             response.status_code = status.HTTP_200_OK
         return gallery
 
     @router.put(route + "/primary")
-    def set_primary(world: Slug, slug: OwnerId, selection: PrimaryPortrait) -> Gallery:
-        owner = Owner(world, kind, slug)
+    def set_primary(place: Slug, slug: OwnerId, selection: PrimaryPortrait) -> Gallery:
+        owner = owner_of(place, slug)
         with gallery_lock:
             folder = gallery_folder(project, owner)
             selected = image_path(folder, selection.name)
@@ -321,8 +343,8 @@ def portraits_router(project: Project, kind: GalleryKind) -> APIRouter:
             return read_gallery(folder, owner)
 
     @router.delete(route + "/{name}")
-    def remove(world: Slug, slug: OwnerId, name: str) -> Gallery:
-        owner = Owner(world, kind, slug)
+    def remove(place: Slug, slug: OwnerId, name: str) -> Gallery:
+        owner = owner_of(place, slug)
         with gallery_lock:
             folder = gallery_folder(project, owner)
             source = image_path(folder, name)
@@ -337,8 +359,8 @@ def portraits_router(project: Project, kind: GalleryKind) -> APIRouter:
             return gallery
 
     @router.get(route + "/{name}/thumbnail", response_class=FileResponse)
-    def show_thumbnail(world: Slug, slug: OwnerId, name: str) -> FileResponse:
-        owner = Owner(world, kind, slug)
+    def show_thumbnail(place: Slug, slug: OwnerId, name: str) -> FileResponse:
+        owner = owner_of(place, slug)
         source = image_path(gallery_folder(project, owner), name)
         if not file_format(source):
             raise AppError("error.portrait.not_found", status_code=404)
@@ -346,8 +368,8 @@ def portraits_router(project: Project, kind: GalleryKind) -> APIRouter:
         return FileResponse(path, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
 
     @router.get(route + "/{name}", response_class=FileResponse)
-    def show(world: Slug, slug: OwnerId, name: str) -> FileResponse:
-        path = image_path(gallery_folder(project, Owner(world, kind, slug)), name)
+    def show(place: Slug, slug: OwnerId, name: str) -> FileResponse:
+        path = image_path(gallery_folder(project, owner_of(place, slug)), name)
         format_name = file_format(path)
         if not format_name:
             raise AppError("error.portrait.not_found", status_code=404)

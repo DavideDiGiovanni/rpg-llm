@@ -8,6 +8,13 @@ function galleryPath(world, kind, id) {
   return `/api/worlds/${encodeURIComponent(world)}/${kind}/${owner}/portraits`;
 }
 
+/** The gallery of a person of a campaign: an NPC's is the world's for a copied card, the campaign's for one created in it. */
+function castGalleryPath(world, campaign, kind, id) {
+  return kind === "characters"
+    ? `/api/campaigns/${encodeURIComponent(campaign)}/characters/${encodeURIComponent(id)}/portraits`
+    : galleryPath(world, kind, id);
+}
+
 function actionButton(label, onClick, primary = false) {
   const button = document.createElement("button");
   button.type = "button";

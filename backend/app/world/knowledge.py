@@ -8,7 +8,7 @@ else of the card. The player character's reputation works the same.
 from dataclasses import dataclass, field, replace
 
 from app.core.cards import Fame
-from app.core.models import Session
+from app.core.models import CardSource, Session
 from app.core.prompts import prompt_text
 from app.core.storage import MARKDOWN_LINK, CastKind, Project
 from app.i18n import Language
@@ -24,11 +24,11 @@ class PublicFace:
     slug: str = ""
 
 
-def public_face(project: Project, world: str, kind: CastKind, slug: str) -> PublicFace:
-    path = project.card_path(world, kind, slug)
+def public_face(project: Project, cards: CardSource, kind: CastKind, slug: str) -> PublicFace:
+    path = project.card_path(cards, kind, slug)
     # The player card's title is library metadata, which may name an otherwise unknown player character.
     name = "" if kind == "players" else project.display_name(path) if path.is_file() else slug
-    data = project.card_data(world, kind, slug)
+    data = project.card_data(cards, kind, slug)
     relations = frozenset(relation.card for relation in data.relations if relation.card)
     return PublicFace(name=name, home=data.home, fame=data.reputation, relations=relations, slug=slug)
 
@@ -52,14 +52,14 @@ def known_text(knower: PublicFace, known: PublicFace) -> str:
     return "\n\n".join(MARKDOWN_LINK.sub(r"\1", entry.text) for entry in known.fame if hears(knower, entry))
 
 
-def known_reputation(project: Project, world: str, knower: PublicFace, player: str) -> str:
+def known_reputation(project: Project, cards: CardSource, knower: PublicFace, player: str) -> str:
     """What the knower has heard of the player character, for the memory analysis."""
-    return known_text(knower, public_face(project, world, "players", player))
+    return known_text(knower, public_face(project, cards, "players", player))
 
 
-def prior_knowledge(project: Project, world: str, knower: PublicFace, others: list[str]) -> dict[str, str]:
+def prior_knowledge(project: Project, cards: CardSource, knower: PublicFace, others: list[str]) -> dict[str, str]:
     """What the knower knew of each of the world's NPCs given by slug, by name, for those it knows."""
-    faces = [public_face(project, world, "characters", other) for other in others]
+    faces = [public_face(project, cards, "characters", other) for other in others]
     return {face.name: text for face in faces if (text := known_text(knower, face))}
 
 
@@ -76,8 +76,8 @@ def knowledge_section(project: Project, session: Session, present: list[str], la
 
     A pair already tied by the knower's relationships is left out: the narrator has that relationship in the card.
     """
-    npcs = [public_face(project, session.world, "characters", character) for character in present]
-    player = replace(public_face(project, session.world, "players", session.player), name=prompt_text("knowledge.player", language))
+    npcs = [public_face(project, session.cards, "characters", character) for character in present]
+    player = replace(public_face(project, session.cards, "players", session.player), name=prompt_text("knowledge.player", language))
     lines = []
     for knower in [*npcs, player]:
         for known, text in known_lines(knower, npcs):

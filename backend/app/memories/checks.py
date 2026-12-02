@@ -40,7 +40,7 @@ def unused_player_names(
     project: Project, session: Session, player_name: str, start: int, end: int, known: list[MemoryEntry],
 ) -> re.Pattern[str] | None:
     """Other player-card names unsupported by the transcript or the NPC's approved memories."""
-    other_names = {name_key(entry.name) for entry in project.cast(session.world, "players") if entry.id != session.player}
+    other_names = {name_key(entry.name) for entry in project.cast(session.cards, "players") if entry.id != session.player}
     if not other_names:
         return None
     aliases = read_aliases(project, session.world, session.campaign)

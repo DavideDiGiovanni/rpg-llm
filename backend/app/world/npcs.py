@@ -151,7 +151,7 @@ def npc_candidates(project: Project, session: Session) -> list[NpcCandidate]:
     with WORLD_LOCK:
         world = read_world(project, session)
     archive = read_aliases(project, session.world, session.campaign)
-    owners = alias_owners(campaign_people(project, session.world, archive))
+    owners = alias_owners(campaign_people(project, session.cards, archive))
     from_scene = {
         name_key(fact.subject) for fact in world.facts
         if fact.kind == "character" and fact.status == "approved"
@@ -251,7 +251,7 @@ def draft_npc(
     provider_factory: Callable[[GameProfile], ChatProvider], *, language: Language,
 ) -> NpcDraft:
     candidate = find_candidate(project, session, subject)
-    people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+    people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
     owner = cardless_owner(people, candidate.subject)
     keys = [name_key(candidate.subject), *(name_key(alias) for alias in (owner.aliases if owner else []))]
     start, end = mention_window(session, keys)
@@ -287,7 +287,7 @@ def draft_form(project: Project, session: Session, sheet: DraftSheet) -> Charact
     ]
     titles: dict[str, list[CardLink]] = {}
     for kind in CAST:
-        for card in project.cast(session.world, kind):
+        for card in project.cast(session.cards, kind):
             titles.setdefault(name_key(card.name), []).append(CardLink(kind=kind, id=card.id))
     relations = []
     for relation in sheet.relations:
@@ -340,12 +340,12 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
     candidate = find_candidate(project, session, request.subject)
     with ALIAS_LOCK:
         archive = read_aliases(project, session.world, session.campaign)
-        people = campaign_people(project, session.world, archive)
+        people = campaign_people(project, session.cards, archive)
         try:
-            cards = WorldCards(project, session.world, interface_language(project.settings_path))
+            cards = WorldCards(project, session.world, interface_language(project.settings_path), session.cards)
             cards.validate_public(request.form.public)
             markdown = cards.render_character(cards.card_path("characters", None, request.form.name), request.form)
-            entry = project.create_cast_card(session.world, "characters", markdown.strip())
+            entry = project.create_cast_card(session.cards, "characters", markdown.strip())
         except ProjectDataError as error:
             raise AppError(error.key, status_code=422, **error.params) from error
         card = CardLink(kind="characters", id=entry.id)

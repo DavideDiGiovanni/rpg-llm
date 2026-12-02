@@ -9,7 +9,7 @@ from app.world.people import people_view
 
 
 def write_card(project, campaign, slug, name, relations, intro="Un abitante di Valdombra."):
-    folder = project.cast_dir(campaign.world, "characters") / slug
+    folder = project.cast_dir(campaign.cards, "characters") / slug
     folder.mkdir(parents=True, exist_ok=True)
     card = Card(
         data=CardData(relations=[Relation(**relation) for relation in relations]),
@@ -28,7 +28,7 @@ def test_relations_reach_their_card_by_id(project, campaign, make_scene, world):
     view = people_view(project, campaign)
     relation = next(relation for relation in view.relations if relation.source == "characters-lia")
     assert (relation.target, relation.label) == ("characters-berto", "il fratello")
-    card = project.card(campaign.world, "characters", "lia", "it")
+    card = project.card(campaign.cards, "characters", "lia", "it")
     assert card.endswith("## Carattere\n\nTranquillo.\n\n## Rapporti\n\n- Berto, il fratello: gli vuole bene.")
 
 

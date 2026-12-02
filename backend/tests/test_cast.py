@@ -3,7 +3,7 @@ from PIL import Image
 
 from app.campaign.cast import NewLocationOrder, NewOrder, cast_router
 from app.campaign.portraits import portraits_router
-from app.core.models import ProjectDataError, SceneSelection, TimeAdvance
+from app.core.models import CardSource, ProjectDataError, SceneSelection, TimeAdvance
 from app.core.storage import intro
 from app.i18n import AppError
 from app.memories.archive import save_archive
@@ -22,7 +22,7 @@ def routes(project):
 
 @pytest.fixture
 def portrait(project):
-    folder = project.cast_dir("mondo-senza-nome", "characters") / "lia" / "images"
+    folder = project.cast_dir(CardSource("mondo-senza-nome"), "characters") / "lia" / "images"
     folder.mkdir()
     Image.new("RGB", (800, 600), "red").save(folder / "lia.png")
     return folder / "lia.png"
@@ -35,7 +35,7 @@ def test_intro_is_the_first_paragraph_after_the_title():
 
 def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene, portrait):
     scene = make_scene([("Saluto Lia.", "*Lia annuisce.*")])
-    project.create_cast_card(scene.world, "characters", "# Berto\n\nCustode del ponte.")
+    project.create_cast_card(scene.cards, "characters", "# Berto\n\nCustode del ponte.")
     scene.add_character("berto", 2)
     project.save(scene)
     save_archive(project, scene, MemoryArchive(entries=[
@@ -66,7 +66,7 @@ def test_sheet_shows_the_profile_in_force(project, campaign, make_scene):
 
 
 def test_thumbnail_is_cached_and_rebuilt_when_the_portrait_changes(project, portrait):
-    show = routes(project)["/api/worlds/{world}/characters/{slug}/portraits/{name}/thumbnail"]
+    show = routes(project)["/api/worlds/{place}/characters/{slug}/portraits/{name}/thumbnail"]
     first = show("mondo-senza-nome", "lia", "lia.png").path
     with Image.open(first) as image:
         assert max(image.size) == 160
@@ -167,7 +167,7 @@ def test_order_must_list_every_entry_once(project):
 
 
 def test_each_scene_chooses_its_player_and_the_campaign_remembers_it(project, campaign):
-    project.create_cast_card("mondo-senza-nome", "players", "# Ada\n\nUna mercante di Pianbosco.")
+    project.create_cast_card(CardSource("mondo-senza-nome"), "players", "# Ada\n\nUna mercante di Pianbosco.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", player="ada"))
     assert scene.player == "ada"
     assert project.campaign(campaign.id).player == "ada"
@@ -197,7 +197,7 @@ def test_locations_have_galleries_whose_folder_is_not_a_location(project, campai
 
     gallery = {
         route.path: route.endpoint for route in portraits_router(project, "locations").routes if "GET" in route.methods
-    }["/api/worlds/{world}/locations/{slug:path}/portraits"]
+    }["/api/worlds/{place}/locations/{slug:path}/portraits"]
     assert gallery(campaign.world, castle).primary == "torri.png"
     for missing in ("Città alta", f"{castle}/images"):
         with pytest.raises(AppError) as error:

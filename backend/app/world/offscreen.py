@@ -10,14 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstra
 
 from app.core.models import Campaign, Session, Slug, TimeAdvance, TimeNote
 from app.core.prompts import prompt_rules, prompt_text
-from app.core.storage import Project, without_title
+from app.core.storage import NPC_NOTES, Project, without_title
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.i18n import AppError, Language, story_date_text, weather_text
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, current_profile, read_archive, save_archive
+from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, current_profile, read_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryText
 from app.scenes.transcript import message_label
 from app.world.aliases import name_key, player_alias_keys, read_aliases
@@ -80,8 +80,9 @@ def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
         if scene.campaign == session.campaign:
             slugs.update(scene.characters)
     campaign_cast = project.campaign_dir(session.world, session.campaign) / "characters"
-    slugs.update(path.name for path in campaign_cast.glob("*/"))
-    paths = {slug: project.card_path(session.world, "characters", slug) for slug in sorted(slugs)}
+    # Every NPC has a card in the campaign: only those with memories or notes have been part of it.
+    slugs.update(path.parent.name for name in (MEMORY_FILE, NPC_NOTES) for path in campaign_cast.glob(f"*/{name}"))
+    paths = {slug: project.card_path(session.cards, "characters", slug) for slug in sorted(slugs)}
     return {slug: project.display_name(path) for slug, path in paths.items() if path.is_file()}
 
 
@@ -98,13 +99,13 @@ def offscreen_messages(
     until = campaign.date
     world = read_world(project, session)
     facts = facts_in_force(world)
-    player_name = project.display_name(project.card_path(session.world, "players", session.player))
+    player_name = project.display_name(project.card_path(session.cards, "players", session.player))
     player_keys = player_alias_keys(read_aliases(project, session.world, session.campaign), session.player, player_name)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
         archive = read_archive(project, session, character=slug)
         profile = [version.text for version in current_profile(archive) if version.person is None]
-        sheet = without_title(project.card(session.world, "characters", slug, language))
+        sheet = without_title(project.card(session.cards, "characters", slug, language))
         characters.append({"name": name, "card": sheet, "who_they_are_now": profile[0] if profile else ""})
     listed = {name_key(character["name"]) for character in characters} | player_keys
     characters += [
@@ -122,7 +123,7 @@ def offscreen_messages(
             for message in session.messages[-SCENE_ENDING_MESSAGES:] if message.in_story
         ],
         "player_character_name": player_name,
-        "player_character": without_title(project.card(session.world, "players", session.player, language)),
+        "player_character": without_title(project.card(session.cards, "players", session.player, language)),
         "since": story_date_text(language, since),
         "until": story_date_text(language, until),
         "days_passed": until.ordinal - since.ordinal,

@@ -2,6 +2,7 @@ from shutil import copytree
 
 import pytest
 
+from app.core.models import CardSource
 from app.i18n import AppError
 from app.world.aliases import CardLink
 from app.world.editor import (
@@ -83,20 +84,20 @@ def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
         ]),
     ))
 
-    card = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    card = project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
     # A new heading is in the interface language: English without settings.
     assert card == (
         "---\nhome: valdombra/locanda\nreputation:\n  - place: valdombra/locanda\n    text: Beve poco.\n"
         "  - place: valdombra\n    text: Una guardia onesta.\n  - place: everywhere\n    text: Porta una spada antica.\n"
         "strengths: spada\nweakness: si fida troppo\nspeech: frasi brevi\n---\n\n# Lia\n\nUna guardia.\n\n## Personality\n\nSevera.\n"
     )
-    face = public_face(project, WORLD, "characters", "lia")
+    face = public_face(project, CardSource(WORLD), "characters", "lia")
     assert face.home == "valdombra/locanda"
     assert [(entry.place, entry.everywhere, entry.text) for entry in face.fame] == [
         ("valdombra/locanda", False, "Beve poco."), ("valdombra", False, "Una guardia onesta."),
         ("everywhere", True, "Porta una spada antica."),
     ]
-    assert "Punti di forza: spada\n\nPunti di debolezza: si fida troppo" in project.card(WORLD, "characters", "lia", "it")
+    assert "Punti di forza: spada\n\nPunti di debolezza: si fida troppo" in project.card(CardSource(WORLD), "characters", "lia", "it")
 
 
 def test_what_is_said_needs_a_place(endpoints):
@@ -112,7 +113,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
         target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide(bond="collega", text="lo sopporta."),
     )]))
 
-    lia = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    lia = project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
     assert "relations:\n  - character: berto\n    bond: collega\n    feeling: lo sopporta.\n" in lia
     berto = next(view.form for view in editor.characters if view.id == "berto")
     assert berto.relations[0].reverse == RelationSide(bond="collega", text="lo sopporta.")
@@ -122,7 +123,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
     endpoints["PUT /{world}/characters/{character}"](WORLD, "berto", CharacterForm(name="Berto", relations=[
         RelationForm(target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide()),
     ]))
-    assert "relations" not in project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    assert "relations" not in project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
 
 
 def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
@@ -153,7 +154,7 @@ def test_names_and_bonds_can_hold_commas_and_colons(endpoints):
 
 
 def test_an_unchanged_card_is_written_back_as_it_was(endpoints, project):
-    card = project.card_path(WORLD, "characters", "lia")
+    card = project.card_path(CardSource(WORLD), "characters", "lia")
     text = (
         "---\nstrengths: \"\"\nweakness: si fida troppo\nrelations:\n  - name: Sua madre\n    bond: madre\n"
         "    feeling: le manca.\nmood: allegra\n---\n\n"
@@ -199,7 +200,7 @@ def test_the_reputation_is_written_in_the_player_card(endpoints, project):
         ]),
     ))
 
-    card = project.card_path(WORLD, "players", "viandante")
+    card = project.card_path(CardSource(WORLD), "players", "viandante")
     assert card.read_text(encoding="utf-8") == (
         "---\nreputation:\n  - place: valdombra\n    text: Ha salvato un bambino.\n"
         "  - place: everywhere\n    text: Viaggia sempre solo.\n---\n\n# Viandante\n\nUn mantello grigio.\n"

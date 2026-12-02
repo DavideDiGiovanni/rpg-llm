@@ -13,7 +13,7 @@ from pathlib import Path
 from shutil import copy2, rmtree
 
 from app.core.cards import EVERYWHERE, FRONT_MATTER, Card, CardData, Fame, Relation, render_card, split_card
-from app.core.models import SLUG_PATTERN
+from app.core.models import SLUG_PATTERN, CardSource
 from app.core.names import name_key
 from app.core.storage import (
     CAMPAIGNS,
@@ -141,7 +141,7 @@ class OldCards:
         self.folders = project.location_folders(world)
         titles: dict[str, list[tuple[str, str]]] = {}
         for kind in CAST:
-            for entry in project.cast(world, kind):
+            for entry in project.cast(CardSource(world), kind):
                 titles.setdefault(name_key(entry.name), []).append((kind, entry.id))
         # The card a name without a link belongs to, when only one card has that title.
         self.by_title = {key: cards[0] for key, cards in titles.items() if len(cards) == 1}
@@ -250,7 +250,7 @@ def migrate_world_cards(project: Project, world: str, backup: Path | None = None
     """
     old = OldCards(project, world)
     for kind in CAST:
-        for path in sorted(project.cast_dir(world, kind).glob(f"*/{CARD_FILE}")):
+        for path in sorted(project.cast_dir(CardSource(world), kind).glob(f"*/{CARD_FILE}")):
             try:
                 card = old.convert(path, path.read_text(encoding="utf-8"))
             except UnicodeDecodeError:

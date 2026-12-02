@@ -28,7 +28,7 @@ from app.core.cards import (
     render_card,
     split_card,
 )
-from app.core.models import LocationId, ProjectDataError, Slug
+from app.core.models import CardSource, LocationId, ProjectDataError, Slug
 from app.core.names import name_key
 from app.core.storage import (
     CARD_FILE,
@@ -248,15 +248,17 @@ def card_text(text: str) -> str:
 class WorldCards:
     """The cards of one world, read as forms and written back."""
 
-    def __init__(self, project: Project, world: Slug, language: Language):
+    def __init__(self, project: Project, world: Slug, language: Language, cards: CardSource | None = None):
         self.project = project
         self.world = world
+        # Where the cards of the people are: the world's, or a campaign's own copies.
+        self.cards = cards or CardSource(world)
         # The language of the body headings of a new card and of the template's guidance.
         self.language = language
         project.world_card(world)
         self.folders = {folder.id: folder for folder in project.location_folders(world)}
         self.titles: dict[tuple[str, str], str] = {
-            (kind, entry.id): entry.name for kind in CAST for entry in project.cast(world, kind)
+            (kind, entry.id): entry.name for kind in CAST for entry in project.cast(self.cards, kind)
         }
         keys: dict[str, list[CardLink]] = {}
         for (kind, slug), title in self.titles.items():
@@ -267,7 +269,7 @@ class WorldCards:
     # Reading
 
     def read_card(self, kind: CastKind, slug: Slug) -> Card:
-        return self.project.read_card(self.world, kind, slug)
+        return self.project.read_card(self.cards, kind, slug)
 
     def read_character(self, slug: Slug, issues: Issues) -> CharacterForm:
         return self.character_form(slug, self.read_card("characters", slug), issues)
@@ -315,7 +317,7 @@ class WorldCards:
         return PublicForm(home=data.home if data.home in self.folders else None, fame=fame)
 
     def read_player(self, slug: Slug, issues: Issues) -> PlayerForm:
-        path = self.project.card_path(self.world, "players", slug)
+        path = self.project.card_path(self.cards, "players", slug)
         card = self.read_card("players", slug)
         title, intro, sections = split_card(card.body)
         description = [intro, *(f"## {heading}\n\n{text}" for heading, text in sections)]
@@ -362,12 +364,12 @@ class WorldCards:
         ]
         characters = [
             CharacterView(id=entry.id, form=self.read_character(entry.id, issues))
-            for entry in self.project.cast(self.world, "characters")
+            for entry in self.project.cast(self.cards, "characters")
         ]
         self.add_reverse_relations(characters)
         players = [
             PlayerView(id=entry.id, form=self.read_player(entry.id, issues))
-            for entry in self.project.cast(self.world, "players")
+            for entry in self.project.cast(self.cards, "players")
         ]
         editor = WorldEditor(
             id=self.world, lore=lore, locations=locations,
@@ -440,7 +442,7 @@ class WorldCards:
         slug = slug or slugify(name)
         if not slug:
             raise AppError("error.card.invalid_name", status_code=422)
-        return self.project.card_path(self.world, kind, slug)
+        return self.project.card_path(self.cards, kind, slug)
 
     def existing_card(self, path: Path) -> Card:
         return parse_card(read_text(path), path.name) if path.is_file() else Card()
@@ -515,7 +517,7 @@ class WorldCards:
             self.write(card, markdown)
         self.titles["characters", slug] = form.name
         for other_slug, other in others.items():
-            path = self.project.card_path(self.world, "characters", other_slug)
+            path = self.project.card_path(self.cards, "characters", other_slug)
             self.write(path, self.render_character(path, other))
         return slug
 
@@ -529,7 +531,7 @@ class WorldCards:
         markdown = self.render_player(card, form)
         if slug is None:
             slug = self.project.create_card(card.parent.parent, card.name, markdown.strip()).id
-            card = self.project.card_path(self.world, "players", slug)
+            card = self.project.card_path(self.cards, "players", slug)
         else:
             self.write(card, markdown)
         self.write_or_remove(card.with_name(PRIVATE_NOTES), card_text(form.private_notes))

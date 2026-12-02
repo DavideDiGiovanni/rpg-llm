@@ -232,7 +232,7 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
 
 
 def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
-    project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl custode del ponte.")
+    project.create_cast_card(campaign.cards, "characters", "# Berto\n\nIl custode del ponte.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
     scene.messages = [
         Message(role="assistant", content="Lia trova una chiave nel fango."),
@@ -323,7 +323,7 @@ def test_source_copied_from_the_narration_becomes_firsthand(project, make_scene,
 
 def test_extraction_retries_a_player_name_from_an_unused_card(project, make_scene):
     scene = make_scene([("Le offro una chiave.", "Lia ti guarda mentre le offri la chiave.")])
-    player_card = project.card_path(scene.world, "players", "lasher")
+    player_card = project.card_path(scene.cards, "players", "lasher")
     player_card.parent.mkdir()
     player_card.write_text("# Lasher\n")
     scene.player = "lasher"

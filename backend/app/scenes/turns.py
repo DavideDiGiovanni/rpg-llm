@@ -91,8 +91,8 @@ def person_block(
         lines.append(prompt_text("turns.relation", language, text=version.text))
         used.add(version.id)
     elif relation := next((relation for relation in known.relations if relation.card == (kind, slug)), None):
-        lines.append(prompt_text("turns.relation", language, text=project.relation_line(session.world, relation)))
-    elif heard := known_text(knower, public_face(project, session.world, kind, slug)):
+        lines.append(prompt_text("turns.relation", language, text=project.relation_line(session.cards, relation)))
+    elif heard := known_text(knower, public_face(project, session.cards, kind, slug)):
         lines.append(prompt_text("turns.heard", language, text=heard))
     else:
         lines.append(prompt_text("turns.unknown", language))
@@ -111,11 +111,11 @@ def who_is_here(project: Project, session: Session, character: Slug, language: L
     archive = read_archive(project, session, character)
     known = KnownSources(
         profile=[version for version in current_profile(archive) if version.person is not None],
-        relations=project.card_data(session.world, "characters", character).relations,
+        relations=project.card_data(session.cards, "characters", character).relations,
         memories=[entry for entry in archive.entries if entry.status == "approved" and not faded(entry, session.date)],
-        people=campaign_people(project, session.world, read_aliases(project, session.world, session.campaign)),
+        people=campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign)),
     )
-    knower = public_face(project, session.world, "characters", character)
+    knower = public_face(project, session.cards, "characters", character)
     present: list[tuple[CastKind, Slug]] = [
         ("characters", other) for other in session.present_characters() if other != character
     ]
@@ -157,7 +157,7 @@ def character_turn(
     name = project.npc_name(session, character)
     sections = [
         prompt_text("turns.yours", language, name=name),
-        without_title(project.card(session.world, "characters", character, language)),
+        without_title(project.card(session.cards, "characters", character, language)),
     ]
     if memories:
         sections.append(memories)

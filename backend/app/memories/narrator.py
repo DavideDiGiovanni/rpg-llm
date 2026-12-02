@@ -64,7 +64,7 @@ def memory_context(
     if not session.characters:
         return ""
     location = ", ".join(project.scene_location_names(session))
-    people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
+    people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
     contexts = []
     for character in session.present_characters() if characters is None else characters:
         try:

@@ -1,4 +1,4 @@
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, NamedTuple, Self
 
 from pydantic import AwareDatetime, BaseModel, Field, PositiveInt, StringConstraints, model_validator
 
@@ -93,6 +93,13 @@ class TimeSkip(TimeAdvance):
     note: TimeNote = ""
 
 
+class CardSource(NamedTuple):
+    """Where the cards of NPCs and player characters are read: a world, or a campaign's own copies."""
+
+    world: str
+    campaign: str | None = None
+
+
 class CampaignOrigin(BaseModel):
     """The campaign and the checkpoint a loaded campaign continues from."""
 
@@ -114,6 +121,10 @@ class Campaign(CampaignRequest):
 
     def weather(self, date: StoryDate) -> DailyWeather:
         return daily_weather(self.weather_seed or self.id, date)
+
+    @property
+    def cards(self) -> CardSource:
+        return CardSource(self.world, self.id)
 
 
 class CustomLocation(BaseModel):
@@ -230,6 +241,10 @@ class SessionSummary(SceneSelection):
         if not self.character_exits.keys() <= set(self.characters):
             raise ValueError("Può uscire di scena solo un PNG della scena.")
         return self
+
+    @property
+    def cards(self) -> CardSource:
+        return CardSource(self.world, self.campaign)
 
     def present_characters(self) -> list[Slug]:
         return [character for character in self.characters if character not in self.character_exits]

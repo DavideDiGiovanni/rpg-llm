@@ -87,7 +87,7 @@ def test_scene_requires_exactly_one_valid_location(campaign, selection):
 
 @pytest.mark.parametrize("characters", [[], ["lia"], ["berto", "lia"]])
 def test_scene_opening_uses_the_selected_cast(project, campaign, characters):
-    project.create_cast_card(campaign.world, "characters", "# Berto\n\nIl locandiere.")
+    project.create_cast_card(campaign.cards, "characters", "# Berto\n\nIl locandiere.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=characters))
     prompt = project.prompt(scene, "it")
     assert ("# Lia" in prompt) == ("lia" in characters)
@@ -107,7 +107,7 @@ def test_single_character_saves_still_load(project, make_scene):
 
 def test_attaching_a_character_keeps_the_transcript_and_rejects_invalid_requests(project, make_scene):
     scene = make_scene([("Saluto Lia.", "Berto ascolta da un tavolo vicino.")])
-    project.create_cast_card(scene.world, "characters", "# Berto\n\nIl locandiere.")
+    project.create_cast_card(scene.cards, "characters", "# Berto\n\nIl locandiere.")
     endpoints = routes(project)
     add = endpoints["/api/sessions/{session_id}/characters"]
     notes = endpoints["/api/sessions/{session_id}/character"]
@@ -144,7 +144,7 @@ def test_attaching_a_character_keeps_the_transcript_and_rejects_invalid_requests
 def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     scene = make_scene([])
     for card in ("# Berto\n\nIl locandiere.", "# Ugo\n\nIl servo.", "# Mara\n\nLa regina.", "# Nilo\n\nIl re."):
-        project.create_cast_card(scene.world, "characters", card)
+        project.create_cast_card(scene.cards, "characters", card)
 
     class Narrator:
         requests = []
@@ -173,7 +173,7 @@ def test_group_entrance_brings_the_characters_in_together(project, make_scene):
 
 def test_entrance_after_player_action_is_part_of_one_retryable_story_turn(project, make_scene):
     scene = make_scene([])
-    project.create_cast_card(scene.world, "characters", "# Berto\n\nIl locandiere.")
+    project.create_cast_card(scene.cards, "characters", "# Berto\n\nIl locandiere.")
 
     class Narrator:
         requests = []
@@ -291,7 +291,7 @@ def test_saved_single_entrances_still_load():
 
 def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(project, make_scene, monkeypatch):
     scene = make_scene([("Parlo a Lia.", "Lia ascolta."), ("Mi guardo intorno.", "La sala è quasi vuota.")])
-    project.create_cast_card(scene.world, "characters", "# Berto\n\nIl locandiere.")
+    project.create_cast_card(scene.cards, "characters", "# Berto\n\nIl locandiere.")
 
     class Narrator:
         requests = []
@@ -514,13 +514,13 @@ def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project,
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
     assert "# Reputazione del personaggio del giocatore" not in project.prompt(scene, "it")
     reputation = "A corte tutti sanno che è il consigliere del re."
-    card = project.card_path(scene.world, "players", scene.player)
+    card = project.card_path(scene.cards, "players", scene.player)
     card.write_text(f"---\nreputation:\n  - place: everywhere\n    text: {reputation}\n---\n\n{card.read_text()}")
     prompt = project.prompt(scene, "it")
     assert f"{prompt_text('player.reputation', 'it')}\n\nOvunque: {reputation}" in prompt
-    lia = public_face(project, scene.world, "characters", "lia")
+    lia = public_face(project, scene.cards, "characters", "lia")
     messages = analysis_messages(
         scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it", player_name="Viandante",
-        player_reputation=known_reputation(project, scene.world, lia, scene.player),
+        player_reputation=known_reputation(project, scene.cards, lia, scene.player),
     )
     assert json.loads(messages[1]["content"])["player_reputation"] == reputation

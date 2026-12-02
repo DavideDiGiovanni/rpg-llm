@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
-from app.core.models import ProjectDataError, Slug
+from app.core.models import CardSource, ProjectDataError, Slug
 from app.core.names import name_key, plain
 from app.core.storage import CastKind, Project, read_text, write_atomically
 
@@ -105,12 +105,12 @@ def player_alias_keys(archive: AliasArchive, player: Slug, official_name: str) -
     }
 
 
-def campaign_people(project: Project, world: Slug, archive: AliasArchive) -> list[PersonView]:
+def campaign_people(project: Project, cards: CardSource, archive: AliasArchive) -> list[PersonView]:
     """Every card of the world, player characters first, then the people without a card."""
     stored = {card_person_id(person.card): person for person in archive.people if person.card}
     people: list[PersonView] = []
     for kind in ("players", "characters"):
-        for entry in project.cast(world, kind):
+        for entry in project.cast(cards, kind):
             card = CardLink(kind=kind, id=entry.id)
             person = stored.pop(card_person_id(card), Person(id=card_person_id(card), card=card))
             approved = [alias.name for alias in person.names if alias.status == "approved"]
@@ -130,7 +130,7 @@ def add_placeholder(project: Project, world: Slug, campaign: Slug, name: str) ->
     """Give a name that belongs to nobody its own person without a card, so it has one handle from now on."""
     with ALIAS_LOCK:
         archive = read_aliases(project, world, campaign)
-        if not name_key(name) or name_key(name) in alias_owners(campaign_people(project, world, archive)):
+        if not name_key(name) or name_key(name) in alias_owners(campaign_people(project, CardSource(world, campaign), archive)):
             return
         person_id = uuid4().hex
         archive.people.append(Person(id=person_id, names=[AliasName(

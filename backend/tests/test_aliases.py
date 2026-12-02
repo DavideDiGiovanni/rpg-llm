@@ -163,7 +163,7 @@ def test_memories_with_an_alias_of_the_player_are_pertinent(project, campaign, m
 def test_other_people_are_present_through_any_of_their_aliases(project, campaign, make_scene):
     make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
     routes(project, NoModel())[("POST", "/people/{person_id}/names")](campaign.id, "characters-lia", NewAlias(name="la guardia"))
-    people = campaign_people(project, campaign.world, read_aliases(project, campaign.world, campaign.id))
+    people = campaign_people(project, campaign.cards, read_aliases(project, campaign.world, campaign.id))
     assert present_aliases(people, ["Parlo con la guardia."], "viandante", "nessuno") == ["viandante", "lia", "guardia"]
     assert present_aliases(people, ["Parlo con la guardia."], "viandante", "lia") == ["viandante"]
 
@@ -172,5 +172,5 @@ def test_checkpoints_keep_the_aliases(project, campaign, scene):
     routes(project, NoModel())[("POST", "/people/{person_id}/names")](campaign.id, "players-viandante", NewAlias(name="Faggio"))
     checkpoint = save_checkpoint(project, scene.id, "manual", "Con gli alias")
     loaded = load_checkpoint(project, campaign, checkpoint.id).campaign
-    people = campaign_people(project, loaded.world, read_aliases(project, loaded.world, loaded.id))
+    people = campaign_people(project, loaded.cards, read_aliases(project, loaded.world, loaded.id))
     assert people[0].aliases == ["Viandante", "Faggio"]

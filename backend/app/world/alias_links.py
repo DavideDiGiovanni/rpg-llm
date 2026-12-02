@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
 from app.campaign.cast import campaign_archive
-from app.core.models import Campaign, Slug
+from app.core.models import Campaign, CardSource, Slug
 from app.core.prompts import prompt_rules
 from app.core.schemas import ProposalReview
 from app.core.storage import Project, intro, without_title
@@ -113,7 +113,7 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
     npc_folder = project.campaign_dir(campaign.world, campaign.id) / "characters"
     for path in sorted(npc_folder.glob(f"*/{MEMORY_FILE}")):
         slug = path.parent.name
-        card = project.card_path(campaign.world, "characters", slug)
+        card = project.card_path(campaign.cards, "characters", slug)
         npc = project.display_name(card) if card.is_file() else slug
         archive = campaign_archive(project, campaign.world, campaign.id, slug)
         texts = {entry.id: entry.text for entry in archive.entries if entry.status == "approved"}
@@ -137,7 +137,7 @@ def unlinked_names(names: CampaignNames, people: list[PersonView], archive: Alia
 
 
 def link_messages(
-    people: list[PersonView], names: CampaignNames, keys: list[str], project: Project, world: Slug, language: Language,
+    people: list[PersonView], names: CampaignNames, keys: list[str], project: Project, cards: CardSource, language: Language,
 ) -> tuple[list[ChatMessage], list[str]]:
     """Build the request and return the texts of the memories in the order the model sees them, numbered from 1."""
     memory_ids: list[str] = []
@@ -153,7 +153,7 @@ def link_messages(
     def presentation(person: PersonView) -> str:
         if person.card is None:
             return ""
-        return intro(without_title(project.card_body(world, person.card.kind, person.card.id)))
+        return intro(without_title(project.card_body(cards, person.card.kind, person.card.id)))
 
     sources = {
         "people": [
@@ -253,7 +253,7 @@ def aliases_router(
     router = APIRouter(prefix="/api/campaigns/{campaign_id}/aliases")
 
     def state(campaign: Campaign, archive: AliasArchive, rejected: int = 0) -> AliasState:
-        people = campaign_people(project, campaign.world, archive)
+        people = campaign_people(project, campaign.cards, archive)
         names = campaign_names(project, campaign)
         return AliasState(
             people=people,
@@ -262,7 +262,7 @@ def aliases_router(
         )
 
     def person_of(campaign: Campaign, archive: AliasArchive, person_id: str) -> PersonView:
-        person = next((person for person in campaign_people(project, campaign.world, archive) if person.id == person_id), None)
+        person = next((person for person in campaign_people(project, campaign.cards, archive) if person.id == person_id), None)
         if person is None:
             raise AppError("error.aliases.person_not_found", status_code=404)
         return person
@@ -278,21 +278,21 @@ def aliases_router(
         with CLAIMS.claim(("aliases", campaign.id), campaign.id, "error.aliases.link_running"):
             with ALIAS_LOCK:
                 archive = read_aliases(project, campaign.world, campaign.id)
-                people = campaign_people(project, campaign.world, archive)
+                people = campaign_people(project, campaign.cards, archive)
                 names = campaign_names(project, campaign)
                 keys = unlinked_names(names, people, archive, only_new=not request.all)
             if not keys:
                 return state(campaign, archive)
             settings = read_settings()
             profile = settings.memory
-            messages, memory_texts = link_messages(people, names, keys, project, campaign.world, settings.language)
+            messages, memory_texts = link_messages(people, names, keys, project, campaign.cards, settings.language)
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, LINK_SCHEMA, LinkAnalysis,
                 {"task": "aliases", "campaign": campaign_id}, collecting=settings.memory_data_collection,
             )
             with ALIAS_LOCK:
                 latest = read_aliases(project, campaign.world, campaign.id)
-                people = campaign_people(project, campaign.world, latest)
+                people = campaign_people(project, campaign.cards, latest)
                 still_unlinked = set(unlinked_names(names, people, latest, only_new=False))
                 outcomes = apply_links(
                     analysis, people, names, [key for key in keys if key in still_unlinked], memory_texts, latest,
@@ -312,7 +312,7 @@ def aliases_router(
             if alias.status == "dismissed" and review.status != "dismissed":
                 raise AppError("error.proposal.dismissed", status_code=409)
             if review.status == "approved" and alias.status != "approved":
-                check_free(campaign_people(project, campaign.world, archive), alias.name)
+                check_free(campaign_people(project, campaign.cards, archive), alias.name)
             changed = alias.status != review.status
             alias.status = review.status
             save_aliases(project, campaign.world, campaign.id, archive)
@@ -328,7 +328,7 @@ def aliases_router(
         campaign = project.campaign(campaign_id)
         with ALIAS_LOCK:
             archive = read_aliases(project, campaign.world, campaign.id)
-            people = campaign_people(project, campaign.world, archive)
+            people = campaign_people(project, campaign.cards, archive)
             person = stored_person(archive, person_of(campaign, archive, person_id))
             check_free(people, request.name)
             for other in archive.people:

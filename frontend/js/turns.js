@@ -22,13 +22,13 @@ const NARRATOR_IMAGE = "/static/assets/narrator.jpg";
  */
 function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
   const panel = byId("turn-panel");
-  // The gallery of each character by world, kind and id, or null without one; a pending request holds a promise.
+  // The gallery of each character by campaign, kind and id, or null without one; a pending request holds a promise.
   const galleries = new Map();
 
   function gallery(scene, kind, id) {
-    const key = `${scene.world}/${kind}/${id}`;
+    const key = `${scene.campaign}/${kind}/${id}`;
     if (!galleries.has(key)) {
-      galleries.set(key, api(galleryPath(scene.world, kind, id)).catch(() => null).then((loaded) => {
+      galleries.set(key, api(castGalleryPath(scene.world, scene.campaign, kind, id)).catch(() => null).then((loaded) => {
         galleries.set(key, loaded);
         if (loaded?.primary) onImage();
       }));
@@ -39,7 +39,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
 
   function thumbnail(scene, kind, id) {
     const primary = gallery(scene, kind, id)?.primary;
-    return primary ? `${galleryPath(scene.world, kind, id)}/${encodeURIComponent(primary)}/thumbnail` : null;
+    return primary ? `${castGalleryPath(scene.world, scene.campaign, kind, id)}/${encodeURIComponent(primary)}/thumbnail` : null;
   }
 
   function portrait(scene, kind, id) {

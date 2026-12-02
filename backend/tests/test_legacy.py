@@ -3,6 +3,7 @@ from zipfile import ZipFile
 
 from app.campaign.transfer import import_archive
 from app.core.legacy import migrate_card_data, migrate_world_cards, migrate_worlds, modern_path
+from app.core.models import CardSource
 from app.core.storage import Project
 from app.main import create_app
 
@@ -138,7 +139,7 @@ def add_inn(project):
 
 def test_an_old_card_moves_its_data_into_the_front_matter(project):
     add_inn(project)
-    card = project.cast_dir("mondo-senza-nome", "characters") / "oste" / "card.md"
+    card = project.cast_dir(CardSource("mondo-senza-nome"), "characters") / "oste" / "card.md"
     write(card.parent, {"card.md": OLD_CARD})
     backup = project.root / "backup"
 
@@ -194,18 +195,18 @@ Ha servito il conte.
 
 def test_the_first_card_format_means_the_text_of_the_wider_area(project):
     add_inn(project)
-    card = project.card_path("mondo-senza-nome", "players", "viandante")
+    card = project.card_path(CardSource("mondo-senza-nome"), "players", "viandante")
     card.write_text("# Viandante\n\n## Cosa si sa in giro\n\nVive a: Locanda\nNoto a: Valdombra\n\nUn viandante.\n")
 
     migrate_world_cards(project, "mondo-senza-nome")
 
-    data = project.card_data("mondo-senza-nome", "players", "viandante")
+    data = project.card_data(CardSource("mondo-senza-nome"), "players", "viandante")
     assert data.home == "valdombra/locanda"
     assert [(entry.place, entry.text) for entry in data.reputation] == [("valdombra", "Un viandante.")]
 
 
 def test_startup_keeps_a_copy_of_each_converted_card(project):
-    card = project.card_path("mondo-senza-nome", "characters", "lia")
+    card = project.card_path(CardSource("mondo-senza-nome"), "characters", "lia")
     old = card.read_text(encoding="utf-8")
     card.write_text(f"{old}\n\n## Carattere\n\nDebolezza: si fida troppo.\n", encoding="utf-8")
 
@@ -213,4 +214,4 @@ def test_startup_keeps_a_copy_of_each_converted_card(project):
 
     copies = list((project.root / ".local" / "migrations").glob("*/mondo-senza-nome/characters/lia/card.md"))
     assert len(copies) == 1 and "Debolezza" in copies[0].read_text(encoding="utf-8")
-    assert project.card_data("mondo-senza-nome", "characters", "lia").weakness == "si fida troppo."
+    assert project.card_data(CardSource("mondo-senza-nome"), "characters", "lia").weakness == "si fida troppo."

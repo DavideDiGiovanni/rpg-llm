@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.cards import without_front_matter
-from app.core.models import NARRATOR_SEAT, PLAYER_SEAT, Message, SceneSelection, Session
+from app.core.models import NARRATOR_SEAT, PLAYER_SEAT, CardSource, Message, SceneSelection, Session
 from app.core.storage import NPC_NOTES, without_title
 from app.i18n import AppError
 from app.llm.provider import ChatResult
@@ -50,7 +50,7 @@ def routes(project, provider=None):
 
 @pytest.fixture
 def berto(project):
-    return project.create_cast_card("mondo-senza-nome", "characters", "# Berto\n\nIl locandiere, custode di un segreto.").id
+    return project.create_cast_card(CardSource("mondo-senza-nome"), "characters", "# Berto\n\nIl locandiere, custode di un segreto.").id
 
 
 @pytest.fixture
@@ -153,7 +153,7 @@ def test_an_npc_turn_sees_only_its_own_card_and_can_pass(project, turns_scene, b
     assert "Il locandiere, custode di un segreto." not in system + last
     assert "# Il tuo turno: sei Lia" in last
     assert last.startswith("# Il tuo turno: sei Lia")
-    assert without_title(project.card_body(turns_scene.world, "characters", "lia")) in last
+    assert without_title(project.card_body(turns_scene.cards, "characters", "lia")) in last
 
 
 def test_npc_prompts_share_the_transcript_and_end_with_the_character(project, turns_scene, berto):
@@ -389,7 +389,7 @@ def test_an_npc_gets_the_summary_only_if_it_was_there_for_part_of_it(present_fro
 
 
 def test_an_npc_hears_only_the_reputation_of_where_it_lives(project, turns_scene, berto):
-    card = project.card_path("mondo-senza-nome", "players", "viandante")
+    card = project.card_path(CardSource("mondo-senza-nome"), "players", "viandante")
     card.write_text(
         "---\nreputation:\n- place: everywhere\n  text: Paga sempre i debiti.\n"
         "- place: valdombra\n  text: Ha rotto il ponte.\n---\n" + without_front_matter(card.read_text(encoding="utf-8")),
@@ -435,8 +435,8 @@ Teme di deludere il padre.
 
 @pytest.fixture
 def cards(project, berto):
-    project.card_path("mondo-senza-nome", "characters", "lia").write_text(LIA_CARD, encoding="utf-8")
-    project.card_path("mondo-senza-nome", "characters", berto).write_text(
+    project.card_path(CardSource("mondo-senza-nome"), "characters", "lia").write_text(LIA_CARD, encoding="utf-8")
+    project.card_path(CardSource("mondo-senza-nome"), "characters", berto).write_text(
         "---\nhome: valdombra\nreputation:\n  - place: valdombra\n    text: Annacqua il vino.\n---\n\n"
         "# Berto\n\nIl locandiere, custode di un segreto.\n",
         encoding="utf-8",

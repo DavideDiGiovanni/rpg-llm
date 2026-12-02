@@ -6,8 +6,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.campaign.cast import campaign_archive
-from app.campaign.portraits import Owner, gallery_folder, read_gallery, thumbnail_url
-from app.core.models import Campaign, Slug
+from app.campaign.portraits import card_owner, gallery_folder, read_gallery, thumbnail_url
+from app.core.models import Campaign, CardSource, Slug
 from app.core.storage import Project
 from app.memories.archive import MEMORY_FILE, current_profile
 from app.world.alias_links import campaign_names
@@ -62,7 +62,7 @@ class CampaignPeople(BaseModel):
 
 def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     archive = read_aliases(project, campaign.world, campaign.id)
-    people = campaign_people(project, campaign.world, archive)
+    people = campaign_people(project, campaign.cards, archive)
     owners = alias_owners(people)
     scenes = [project.read(summary.id) for summary in project.summaries() if summary.campaign == campaign.id]
     met_cards = {("players", campaign.player)}
@@ -76,10 +76,10 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     for person in people:
         if person.card is None or person.card.kind != "characters":
             continue
-        for found in project.card_data(campaign.world, "characters", person.card.id).relations:
+        for found in project.card_data(campaign.cards, "characters", person.card.id).relations:
             target = card_owners.get(found.card) if found.card else owners.get(name_key(found.name))
             if not found.feeling or target is None:
-                other_relations.setdefault(person.id, []).append(project.relation_line(campaign.world, found))
+                other_relations.setdefault(person.id, []).append(project.relation_line(campaign.cards, found))
                 continue
             relations[person.id, target.id] = Relation(
                 source=person.id, target=target.id, label=found.bond, text=found.feeling, origin="card",
@@ -127,7 +127,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
             status = "named" if pattern and pattern.search(corpus) else "hidden"
         result.append(CampaignPerson(
             id=person.id, name=person.name, card=person.card, status=status, aliases=person.aliases,
-            names=person.names, thumbnail=portrait(project, campaign.world, person.card),
+            names=person.names, thumbnail=portrait(project, campaign.cards, person.card),
             situation=situations.get(person.id, ""), other_relations=other_relations.get(person.id, []),
         ))
     result += unlinked.values()
@@ -148,10 +148,10 @@ def world_situations(project: Project, campaign: Campaign, owners: dict[str, Per
     return situations
 
 
-def portrait(project: Project, world: Slug, card: CardLink | None) -> str | None:
-    if card is None or not project.card_path(world, card.kind, card.id).is_file():
+def portrait(project: Project, cards: CardSource, card: CardLink | None) -> str | None:
+    if card is None or not project.card_path(cards, card.kind, card.id).is_file():
         return None
-    owner = Owner(world, card.kind, card.id)
+    owner = card_owner(project, cards, card.kind, card.id)
     gallery = read_gallery(gallery_folder(project, owner), owner)
     return thumbnail_url(owner, gallery.primary) if gallery.primary else None
 

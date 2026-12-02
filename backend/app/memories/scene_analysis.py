@@ -93,7 +93,7 @@ def analyze_scene_memories(
             and session.character_exits.get(other, stop) > joined_at
         ]
         others = [project.npc_name(session, other) for other in other_characters]
-        knower = public_face(project, session.world, "characters", character)
+        knower = public_face(project, session.cards, "characters", character)
         instructions = memory_instructions(language, voice)
         unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
@@ -109,10 +109,10 @@ def analyze_scene_memories(
             "instructions": instructions, "player_name": player_name, "location": location, "others": others,
             "joined_at": joined_at, "unused_players": unused_players,
             "exit_message": session.character_exits.get(character),
-            "player_reputation": known_reputation(project, session.world, knower, session.player),
-            "npc_intro": intro(without_title(project.card_body(session.world, "characters", character))),
+            "player_reputation": known_reputation(project, session.cards, knower, session.player),
+            "npc_intro": intro(without_title(project.card_body(session.cards, "characters", character))),
             "authors": authors,
-            "prior_knowledge": prior_knowledge(project, session.world, knower, other_characters),
+            "prior_knowledge": prior_knowledge(project, session.cards, knower, other_characters),
         }
         batches = (
             recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)

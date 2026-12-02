@@ -167,7 +167,7 @@ def profiles_router(
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/profile")
 
     def npc_of(session: Session, character: Slug, language: Language) -> tuple[str, str]:
-        sheet = without_title(project.card(session.world, "characters", character, language))
+        sheet = without_title(project.card(session.cards, "characters", character, language))
         return project.npc_name(session, character), sheet
 
     def find_version(archive: MemoryArchive, version_id: Slug) -> ProfileVersion:
@@ -195,12 +195,12 @@ def profiles_router(
             settings = read_settings()
             npc, sheet = npc_of(session, character, settings.language)
             profile = settings.memory
-            people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
-            knower = public_face(project, session.world, "characters", character)
-            others = [entry.id for entry in project.cast(session.world, "characters") if entry.id != character]
+            people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
+            knower = public_face(project, session.cards, "characters", character)
+            others = [entry.id for entry in project.cast(session.cards, "characters") if entry.id != character]
             messages, memory_ids = profile_messages(
                 npc, sheet, archive, settings.language, settings.memory_voice, people,
-                prior_knowledge(project, session.world, knower, others),
+                prior_knowledge(project, session.cards, knower, others),
             )
             owners = alias_owners(people)
             analysis, record = ask_structured(
