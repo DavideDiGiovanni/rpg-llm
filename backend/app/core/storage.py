@@ -547,6 +547,9 @@ class Project:
     ) -> str:
         return read_text(self.config_dir / "prompts" / language / f"{name}.md")
 
+    def template_path(self, name: Literal["world", "location", "opening", "character", "player"], language: Language) -> Path:
+        return self.config_dir / "templates" / language / f"{name}.md"
+
     def scene_location_name(self, session: SessionSummary) -> str:
         if session.custom_location is not None:
             return session.custom_location.name

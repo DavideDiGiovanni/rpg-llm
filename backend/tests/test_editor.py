@@ -234,22 +234,22 @@ def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):
     assert (folder / "opening.md").is_file() and not (folder / "opening.disabled.md").exists()
 
 
-def test_the_setting_is_written_in_sections(endpoints, project, tmp_path):
+def test_only_a_new_world_takes_the_sections_of_the_template(endpoints, project):
     copytree(REPOSITORY / "config" / "templates", project.config_dir / "templates")
-    lore = endpoints["GET /{world}"](WORLD).lore
-    assert [(section.title, section.fixed) for section in lore.sections][:1] == [("Geografia", True)]
-    assert all(section.fixed and section.hint for section in lore.sections)
+    template = endpoints["GET /api/editor/lore-template"]()
+    assert [(section.title, section.fixed) for section in template.sections][:1] == [("Geography", True)]
+    assert template.intro_hint and all(section.fixed and section.hint for section in template.sections)
 
-    sections = [section.model_copy(update={"text": "Colline e boschi."}) if section.title == "Geografia" else section
-                for section in lore.sections]
-    sections.append(LoreSection(title="Valdombra", text="Una cittadina."))
+    sections = [LoreSection(title="Geografia", text="Colline e boschi."), LoreSection(title="Geography", text="Hills.")]
     endpoints["PUT /{world}/lore"](WORLD, LoreForm(name="Mondo senza nome", intro="Un mondo.", sections=sections))
-
     assert project.world_card(WORLD) == (
-        "# Mondo senza nome\n\nUn mondo.\n\n## Geografia\n\nColline e boschi.\n\n## Valdombra\n\nUna cittadina."
+        "# Mondo senza nome\n\nUn mondo.\n\n## Geografia\n\nColline e boschi.\n\n## Geography\n\nHills."
     )
-    titles = [section.title for section in endpoints["GET /{world}"](WORLD).lore.sections]
-    assert titles[:2] == ["Geografia", "Valdombra"] and "Società" in titles
+    # The card's own sections, whatever their language: the template guides only those with its titles.
+    lore = endpoints["GET /{world}"](WORLD).lore
+    assert [(section.title, section.fixed, bool(section.hint)) for section in lore.sections] == [
+        ("Geografia", False, False), ("Geography", False, True),
+    ]
 
 
 @pytest.mark.parametrize(("name", "status"), [("Lia", 409), ("!!!", 422)])

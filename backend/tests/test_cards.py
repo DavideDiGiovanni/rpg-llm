@@ -1,21 +1,23 @@
-from shutil import copytree
-
 import pytest
 
 from app.campaign.cards import cards_router
+from app.i18n import CATALOGS, translate
 from tests.conftest import REPOSITORY
 
 
 @pytest.fixture
 def endpoints(project):
-    copytree(REPOSITORY / "config" / "templates", project.config_dir / "templates")
     return {(next(iter(route.methods)), route.path): route.endpoint for route in cards_router(project).routes}
 
 
-def test_templates_are_served(endpoints):
-    template = endpoints[("GET", "/api/templates/{kind}")]("personaggio")
-    assert template.markdown.startswith("---\n")
-    assert "\n# [Nome con cui il narratore lo chiama]\n" in template.markdown
+def test_every_language_has_the_same_templates():
+    templates = REPOSITORY / "config" / "templates"
+    names = {language: sorted(path.name for path in (templates / language).iterdir()) for language in CATALOGS}
+    assert names["en"] == names["it"] == sorted(f"{name}.md" for name in ("world", "location", "opening", "character", "player"))
+    for language in CATALOGS:
+        body = (templates / language / "character.md").read_text(encoding="utf-8")
+        assert f"\n## {translate(language, 'card.appearance')}\n" in body
+        assert f"\n## {translate(language, 'card.personality')}\n" in body
 
 
 def test_world_lore_reads_the_requested_world(project, endpoints):

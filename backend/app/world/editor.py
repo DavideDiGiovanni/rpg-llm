@@ -134,9 +134,9 @@ class NewLocation(LocationForm):
 
 
 class LoreSection(CardSection):
-    # A section of the world template, which the editor always shows; the others can be renamed and removed.
+    # A section of the template in a new world, which keeps its title; the others can be renamed and removed.
     fixed: bool = False
-    # The template's guidance for a fixed section.
+    # The template's guidance, for a section with the title of one of its sections.
     hint: str = ""
 
 
@@ -249,7 +249,7 @@ class WorldCards:
     def __init__(self, project: Project, world: Slug, language: Language):
         self.project = project
         self.world = world
-        # The language of the body headings of a new card.
+        # The language of the body headings of a new card and of the template's guidance.
         self.language = language
         project.world_card(world)
         self.folders = {folder.id: folder for folder in project.location_folders(world)}
@@ -343,11 +343,11 @@ class WorldCards:
         )
 
     def read_lore(self) -> LoreForm:
-        """The world card in sections: those of the template first, in the card's order, then the others."""
+        """The world card in its own sections: the template only shapes a new world."""
         title, intro, sections = split_card(self.project.world_card(self.world))
         return LoreForm(
-            name=title or self.world, intro=plain_text(intro), intro_hint=template_intro(self.project),
-            sections=lore_sections(self.project, sections),
+            name=title or self.world, intro=plain_text(intro), intro_hint=new_lore(self.project, self.language).intro_hint,
+            sections=lore_sections(self.project, sections, self.language),
         )
 
     def editor(self) -> WorldEditor:
@@ -555,29 +555,26 @@ class WorldCards:
         self.write(self.project.worlds_dir / self.world / WORLD_CARD, render_lore(form))
 
 
-def world_template(project: Project) -> tuple[str, str, list[tuple[str, str]]]:
-    path = project.config_dir / "templates" / "mondo.md"
+def world_template(project: Project, language: Language) -> tuple[str, str, list[tuple[str, str]]]:
+    path = project.template_path("world", language)
     return split_card(read_text(path)) if path.is_file() else ("", "", [])
 
 
-def template_intro(project: Project) -> str:
-    return plain_text(world_template(project)[1])
+def new_lore(project: Project, language: Language) -> LoreForm:
+    """A new world's setting: the sections of the template, each with its guidance."""
+    _, intro, sections = world_template(project, language)
+    return LoreForm(
+        name="-", intro_hint=plain_text(intro),
+        sections=[LoreSection(title=title, fixed=True, hint=plain_text(hint)) for title, hint in sections],
+    )
 
 
-def template_sections(project: Project) -> list[tuple[str, str]]:
-    """The sections of the world template, each with its guidance."""
-    return world_template(project)[2]
-
-
-def lore_sections(project: Project, sections: list[tuple[str, str]]) -> list[LoreSection]:
-    hints = {name_key(title): (title, plain_text(hint)) for title, hint in template_sections(project)}
-    found = [
-        LoreSection(title=title, text=plain_text(text), fixed=name_key(title) in hints, hint=hints.get(name_key(title), ("", ""))[1])
-        for title, text in sections
+def lore_sections(project: Project, sections: list[tuple[str, str]], language: Language) -> list[LoreSection]:
+    """The sections of a world card, whatever their language; a section of the template gets its guidance."""
+    hints = {name_key(title): plain_text(hint) for title, hint in world_template(project, language)[2]}
+    return [
+        LoreSection(title=title, text=plain_text(text), hint=hints.get(name_key(title), "")) for title, text in sections
     ]
-    present = {name_key(section.title) for section in found}
-    missing = [LoreSection(title=title, fixed=True, hint=hint) for key, (title, hint) in hints.items() if key not in present]
-    return [*found, *missing]
 
 
 def render_section(section: CardSection) -> str:
@@ -646,7 +643,7 @@ def editor_router(project: Project) -> APIRouter:
     @router.get("/api/editor/lore-template")
     def lore_template() -> LoreForm:
         """The sections and guidance of a new world's setting."""
-        return LoreForm(name="-", intro_hint=template_intro(project), sections=lore_sections(project, []))
+        return new_lore(project, interface_language(project.settings_path))
 
     @router.post(WORLDS, status_code=status.HTTP_201_CREATED)
     def add_world(form: LoreForm) -> WorldEditor:

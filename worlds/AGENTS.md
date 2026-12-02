@@ -10,7 +10,9 @@ characters is a YAML front matter with English keys, the same in every language.
 
 ## Before you start
 
-- Read the card templates in `../config/templates/`: they are the reference format and explain each field.
+- Read the card templates in `../config/templates/<language>/`, `en/` or `it/`, in the world's language (for
+  another language, follow `en/` and write the text in the world's language): they are the reference format
+  and explain each field.
   When a template and this file disagree, the template wins.
 - Working on an existing world, read its `world.md`, the location tree and every card before changing anything.
 - Before anything else, ask the user whether they have specific requests (tone, era, how much magic, how
@@ -24,16 +26,16 @@ characters is a YAML front matter with English keys, the same in every language.
 
 ```
 worlds/<world>/
-  world.md                     # the setting (template: mondo.md)
+  world.md                     # the setting (template: world.md)
   locations/<location>/        # one folder per location, nested to place it inside another
-    card.md                    # what the location is like (template: luogo.md)
+    card.md                    # what the location is like (template: location.md)
     images/, portraits.json    # optional: the location's images, managed by the user and the app
-    opening.md                 # how every scene there opens (template: apertura.md)
+    opening.md                 # how every scene there opens (template: opening.md)
     opening.disabled.md        # the opening of a location no longer playable, kept by the app: leave it alone
     <sub-location>/...
   locations/order.json         # optional: the order of the locations in the app, as a list of ids
-  characters/<id>/card.md      # the NPCs (template: personaggio.md)
-  players/<id>/card.md         # the player characters (template: giocatore.md)
+  characters/<id>/card.md      # the NPCs (template: character.md)
+  players/<id>/card.md         # the player characters (template: player.md)
   players/<id>/private.md      # optional: the player's private notes on the character, kept out of every prompt
   maps/                        # optional: the world's maps, managed by the user
   campaigns/                   # created by the app while playing: never edit it
@@ -59,10 +61,9 @@ the window drops those marks at the first save.
 
 ## Cards
 
-- **`world.md`**: the setting in a paragraph, then the template's sections with their exact headings
-  (`## Geografia`, `## Società`, `## Religione`, `## Economia`, `## Tensioni attuali`): the World window
-  shows each as a field. Add other `##` sections when the world needs them; the window keeps them as
-  extra sections. Leave undecided what the user has not decided, and say so («non ancora definito»)
+- **`world.md`**: the setting in a paragraph, then the template's sections, such as `## Geography` or
+  `## Geografia`: the World window shows every `##` section of the card as a field, and gives the template's
+  guidance to those with its exact headings. Add other `##` sections when the world needs them. Leave undecided what the user has not decided, and say so («non ancora definito»)
   instead of inventing it.
 - **A location's `card.md`**: what the place is like and where it is, then who goes there, rules and tensions.
   A nested location states only its position inside its parent: the parents' cards reach the narrator too.
