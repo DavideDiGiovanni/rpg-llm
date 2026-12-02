@@ -215,7 +215,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       intro: draftField(t("editor.intro"), card.intro, 2),
       appearance: draftField(t("editor.appearance"), card.appearance, 4),
       personality: draftField(t("editor.personality"), card.personality, 5),
-      weakness: draftField(t("editor.weakness"), card.weakness),
+      strengths: draftField(t("editor.strengths"), card.strengths, 2),
+      weakness: draftField(t("editor.weakness"), card.weakness, 2),
       speech: draftField(t("editor.speech"), card.speech, 2),
     };
     const home = document.createElement("select");

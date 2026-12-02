@@ -9,7 +9,8 @@ le fonti tacciono, completa con dettagli sobri e coerenti, senza contraddirle.
   - intro: una riga di presentazione, con nome completo e titolo, età e ruolo.
   - appearance: corporatura, volto, capelli, occhi, abiti ed equipaggiamento.
   - personality: indole, valori, abitudini, cosa desidera e cosa teme.
-  - weakness: un difetto che lo mette in difficoltà, in una frase.
+  - strengths: ciò in cui eccelle, in una frase.
+  - weakness: i difetti o i limiti che lo mettono in difficoltà, in una frase.
   - speech: tono, ritmo ed espressioni ricorrenti, in una frase.
   - home: l'id del luogo, scelto da world_locations, in cui vive o che frequenta; null se nessuno è adatto.
   - fame: ciò che si dice di lui, senza segreti, al massimo in tre zone. In area indica l'id del luogo da

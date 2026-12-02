@@ -63,6 +63,14 @@ def prior_knowledge(project: Project, world: str, knower: PublicFace, others: li
     return {face.name: text for face in faces if (text := known_text(knower, face))}
 
 
+def known_lines(knower: PublicFace, npcs: list[PublicFace]) -> list[tuple[PublicFace, str]]:
+    """Each NPC with a public section the knower has no relation with, and what it has heard of them, maybe nothing."""
+    return [
+        (known, known_text(knower, known)) for known in npcs
+        if known is not knower and known.fame and ("characters", known.slug) not in knower.relations
+    ]
+
+
 def knowledge_section(project: Project, session: Session, present: list[str], language: Language) -> str:
     """For the narrator: what each person of the scene knows of the NPCs present who have a public section.
 
@@ -72,10 +80,8 @@ def knowledge_section(project: Project, session: Session, present: list[str], la
     player = replace(public_face(project, session.world, "players", session.player), name=prompt_text("knowledge.player", language))
     lines = []
     for knower in [*npcs, player]:
-        for known in npcs:
-            if known is knower or not known.fame or ("characters", known.slug) in knower.relations:
-                continue
-            if text := known_text(knower, known):
+        for known, text in known_lines(knower, npcs):
+            if text:
                 lines.append(prompt_text("knowledge.heard", language, knower=knower.name, known=known.name, text=text))
             else:
                 lines.append(prompt_text("knowledge.unknown", language, knower=knower.name, known=known.name))

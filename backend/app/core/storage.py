@@ -12,7 +12,17 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
-from app.core.cards import FIRST_HEADING, Card, CardData, Fame, Relation, parse_card, without_front_matter
+from app.core.cards import (
+    FIRST_HEADING,
+    Card,
+    CardData,
+    Fame,
+    Relation,
+    body_field,
+    parse_card,
+    split_card,
+    without_front_matter,
+)
 from app.core.models import (
     LOCATION_ID_PATTERN,
     PLAYER_SEAT,
@@ -211,7 +221,9 @@ class Project:
     def data_text(self, world: Slug, data: CardData, language: Language) -> str:
         blocks = [
             f"{translate(language, key)}: {value}"
-            for key, value in (("card.weakness", data.weakness), ("card.speech", data.speech)) if value
+            for key, value in (
+                ("card.strengths", data.strengths), ("card.weakness", data.weakness), ("card.speech", data.speech),
+            ) if value
         ]
         public = [f"{translate(language, 'card.home')}: {self.place_name(world, data.home)}"] if data.home else []
         if data.reputation:
@@ -249,6 +261,29 @@ class Project:
                 where = translate(language, "card.known_in", place=self.place_name(world, entry.place))
             paragraphs.append(f"{where}: {MARKDOWN_LINK.sub(r'\1', entry.text)}")
         return "\n\n".join(paragraphs)
+
+    def npc_portrait(self, session: SessionSummary, character: Slug, language: Language) -> str:
+        """What the narrator knows of an NPC who plays its own turns: who it is, its appearance, strengths and
+        weaknesses, and what is said of it where the scene is. Personality, speech and relations stay its own."""
+        card = self.read_card(session.world, "characters", character)
+        title, intro, sections = split_card(MARKDOWN_LINK.sub(r"\1", card.body))
+        blocks = [f"# {title or character}", intro]
+        blocks += [f"## {heading}\n\n{text}" for heading, text in sections if text and body_field(heading) == "appearance"]
+        data = card.data
+        blocks += [
+            f"{translate(language, key)}: {value}"
+            for key, value in (("card.strengths", data.strengths), ("card.weakness", data.weakness)) if value
+        ]
+        local = [entry for entry in data.reputation if entry.everywhere or self.scene_inside(session, entry.place)]
+        if local:
+            blocks.append(self.fame_text(session.world, local, language))
+        return "\n\n".join(block for block in blocks if block)
+
+    @staticmethod
+    def scene_inside(session: SessionSummary, area: str) -> bool:
+        """Whether the scene's location is the area or a location inside it; a temporary scene is in no area."""
+        location = session.location if session.custom_location is None else None
+        return location is not None and (location == area or location.startswith(f"{area}/"))
 
     def npc_name(self, session: SessionSummary, character: Slug | None = None) -> str:
         character = character or session.character
@@ -539,7 +574,10 @@ class Project:
         heading = text("narrator.main_npc" if len(present) == 1 else "narrator.scene_npcs")
         presence = []
         for character in session.characters:
-            sheet = self.card(session.world, "characters", character, language)
+            if session.mode == "turns":
+                sheet = self.npc_portrait(session, character, language)
+            else:
+                sheet = self.card(session.world, "characters", character, language)
             name = FIRST_HEADING.search(sheet)
             name = name[1].strip() if name else character
             if character not in present:

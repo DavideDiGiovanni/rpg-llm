@@ -78,7 +78,14 @@ turns.passed: "{name}, passes"
 turns.present: "# Present"
 turns.player: "- {name}: the player character."
 turns.npc: "- {name}: NPC with a card, plays their own turns."
-turns.reputation: "# What you have heard about the player character"
+turns.portraits: "Of these NPCs you know only the outline in the prompt: their character, way of speaking, relationships and memories are their own. Tell how they act from what they do in their turns."
+turns.here: |-
+  # Who is here
+  What you know of each person present, besides your card.
+turns.relation: "Your relationship: {text}"
+turns.heard: "What is said of them around: \"{text}\""
+turns.unknown: "You know nothing of them beyond what you see or discover in play."
+turns.shared: "What you remember involving them:"
 turns.yours: "# Your turn: you are {name}"
 turns.write: "Now write {name}'s turn in the first person, as {name}, or pass."
 turn_entrance.now: "Bring {names} into the scene now. Start again from the last narrated moment and from the established facts. The request is out of game."

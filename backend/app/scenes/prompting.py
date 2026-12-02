@@ -44,10 +44,14 @@ def group_instructions(language: Language, prompt: PromptName, names: list[str])
 
 
 def recorded_state(project: Project, session: Session, settings: Settings) -> str:
-    """What the narrator receives from the campaign: the world state and the NPCs' memories."""
+    """What the narrator receives from the campaign: the world state and, unless the NPCs play their own turns, their
+    memories."""
     sections = []
     budget = min(1024, settings.game.options.num_ctx // 10)
-    for name, build in (("world state", world_context), ("memories", memory_context)):
+    sources = [("world state", world_context)]
+    if session.mode != "turns":
+        sources.append(("memories", memory_context))
+    for name, build in sources:
         try:
             sections.append(build(project, session, budget, settings.language))
         except (ProjectDataError, OSError) as error:
@@ -64,11 +68,13 @@ def scene_prompt(
         character for character in session.characters
         if character not in session.character_exits or character in (leaving or ())
     ]
-    try:
-        knowledge = knowledge_section(project, session, present, settings.language)
-    except (ProjectDataError, OSError) as error:
-        logger.warning("Could not load what the characters know of each other for scene %s. %s", session.id, error)
-        knowledge = ""
+    knowledge = ""
+    # In a scene in turns what each NPC knows of the others reaches only its own turns.
+    if session.mode != "turns":
+        try:
+            knowledge = knowledge_section(project, session, present, settings.language)
+        except (ProjectDataError, OSError) as error:
+            logger.warning("Could not load what the characters know of each other for scene %s. %s", session.id, error)
     return "\n\n".join(part for part in (scene, knowledge, recorded) if part)
 
 

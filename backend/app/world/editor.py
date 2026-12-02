@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.core.cards import (
     EVERYWHERE,
     FIRST_HEADING,
+    NPC_KEYS,
     Card,
     CardData,
     Fame,
@@ -103,6 +104,7 @@ class CharacterForm(BaseModel):
     intro: Text = ""
     appearance: Text = ""
     personality: Text = ""
+    strengths: Line = ""
     weakness: Line = ""
     speech: Line = ""
     public: PublicForm = Field(default_factory=PublicForm)
@@ -275,7 +277,8 @@ class WorldCards:
         title, intro, sections = split_card(card.body)
         data = card.data
         form = CharacterForm(
-            name=title or slug, intro=plain_text(intro), weakness=one_line(data.weakness), speech=one_line(data.speech),
+            name=title or slug, intro=plain_text(intro), strengths=one_line(data.strengths),
+            weakness=one_line(data.weakness), speech=one_line(data.speech),
             public=self.public_form("characters", slug, data, issues),
             relations=[self.relation_row(relation) for relation in data.relations],
         )
@@ -413,6 +416,8 @@ class WorldCards:
             form = character.form
             if not any(entry.text for entry in form.public.fame):
                 add("characters", character.id, "missing", "no_public_text")
+            if not form.strengths:
+                add("characters", character.id, "hint", "no_strengths")
             if not form.weakness:
                 add("characters", character.id, "hint", "no_weakness")
             if not form.speech:
@@ -472,10 +477,10 @@ class WorldCards:
                 blocks += [f"## {headings[field]}", card_text(text)]
         blocks += [render_section(section) for section in form.sections]
         data = existing.data.model_copy(update={
-            **self.public_data(form.public), "weakness": form.weakness, "speech": form.speech,
+            **self.public_data(form.public), "strengths": form.strengths, "weakness": form.weakness, "speech": form.speech,
             "relations": [self.relation(row) for row in form.relations if written(row)],
         })
-        return render_card(Card(data=data, body=joined(*blocks)))
+        return render_card(Card(data=data, body=joined(*blocks)), NPC_KEYS)
 
     def render_player(self, card: Path, form: PlayerForm) -> str:
         data = self.existing_card(card).data.model_copy(update=self.public_data(form.public))

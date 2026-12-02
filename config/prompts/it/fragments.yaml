@@ -78,7 +78,14 @@ turns.passed: "{name}, passa"
 turns.present: "# Presenti"
 turns.player: "- {name}: il personaggio del giocatore."
 turns.npc: "- {name}: PNG con una scheda, gioca i propri turni."
-turns.reputation: "# Cosa hai sentito dire del personaggio del giocatore"
+turns.portraits: "Di questi PNG conosci solo il ritratto nel prompt: carattere, modo di parlare, rapporti e ricordi appartengono a loro. Racconta come agiscono a partire da ciò che fanno nei loro turni."
+turns.here: |-
+  # Chi è qui
+  Ciò che sai di ciascuno dei presenti, oltre alla tua scheda.
+turns.relation: "Il tuo rapporto: {text}"
+turns.heard: "Cosa si dice in giro: «{text}»"
+turns.unknown: "Non ne sai nulla oltre a ciò che vedi o scopri in gioco."
+turns.shared: "Ciò che ricordi che riguarda questa persona:"
 turns.yours: "# Il tuo turno: sei {name}"
 turns.write: "Scrivi adesso il turno di {name} in prima persona, come {name}, oppure passa."
 turn_entrance.now: "Fai entrare in scena adesso {names}. Riparti dall'ultimo istante narrato e dai fatti già stabiliti. La richiesta è fuori gioco."

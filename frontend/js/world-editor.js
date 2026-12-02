@@ -6,7 +6,7 @@
 const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations", "players"];
 // The tab where each check of an NPC shows; the checks of the other cards show on their own tab.
 const CHARACTER_CHECK_TABS = {
-  no_weakness: "characters", no_speech: "characters",
+  no_strengths: "characters", no_weakness: "characters", no_speech: "characters",
   no_public_text: "knowledge", unknown_place: "knowledge",
   one_sided: "relations", broken_link: "relations",
 };
@@ -400,7 +400,7 @@ function setupWorldEditor({ onChanged, openImages }) {
   // Characters
 
   const emptyCharacter = () => ({
-    name: "", intro: "", appearance: "", personality: "", weakness: "", speech: "",
+    name: "", intro: "", appearance: "", personality: "", strengths: "", weakness: "", speech: "",
     public: { home: null, fame: [] }, relations: [], sections: [],
   });
 
@@ -429,7 +429,8 @@ function setupWorldEditor({ onChanged, openImages }) {
       intro: textarea(form.intro, 2),
       appearance: textarea(form.appearance, 4),
       personality: textarea(form.personality, 5),
-      weakness: input(form.weakness),
+      strengths: textarea(form.strengths, 2),
+      weakness: textarea(form.weakness, 2),
       speech: textarea(form.speech, 2),
     };
     const sections = sectionList(form.sections);
@@ -443,6 +444,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     field(t("editor.intro"), fields.intro, t("editor.intro_hint")),
     field(t("editor.appearance"), fields.appearance),
     field(t("editor.personality"), fields.personality, t("editor.personality_hint")),
+    field(t("editor.strengths"), fields.strengths),
     field(t("editor.weakness"), fields.weakness),
     field(t("editor.speech"), fields.speech),
     node("details", { class: "editor-notes", open: Boolean(form.sections.length) },

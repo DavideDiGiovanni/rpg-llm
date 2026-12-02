@@ -24,7 +24,7 @@ OPENING = 1
 def sheet(home=None, area="unknown"):
     return {
         "name": "Marta", "intro": "Figlia del locandiere, giovane cameriera della locanda.", "appearance": "",
-        "personality": "Timida.", "weakness": "arrossisce.", "speech": "", "home": home,
+        "personality": "Timida.", "strengths": "", "weakness": "arrossisce.", "speech": "", "home": home,
         "fame": [{"area": area, "text": "Serve ai tavoli."}, {"area": "everywhere", "text": "Canta bene."}],
         "relations": [{"name": "Lia", "bond": "amica", "feeling": "la ammira."}],
     }
@@ -118,7 +118,8 @@ def test_creating_the_npc_links_its_names_and_brings_it_into_the_scene(project, 
     ))
     assert created.character == "marta"
     assert project.card_path(scene.world, "characters", "marta").read_text(encoding="utf-8") == (
-        "---\nrelations:\n  - character: lia\n    bond: amica\n    feeling: la ammira.\n---\n\n"
+        "---\nstrengths: \"\"\nweakness: \"\"\nrelations:\n  - character: lia\n    bond: amica\n"
+        "    feeling: la ammira.\n---\n\n"
         "# Marta\n\nFiglia del locandiere.\n"
     )
     session = project.read(scene.id)

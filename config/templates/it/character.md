@@ -8,7 +8,8 @@ reputation:
     text: <ciò che si dice di lui lì>
   - place: <id di un'altra zona in cui si parla di lui, come la città o la regione, oppure everywhere>
     text: <ciò che si dice di lui in quella zona; altrimenti togli la voce>
-weakness: <un difetto che lo mette in difficoltà>
+strengths: <ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati; lascia "" se non deciso>
+weakness: <i difetti o i limiti che lo mettono in difficoltà; lascia "" se non deciso>
 speech: <tono, ritmo, espressioni ricorrenti>
 relations:
   # Una voce per persona: character per un PNG, player per un personaggio giocante, name per chi non ha scheda.

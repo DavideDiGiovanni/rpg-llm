@@ -75,7 +75,7 @@ def test_a_world_is_built_step_by_step(endpoints, project):
 def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
     endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Locanda", parent="valdombra", playable=True))
     endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
-        name="Lia", intro="Una guardia.", personality="Severa.", weakness="si fida troppo", speech="frasi brevi",
+        name="Lia", intro="Una guardia.", personality="Severa.", strengths="spada", weakness="si fida troppo", speech="frasi brevi",
         public=PublicForm(home="valdombra/locanda", fame=[
             FameForm(place="valdombra/locanda", text="Beve poco."),
             FameForm(place="valdombra", text="Una guardia onesta."),
@@ -88,7 +88,7 @@ def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
     assert card == (
         "---\nhome: valdombra/locanda\nreputation:\n  - place: valdombra/locanda\n    text: Beve poco.\n"
         "  - place: valdombra\n    text: Una guardia onesta.\n  - place: everywhere\n    text: Porta una spada antica.\n"
-        "weakness: si fida troppo\nspeech: frasi brevi\n---\n\n# Lia\n\nUna guardia.\n\n## Personality\n\nSevera.\n"
+        "strengths: spada\nweakness: si fida troppo\nspeech: frasi brevi\n---\n\n# Lia\n\nUna guardia.\n\n## Personality\n\nSevera.\n"
     )
     face = public_face(project, WORLD, "characters", "lia")
     assert face.home == "valdombra/locanda"
@@ -96,7 +96,7 @@ def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
         ("valdombra/locanda", False, "Beve poco."), ("valdombra", False, "Una guardia onesta."),
         ("everywhere", True, "Porta una spada antica."),
     ]
-    assert "Debolezza: si fida troppo" in project.card(WORLD, "characters", "lia", "it")
+    assert "Punti di forza: spada\n\nPunti di debolezza: si fida troppo" in project.card(WORLD, "characters", "lia", "it")
 
 
 def test_what_is_said_needs_a_place(endpoints):
@@ -155,7 +155,8 @@ def test_names_and_bonds_can_hold_commas_and_colons(endpoints):
 def test_an_unchanged_card_is_written_back_as_it_was(endpoints, project):
     card = project.card_path(WORLD, "characters", "lia")
     text = (
-        "---\nrelations:\n  - name: Sua madre\n    bond: madre\n    feeling: le manca.\nmood: allegra\n---\n\n"
+        "---\nstrengths: \"\"\nweakness: si fida troppo\nrelations:\n  - name: Sua madre\n    bond: madre\n"
+        "    feeling: le manca.\nmood: allegra\n---\n\n"
         "# Lia\n\nUna guardia.\n\n## Carattere\n\nSevera.\n\n## Passato\n\nHa servito il conte.\n"
     )
     card.write_text(text, encoding="utf-8")

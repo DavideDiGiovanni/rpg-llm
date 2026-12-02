@@ -10,7 +10,8 @@ them.
   - intro: a one-line introduction, with full name and title, age and role.
   - appearance: build, face, hair, eyes, clothes and equipment.
   - personality: temperament, values, habits, what they want and what they fear.
-  - weakness: a flaw that gets them into trouble, in one sentence.
+  - strengths: what they excel at, in one sentence.
+  - weakness: the flaws or limits that get them into trouble, in one sentence.
   - speech: tone, pace and recurring expressions, in one sentence.
   - home: the id of the location, chosen from world_locations, where they live or spend their time; null if none
     fits.

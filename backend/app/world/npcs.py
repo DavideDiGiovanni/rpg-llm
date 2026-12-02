@@ -86,6 +86,7 @@ class DraftSheet(BaseModel):
     intro: DraftLine
     appearance: DraftText
     personality: DraftText
+    strengths: DraftLine
     weakness: DraftLine
     speech: DraftLine
     # A location id from the request, or null.
@@ -295,7 +296,8 @@ def draft_form(project: Project, session: Session, sheet: DraftSheet) -> Charact
         relations.append(RelationForm(target=target, name=relation.name, bond=relation.bond, text=relation.feeling))
     return CharacterForm(
         name=sheet.name, intro=sheet.intro, appearance=sheet.appearance, personality=sheet.personality,
-        weakness=sheet.weakness, speech=sheet.speech, public=PublicForm(home=home, fame=fame), relations=relations,
+        strengths=sheet.strengths, weakness=sheet.weakness, speech=sheet.speech, public=PublicForm(home=home, fame=fame),
+        relations=relations,
     )
 
 

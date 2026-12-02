@@ -1,7 +1,7 @@
 """The structured data of the cards of NPCs and player characters, in a YAML front matter with English keys.
 
 A card is a Markdown file. Its front matter, between two `---` lines at the top, holds what the app reads: where the
-character lives, what is said of it area by area, its weakness, its way of speaking and its relationships, with places
+character lives, what is said of it area by area, its strengths and weaknesses, its way of speaking and its relationships, with places
 named by location id and people by card id. The body after it, from the `#` title, is free text in the world's language.
 """
 
@@ -69,6 +69,7 @@ class CardData(BaseModel):
 
     home: Text | None = None
     reputation: list[Fame] = Field(default_factory=list)
+    strengths: Text = ""
     weakness: Text = ""
     speech: Text = ""
     relations: list[Relation] = Field(default_factory=list)
@@ -91,7 +92,7 @@ def represent_text(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
     """Several lines as a block; a text that needs quotes in double quotes, so an apostrophe stays as it is."""
     if "\n" in value:
         style = "|"
-    elif not dumper.analyze_scalar(value).allow_block_plain:
+    elif not value or not dumper.analyze_scalar(value).allow_block_plain:
         style = '"'
     else:
         style = None
@@ -117,8 +118,17 @@ def parse_card(text: str, label: str) -> Card:
     return Card(data=data, body=text[match.end():].strip())
 
 
-def render_card(card: Card) -> str:
-    data = card.data.model_dump(exclude_defaults=True)
+# Keys an NPC card always writes, even empty, so that a card written by hand shows them to fill.
+NPC_KEYS = ("strengths", "weakness")
+
+
+def render_card(card: Card, always: tuple[str, ...] = ()) -> str:
+    """The card as Markdown with its front matter; the keys in always are written even when empty."""
+    written = card.data.model_dump(exclude_defaults=True)
+    data = {
+        key: written[key] if key in written else getattr(card.data, key)
+        for key in card.data.model_dump() if key in written or key in always
+    }
     dumped = yaml.dump(data, Dumper=CardDumper, allow_unicode=True, sort_keys=False, width=1_000_000)
     front = f"---\n{dumped}---\n\n" if data else ""
     return f"{front}{card.body.strip()}\n"

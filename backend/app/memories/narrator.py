@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from itertools import zip_longest
 
@@ -54,8 +55,12 @@ class CharacterContext:
 
 def memory_context(
     project: Project, session: Session, budget: int, language: Language, characters: list[Slug] | None = None,
+    exclude: Collection[Slug] = (),
 ) -> str:
-    """Choose from the distinct archives of the present NPCs, or of the given ones, under one context budget."""
+    """Choose from the distinct archives of the present NPCs, or of the given ones, under one context budget.
+
+    The memories and profile sections in exclude are left out: the prompt already holds them elsewhere.
+    """
     if not session.characters:
         return ""
     location = ", ".join(project.scene_location_names(session))
@@ -69,9 +74,13 @@ def memory_context(
         except (OSError, ProjectDataError) as error:
             logger.warning("Could not load memories for %s in scene %s. %s", character, session.id, error)
             continue
-        remembered = [entry for entry in archive.entries if entry.status == "approved" and not faded(entry, session.date)]
+        remembered = [
+            entry for entry in archive.entries
+            if entry.status == "approved" and not faded(entry, session.date) and entry.id not in exclude
+        ]
+        profile = [version for version in current_profile(archive) if version.id not in exclude]
         contexts.append(CharacterContext(
-            npc, current_profile(archive), remembered, notes,
+            npc, profile, remembered, notes,
             scene_focus(project, session, location, npc, character, people=people), language,
         ))
 

@@ -1,13 +1,16 @@
 import json
+from datetime import UTC, datetime
 
 import pytest
 
 from app.core.cards import without_front_matter
 from app.core.models import NARRATOR_SEAT, PLAYER_SEAT, Message, SceneSelection, Session
-from app.core.storage import without_title
+from app.core.storage import NPC_NOTES, without_title
 from app.i18n import AppError
 from app.llm.provider import ChatResult
 from app.main import create_app
+from app.memories.archive import save_archive
+from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
 from app.scenes.context import game_messages
 from app.scenes.routes import (
     MessageDeletion,
@@ -398,3 +401,137 @@ def test_an_npc_hears_only_the_reputation_of_where_it_lives(project, turns_scene
 
     seen = "\n".join(message["content"] for message in players.requests[0])
     assert "Paga sempre i debiti." in seen and "Ha rotto il ponte." not in seen
+
+
+LIA_CARD = """---
+home: valdombra
+reputation:
+  - place: valdombra
+    text: Una guardia onesta.
+  - place: valdombra/locanda
+    text: Beve al bancone.
+strengths: Tira di spada come nessuno.
+weakness: ""
+speech: Frasi brevi.
+relations:
+  - character: berto
+    bond: amica
+    feeling: Lo crede un ladro.
+---
+
+# Lia
+
+Lia, guardia di Valdombra.
+
+## Aspetto
+
+Porta una spada antica.
+
+## Carattere
+
+Teme di deludere il padre.
+"""
+
+
+@pytest.fixture
+def cards(project, berto):
+    project.card_path("mondo-senza-nome", "characters", "lia").write_text(LIA_CARD, encoding="utf-8")
+    project.card_path("mondo-senza-nome", "characters", berto).write_text(
+        "---\nhome: valdombra\nreputation:\n  - place: valdombra\n    text: Annacqua il vino.\n---\n\n"
+        "# Berto\n\nIl locandiere, custode di un segreto.\n",
+        encoding="utf-8",
+    )
+
+
+def narrator_system(project, scene):
+    """The narrator's system prompt once the player has spoken and the NPCs skipped their turns."""
+    players = Players("*Il fuoco crepita.*")
+    endpoints = routes(project, players)
+    move = endpoints["/api/sessions/{session_id}/turns/move"]
+    scene = move(scene.id, TurnMove(expected_message_count=1, action="take"))
+    scene = endpoints["/api/sessions/{session_id}/turns/player"](
+        scene.id, PlayerMessage(expected_message_count=1, content="Saluto la sala."),
+    )
+    move(scene.id, TurnMove(expected_message_count=2, action="skip"))
+    move(scene.id, TurnMove(expected_message_count=2, action="skip"))
+    drain(endpoints["/api/sessions/{session_id}/turns/play"](scene.id, TurnPlay(expected_message_count=2)))
+    return players.requests[0][0]["content"]
+
+
+@pytest.mark.usefixtures("cards")
+def test_the_narrator_of_a_scene_in_turns_gets_only_a_portrait_of_each_npc(project, turns_scene):
+    (project.npc_campaign_dir(turns_scene, "lia") / NPC_NOTES).parent.mkdir(parents=True, exist_ok=True)
+    (project.npc_campaign_dir(turns_scene, "lia") / NPC_NOTES).write_text("Nasconde una lettera.", encoding="utf-8")
+
+    system = narrator_system(project, turns_scene)
+
+    for seen in (
+        "Lia, guardia di Valdombra.", "Porta una spada antica.", "Punti di forza: Tira di spada come nessuno.",
+        "Una guardia onesta.", "Il locandiere, custode di un segreto.", "Annacqua il vino.",
+    ):
+        assert seen in system
+    for hidden in (
+        "Teme di deludere il padre.", "Frasi brevi.", "Lo crede un ladro.", "Beve al bancone.", "Punti di debolezza",
+        "Nasconde una lettera.", "# Cosa sanno",
+    ):
+        assert hidden not in system
+
+
+@pytest.mark.usefixtures("cards")
+def test_the_narrator_mode_keeps_the_full_card(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+
+    prompt = project.prompt(scene, "it")
+
+    assert "Teme di deludere il padre." in prompt and "Lo crede un ladro." in prompt
+
+
+def play_two_turns(project, scene, *replies):
+    """Lia's turn, then Berto's: the last part of each prompt."""
+    players = Players(*replies)
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+    scene = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=1)))[-1]["session"])
+    drain(play(scene.id, TurnPlay(expected_message_count=len(scene.messages))))
+    return [request[-1]["content"] for request in players.requests]
+
+
+@pytest.mark.usefixtures("cards")
+def test_an_npc_turn_knows_who_is_here(project, turns_scene):
+    lia, berto = play_two_turns(project, turns_scene, "«Salve.»", "*Berto annuisce.*")
+
+    assert "# Chi è qui" in lia
+    assert "## Berto\nIl tuo rapporto: Berto, amica: Lo crede un ladro." in lia
+    # The card's relation says more than the rumor.
+    assert "Annacqua il vino." not in lia
+    assert "## Lia\nCosa si dice in giro: «Una guardia onesta.»" in berto
+    assert "Beve al bancone." not in berto
+    player = project.player_name(turns_scene)
+    assert f"## {player}\nNon ne sai nulla oltre a ciò che vedi o scopri in gioco." in berto
+
+
+@pytest.mark.usefixtures("cards")
+def test_shared_memories_and_campaign_relationships_go_with_the_person(project, turns_scene):
+    now = datetime.now(UTC)
+    save_archive(project, turns_scene, MemoryArchive(
+        entries=[
+            MemoryEntry(
+                id=f"m{index}", session=turns_scene.id, message_numbers=[1], status="approved",
+                source="vissuto in prima persona", text=text, evidence=[],
+            )
+            for index, text in enumerate(["Berto mi ha offerto da bere", "Ho pattugliato le mura"])
+        ],
+        profile=[ProfileVersion(
+            id="r-berto", person="Berto", text="Ora si fida di lui.", origin="manual", status="approved", created_at=now,
+        )],
+    ), "lia")
+
+    lia, _berto = play_two_turns(project, turns_scene, "«Salve.»", "*Berto annuisce.*")
+
+    berto_block = lia.split("## Berto\n", 1)[1]
+    assert berto_block.startswith("Il tuo rapporto: Ora si fida di lui.\nCiò che ricordi che riguarda questa persona:\n")
+    assert "- Berto mi ha offerto da bere." in berto_block
+    # Each memory appears once: the rest stays in the general memories.
+    assert lia.count("Berto mi ha offerto da bere") == 1 and lia.count("Ora si fida di lui.") == 1
+    # The campaign relationship replaces the card's in the block; the card stays whole above it.
+    assert "Lo crede un ladro." not in berto_block.split("\n\n", 1)[0]
+    assert "Ho pattugliato le mura." in lia
