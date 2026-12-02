@@ -1,7 +1,8 @@
 """The world editor: every card of a world as a form, written back in the Markdown format of the templates.
 
 The cards stay Markdown files that the app reads and anyone can edit by hand. The editor parses them into fields and
-renders the fields back, writing the links between cards itself. Sections it does not know are kept as notes.
+renders the fields back, writing the links between cards itself. Sections it does not know are kept as extra sections.
+The fields hold plain text: one line per list item and a blank line between paragraphs, with no Markdown marks.
 """
 
 import os
@@ -45,6 +46,9 @@ SECTION_HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 LABELED_PARAGRAPH = re.compile(r"^(Debolezza|Modo di parlare):[ \t]*(.*)$", re.DOTALL)
 # The app splits a relation line at its first comma and first colon, and a card title is the label of its links.
 SEPARATORS = re.compile(r"[,:]")
+LIST_ITEM = re.compile(r"^[-*+][ \t]+")
+HEADING_LINE = re.compile(r"^#+[ \t]*")
+BOLD = re.compile(r"\*\*(.+?)\*\*")
 WORLDS = "/api/editor/worlds"
 # Guards every save: a character's save also rewrites the cards of the people it relates to.
 EDITOR_LOCK = Lock()
@@ -85,6 +89,11 @@ class RelationForm(RelationSide):
     reverse: RelationSide | None = None
 
 
+class CardSection(BaseModel):
+    title: Name
+    text: Text = ""
+
+
 class CharacterForm(BaseModel):
     name: Name
     intro: Text = ""
@@ -94,8 +103,10 @@ class CharacterForm(BaseModel):
     speech: Line = ""
     public: PublicForm = Field(default_factory=PublicForm)
     relations: list[RelationForm] = Field(default_factory=list)
-    # The card's sections the editor has no field for, as Markdown.
-    notes: Text = ""
+    # The card's sections the editor has no field for.
+    sections: list[CardSection] = Field(default_factory=list)
+    # Lines of the Rapporti section that are not relations, kept as they are after the relations.
+    relations_note: Text = ""
 
 
 class PlayerForm(BaseModel):
@@ -120,9 +131,7 @@ class NewLocation(LocationForm):
     parent: LocationId | None = None
 
 
-class LoreSection(BaseModel):
-    title: Name
-    text: Text = ""
+class LoreSection(CardSection):
     # A section of the world template, which the editor always shows; the others can be renamed and removed.
     fixed: bool = False
     # The template's guidance for a fixed section.
@@ -204,6 +213,44 @@ def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
+def plain_text(markdown: str) -> str:
+    """Card text as a field shows it: a list item per line, each paragraph on one line, no Markdown marks."""
+    blocks = []
+    for block in paragraphs(markdown):
+        lines: list[str] = []
+        joinable = False
+        for raw in block.splitlines():
+            line = BOLD.sub(r"\1", raw.strip())
+            if not line:
+                continue
+            if item := LIST_ITEM.match(line):
+                lines.append(line[item.end():])
+                joinable = False
+            elif heading := HEADING_LINE.match(line):
+                lines.append(line[heading.end():])
+                joinable = False
+            elif joinable:
+                # A paragraph wrapped over several lines.
+                lines[-1] += f" {line}"
+            else:
+                lines.append(line)
+                joinable = True
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def card_text(text: str) -> str:
+    """A field's plain text as card Markdown: a block of several lines is a list, a single line a paragraph."""
+    blocks = []
+    for block in paragraphs(text):
+        # Marks at the start of a line would turn it into a heading or a list item of their own.
+        lines = [HEADING_LINE.sub("", LIST_ITEM.sub("", line.strip())) for line in block.splitlines()]
+        lines = [line for line in lines if line]
+        if lines:
+            blocks.append(lines[0] if len(lines) == 1 else "\n".join(f"- {line}" for line in lines))
+    return "\n\n".join(blocks)
+
+
 def relative_link(card: Path, target: Path, label: str) -> str:
     return f"[{label}]({Path(os.path.relpath(target, card.parent)).as_posix()})"
 
@@ -229,9 +276,14 @@ class WorldCards:
 
     def read_character(self, slug: Slug, issues: Issues) -> CharacterForm:
         path = self.project.card_path(self.world, "characters", slug)
-        title, intro, sections = split_card(read_text(path))
-        fields = {"appearance": [], "personality": [], "notes": []}
-        form = CharacterForm(name=title or slug, intro=intro)
+        return self.parse_character(path, read_text(path), issues)
+
+    def parse_character(self, path: Path, card: str, issues: Issues) -> CharacterForm:
+        """An NPC's card text as a form, its links read relative to the card's path."""
+        slug = path.parent.name
+        title, intro, sections = split_card(card)
+        fields = {"appearance": [], "personality": [], "relations_note": []}
+        form = CharacterForm(name=title or slug, intro=plain_text(intro))
         for heading, text in sections:
             match name_key(heading):
                 case "aspetto":
@@ -244,16 +296,16 @@ class WorldCards:
                         else:
                             fields["personality"].append(paragraph)
                 case "cosa si sa in giro":
-                    form.public = self.read_public("characters", slug, issues)
+                    form.public = self.read_public("characters", path, card, issues)
                 case "rapporti":
                     form.relations = self.read_relations(text)
                     others = [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("-")]
-                    fields["notes"].extend(others)
+                    fields["relations_note"].extend(others)
                 case _:
-                    fields["notes"].append(f"## {heading}\n\n{text}")
-        form.appearance = joined(*fields["appearance"])
-        form.personality = joined(*fields["personality"])
-        form.notes = joined(*fields["notes"])
+                    form.sections.append(CardSection(title=heading, text=plain_text(text)))
+        form.appearance = plain_text(joined(*fields["appearance"]))
+        form.personality = plain_text(joined(*fields["personality"]))
+        form.relations_note = "\n".join(fields["relations_note"])
         return form
 
     def read_relations(self, section: str) -> list[RelationForm]:
@@ -266,31 +318,33 @@ class WorldCards:
                 ))
         return rows
 
-    def read_public(self, kind: CastKind, slug: Slug, issues: Issues) -> PublicForm:
-        public = self.project.public_card(self.world, kind, slug)
+    def read_public(self, kind: CastKind, path: Path, card: str, issues: Issues) -> PublicForm:
+        slug = path.parent.name
+        public = self.project.parse_public(self.world, path, card)
         unknown = [entry.value for entry in public.fame if entry.value and not entry.everywhere and entry.place is None]
         if public.home_value and public.home is None:
             unknown.insert(0, public.home_value)
         for value in unknown:
             issues.append(EditorCheck(kind=kind, id=slug, severity="error", key="unknown_place", params={"place": value}))
         return PublicForm(home=public.home, fame=[
-            FameForm(place=entry.place, everywhere=entry.everywhere, text=entry.text) for entry in public.fame
+            FameForm(place=entry.place, everywhere=entry.everywhere, text=plain_text(entry.text)) for entry in public.fame
         ])
 
     def read_player(self, slug: Slug, issues: Issues) -> PlayerForm:
         path = self.project.card_path(self.world, "players", slug)
-        title, intro, sections = split_card(read_text(path))
+        card = read_text(path)
+        title, intro, sections = split_card(card)
         description = [intro]
         public = PublicForm()
         for heading, text in sections:
             if name_key(heading) == name_key(PUBLIC_HEADING):
-                public = self.read_public("players", slug, issues)
+                public = self.read_public("players", path, card, issues)
             else:
                 description.append(f"## {heading}\n\n{text}")
         notes = path.with_name(PRIVATE_NOTES)
         return PlayerForm(
-            name=title or slug, description=joined(*description), public=public,
-            private_notes=read_text(notes) if notes.is_file() else "",
+            name=title or slug, description=plain_text(joined(*description)), public=public,
+            private_notes=plain_text(read_text(notes)) if notes.is_file() else "",
         )
 
     def read_location(self, location: LocationId) -> LocationForm:
@@ -308,7 +362,7 @@ class WorldCards:
         else:
             opening_text = opening or ""
         return LocationForm(
-            name=title or self.project.location_name(self.world, location), description=body,
+            name=title or self.project.location_name(self.world, location), description=plain_text(body),
             playable=opening is not None, opening=italic_text(opening_text),
         )
 
@@ -316,7 +370,7 @@ class WorldCards:
         """The world card in sections: those of the template first, in the card's order, then the others."""
         title, intro, sections = split_card(self.project.world_card(self.world))
         return LoreForm(
-            name=title or self.world, intro=intro, intro_hint=template_intro(self.project),
+            name=title or self.world, intro=plain_text(intro), intro_hint=template_intro(self.project),
             sections=lore_sections(self.project, sections),
         )
 
@@ -428,11 +482,11 @@ class WorldCards:
         return relative_link(card, self.project.card_path(self.world, target.kind, target.id), title)
 
     def render_character(self, card: Path, form: CharacterForm) -> str:
-        blocks = [f"# {form.name}", form.intro]
+        blocks = [f"# {form.name}", card_text(form.intro)]
         if form.appearance:
-            blocks += ["## Aspetto", form.appearance]
+            blocks += ["## Aspetto", card_text(form.appearance)]
         character = joined(
-            form.personality,
+            card_text(form.personality),
             f"Debolezza: {form.weakness}" if form.weakness else "",
             f"Modo di parlare: {form.speech}" if form.speech else "",
         )
@@ -440,9 +494,9 @@ class WorldCards:
             blocks += ["## Carattere", character]
         blocks.append(self.render_public(card, form.public))
         lines = [self.relation_line(card, row.target, row.name, row) for row in form.relations if written(row)]
-        if lines:
-            blocks += [f"## {RELATIONS_HEADING}", "\n".join(lines)]
-        blocks.append(form.notes)
+        if lines or form.relations_note:
+            blocks += [f"## {RELATIONS_HEADING}", "\n".join(lines), form.relations_note]
+        blocks += [render_section(section) for section in form.sections]
         return joined(*blocks) + "\n"
 
     def relation_line(self, card: Path, target: CardLink | None, name: str, side: RelationSide) -> str:
@@ -450,11 +504,11 @@ class WorldCards:
         return f"- {who}" + (f", {side.bond}" if side.bond else "") + (f": {one_line(side.text)}" if side.text else "")
 
     def render_player(self, card: Path, form: PlayerForm) -> str:
-        return joined(f"# {form.name}", form.description, self.render_public(card, form.public)) + "\n"
+        return joined(f"# {form.name}", card_text(form.description), self.render_public(card, form.public)) + "\n"
 
     def render_public(self, card: Path, public: PublicForm) -> str:
         """«Vive a» and what is said there, then a «Noto a» line before what is said in each other area."""
-        entries = [entry for entry in public.fame if entry.text]
+        entries = [entry.model_copy(update={"text": card_text(entry.text)}) for entry in public.fame if entry.text]
         at_home = [entry.text for entry in entries if public.home and not entry.everywhere and entry.place == public.home]
         others = [entry for entry in entries if entry.everywhere or entry.place != public.home]
         if not public.home and not entries:
@@ -518,14 +572,14 @@ class WorldCards:
             card = self.project.card_path(self.world, "players", slug)
         else:
             self.write(card, markdown)
-        self.write_or_remove(card.with_name(PRIVATE_NOTES), form.private_notes)
+        self.write_or_remove(card.with_name(PRIVATE_NOTES), card_text(form.private_notes))
         return slug
 
     def save_location(self, location: LocationId, form: LocationForm) -> None:
         if location not in self.folders:
             raise AppError("error.editor.unknown_location", status_code=422, location=location)
         folder = self.project.location_dir(self.world) / location
-        self.write(folder / LOCATION_CARD, joined(f"# {form.name}", form.description))
+        self.write(folder / LOCATION_CARD, joined(f"# {form.name}", card_text(form.description)))
         kept, dropped = (LOCATION_OPENING, SUSPENDED_OPENING) if form.playable else (SUSPENDED_OPENING, LOCATION_OPENING)
         if form.playable or form.opening:
             self.write(folder / kept, italic(form.opening))
@@ -535,7 +589,8 @@ class WorldCards:
 
     def add_location(self, form: NewLocation) -> LocationId:
         opening = italic(form.opening) if form.playable else None
-        entry = self.project.create_location(self.world, form.parent, joined(f"# {form.name}", form.description), opening)
+        description = joined(f"# {form.name}", card_text(form.description))
+        entry = self.project.create_location(self.world, form.parent, description, opening)
         directory = self.project.location_dir(self.world)
         if (directory / ORDER_FILE).is_file():
             self.project.save_location_order(self.world, [location.id for location in self.project.locations(self.world)])
@@ -551,7 +606,7 @@ def world_template(project: Project) -> tuple[str, str, list[tuple[str, str]]]:
 
 
 def template_intro(project: Project) -> str:
-    return world_template(project)[1]
+    return plain_text(world_template(project)[1])
 
 
 def template_sections(project: Project) -> list[tuple[str, str]]:
@@ -560,9 +615,9 @@ def template_sections(project: Project) -> list[tuple[str, str]]:
 
 
 def lore_sections(project: Project, sections: list[tuple[str, str]]) -> list[LoreSection]:
-    hints = {name_key(title): (title, hint) for title, hint in template_sections(project)}
+    hints = {name_key(title): (title, plain_text(hint)) for title, hint in template_sections(project)}
     found = [
-        LoreSection(title=title, text=text, fixed=name_key(title) in hints, hint=hints.get(name_key(title), ("", ""))[1])
+        LoreSection(title=title, text=plain_text(text), fixed=name_key(title) in hints, hint=hints.get(name_key(title), ("", ""))[1])
         for title, text in sections
     ]
     present = {name_key(section.title) for section in found}
@@ -570,9 +625,13 @@ def lore_sections(project: Project, sections: list[tuple[str, str]]) -> list[Lor
     return [*found, *missing]
 
 
+def render_section(section: CardSection) -> str:
+    """A section with text; an empty one is not written."""
+    return joined(f"## {section.title}", card_text(section.text)) if section.text else ""
+
+
 def render_lore(form: LoreForm) -> str:
-    sections = [joined(f"## {section.title}", section.text) for section in form.sections if section.text]
-    return joined(f"# {form.name}", form.intro, *sections)
+    return joined(f"# {form.name}", card_text(form.intro), *(render_section(section) for section in form.sections))
 
 
 def written(row: RelationForm) -> bool:

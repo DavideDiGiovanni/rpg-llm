@@ -51,7 +51,9 @@ mondi/<world>/
   file exists.
 
 The app's **World** window edits the same files as forms and writes them in this format, links included:
-a world built or changed there needs no conversion.
+a world built or changed there needs no conversion. Its fields are plain text, so keep the cards' text
+plain too: paragraphs and `- ` lists only, no bold, italics (except in `opening.md`) or headings below `##`;
+the window drops those marks at the first save.
 
 ## Cards
 

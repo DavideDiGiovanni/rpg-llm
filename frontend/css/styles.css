@@ -2295,10 +2295,6 @@ details[open] > summary.people-card-header::before {
   margin-bottom: 0;
 }
 
-.editor-markdown {
-  font: 0.88rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
 .editor-card {
   display: grid;
   gap: 0.6rem;

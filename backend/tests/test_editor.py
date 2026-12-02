@@ -5,6 +5,7 @@ import pytest
 from app.i18n import AppError
 from app.world.aliases import CardLink
 from app.world.editor import (
+    CardSection,
     CharacterForm,
     FameForm,
     LocationForm,
@@ -131,7 +132,8 @@ def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
         target=CardLink(kind="characters", id="berto"), name="Berto", reverse=RelationSide(bond="collega", text="la stima."),
     )]
     assert ("berto", "one_sided") in {(check.id, check.key) for check in editor.checks}
-    assert "Rapporti" not in endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia).characters[1].form.notes
+    saved = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia).characters[1].form
+    assert not saved.sections and not saved.relations_note
 
 
 def test_names_with_separators_are_refused(endpoints):
@@ -142,19 +144,43 @@ def test_names_with_separators_are_refused(endpoints):
     assert error.value.key == "error.editor.separators"
 
 
-def test_unknown_sections_are_kept_as_notes(endpoints, project):
+def test_unknown_sections_are_kept_as_sections(endpoints, project):
     card = project.card_path(WORLD, "characters", "lia")
     card.write_text(
-        "# Lia\n\nUna guardia.\n\n## Passato\n\nHa servito il conte.\n\n## Rapporti\n\n- Sua madre, madre: le manca.\n",
+        "# Lia\n\nUna guardia.\n\n## Passato\n\nHa servito il conte.\n\n"
+        "## Rapporti\n\n- Sua madre, madre: le manca.\nAltri parenti lontani.\n",
         encoding="utf-8",
     )
 
     lia = next(view.form for view in endpoints["GET /{world}"](WORLD).characters if view.id == "lia")
-    assert lia.notes == "## Passato\n\nHa servito il conte."
+    assert lia.sections == [CardSection(title="Passato", text="Ha servito il conte.")]
+    assert lia.relations_note == "Altri parenti lontani."
     endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia)
 
     assert card.read_text(encoding="utf-8") == (
-        "# Lia\n\nUna guardia.\n\n## Rapporti\n\n- Sua madre, madre: le manca.\n\n## Passato\n\nHa servito il conte.\n"
+        "# Lia\n\nUna guardia.\n\n## Rapporti\n\n- Sua madre, madre: le manca.\n\nAltri parenti lontani.\n\n"
+        "## Passato\n\nHa servito il conte.\n"
+    )
+
+
+def test_fields_hold_plain_text(endpoints, project):
+    path = project.worlds_dir / WORLD / "lore.md"
+    path.write_text(
+        "# Mondo\n\nUn mondo\ndi valli.\n\n## Geografia\n\n- **Valdombra**: una valle.\n- **Colli**: pascoli.\n\n"
+        "### Il fiume\n\nScorre a sud.\n",
+        encoding="utf-8",
+    )
+
+    lore = endpoints["GET /{world}"](WORLD).lore
+    assert lore.intro == "Un mondo di valli."
+    geography = next(section for section in lore.sections if section.title == "Geografia")
+    assert geography.text == "Valdombra: una valle.\nColli: pascoli.\n\nIl fiume\n\nScorre a sud."
+
+    geography.text += "\n\n# Non un titolo\nMa un elenco"
+    endpoints["PUT /{world}/lore"](WORLD, lore)
+    assert path.read_text(encoding="utf-8").startswith(
+        "# Mondo\n\nUn mondo di valli.\n\n## Geografia\n\n- Valdombra: una valle.\n- Colli: pascoli.\n\n"
+        "Il fiume\n\nScorre a sud.\n\n- Non un titolo\n- Ma un elenco\n"
     )
 
 

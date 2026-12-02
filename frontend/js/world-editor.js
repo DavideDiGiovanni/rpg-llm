@@ -272,20 +272,9 @@ function setupWorldEditor({ onChanged, openImages }) {
     const lore = data?.lore ?? loreTemplate;
     const name = input(data ? lore.name : "", { required: true, maxlength: 200 });
     const intro = textarea(lore.intro, 3, { placeholder: lore.intro_hint });
-    const sections = node("div", { class: "editor-sections" }, lore.sections.map(sectionField));
-    const add = node("button", { type: "button", class: "secondary" }, `+ ${t("editor.add_section")}`);
-    add.addEventListener("click", () => {
-      const section = sectionField({ title: "", text: "", fixed: false, hint: "" });
-      sections.append(section);
-      grow(section.querySelector("textarea"));
-      section.querySelector("input").focus();
-      dirty = true;
-    });
+    const sections = sectionList(lore.sections);
     return formElement(() => {
-      const form = {
-        name: name.value, intro: intro.value,
-        sections: [...sections.children].map((section) => section.section()).filter(({ title }) => title.trim()),
-      };
+      const form = { name: name.value, intro: intro.value, sections: sections.value() };
       if (data) {
         save(() => api(`${worldPath()}/lore`, form, "PUT"));
         return;
@@ -298,15 +287,31 @@ function setupWorldEditor({ onChanged, openImages }) {
       });
     },
     checkList(data ? checksFor("world", data.id, "world") : []),
+    node("p", { class: "notice" }, t("editor.text_hint")),
     field(t("common.name"), name),
     field(t("editor.world_intro"), intro),
-    sections, add,
+    sections.element,
     actions(submitButton(data ? t("common.save") : t("editor.create_world"))));
   }
 
-  /** A section of the setting: those of the template keep their title, the others can be renamed or removed. */
+  /** Sections with a title and a text, with a button for a new one; those without a title are left out. */
+  function sectionList(initial) {
+    const sections = node("div", { class: "editor-sections" }, initial.map(sectionField));
+    const add = node("button", { type: "button", class: "secondary" }, `+ ${t("editor.add_section")}`);
+    add.addEventListener("click", () => {
+      const section = sectionField({ title: "", text: "", fixed: false, hint: "" });
+      sections.append(section);
+      grow(section.querySelector("textarea"));
+      section.querySelector("input").focus();
+      dirty = true;
+    });
+    const value = () => [...sections.children].map((section) => section.section()).filter(({ title }) => title.trim());
+    return { element: node("div", {}, sections, add), value };
+  }
+
+  /** A section of a card: those of the template keep their title, the others can be renamed or removed. */
   function sectionField(section) {
-    const text = textarea(section.text, 3, { placeholder: section.hint.replace(/[[\]]/g, "") });
+    const text = textarea(section.text, 3, { placeholder: (section.hint ?? "").replace(/[[\]]/g, "") });
     if (section.fixed) {
       const element = field(section.title, text);
       element.section = () => ({ title: section.title, text: text.value });
@@ -377,7 +382,7 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   const emptyCharacter = () => ({
     name: "", intro: "", appearance: "", personality: "", weakness: "", speech: "",
-    public: { home: null, fame: [] }, relations: [], notes: "",
+    public: { home: null, fame: [] }, relations: [], sections: [], relations_note: "",
   });
 
   /** Save an NPC's card with some fields changed; the other NPCs' cards change only from the Relations tab. */
@@ -407,10 +412,11 @@ function setupWorldEditor({ onChanged, openImages }) {
       personality: textarea(form.personality, 5),
       weakness: input(form.weakness),
       speech: textarea(form.speech, 2),
-      notes: textarea(form.notes, 6, { class: "editor-markdown" }),
     };
+    const sections = sectionList(form.sections);
     return formElement(() => {
-      saveCharacter(id, Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value])));
+      const values = Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value]));
+      saveCharacter(id, { ...values, sections: sections.value() });
     },
     id ? imagesBlock("characters", id, form.name) : null,
     checkList(id ? checksFor("characters", id, "characters") : []),
@@ -420,8 +426,8 @@ function setupWorldEditor({ onChanged, openImages }) {
     field(t("editor.personality"), fields.personality, t("editor.personality_hint")),
     field(t("editor.weakness"), fields.weakness),
     field(t("editor.speech"), fields.speech),
-    node("details", { class: "editor-notes", open: Boolean(form.notes) },
-      node("summary", {}, t("editor.notes")), field(t("editor.notes_field"), fields.notes, t("editor.notes_hint"))),
+    node("details", { class: "editor-notes", open: Boolean(form.sections.length) },
+      node("summary", {}, t("editor.notes")), node("p", { class: "notice" }, t("editor.notes_hint")), sections.element),
     actions(submitButton(id ? t("common.save") : t("editor.create"))));
   }
 

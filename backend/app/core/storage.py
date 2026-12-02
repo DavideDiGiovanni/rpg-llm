@@ -230,7 +230,11 @@ class Project:
     def public_card(self, world: Slug, kind: CastKind, slug: Slug) -> PublicCard:
         """The public section of an NPC's or a player character's card."""
         path = self.card_path(world, kind, slug)
-        section = PUBLIC_SECTION.search(read_text(path)) if path.is_file() else None
+        return self.parse_public(world, path, read_text(path) if path.is_file() else "")
+
+    def parse_public(self, world: Slug, path: Path, card: str) -> PublicCard:
+        """The public section of a card's text, with its links read relative to the card's path."""
+        section = PUBLIC_SECTION.search(card)
         if section is None:
             return PublicCard(home=None, home_value="", fame=[])
         homes = HOME_LINE.findall(section[1])
