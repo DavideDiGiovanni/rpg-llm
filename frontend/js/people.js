@@ -47,6 +47,8 @@ function setupPeople({ campaignId, onChanged }) {
   let data = null;
   let working = false;
   let graph = null;
+  // The people whose card the player has expanded, kept while the list is rebuilt.
+  const expanded = new Set();
 
   const aliases = () => aliasesPath(campaign);
   const positionsKey = () => `gdr.people-positions.${campaign}`;
@@ -171,8 +173,7 @@ function setupPeople({ campaignId, onChanged }) {
     const nameOf = (id) => data.people.find((other) => other.id === id)?.name ?? id;
     const item = document.createElement("li");
     item.className = `people-card ${person.status}`;
-    const header = document.createElement("div");
-    header.className = "people-card-header";
+    const details = [];
     const thumb = document.createElement("img");
     thumb.className = "character-thumb";
     thumb.alt = "";
@@ -186,20 +187,18 @@ function setupPeople({ campaignId, onChanged }) {
     status.className = "memory-evidence";
     status.textContent = person.id === data.player ? t("common.your_character") : PERSON_STATUS[person.status];
     title.append(name, status);
-    header.append(thumb, title, actionMenu(t("common.actions_of", { name: person.name }), personActions(person)));
-    item.append(header);
     const others = person.aliases.filter((alias) => alias !== person.name);
     if (others.length) {
       const aliasLine = document.createElement("p");
       aliasLine.className = "character-copy";
       aliasLine.textContent = t("people.other_names", { names: others.join(", ") });
-      item.append(aliasLine);
+      details.push(aliasLine);
     }
     if (person.situation) {
       const situation = document.createElement("p");
       situation.className = "character-copy";
       situation.textContent = person.situation;
-      item.append(situation);
+      details.push(situation);
     }
     const outgoing = data.relations.filter(({ source }) => source === person.id);
     const incoming = data.relations.filter(({ target }) => target === person.id);
@@ -208,12 +207,29 @@ function setupPeople({ campaignId, onChanged }) {
       entry.textContent = line;
       return entry;
     });
-    item.append(
+    details.push(
       ...relationSection(t("people.thinks_of_others"), [
         ...outgoing.map((relation) => relationItem(relation, nameOf(relation.target))), ...otherLines,
       ]),
       ...relationSection(t("people.others_think"), incoming.map((relation) => relationItem(relation, nameOf(relation.source)))),
     );
+    // The card shows only its header until the player expands it.
+    const header = document.createElement(details.length ? "summary" : "div");
+    header.className = "people-card-header";
+    header.append(thumb, title);
+    if (details.length) {
+      const card = document.createElement("details");
+      card.open = expanded.has(person.id);
+      card.addEventListener("toggle", () => {
+        if (card.open) expanded.add(person.id);
+        else expanded.delete(person.id);
+      });
+      card.append(header, ...details);
+      item.append(card);
+    } else {
+      item.append(header);
+    }
+    item.append(actionMenu(t("common.actions_of", { name: person.name }), personActions(person)));
     return item;
   }
 

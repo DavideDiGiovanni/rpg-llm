@@ -1924,6 +1924,26 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  /* Room for the ⋯ menu in the card's corner. */
+  padding-inline-end: 2.2rem;
+}
+
+summary.people-card-header {
+  list-style: none;
+  cursor: pointer;
+}
+
+summary.people-card-header::-webkit-details-marker {
+  display: none;
+}
+
+summary.people-card-header::before {
+  content: "▸";
+  color: var(--accent);
+}
+
+details[open] > summary.people-card-header::before {
+  content: "▾";
 }
 
 .people-card-header > div {
@@ -1931,11 +1951,13 @@ textarea::placeholder {
   min-width: 0;
 }
 
-.people-card-header .item-menu {
-  position: relative;
+.people-card > .item-menu {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
 }
 
-.people-card-header .item-menu-list {
+.people-card > .item-menu .item-menu-list {
   right: 0;
   left: auto;
 }
