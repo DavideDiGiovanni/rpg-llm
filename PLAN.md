@@ -18,7 +18,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 The numbers refer to [Next phases](#next-phases).
 
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
-- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 23 (first-person memories), 27 (what characters know of each other).
+- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 23 (first-person memories), 27 (what characters know of each other), 28 (World window).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To try in the browser:** the **Options** window and importing on another PC.
 
@@ -54,6 +54,7 @@ The numbers refer to [Next phases](#next-phases).
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
 27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.
+28. **Implemented, to try in the browser.** [World window](docs/design/world-and-characters.md#world-window): building and editing a world from the page, as forms, with a guided creation that resumes from the first step not completed, and the player character's reputation place by place. Next: the model drafts each step, approved like the other proposals.
 
 ## Backlog
 
@@ -146,7 +147,7 @@ Design: [scenes-and-time.md](docs/design/scenes-and-time.md).
 
 Design: [saves-and-options.md](docs/design/saves-and-options.md).
 
-- A **World** tab will be added when the world has content to manage from the page, such as the maps of step 15; at that point **Export world** can move there.
+- **Export world** could move to the **World** window, and the maps of step 15 could be shown there.
 
 ## Documentation
 

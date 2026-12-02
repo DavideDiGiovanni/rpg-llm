@@ -17,9 +17,12 @@ Modo di parlare: [tono, ritmo, espressioni ricorrenti.]
 ## Cosa si sa in giro
 
 Vive a: [luogo del mondo in cui vive o che frequenta]
-Noto a: [luogo in cui è conosciuto, se più ampio di quello in cui vive; altrimenti togli la riga]
 
-[Ciò che la gente del posto sa o dice di lui, senza segreti: è tutto ciò che conosce di lui chi vive in quel luogo.]
+[Ciò che si dice di lui dove vive, senza segreti: lo sa chi vive in quel luogo o in uno al suo interno.]
+
+Noto a: [un'altra zona in cui si parla di lui, come la città o la regione, oppure «ovunque»; altrimenti togli la voce]
+
+[Ciò che si dice di lui in quella zona.]
 
 ## Rapporti
 

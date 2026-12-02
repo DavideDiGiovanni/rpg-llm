@@ -2,7 +2,7 @@ import logging
 import os
 import re
 from collections.abc import Collection
-from contextlib import ExitStack
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -25,7 +25,6 @@ from app.core.models import (
     LocationFolder,
     LocationId,
     LocationLabel,
-    LocationRequest,
     Message,
     MissingFile,
     ProjectDataError,
@@ -39,6 +38,7 @@ from app.core.models import (
     TimeSkip,
     WorldEntry,
 )
+from app.core.names import name_key
 from app.core.story_time import StoryDate
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text
 
@@ -53,11 +53,18 @@ CAST = {
     "characters": ("personaggi", "character.md"),
     "players": ("giocatori", "player.md"),
 }
-PLAYER_REPUTATION = "reputation.md"
 REPUTATION_RULE = (
-    "È ciò che si sa del personaggio del giocatore e presso chi. Un PNG lo conosce se appartiene all'ambiente "
-    "indicato, ovunque si svolga la scena; altrimenti al massimo ne ha sentito parlare vagamente."
+    "È ciò che si dice del personaggio del giocatore, luogo per luogo. Un PNG conosce una voce se vive nel luogo "
+    "indicato o in uno al suo interno, ovunque si svolga la scena; le voci note ovunque le conoscono tutti. "
+    "Gli altri al massimo ne hanno sentito parlare vagamente."
 )
+# The public section of a card: where the character lives and what is said of it, place by place.
+PUBLIC_SECTION = re.compile(r"^##[ \t]+Cosa si sa in giro[ \t]*\n(.*?)(?=^#{1,2}[ \t]|\Z)", re.MULTILINE | re.DOTALL)
+HOME_LINE = re.compile(r"^Vive a:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+FAME_LINE = re.compile(r"^Noto a:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+# The «Noto a» value of what is said everywhere.
+EVERYWHERE = "ovunque"
+LINK_TARGET = re.compile(r"^\[[^\]\n]+\]\(([^)\n]*)\)$")
 LOCATION_CARD = "luogo.md"
 LOCATION_OPENING = "opening.md"
 # The folder of an NPC's, a player character's or a location's images: never the id of a location inside it.
@@ -70,6 +77,27 @@ ORDER_ADAPTER = TypeAdapter(list[str])
 
 
 Entry = TypeVar("Entry", bound=LibraryEntry)
+
+
+@dataclass(frozen=True)
+class FameEntry:
+    """What is said of a character in an area: where it lives, a «Noto a» location, or everywhere."""
+
+    # The location as the card writes it, empty for the text about where the character lives.
+    value: str
+    # The location of the area, None everywhere or when the card names no location of the world.
+    place: str | None
+    everywhere: bool
+    text: str
+
+
+@dataclass(frozen=True)
+class PublicCard:
+    """The public section of a card: «Vive a», then the text known there, then a «Noto a» line before each other area."""
+
+    home: str | None
+    home_value: str
+    fame: list[FameEntry]
 
 
 def demote_headings(markdown: str, levels: int) -> str:
@@ -105,9 +133,7 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_name.casefold()).strip("-")
 
 
-def write_atomically(
-    project_root: Path, destination: Path, data: bytes, *, overwrite: bool = True,
-) -> os.stat_result | None:
+def write_atomically(project_root: Path, destination: Path, data: bytes) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_dir = project_root / ".local" / "writes"
     temporary_dir.mkdir(parents=True, exist_ok=True)
@@ -118,30 +144,9 @@ def write_atomically(
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        if overwrite:
-            temporary.replace(destination)
-        else:
-            published = temporary.stat()
-            destination.hardlink_to(temporary)
-            return published
+        temporary.replace(destination)
     finally:
         temporary.unlink(missing_ok=True)
-
-
-def remove_published_file(path: Path, published: os.stat_result | None) -> None:
-    """Roll back only a file that still matches this request's write."""
-    if published is None:
-        return
-    try:
-        current = path.lstat()
-        if os.path.samestat(current, published) and (current.st_mtime_ns, current.st_size) == (
-            published.st_mtime_ns, published.st_size,
-        ):
-            path.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError as error:
-        logger.warning("Could not roll back creation of %s. %s", path, error)
 
 
 class Project:
@@ -217,10 +222,48 @@ class Project:
         """The card text with each Markdown link reduced to its text: links connect the files, models need the names."""
         return MARKDOWN_LINK.sub(r"\1", read_text(self.card_path(world, kind, slug)))
 
-    def player_reputation(self, world: Slug, player: Slug) -> str:
-        """What is known about the player character and among whom, from the optional reputation.md."""
-        path = self.card_path(world, "players", player).with_name(PLAYER_REPUTATION)
-        return MARKDOWN_LINK.sub(r"\1", read_text(path)) if path.is_file() else ""
+    def public_card(self, world: Slug, kind: CastKind, slug: Slug) -> PublicCard:
+        """The public section of an NPC's or a player character's card."""
+        path = self.card_path(world, kind, slug)
+        section = PUBLIC_SECTION.search(read_text(path)) if path.is_file() else None
+        if section is None:
+            return PublicCard(home=None, home_value="", fame=[])
+        homes = HOME_LINE.findall(section[1])
+        home_value = homes[0] if homes else ""
+        home = self.location_reference(world, path, home_value) if home_value else None
+        lead, *parts = FAME_LINE.split(HOME_LINE.sub("", section[1]))
+        fame = [FameEntry(value="", place=home, everywhere=False, text=lead.strip())]
+        for value, text in zip(parts[::2], parts[1::2]):
+            everywhere = name_key(value) == EVERYWHERE
+            place = None if everywhere else self.location_reference(world, path, value)
+            fame.append(FameEntry(value=value, place=place, everywhere=everywhere, text=text.strip()))
+        return PublicCard(home=home, home_value=home_value, fame=[entry for entry in fame if entry.text])
+
+    def fame_text(self, world: Slug, fame: list[FameEntry]) -> str:
+        """What is said of a character, one paragraph per area, without links."""
+        paragraphs = []
+        for entry in fame:
+            if entry.everywhere:
+                where = "Ovunque"
+            else:
+                place = self.location_name(world, entry.place) if entry.place else MARKDOWN_LINK.sub(r"\1", entry.value)
+                where = f"Presso chi vive a {place}"
+            paragraphs.append(f"{where}: {MARKDOWN_LINK.sub(r'\1', entry.text)}")
+        return "\n\n".join(paragraphs)
+
+    def location_reference(self, world: Slug, card: Path, value: str) -> LocationId | None:
+        """The location a card line names: a link to its folder or card, relative to the card, its id or its name."""
+        if link := LINK_TARGET.match(value):
+            target = (card.parent / link[1]).resolve()
+            if target.suffix == ".md":
+                target = target.parent
+            directory = self.location_dir(world).resolve()
+            if target.is_relative_to(directory):
+                value = target.relative_to(directory).as_posix()
+        folders = self.location_folders(world)
+        return next(
+            (folder.id for folder in folders if value == folder.id or name_key(value) == name_key(folder.name)), None,
+        )
 
     def npc_name(self, session: SessionSummary, character: Slug | None = None) -> str:
         character = character or session.character
@@ -373,55 +416,22 @@ class Project:
             write_atomically(self.root, folder / filename, f"{text}\n".encode("utf-8") if text else b"")
         return LibraryEntry(id=slug, name=name)
 
-    def create_location(self, world: Slug, request: LocationRequest) -> LocationEntry:
-        """Create a new folder or add the missing files to an existing location folder."""
+    def create_location(
+        self, world: Slug, parent: LocationId | None, markdown: str, opening: str | None,
+    ) -> LocationEntry:
+        """Create a location in a new folder inside parent, playable when it has an opening."""
         self.world_card(world)
         directory = self.location_dir(world)
         if directory.resolve() != directory:
             raise MissingFile("error.storage.missing_file", path="luoghi/")
-        parent = request.parent
         if parent is not None:
             directory /= parent
-            # The chooser uses the real folder paths, without following directory links.
-            if (
-                not is_location_id(parent)
-                or not directory.is_dir()
-                or directory.resolve() != directory
-            ):
+            # Only real folders, without following directory links.
+            if not is_location_id(parent) or not directory.is_dir() or directory.resolve() != directory:
                 raise MissingFile("error.storage.missing_file", path=f"luoghi/{parent}/")
-        playable = request.playable if request.playable is not None else bool(request.opening)
-        if not request.create_new:
-            assert parent is not None
-            return self._add_location_files(world, parent, directory, request, playable)
-        entry = self.create_card(
-            directory, LOCATION_CARD, request.markdown, {LOCATION_OPENING: request.opening} if playable else None,
-        )
+        entry = self.create_card(directory, LOCATION_CARD, markdown, None if opening is None else {LOCATION_OPENING: opening})
         location = f"{parent}/{entry.id}" if parent is not None else entry.id
-        return LocationEntry(id=location, name=entry.name, selectable=playable)
-
-    def _add_location_files(
-        self, world: Slug, location: LocationId, directory: Path, request: LocationRequest, playable: bool,
-    ) -> LocationEntry:
-        files: dict[str, str] = {}
-        if request.markdown:
-            files[LOCATION_CARD] = request.markdown
-        if playable and (request.opening or self._location_file(world, location, LOCATION_OPENING) is None):
-            files[LOCATION_OPENING] = request.opening
-        for filename in files:
-            if os.path.lexists(directory / filename):
-                raise AppError("error.card.exists", status_code=409, name=filename)
-        with ExitStack() as rollback:
-            for filename, text in files.items():
-                path = directory / filename
-                data = f"{text}\n".encode("utf-8") if text else b""
-                try:
-                    published = write_atomically(self.root, path, data, overwrite=False)
-                except FileExistsError as error:
-                    raise AppError("error.card.exists", status_code=409, name=filename) from error
-                rollback.callback(remove_published_file, path, published)
-            entry = self.location_entry(world, location)
-            rollback.pop_all()
-            return entry
+        return LocationEntry(id=location, name=entry.name, selectable=opening is not None)
 
     def campaigns(self) -> list[Campaign]:
         campaigns = []
@@ -616,10 +626,11 @@ class Project:
         """The player character's observable details and reputation, then the story moment."""
         player = self.card(session.world, "players", session.player)
         # The first heading is library metadata, which may identify an otherwise unknown player.
-        player = FIRST_HEADING.sub("", player, count=1).strip()
+        player = PUBLIC_SECTION.sub("", FIRST_HEADING.sub("", player, count=1)).strip()
         sections = [f"# Personaggio del giocatore: dettagli osservabili\n{player}"]
-        if reputation := self.player_reputation(session.world, session.player):
-            sections.append(f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{reputation}")
+        if fame := self.public_card(session.world, "players", session.player).fame:
+            text = self.fame_text(session.world, fame)
+            sections.append(f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{text}")
         if session.date:
             moment = f"# Momento della storia\n{session.date.label()}."
             if session.time_note:

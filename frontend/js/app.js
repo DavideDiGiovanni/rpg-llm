@@ -221,6 +221,8 @@ function updateControls() {
   byId("create-campaign").disabled = busy()
     || [campaignName, ...Object.values(fields)].some((field) => !field.value.trim());
   byId("open-new-campaign").disabled = busy();
+  byId("edit-world").disabled = busy() || !fields.worlds.value;
+  byId("open-world-editor").disabled = busy() || !selectedCampaign();
   for (const { button } of Object.values(choices)) {
     button.disabled = busy() || !selectedCampaign();
   }
@@ -407,6 +409,17 @@ function openLocationImages() {
   portraits.open(galleryPath(scene.world, "locations", scene.location), sceneLocationLabel(scene), (gallery) => {
     if (state.scene?.id === scene.id) showLocationImage(scene, gallery);
   }, "location");
+}
+
+/** Open the images of a card of a world, following a change wherever they show. */
+function openGallery(world, kind, id, name, onChange) {
+  portraits.open(galleryPath(world, kind, id), name, (gallery) => {
+    onChange(gallery);
+    const inScene = state.scene?.world === world;
+    if (kind === "players") playerPortraitChanged(world, id);
+    else if (kind === "locations" && inScene && state.scene.location === id) showLocationImage(state.scene, gallery);
+    else if (kind === "characters" && inScene && state.sidebarCharacter === id) showSidebarCharacter(id);
+  }, kind === "locations" ? "location" : "portraits");
 }
 
 /** Follow a change of a player character's portraits wherever their thumbnail shows. */
@@ -1196,9 +1209,7 @@ byId("open-new-campaign").addEventListener("click", () => {
 byId("campaign-dialog").addEventListener("close", placeCampaignForm);
 campaignField.addEventListener("change", selectCampaign);
 campaignName.addEventListener("input", updateControls);
-const createCard = setupCards();
 const openChooser = setupChooser({
-  createCard,
   onEntries: (kind, campaign, entries) => {
     state.library.worlds.find(({ id }) => id === campaign.world)[kind] = entries;
     if (kind === "locations" && campaign.world === selectedCampaign()?.world && state.newLocation?.id) {
@@ -1206,19 +1217,8 @@ const openChooser = setupChooser({
       choose("locations", current ?? null);
     }
   },
-  onCreated: (kind, campaign, entry) => {
-    const entries = worldList(campaign.world, kind);
-    const index = entries.findIndex(({ id }) => id === entry.id);
-    if (index === -1) entries.push(entry);
-    else entries[index] = entry;
-  },
-  openPortraits: (campaign, kind, entry, onChange) => portraits.open(galleryPath(campaign.world, kind, entry.id), entry.name, (gallery) => {
-    onChange();
-    const inScene = state.scene?.world === campaign.world;
-    if (kind === "players") playerPortraitChanged(campaign.world, entry.id);
-    else if (kind === "locations" && inScene && state.scene.location === entry.id) showLocationImage(state.scene, gallery);
-    else if (kind === "characters" && inScene && state.sidebarCharacter === entry.id) showSidebarCharacter(entry.id);
-  }, kind === "locations" ? "location" : "portraits"),
+
+  openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign);
 const entranceDialog = byId("entrance-dialog");
@@ -1478,23 +1478,26 @@ fields.worlds.addEventListener("change", () => {
   fillPlayers();
   updateControls();
 });
-byId("new-world").addEventListener("click", async () => {
-  const created = await createCard("world");
-  if (!created) return;
-  state.library.worlds.push({ ...created, locations: [], characters: [], players: [] });
-  fillLibrary();
-  fields.worlds.value = created.id;
-  fillPlayers();
-  updateControls();
+const openWorldEditor = setupWorldEditor({
+  onChanged: async (world) => {
+    state.library = await api("/api/library");
+    fillLibrary();
+    if (world) fields.worlds.value = world;
+    fillPlayers();
+    updateControls();
+  },
+  openImages: openGallery,
 });
-byId("new-player").addEventListener("click", async () => {
-  const world = fields.worlds.value;
-  const created = await createCard("player", world);
-  if (!created) return;
-  worldList(world, "players").push(created);
-  fillPlayers();
-  fields.players.value = created.id;
-  updateControls();
+byId("new-world").addEventListener("click", () => openWorldEditor());
+byId("edit-world").addEventListener("click", () => {
+  if (fields.worlds.value) openWorldEditor(fields.worlds.value);
+});
+byId("open-world-editor").addEventListener("click", () => {
+  const campaign = selectedCampaign();
+  if (campaign) openWorldEditor(campaign.world);
+});
+byId("new-player").addEventListener("click", () => {
+  if (fields.worlds.value) openWorldEditor(fields.worlds.value, { tab: "players", newCard: true });
 });
 for (const [kind, { button }] of Object.entries(choices)) {
   button.addEventListener("click", () => {

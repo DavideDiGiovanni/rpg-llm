@@ -1,0 +1,239 @@
+from shutil import copytree
+
+import pytest
+
+from app.i18n import AppError
+from app.world.aliases import CardLink
+from app.world.editor import (
+    CharacterForm,
+    FameForm,
+    LocationForm,
+    LoreForm,
+    LoreSection,
+    NewLocation,
+    PlayerForm,
+    PublicForm,
+    RelationForm,
+    RelationSide,
+    editor_router,
+)
+from app.world.knowledge import public_face
+from tests.conftest import REPOSITORY
+
+
+WORLD = "mondo-senza-nome"
+
+
+@pytest.fixture
+def endpoints(project):
+    router = editor_router(project)
+    return {
+        f"{next(iter(route.methods))} {route.path.removeprefix('/api/editor/worlds')}": route.endpoint
+        for route in router.routes
+    }
+
+
+def lia_link():
+    return CardLink(kind="characters", id="lia")
+
+
+def test_a_world_is_built_step_by_step(endpoints, project):
+    editor = endpoints["POST "](LoreForm(name="Terra Nuova"))
+    assert (editor.id, editor.step) == ("terra-nuova", "world")
+    assert "no_lore" in {check.key for check in editor.checks}
+
+    editor = endpoints["PUT /{world}/lore"]("terra-nuova", LoreForm(name="Terra Nuova", intro="Un mondo di isole."))
+    assert editor.step == "locations"
+    editor = endpoints["POST /{world}/locations"]("terra-nuova", NewLocation(name="Isola", description="Rocce."))
+    editor = endpoints["POST /{world}/locations"]("terra-nuova", NewLocation(
+        name="Porto", parent="isola", playable=True, opening="Le barche rientrano.",
+    ))
+    assert editor.created == "isola/porto"
+    assert project.location_opening("terra-nuova", "isola/porto") == "*Le barche rientrano.*"
+    assert editor.step == "characters"
+
+    editor = endpoints["POST /{world}/characters"]("terra-nuova", CharacterForm(name="Mara"))
+    assert (editor.created, editor.step) == ("mara", "knowledge")
+    editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
+        name="Mara", public=PublicForm(home="isola/porto", fame=[FameForm(place="isola", text="La pescatrice più brava.")]),
+    ))
+    assert editor.step == "relations"
+    editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
+        name="Mara", public=editor.characters[0].form.public,
+        relations=[RelationForm(name="Sua madre", bond="madre", text="le manca.")],
+    ))
+    assert editor.step == "players"
+    editor = endpoints["POST /{world}/players"]("terra-nuova", PlayerForm(name="Tom", public=PublicForm(home="isola/porto")))
+    assert editor.step == "done"
+
+
+def test_the_public_section_is_written_as_links_the_app_reads(endpoints, project):
+    endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Locanda", parent="valdombra", playable=True))
+    endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+        name="Lia", intro="Una guardia.", personality="Severa.", weakness="si fida troppo", speech="frasi brevi",
+        public=PublicForm(home="valdombra/locanda", fame=[
+            FameForm(place="valdombra/locanda", text="Beve poco."),
+            FameForm(place="valdombra", text="Una guardia onesta."),
+            FameForm(everywhere=True, text="Porta una spada antica."),
+        ]),
+    ))
+
+    card = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    assert card == (
+        "# Lia\n\nUna guardia.\n\n## Carattere\n\nSevera.\n\nDebolezza: si fida troppo\n\nModo di parlare: frasi brevi\n\n"
+        "## Cosa si sa in giro\n\nVive a: [Locanda](../../luoghi/valdombra/locanda/luogo.md)\n\nBeve poco.\n\n"
+        "Noto a: [Valdombra](../../luoghi/valdombra/luogo.md)\n\nUna guardia onesta.\n\n"
+        "Noto a: ovunque\n\nPorta una spada antica.\n"
+    )
+    face = public_face(project, WORLD, "characters", "lia")
+    assert face.home == "valdombra/locanda"
+    assert [(entry.place, entry.everywhere, entry.text) for entry in face.fame] == [
+        ("valdombra/locanda", False, "Beve poco."), ("valdombra", False, "Una guardia onesta."),
+        (None, True, "Porta una spada antica."),
+    ]
+
+
+def test_what_is_said_needs_a_place(endpoints):
+    with pytest.raises(AppError) as error:
+        endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+            name="Lia", public=PublicForm(home="valdombra", fame=[FameForm(text="Senza luogo.")]),
+        ))
+    assert error.value.key == "error.editor.place_required"
+
+
+def test_a_relation_writes_both_sides(endpoints, project):
+    editor = endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto", relations=[RelationForm(
+        target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide(bond="collega", text="lo sopporta."),
+    )]))
+
+    lia = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    assert "## Rapporti\n\n- [Berto](../berto/character.md), collega: lo sopporta.\n" in lia
+    berto = next(view.form for view in editor.characters if view.id == "berto")
+    assert berto.relations[0].reverse == RelationSide(bond="collega", text="lo sopporta.")
+    lia_form = next(view.form for view in editor.characters if view.id == "lia")
+    assert lia_form.relations[0].reverse == RelationSide(bond="collega", text="la stima.")
+
+    endpoints["PUT /{world}/characters/{character}"](WORLD, "berto", CharacterForm(name="Berto", relations=[
+        RelationForm(target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide()),
+    ]))
+    assert "Rapporti" not in project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+
+
+def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
+    endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto", relations=[
+        RelationForm(target=lia_link(), bond="collega", text="la stima."),
+    ]))
+
+    editor = endpoints["GET /{world}"](WORLD)
+
+    lia = next(view.form for view in editor.characters if view.id == "lia")
+    assert lia.relations == [RelationForm(
+        target=CardLink(kind="characters", id="berto"), name="Berto", reverse=RelationSide(bond="collega", text="la stima."),
+    )]
+    assert ("berto", "one_sided") in {(check.id, check.key) for check in editor.checks}
+    assert "Rapporti" not in endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia).characters[1].form.notes
+
+
+def test_names_with_separators_are_refused(endpoints):
+    with pytest.raises(AppError) as error:
+        endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto", relations=[
+            RelationForm(target=lia_link(), bond="collega, amica"),
+        ]))
+    assert error.value.key == "error.editor.separators"
+
+
+def test_unknown_sections_are_kept_as_notes(endpoints, project):
+    card = project.card_path(WORLD, "characters", "lia")
+    card.write_text(
+        "# Lia\n\nUna guardia.\n\n## Passato\n\nHa servito il conte.\n\n## Rapporti\n\n- Sua madre, madre: le manca.\n",
+        encoding="utf-8",
+    )
+
+    lia = next(view.form for view in endpoints["GET /{world}"](WORLD).characters if view.id == "lia")
+    assert lia.notes == "## Passato\n\nHa servito il conte."
+    endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia)
+
+    assert card.read_text(encoding="utf-8") == (
+        "# Lia\n\nUna guardia.\n\n## Rapporti\n\n- Sua madre, madre: le manca.\n\n## Passato\n\nHa servito il conte.\n"
+    )
+
+
+def test_the_reputation_is_written_in_the_player_card(endpoints, project):
+    endpoints["PUT /{world}/players/{player}"](WORLD, "viandante", PlayerForm(
+        name="Viandante", description="Un mantello grigio.", private_notes="È il figlio del conte.",
+        public=PublicForm(fame=[
+            FameForm(place="valdombra", text="Ha salvato un bambino."),
+            FameForm(everywhere=True, text="Viaggia sempre solo."),
+        ]),
+    ))
+
+    card = project.card_path(WORLD, "players", "viandante")
+    assert card.read_text(encoding="utf-8") == (
+        "# Viandante\n\nUn mantello grigio.\n\n## Cosa si sa in giro\n\n"
+        "Noto a: [Valdombra](../../luoghi/valdombra/luogo.md)\n\nHa salvato un bambino.\n\n"
+        "Noto a: ovunque\n\nViaggia sempre solo.\n"
+    )
+    assert card.with_name("private.md").read_text(encoding="utf-8") == "È il figlio del conte.\n"
+    player = endpoints["GET /{world}"](WORLD).players[0].form
+    assert player.public.fame == [
+        FameForm(place="valdombra", text="Ha salvato un bambino."), FameForm(everywhere=True, text="Viaggia sempre solo."),
+    ]
+
+    endpoints["PUT /{world}/players/{player}"](WORLD, "viandante", PlayerForm(name="Viandante"))
+    assert "Cosa si sa" not in card.read_text(encoding="utf-8") and not card.with_name("private.md").exists()
+
+
+def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):
+    folder = project.location_dir(WORLD) / "valdombra"
+    form = endpoints["GET /{world}"](WORLD).locations[0].form
+    assert form.playable and form.opening
+
+    editor = endpoints["PUT /{world}/locations/{location:path}"](
+        WORLD, "valdombra", form.model_copy(update={"playable": False}),
+    )
+
+    assert not (folder / "opening.md").exists() and (folder / "opening.disabled.md").is_file()
+    assert editor.locations[0].form == form.model_copy(update={"playable": False})
+    assert "valdombra" not in [entry.id for entry in project.locations(WORLD) if entry.selectable]
+
+    editor = endpoints["PUT /{world}/locations/{location:path}"](WORLD, "valdombra", editor.locations[0].form.model_copy(
+        update={"playable": True},
+    ))
+    assert editor.locations[0].form == form
+    assert (folder / "opening.md").is_file() and not (folder / "opening.disabled.md").exists()
+
+
+def test_the_setting_is_written_in_sections(endpoints, project, tmp_path):
+    copytree(REPOSITORY / "config" / "templates", project.config_dir / "templates")
+    lore = endpoints["GET /{world}"](WORLD).lore
+    assert [(section.title, section.fixed) for section in lore.sections][:1] == [("Geografia", True)]
+    assert all(section.fixed and section.hint for section in lore.sections)
+
+    sections = [section.model_copy(update={"text": "Colline e boschi."}) if section.title == "Geografia" else section
+                for section in lore.sections]
+    sections.append(LoreSection(title="Valdombra", text="Una cittadina."))
+    endpoints["PUT /{world}/lore"](WORLD, LoreForm(name="Mondo senza nome", intro="Un mondo.", sections=sections))
+
+    assert project.world_card(WORLD) == (
+        "# Mondo senza nome\n\nUn mondo.\n\n## Geografia\n\nColline e boschi.\n\n## Valdombra\n\nUna cittadina."
+    )
+    titles = [section.title for section in endpoints["GET /{world}"](WORLD).lore.sections]
+    assert titles[:2] == ["Geografia", "Valdombra"] and "Società" in titles
+
+
+@pytest.mark.parametrize(("name", "status"), [("Lia", 409), ("!!!", 422)])
+def test_a_card_needs_a_free_name(endpoints, name, status):
+    with pytest.raises(AppError) as error:
+        endpoints["POST /{world}/characters"](WORLD, CharacterForm(name=name))
+    assert error.value.status_code == status
+
+
+def test_a_location_is_created_inside_its_parent(endpoints, project):
+    editor = endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra", playable=True))
+    assert editor.created == "valdombra/rocca-serra"
+    assert project.location_opening(WORLD, "valdombra/rocca-serra") == ""
+    with pytest.raises(AppError) as error:
+        endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra"))
+    assert error.value.status_code == 409
+    with pytest.raises(AppError):
+        endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Torre", parent="nessuna"))

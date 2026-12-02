@@ -27,6 +27,7 @@ from app.memories.archive import read_memories
 from app.memories.routes import memories_router
 from app.paths import FRONTEND_DIR
 from app.scenes.routes import PlayerTurn, Regeneration, SceneCharacters, SceneExit
+from app.world.knowledge import known_reputation, public_face
 from app.world.state import ManualFact, read_world, world_messages
 from tests.conftest import all_routes, drain
 
@@ -498,10 +499,12 @@ def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project,
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
     assert "# Reputazione del personaggio del giocatore" not in project.prompt(scene)
     reputation = "A corte tutti sanno che è il consigliere del re."
-    project.card_path(scene.world, "players", scene.player).with_name("reputation.md").write_text(reputation)
-    assert f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{reputation}" in project.prompt(scene)
+    card = project.card_path(scene.world, "players", scene.player)
+    card.write_text(f"{card.read_text()}\n\n## Cosa si sa in giro\n\nNoto a: ovunque\n\n{reputation}")
+    assert f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\nOvunque: {reputation}" in project.prompt(scene)
+    lia = public_face(project, scene.world, "characters", "lia")
     messages = analysis_messages(
         scene, "Lia", [], 0, 1, 0, instructions="Estrai", player_name="Viandante",
-        player_reputation=project.player_reputation(scene.world, scene.player),
+        player_reputation=known_reputation(project, scene.world, lia, scene.player),
     )
     assert json.loads(messages[1]["content"])["reputazione_del_giocatore"] == reputation

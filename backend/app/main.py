@@ -37,6 +37,7 @@ from app.memories.routes import memories_router
 from app.paths import FRONTEND_DIR, REPO_ROOT
 from app.scenes.routes import scenes_router
 from app.world.alias_links import aliases_router
+from app.world.editor import editor_router
 from app.world.npcs import npcs_router
 from app.world.offscreen import offscreen_router
 from app.world.people import people_router
@@ -94,6 +95,7 @@ def create_app(
     app.include_router(cast_router(project))
     app.include_router(people_router(project))
     app.include_router(cards_router(project))
+    app.include_router(editor_router(project))
 
     def read_settings() -> Settings:
         return load_settings(settings_bytes(project.settings_path))

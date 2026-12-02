@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.models import LocationRequest, SceneSelection
+from app.core.models import SceneSelection
 from app.i18n import AppError
 
 
@@ -40,9 +40,9 @@ def test_unknown_campaign_is_not_found(project):
 
 
 def test_new_location_is_listed_and_opens_scenes(project, campaign):
-    entry = project.create_location("mondo-senza-nome", LocationRequest(
-        markdown="# Porto Fumo\n\nUn porto di contrabbandieri.", opening="*La nebbia copre il molo.*",
-    ))
+    entry = project.create_location(
+        "mondo-senza-nome", None, "# Porto Fumo\n\nUn porto di contrabbandieri.", "*La nebbia copre il molo.*",
+    )
     assert entry.id == "porto-fumo" and entry.selectable
     assert [location.name for location in project.worlds()[0].locations] == ["Porto Fumo", "Valdombra"]
     scene = project.create(SceneSelection(campaign=campaign.id, location="porto-fumo", character="lia"))
@@ -64,7 +64,7 @@ def test_nested_location_lists_ancestors_without_cards_and_demotes_headings(proj
 
 
 def test_location_without_opening_is_visible_but_cannot_start_a_scene(project, campaign):
-    entry = project.create_location(campaign.world, LocationRequest(markdown="# Città già vista\n\nUna città."))
+    entry = project.create_location(campaign.world, None, "# Città già vista\n\nUna città.", None)
     assert not entry.selectable
     assert entry in project.worlds()[0].locations
     selection = SceneSelection(campaign=campaign.id, location=entry.id, character="lia")
@@ -80,4 +80,4 @@ def test_location_without_opening_is_visible_but_cannot_start_a_scene(project, c
 
 def test_duplicate_location_is_refused(project):
     with pytest.raises(AppError):
-        project.create_location("mondo-senza-nome", LocationRequest(markdown="# Valdombra\n\nDoppione."))
+        project.create_location("mondo-senza-nome", None, "# Valdombra\n\nDoppione.", None)

@@ -52,26 +52,6 @@ class CampaignRequest(BaseModel):
 CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
 
 
-class CardRequest(BaseModel):
-    """A new card written from a template: its first heading is the name."""
-
-    markdown: CardText
-
-
-class LocationRequest(CardRequest):
-    markdown: Annotated[str, StringConstraints(strip_whitespace=True, max_length=12000)] = ""
-    opening: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] = ""
-    parent: LocationId | None = None
-    create_new: bool = True
-    playable: bool | None = None
-
-    @model_validator(mode="after")
-    def check_destination(self) -> Self:
-        if not self.create_new and self.parent is None:
-            raise ValueError("Scegli una cartella esistente per il luogo.")
-        return self
-
-
 class TimeAdvance(BaseModel):
     """How much story time passes when a scene ends."""
 

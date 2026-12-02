@@ -16,7 +16,7 @@ from app.memories.prompts import memory_instructions
 from app.memories.recall import recall
 from app.memories.unify import unify_memories
 from app.training.collection import append_proposals, instructions_hash
-from app.world.knowledge import prior_knowledge, public_face
+from app.world.knowledge import known_reputation, prior_knowledge, public_face
 
 
 def analysis_stop(session: Session, character: Slug, joined_at: int, message_limit: int | None) -> int:
@@ -108,7 +108,7 @@ def analyze_scene_memories(
             "instructions": instructions, "player_name": player_name, "location": location, "others": others,
             "joined_at": joined_at, "unused_players": unused_players,
             "exit_message": session.character_exits.get(character),
-            "player_reputation": project.player_reputation(session.world, session.player),
+            "player_reputation": known_reputation(project, session.world, knower, session.player),
             "npc_intro": intro(without_title(project.card(session.world, "characters", character))),
             "authors": authors,
             "prior_knowledge": prior_knowledge(project, session.world, knower, other_characters),

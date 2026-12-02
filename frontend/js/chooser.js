@@ -9,11 +9,10 @@ function campaignLibraryPath(campaignId, kind, id) {
  * The window for choosing the location of a scene or the NPC to meet: a list the player can reorder,
  * the full sheet of an entry and, for locations, the form that adds one to the campaign's world.
  */
-function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
+function setupChooser({ onEntries, openPortraits }) {
   const dialog = byId("chooser-dialog");
   const list = byId("chooser-list");
   const sheet = byId("chooser-sheet");
-  const create = byId("chooser-new");
   const custom = byId("chooser-custom");
   const customForm = byId("chooser-custom-form");
   const customName = byId("chooser-custom-name");
@@ -23,7 +22,6 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
   let shown = null;
   let onChoose = null;
   let selected = new Set();
-  let chooserVersion = 0;
   // Only the latest request for the list and for the card may fill the window: a slower earlier one is ignored.
   const latestRequests = { list: 0, sheet: 0 };
 
@@ -47,8 +45,6 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
   const kinds = {
     characters: {
       title: t("common.choose_character"),
-      create: t("common.new_character"),
-      card: "character",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/characters/order`,
       status: ({ scenes, memories }) => (scenes
         ? t("chooser.met", { scenes: plural(scenes, "chooser.scenes"), memories: plural(memories, "chooser.memories") })
@@ -63,8 +59,6 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     },
     players: {
       title: t("common.choose_your_character"),
-      create: t("common.new_player"),
-      card: "player",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/players/order`,
       status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_played")),
       fill(entry) {
@@ -75,8 +69,6 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     },
     locations: {
       title: t("common.choose_location"),
-      create: t("common.new_location"),
-      card: "location",
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/locations/order`,
       status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_visited")),
       images: t("common.images"),
@@ -318,7 +310,6 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
 
   function showPart(part) {
     for (const element of [list, sheet, customForm]) element.hidden = element !== part;
-    create.hidden = part !== list;
     custom.hidden = part !== list || kind !== "locations";
     dialog.scrollTop = 0;
   }
@@ -371,21 +362,8 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
   byId("chooser-choose").addEventListener("click", () => {
     if (shown) choose(shown);
   });
-  create.addEventListener("click", () => void load(async () => {
-    const requestedKind = kind;
-    const requestedCampaign = campaign;
-    const version = chooserVersion;
-    const isCurrent = () => dialog.open && chooserVersion === version;
-    const created = await createCard(kinds[requestedKind].card, requestedCampaign.world, isCurrent);
-    if (!created) return;
-    onCreated(requestedKind, requestedCampaign, created);
-    if (!isCurrent()) return;
-    if (canChoose(created)) choose(created);
-    else await reloadList(created.id);
-  }, ""));
 
   return (chosenKind, chosenCampaign, chosen, selectedIds = []) => {
-    chooserVersion += 1;
     kind = chosenKind;
     campaign = chosenCampaign;
     onChoose = chosen;
@@ -395,7 +373,6 @@ function setupChooser({ onEntries, onCreated, createCard, openPortraits }) {
     customName.setCustomValidity("");
     customIntro.setCustomValidity("");
     byId("chooser-title").textContent = kinds[kind].title;
-    create.textContent = kinds[kind].create;
     list.replaceChildren();
     showPart(list);
     dialog.showModal();

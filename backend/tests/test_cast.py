@@ -3,7 +3,7 @@ from PIL import Image
 
 from app.campaign.cast import NewLocationOrder, NewOrder, cast_router
 from app.campaign.portraits import portraits_router
-from app.core.models import LocationRequest, ProjectDataError, SceneSelection, TimeAdvance
+from app.core.models import ProjectDataError, SceneSelection, TimeAdvance
 from app.core.storage import intro
 from app.i18n import AppError
 from app.memories.archive import save_archive
@@ -85,7 +85,7 @@ def all_routes(project):
 
 
 def add_location(project, name):
-    project.create_location("mondo-senza-nome", LocationRequest(markdown=f"# {name}\n\n{name} è un posto."))
+    project.create_location("mondo-senza-nome", None, f"# {name}\n\n{name} è un posto.", None)
 
 
 def test_locations_list_scenes_and_opening(project, campaign, make_scene):

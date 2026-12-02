@@ -29,12 +29,12 @@ mondi/<world>/
     luogo.md                   # what the location is like (template: luogo.md)
     images/, portraits.json    # optional: the location's images, managed by the user and the app
     opening.md                 # how every scene there opens (template: apertura.md)
+    opening.disabled.md        # the opening of a location no longer playable, kept by the app: leave it alone
     <sub-location>/...
   luoghi/ordine.json           # optional: the order of the locations in the app, as a list of ids
   personaggi/<id>/character.md # the NPCs (template: personaggio.md)
   giocatori/<id>/player.md     # the player characters (template: giocatore.md)
-  giocatori/<id>/reputation.md # optional: what is known about a player character and among whom
-  giocatori/<id>/private.md    # optional: the player character's secrets, kept out of every prompt
+  giocatori/<id>/private.md    # optional: the player's private notes on the character, kept out of every prompt
   campagne/                    # created by the app while playing: never edit it
 ```
 
@@ -50,6 +50,9 @@ mondi/<world>/
   by the user and the app: leave them alone, except to add a new location to `luoghi/ordine.json` when the
   file exists.
 
+The app's **World** window edits the same files as forms and writes them in this format, links included:
+a world built or changed there needs no conversion.
+
 ## Cards
 
 - **`lore.md`**: the setting in a paragraph, then geography, society, religion, economy and open tensions.
@@ -61,10 +64,9 @@ mondi/<world>/
 - **`character.md`**: the narrator plays the NPC from this card. Everything outside `## Cosa si sa in giro`
   is secret to the other characters, so goals, fears and secrets belong in `## Carattere`.
 - **`player.md`**: only what others can observe of the player character. The player decides everything else.
-  It can have a `## Cosa si sa in giro` section with just `Vive a:`: that is how the player character
-  knows the NPCs of the place before play.
-- **`reputation.md`**: what is known about the player character and among whom, such as «at court everyone
-  knows he is the king's counselor».
+  Its `## Cosa si sa in giro` section works as for NPCs: `Vive a:` is how the player character knows the
+  NPCs of the place before play, and the entries are its reputation, such as «everyone at court knows he is
+  the king's counselor» under `Noto a:` the castle.
 
 ## What characters know of each other: `## Cosa si sa in giro`
 
@@ -73,20 +75,30 @@ The app works out who knows whom from this section; no model decides it.
 ```
 ## Cosa si sa in giro
 
-Vive a: [Borgo di Pietralta](../../luoghi/borgo/luogo.md)
-Noto a: [Valle del Sarn](../../luoghi/valle/luogo.md)
+Vive a: [Locanda del Gallo](../../luoghi/borgo/locanda/luogo.md)
 
-Ciò che la gente del posto sa o dice di lui.
+Ciò che si dice di lui alla locanda.
+
+Noto a: [Borgo di Pietralta](../../luoghi/borgo/luogo.md)
+
+Ciò che si dice di lui in tutto il borgo.
+
+Noto a: ovunque
+
+Ciò che sanno tutti.
 ```
 
-- `Vive a:` is where the character lives or spends their days. `Noto a:` is where they are known, only
-  when that is wider than where they live; without it they are known where they live.
+- `Vive a:` is where the character lives or spends their days; the text right after it is what is said
+  there. Each `Noto a:` line starts another entry: what is said in that area, or everywhere with
+  `Noto a: ovunque`. Fame can differ area by area: the inn knows more than the village.
+  Write just one entry where the character lives when that is all there is.
 - Name the location with a link to its `luogo.md`, relative to the card. Its id or name also work,
   but a link points to the folder unambiguously and keeps working if the location's title changes.
-- Character X knows this text about Y when X's `Vive a:` is Y's area or a location inside it.
-  A character known across the city is known to everyone living in any district of it.
-- Write the text as gossip and public fact, never secrets: it is all that a local knows of the character.
-  Keep it to a few sentences.
+- Character X knows an entry about Y when X's `Vive a:` is that entry's area or a location inside it, so
+  X knows every entry whose area contains where X lives. Whoever lives at the inn knows both entries
+  above; whoever lives elsewhere in the village knows only the second.
+- Write each entry as gossip and public fact, never secrets: it is all that a local knows of the character.
+  Keep each to a few sentences.
 - A character without `Vive a:`, such as a newcomer, knows no one in advance. Give `Vive a:` to every
   NPC who belongs to a place, so meetings with neighbours are not first acquaintances.
 

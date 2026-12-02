@@ -24,7 +24,7 @@
   <script src="/static/js/options.js" defer></script>
   <script src="/static/js/columns.js" defer></script>
   <script src="/static/js/sortable.js" defer></script>
-  <script src="/static/js/cards.js" defer></script>
+  <script src="/static/js/world-editor.js" defer></script>
   <script src="/static/js/chooser.js" defer></script>
   <script src="/static/js/turns.js" defer></script>
   <script src="/static/js/app.js" defer></script>
@@ -40,6 +40,7 @@
             <div class="campaign-picker" id="campaign-picker" hidden>
               <select id="campaign" aria-labelledby="campaign-heading" disabled></select>
               <button class="secondary" type="button" id="open-people" data-i18n="common.characters"></button>
+              <button class="secondary" type="button" id="open-world-editor" data-i18n="common.world"></button>
               <button class="secondary" type="button" id="open-new-campaign" data-i18n="campaign.new"></button>
             </div>
             <div id="first-campaign" hidden>
@@ -50,7 +51,10 @@
               <input type="text" id="campaign-name" name="name" maxlength="80" autocomplete="off" required>
               <label for="world" data-i18n="common.world"></label>
               <select id="world" name="world" required disabled></select>
-              <button class="secondary" type="button" id="new-world" data-i18n="common.new_world"></button>
+              <div class="campaign-form-buttons">
+                <button class="secondary" type="button" id="new-world" data-i18n="common.new_world"></button>
+                <button class="secondary" type="button" id="edit-world" data-i18n="editor.edit_world"></button>
+              </div>
               <label for="player" data-i18n="common.your_character"></label>
               <select id="player" name="player" required disabled></select>
               <button class="secondary" type="button" id="new-player" data-i18n="common.new_player"></button>
@@ -393,43 +397,6 @@
     <div class="modal-content" id="campaign-dialog-content"></div>
   </dialog>
 
-  <dialog class="modal" id="card-dialog" aria-labelledby="card-title">
-    <header class="modal-header">
-      <h2 id="card-title" data-i18n="cards.new_card"></h2>
-    </header>
-    <div class="modal-content">
-      <form class="campaign-form" id="card-form">
-        <p class="notice" id="card-hint" data-i18n="cards.hint"></p>
-        <div class="campaign-form" id="card-location-parent-field" hidden>
-          <label class="card-checkbox">
-            <input type="checkbox" id="card-location-create" checked>
-            <span data-i18n="cards.location_create"></span>
-          </label>
-          <label for="card-location-parent" data-i18n="cards.location_parent"></label>
-          <select id="card-location-parent"></select>
-          <label class="card-checkbox">
-            <input type="checkbox" id="card-location-playable" checked>
-            <span data-i18n="cards.location_playable"></span>
-          </label>
-          <p class="notice" id="card-description-existing" data-i18n="cards.location_has_description" hidden></p>
-        </div>
-        <div class="campaign-form" id="card-text-field">
-          <label for="card-text" id="card-text-label" data-i18n="cards.card"></label>
-          <textarea id="card-text" rows="18" maxlength="12000" required></textarea>
-        </div>
-        <div class="campaign-form" id="card-opening-field" hidden>
-          <label for="card-opening" data-i18n="cards.opening"></label>
-          <textarea id="card-opening" rows="4" maxlength="4000"></textarea>
-        </div>
-        <p class="error" id="card-error" role="alert" hidden></p>
-        <div class="modal-actions">
-          <button class="primary" type="submit" data-i18n="cards.create"></button>
-          <button class="secondary" type="button" id="card-cancel" data-i18n="common.cancel"></button>
-        </div>
-      </form>
-    </div>
-  </dialog>
-
   <dialog class="modal" id="chooser-dialog" aria-labelledby="chooser-title">
     <header class="modal-header">
       <h2 id="chooser-title" data-i18n="common.choose"></h2>
@@ -449,7 +416,6 @@
         <button class="primary" type="button" id="chooser-custom-open" aria-describedby="chooser-custom-title"
           data-i18n="common.choose"></button>
       </div>
-      <button class="secondary" type="button" id="chooser-new" data-i18n="chooser.new"></button>
       <form class="campaign-form" id="chooser-custom-form" hidden>
         <h3 data-i18n="chooser.custom_location"></h3>
         <label for="chooser-custom-name" data-i18n="common.name"></label>
@@ -934,6 +900,22 @@
         <div class="people-graph" id="people-graph"></div>
         <div class="people-edge" id="people-edge" hidden></div>
       </section>
+    </div>
+  </dialog>
+
+  <dialog class="modal world-editor-dialog" id="world-editor-dialog" aria-labelledby="world-editor-title">
+    <header class="modal-header">
+      <h2 id="world-editor-title"></h2>
+      <form method="dialog">
+        <button class="secondary" type="submit" id="world-editor-close" data-i18n="common.close"></button>
+      </form>
+    </header>
+    <div class="modal-content world-cards">
+      <p class="notice" id="world-editor-campaigns" hidden></p>
+      <div class="tabs editor-tabs" role="tablist" id="world-editor-tabs"></div>
+      <p class="progress" id="world-editor-progress" role="status"></p>
+      <p class="error" id="world-editor-error" role="alert" hidden></p>
+      <div id="world-editor-panel"></div>
     </div>
   </dialog>
 
