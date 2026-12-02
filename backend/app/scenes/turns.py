@@ -4,6 +4,7 @@ import re
 
 from app.core.models import ProjectDataError, Session, Slug
 from app.core.storage import Project, without_title
+from app.i18n import Language
 from app.llm.provider import Settings
 from app.memories.narrator import memory_context
 
@@ -70,7 +71,7 @@ def character_system(project: Project, session: Session, settings: Settings) -> 
         project.prompt_rules("character_turn", settings.language),
         *project.setting_sections(session),
         presence,
-        *project.player_sections(session),
+        *project.player_sections(session, settings.language),
     ]
     return "\n\n".join(sections)
 
@@ -83,13 +84,15 @@ def character_memories(project: Project, session: Session, character: Slug, sett
         return ""
 
 
-def character_turn(project: Project, session: Session, character: Slug, memories: str, *, leaving: bool = False) -> str:
+def character_turn(
+    project: Project, session: Session, character: Slug, memories: str, language: Language, *, leaving: bool = False,
+) -> str:
     """The last part of an NPC's prompt: who it is, its card, profile and memories, and the request for its turn.
 
     When leaving, the turn is the NPC's exit from the scene.
     """
     name = project.npc_name(session, character)
-    sections = [f"# Il tuo turno: sei {name}", without_title(project.card(session.world, "characters", character))]
+    sections = [f"# Il tuo turno: sei {name}", without_title(project.card(session.world, "characters", character, language))]
     if memories:
         sections.append(memories)
     if leaving:

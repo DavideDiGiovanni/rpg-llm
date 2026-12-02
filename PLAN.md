@@ -57,9 +57,9 @@ The numbers refer to [Next phases](#next-phases).
 28. **Implemented, to try in the browser.** [World window](docs/design/world-and-characters.md#world-window): building and editing a world from the page, as forms, with a guided creation that resumes from the first step not completed, and the player character's reputation place by place. Next: the model drafts each step, approved like the other proposals.
 29. **In progress.** Language-independent worlds, so that a world can be written and played in any language:
     1. **29a, done.** [English folder and file names](docs/design/interface.md#project-layout-and-data-folders): `worlds/`, `locations/`, `characters/`, `players/`, `campaigns/`, `card.md` for every card; the worlds in the old `mondi/` move at startup, and old archives are converted on import.
-    2. **29b**: the structured data of the cards (`home`, `reputation`, `relations`, `weakness`, `speech`) in a YAML front matter with English keys, places and people named by id instead of relative links; the body headings recognized in every language; the narrator receives the front matter as text with labels in the game's language.
+    2. **29b, done.** [Card data](docs/design/world-and-characters.md#card-data): the structured data of the cards (`home`, `reputation`, `relations`, `weakness`, `speech`) in a YAML front matter with English keys, places and people named by id instead of relative links; the body headings recognized in every language; the narrator receives the front matter as text with labels in the game's language.
     3. **29c**: card templates per language, in `config/templates/{en,it}/` with English file names.
-    4. **29d**: every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys for the models; to do before collecting new training data.
+    4. **29d**: every prompt in `config/prompts/{en,it}/`, out of the Python code, with English JSON keys for the models, including the draft of a new NPC, which still asks for the older card format (`config/templates/npc-draft.md`); to do before collecting new training data.
 
 ## Backlog
 

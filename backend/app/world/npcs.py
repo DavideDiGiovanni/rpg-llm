@@ -6,12 +6,15 @@ from typing import Annotated, Callable
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
 
+from app.core.cards import Card
+from app.core.legacy import OldCards
 from app.core.models import MessageIndex, ProjectDataError, Session, Slug
 from app.core.storage import FIRST_HEADING, Project, read_text
 from app.core.tasks import CLAIMS
 from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
+from app.llm.settings_api import interface_language
 from app.llm.structured import ask_structured, json_request
 from app.scenes.transcript import locate_quote, transcript_items
 from app.world.aliases import (
@@ -31,7 +34,7 @@ from app.world.aliases import (
     read_aliases,
     save_aliases,
 )
-from app.world.editor import CharacterForm, WorldCards, validate_character
+from app.world.editor import CharacterForm, WorldCards
 from app.world.state import WORLD_LOCK, facts_in_force, read_world
 
 
@@ -200,7 +203,8 @@ def draft_messages(
         ],
         "luogo": location,
         "nome_del_personaggio_del_giocatore": project.player_name(session),
-        "template": read_text(project.config_dir / "templates" / "personaggio.md"),
+        # The card format with the Italian sections, which the app converts: the model names places and people.
+        "template": read_text(project.config_dir / "templates" / "npc-draft.md"),
         "trascrizione": transcript_items(session, start, end, authors=project.scene_authors(session)),
     }
     return json_request(f"{NPC_INSTRUCTIONS}\n{WRITTEN_IN[language]}", sources)
@@ -228,20 +232,21 @@ def draft_npc(
         session, proposal.uscita, start, end, lambda index: can_exit(session, index, entrance),
     )
     append_memory_log(project, {**record, "entrance": entrance, "exit": leaving})
-    form = draft_form(project, session, candidate.subject, proposal.scheda)
+    form = draft_form(project, session, candidate.subject, proposal.scheda, language)
     aliases = [alias for alias in dict.fromkeys(proposal.alias) if name_key(alias) not in {"", name_key(form.name)}]
     return NpcDraft(subject=candidate.subject, form=form, aliases=aliases, start=entrance, exit=leaving)
 
 
-def draft_form(project: Project, session: Session, subject: str, sheet: str) -> CharacterForm:
-    """The model's card as the fields of the World window.
+def draft_form(project: Project, session: Session, subject: str, sheet: str, language: Language) -> CharacterForm:
+    """The model's card, in the format with the Italian sections, as the fields of the World window.
 
     An NPC needs a place to live: when the model names none the app knows, the draft starts from the scene's location.
     What it says of a character in an area the app does not know is left out.
     """
     markdown = sheet if FIRST_HEADING.match(sheet) else f"# {subject}\n\n{sheet}"
-    cards = WorldCards(project, session.world)
-    form = cards.parse_character(project.card_path(session.world, "characters", "bozza"), markdown, [])
+    path = project.card_path(session.world, "characters", "bozza")
+    card = OldCards(project, session.world).convert(path, markdown) or Card(body=markdown)
+    form = WorldCards(project, session.world, language).character_form(path.parent.name, card, [])
     if form.public.home is None and session.location is not None:
         form.public.home = session.location
         for entry in form.public.fame[:1]:
@@ -288,12 +293,11 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
             request.exit >= len(session.messages) or not can_exit(session, request.exit, request.start)):
         raise AppError("error.scene.character_exit_invalid", status_code=422)
     candidate = find_candidate(project, session, request.subject)
-    validate_character(request.form, None)
     with ALIAS_LOCK:
         archive = read_aliases(project, session.world, session.campaign)
         people = campaign_people(project, session.world, archive)
         try:
-            cards = WorldCards(project, session.world)
+            cards = WorldCards(project, session.world, interface_language(project.settings_path))
             cards.validate_public(request.form.public)
             markdown = cards.render_character(cards.card_path("characters", None, request.form.name), request.form)
             entry = project.create_cast_card(session.world, "characters", markdown.strip())

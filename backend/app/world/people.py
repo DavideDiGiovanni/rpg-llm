@@ -1,7 +1,5 @@
 """The people of a campaign as the Personaggi window shows them: who has entered the story and their relations."""
 
-import posixpath
-import re
 from typing import Literal
 
 from fastapi import APIRouter
@@ -9,8 +7,8 @@ from pydantic import BaseModel, Field
 
 from app.campaign.cast import campaign_archive
 from app.campaign.portraits import Owner, gallery_folder, read_gallery, thumbnail_url
-from app.core.models import SLUG_PATTERN, Campaign, Slug
-from app.core.storage import CARD_FILE, CAST, MARKDOWN_LINK, Project
+from app.core.models import Campaign, Slug
+from app.core.storage import Project
 from app.memories.archive import MEMORY_FILE, current_profile
 from app.world.alias_links import campaign_names
 from app.world.aliases import (
@@ -27,8 +25,6 @@ from app.world.aliases import (
 from app.world.state import facts_in_force, read_campaign_world
 
 
-RELATIONS_HEADING = re.compile(r"^##\s+Rapporti\s*$", re.MULTILINE)
-NEXT_HEADING = re.compile(r"^#{1,2}\s", re.MULTILINE)
 PersonStatus = Literal["met", "named", "hidden"]
 
 
@@ -54,7 +50,7 @@ class CampaignPerson(BaseModel):
     names: list[AliasName]
     thumbnail: str | None = None
     situation: str = ""
-    # Lines of the card's Rapporti section that name no known person, as «Sua madre, sarta della casa reale».
+    # Relations of the card with no known person or no feeling, as «Sua madre, sarta della casa reale».
     other_relations: list[str] = Field(default_factory=list)
 
 
@@ -62,49 +58,6 @@ class CampaignPeople(BaseModel):
     player: str | None
     people: list[CampaignPerson]
     relations: list[Relation]
-
-
-class CardRelation(BaseModel):
-    names: list[str]
-    # The card each name links to, or None for a name without a link.
-    cards: list[CardLink | None]
-    label: str
-    text: str
-    line: str
-
-
-def card_relations(card: str) -> list[CardRelation]:
-    """The lines of the Rapporti section of a card, read as «- Name[ e Name], label: text»."""
-    heading = RELATIONS_HEADING.search(card)
-    if heading is None:
-        return []
-    following = NEXT_HEADING.search(card, heading.end())
-    section = card[heading.end():following.start() if following else len(card)]
-    relations = []
-    for line in section.splitlines():
-        if not line.strip().startswith("- "):
-            continue
-        line = line.strip()[2:].strip()
-        head, _colon, text = line.partition(":")
-        who, _comma, label = head.partition(",")
-        names = [name.strip() for name in re.split(r"\s+e\s+", who) if name.strip()]
-        relations.append(CardRelation(
-            names=[MARKDOWN_LINK.sub(r"\1", name) for name in names], cards=[linked_card(name) for name in names],
-            label=label.strip(), text=text.strip(), line=MARKDOWN_LINK.sub(r"\1", line),
-        ))
-    return relations
-
-
-def linked_card(name: str) -> CardLink | None:
-    """The card a relation name links to, as in «[Ruggero](../ruggero/card.md)»."""
-    link = re.fullmatch(r"\[[^\]]+\]\(([^)]+)\)", name)
-    if link is None:
-        return None
-    # Relations are in NPC cards, so the link is relative to a folder in characters/.
-    parts = posixpath.normpath(posixpath.join("characters", "card", link[1])).split("/")
-    if len(parts) != 3 or parts[0] not in CAST or parts[2] != CARD_FILE or not re.fullmatch(SLUG_PATTERN, parts[1]):
-        return None
-    return CardLink(kind=parts[0], id=parts[1])
 
 
 def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
@@ -123,21 +76,14 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     for person in people:
         if person.card is None or person.card.kind != "characters":
             continue
-        card_path = project.card_path(campaign.world, "characters", person.card.id)
-        if not card_path.is_file():
-            continue
-        for found in card_relations(card_path.read_text(encoding="utf-8")):
-            targets = [
-                card_owners.get((card.kind, card.id)) if card else owners.get(name_key(name))
-                for name, card in zip(found.names, found.cards)
-            ]
-            if not found.text or any(target is None for target in targets):
-                other_relations.setdefault(person.id, []).append(found.line)
+        for found in project.card_data(campaign.world, "characters", person.card.id).relations:
+            target = card_owners.get(found.card) if found.card else owners.get(name_key(found.name))
+            if not found.feeling or target is None:
+                other_relations.setdefault(person.id, []).append(project.relation_line(campaign.world, found))
                 continue
-            for target in targets:
-                relations[person.id, target.id] = Relation(
-                    source=person.id, target=target.id, label=found.label, text=found.text, origin="card",
-                )
+            relations[person.id, target.id] = Relation(
+                source=person.id, target=target.id, label=found.bond, text=found.feeling, origin="card",
+            )
 
     names = campaign_names(project, campaign)
     unlinked: dict[str, CampaignPerson] = {}

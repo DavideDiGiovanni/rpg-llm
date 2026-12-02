@@ -148,7 +148,7 @@ def test_an_npc_turn_sees_only_its_own_card_and_can_pass(project, turns_scene, b
     assert "Il locandiere, custode di un segreto." not in system + last
     assert "# Il tuo turno: sei Lia" in last
     assert last.startswith("# Il tuo turno: sei Lia")
-    assert without_title(project.card(turns_scene.world, "characters", "lia")) in last
+    assert without_title(project.card_body(turns_scene.world, "characters", "lia")) in last
 
 
 def test_npc_prompts_share_the_transcript_and_end_with_the_character(project, turns_scene, berto):

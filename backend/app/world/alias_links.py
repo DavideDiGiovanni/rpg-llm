@@ -164,7 +164,7 @@ def link_messages(
     def presentation(person: PersonView) -> str:
         if person.card is None:
             return ""
-        return intro(without_title(project.card(world, person.card.kind, person.card.id)))
+        return intro(without_title(project.card_body(world, person.card.kind, person.card.id)))
 
     sources = {
         "persone": [

@@ -2,7 +2,6 @@ import logging
 import os
 import re
 from collections.abc import Collection
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -13,6 +12,7 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
+from app.core.cards import FIRST_HEADING, Card, CardData, Fame, Relation, parse_card, without_front_matter
 from app.core.models import (
     LOCATION_ID_PATTERN,
     PLAYER_SEAT,
@@ -40,10 +40,9 @@ from app.core.models import (
 )
 from app.core.names import name_key
 from app.core.story_time import StoryDate
-from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text
+from app.i18n import DEFAULT_LANGUAGE, AppError, Language, story_date_text, translate
 
 
-FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
 MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
 HEADING_MARKS = re.compile(r"^#{1,6}(?=[ \t])", re.MULTILINE)
 WORLDS = "worlds"
@@ -68,13 +67,6 @@ DIRECTION_RULE = (
     "direzione, introducendola gradualmente quando la scena lo permette. Non decidere per il personaggio del "
     "giocatore e non far sapere ai PNG ciò che non possono conoscere."
 )
-# The public section of a card: where the character lives and what is said of it, place by place.
-PUBLIC_SECTION = re.compile(r"^##[ \t]+Cosa si sa in giro[ \t]*\n(.*?)(?=^#{1,2}[ \t]|\Z)", re.MULTILINE | re.DOTALL)
-HOME_LINE = re.compile(r"^Vive a:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
-FAME_LINE = re.compile(r"^Noto a:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
-# The «Noto a» value of what is said everywhere.
-EVERYWHERE = "ovunque"
-LINK_TARGET = re.compile(r"^\[[^\]\n]+\]\(([^)\n]*)\)$")
 LOCATION_OPENING = "opening.md"
 # The folder of an NPC's, a player character's or a location's images: never the id of a location inside it.
 GALLERY_FOLDER = "images"
@@ -86,27 +78,6 @@ ORDER_ADAPTER = TypeAdapter(list[str])
 
 
 Entry = TypeVar("Entry", bound=LibraryEntry)
-
-
-@dataclass(frozen=True)
-class FameEntry:
-    """What is said of a character in an area: where it lives, a «Noto a» location, or everywhere."""
-
-    # The location as the card writes it, empty for the text about where the character lives.
-    value: str
-    # The location of the area, None everywhere or when the card names no location of the world.
-    place: str | None
-    everywhere: bool
-    text: str
-
-
-@dataclass(frozen=True)
-class PublicCard:
-    """The public section of a card: «Vive a», then the text known there, then a «Noto a» line before each other area."""
-
-    home: str | None
-    home_value: str
-    fame: list[FameEntry]
 
 
 def demote_headings(markdown: str, levels: int) -> str:
@@ -212,7 +183,7 @@ class Project:
         ]
 
     def display_name(self, path: Path) -> str:
-        heading = FIRST_HEADING.search(read_text(path))
+        heading = FIRST_HEADING.search(without_front_matter(read_text(path)))
         return heading[1].strip() if heading else path.parent.name
 
     def world_card(self, world: Slug) -> str:
@@ -227,56 +198,66 @@ class Project:
     def cast(self, world: Slug, kind: CastKind) -> list[LibraryEntry]:
         return self.entries(self.cast_dir(world, kind), CARD_FILE)
 
-    def card(self, world: Slug, kind: CastKind, slug: Slug) -> str:
-        """The card text with each Markdown link reduced to its text: links connect the files, models need the names."""
-        return MARKDOWN_LINK.sub(r"\1", read_text(self.card_path(world, kind, slug)))
+    def read_card(self, world: Slug, kind: CastKind, slug: Slug) -> Card:
+        return parse_card(read_text(self.card_path(world, kind, slug)), f"{kind}/{slug}/{CARD_FILE}")
 
-    def public_card(self, world: Slug, kind: CastKind, slug: Slug) -> PublicCard:
-        """The public section of an NPC's or a player character's card."""
+    def card_data(self, world: Slug, kind: CastKind, slug: Slug) -> CardData:
+        """The data of an NPC's or a player character's card, empty when the card does not exist."""
         path = self.card_path(world, kind, slug)
-        return self.parse_public(world, path, read_text(path) if path.is_file() else "")
+        return self.read_card(world, kind, slug).data if path.is_file() else CardData()
 
-    def parse_public(self, world: Slug, path: Path, card: str) -> PublicCard:
-        """The public section of a card's text, with its links read relative to the card's path."""
-        section = PUBLIC_SECTION.search(card)
-        if section is None:
-            return PublicCard(home=None, home_value="", fame=[])
-        homes = HOME_LINE.findall(section[1])
-        home_value = homes[0] if homes else ""
-        home = self.location_reference(world, path, home_value) if home_value else None
-        lead, *parts = FAME_LINE.split(HOME_LINE.sub("", section[1]))
-        fame = [FameEntry(value="", place=home, everywhere=False, text=lead.strip())]
-        for value, text in zip(parts[::2], parts[1::2]):
-            everywhere = name_key(value) == EVERYWHERE
-            place = None if everywhere else self.location_reference(world, path, value)
-            fame.append(FameEntry(value=value, place=place, everywhere=everywhere, text=text.strip()))
-        return PublicCard(home=home, home_value=home_value, fame=[entry for entry in fame if entry.text])
+    def card_body(self, world: Slug, kind: CastKind, slug: Slug) -> str:
+        """The card's Markdown from its title, with each link reduced to its text: models need the names."""
+        return MARKDOWN_LINK.sub(r"\1", self.read_card(world, kind, slug).body)
 
-    def fame_text(self, world: Slug, fame: list[FameEntry]) -> str:
+    def card(self, world: Slug, kind: CastKind, slug: Slug, language: Language) -> str:
+        """The whole card as text, its data written with labels in the language for the models and the page."""
+        card = self.read_card(world, kind, slug)
+        return "\n\n".join(
+            block for block in (MARKDOWN_LINK.sub(r"\1", card.body), self.data_text(world, card.data, language)) if block
+        )
+
+    def data_text(self, world: Slug, data: CardData, language: Language) -> str:
+        blocks = [
+            f"{translate(language, key)}: {value}"
+            for key, value in (("card.weakness", data.weakness), ("card.speech", data.speech)) if value
+        ]
+        public = [f"{translate(language, 'card.home')}: {self.place_name(world, data.home)}"] if data.home else []
+        if data.reputation:
+            public.append(self.fame_text(world, data.reputation, language))
+        if public:
+            blocks.append("\n\n".join([f"## {translate(language, 'card.public')}", *public]))
+        lines = [f"- {self.relation_line(world, relation)}" for relation in data.relations]
+        if lines:
+            blocks.append("\n\n".join([f"## {translate(language, 'card.relations')}", "\n".join(lines)]))
+        return "\n\n".join(blocks)
+
+    def relation_line(self, world: Slug, relation: Relation) -> str:
+        """A relation as text: «Name, bond: feeling»."""
+        bond = f", {relation.bond}" if relation.bond else ""
+        return f"{self.person_name(world, relation)}{bond}" + (f": {relation.feeling}" if relation.feeling else "")
+
+    def person_name(self, world: Slug, relation: Relation) -> str:
+        """The name of the person of a relation: the title of its card, or the name the card writes."""
+        if relation.card is None:
+            return relation.name
+        path = self.card_path(world, *relation.card)
+        return self.display_name(path) if path.is_file() else relation.card[1]
+
+    def place_name(self, world: Slug, place: str) -> str:
+        """The name of a location by its id; a place that is no location id stays as the card writes it."""
+        return self.location_name(world, place) if is_location_id(place) else place
+
+    def fame_text(self, world: Slug, fame: list[Fame], language: Language) -> str:
         """What is said of a character, one paragraph per area, without links."""
         paragraphs = []
         for entry in fame:
             if entry.everywhere:
-                where = "Ovunque"
+                where = translate(language, "card.everywhere")
             else:
-                place = self.location_name(world, entry.place) if entry.place else MARKDOWN_LINK.sub(r"\1", entry.value)
-                where = f"Presso chi vive a {place}"
+                where = translate(language, "card.known_in", place=self.place_name(world, entry.place))
             paragraphs.append(f"{where}: {MARKDOWN_LINK.sub(r'\1', entry.text)}")
         return "\n\n".join(paragraphs)
-
-    def location_reference(self, world: Slug, card: Path, value: str) -> LocationId | None:
-        """The location a card line names: a link to its folder or card, relative to the card, its id or its name."""
-        if link := LINK_TARGET.match(value):
-            target = (card.parent / link[1]).resolve()
-            if target.suffix == ".md":
-                target = target.parent
-            directory = self.location_dir(world).resolve()
-            if target.is_relative_to(directory):
-                value = target.relative_to(directory).as_posix()
-        folders = self.location_folders(world)
-        return next(
-            (folder.id for folder in folders if value == folder.id or name_key(value) == name_key(folder.name)), None,
-        )
 
     def npc_name(self, session: SessionSummary, character: Slug | None = None) -> str:
         character = character or session.character
@@ -410,7 +391,7 @@ class Project:
 
     def create_card(self, directory: Path, card: str, markdown: str, extra: dict[str, str] | None = None) -> LibraryEntry:
         """Add a card in a new folder named after its first heading, with optional extra files."""
-        heading = FIRST_HEADING.search(markdown)
+        heading = FIRST_HEADING.search(without_front_matter(markdown))
         if not heading:
             raise ProjectDataError("error.card.missing_title")
         name = heading[1].strip()
@@ -477,7 +458,7 @@ class Project:
 
     def create_campaign(self, request: CampaignRequest) -> Campaign:
         self.world_card(request.world)
-        self.card(request.world, "players", request.player)
+        self.read_card(request.world, "players", request.player)
         self.check_campaign_name(request.world, request.name)
         campaign_id = uuid4().hex
         campaign = Campaign(
@@ -546,14 +527,16 @@ class Project:
             raise AppError("error.scene.no_character", status_code=404)
         return self.campaign_dir(session.world, session.campaign) / "characters" / character
 
-    def character_notes(self, session: Session, character: Slug | None = None) -> CharacterNotes:
-        folder = self.npc_campaign_dir(session, character)
-        sheet = self.card(session.world, "characters", folder.name)
+    def npc_notes(self, session: SessionSummary, character: Slug | None = None) -> str | None:
         try:
-            notes = read_text(folder / NPC_NOTES) or None
+            return read_text(self.npc_campaign_dir(session, character) / NPC_NOTES) or None
         except FileNotFoundError:
-            notes = None
-        return CharacterNotes(sheet=FIRST_HEADING.sub("", sheet, count=1).strip(), memories=notes)
+            return None
+
+    def character_notes(self, session: Session, character: Slug | None, language: Language) -> CharacterNotes:
+        character = self.npc_campaign_dir(session, character).name
+        sheet = self.card(session.world, "characters", character, language)
+        return CharacterNotes(sheet=without_title(sheet), memories=self.npc_notes(session, character))
 
     def prompt_rules(
         self,
@@ -591,7 +574,7 @@ class Project:
         heading = "PNG principale" if len(present) == 1 else "PNG della scena"
         presence = []
         for character in session.characters:
-            sheet = self.card(session.world, "characters", character)
+            sheet = self.card(session.world, "characters", character, language)
             name = FIRST_HEADING.search(sheet)
             name = name[1].strip() if name else character
             if character not in present:
@@ -632,7 +615,7 @@ class Project:
             ]))
         else:
             sections.append("# Presenza dei PNG\nNessun PNG assegnato. Interpreta il mondo e chi emerge dalla situazione.")
-        sections.extend(self.player_sections(session))
+        sections.extend(self.player_sections(session, language))
         return "\n\n".join(sections)
 
     def setting_sections(self, session: Session) -> list[str]:
@@ -646,14 +629,13 @@ class Project:
             location = self.location_context(session.world, session.location)
         return [f"# Lore del mondo\n{world}", f"# Luogo della scena\n{location}"]
 
-    def player_sections(self, session: Session) -> list[str]:
+    def player_sections(self, session: Session, language: Language) -> list[str]:
         """The player character's observable details and reputation, then the story moment."""
-        player = self.card(session.world, "players", session.player)
-        # The first heading is library metadata, which may identify an otherwise unknown player.
-        player = PUBLIC_SECTION.sub("", FIRST_HEADING.sub("", player, count=1)).strip()
+        # The title is library metadata, which may identify an otherwise unknown player.
+        player = without_title(self.card_body(session.world, "players", session.player))
         sections = [f"# Personaggio del giocatore: dettagli osservabili\n{player}"]
-        if fame := self.public_card(session.world, "players", session.player).fame:
-            text = self.fame_text(session.world, fame)
+        if fame := self.card_data(session.world, "players", session.player).reputation:
+            text = self.fame_text(session.world, fame, language)
             sections.append(f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\n{text}")
         if session.date:
             moment = f"# Momento della storia\n{session.date.label()}."
@@ -685,9 +667,9 @@ class Project:
             if opening is None:
                 raise MissingFile("error.storage.missing_file", path=f"{selection.location}/{LOCATION_OPENING}")
         for character in selection.characters:
-            self.card(campaign.world, "characters", character)
+            self.read_card(campaign.world, "characters", character)
         player = selection.player or campaign.player
-        self.card(campaign.world, "players", player)
+        self.read_card(campaign.world, "players", player)
         if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):
             raise StoryDateTaken("error.scene.date_taken", date=partial(story_date_text, date=campaign.date))
         session = Session(

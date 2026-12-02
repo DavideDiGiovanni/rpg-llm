@@ -214,7 +214,7 @@ def scenes_router(
     @router.get("/api/sessions/{session_id}/character")
     def session_character_notes(session_id: Slug, character: Slug | None = None) -> CharacterNotes:
         session = project.read(session_id)
-        return project.character_notes(session, scene_character(session, character))
+        return project.character_notes(session, scene_character(session, character), current_language())
 
     @router.get("/api/sessions/{session_id}/context")
     def session_context(session_id: Slug) -> ContextUsage:
@@ -251,7 +251,7 @@ def scenes_router(
             if read_memories(project, session, character).analyzed_messages < session.character_exits[character]:
                 raise AppError("error.scene.exit_memories_pending", status_code=409)
         for character in characters:
-            project.card(session.world, "characters", character)
+            project.read_card(session.world, "characters", character)
 
     def narrate(
         claim: Claim, session_id: Slug, session: Session, history: Session, turn: Message,
@@ -270,7 +270,7 @@ def scenes_router(
             if author is not None:
                 recorded = character_memories(project, history, author, settings)
                 system = character_system(project, history, settings)
-                request = character_turn(project, history, author, recorded, leaving=leaving)
+                request = character_turn(project, history, author, recorded, settings.language, leaving=leaving)
             else:
                 recorded = recorded_state(project, history, settings)
                 system = scene_prompt(

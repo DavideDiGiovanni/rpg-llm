@@ -2,7 +2,8 @@ import asyncio
 from zipfile import ZipFile
 
 from app.campaign.transfer import import_archive
-from app.core.legacy import migrate_worlds, modern_path
+from app.core.legacy import migrate_card_data, migrate_world_cards, migrate_worlds, modern_path
+from app.core.storage import Project
 from app.main import create_app
 
 
@@ -65,11 +66,15 @@ def test_an_archive_with_the_old_names_is_imported_in_the_new_layout(project, tm
     world = project.worlds_dir / "terra"
     assert result.world == "terra" and result.added_files == 3
     assert (world / "locations" / "ponte" / "card.md").is_file()
-    assert "(../../locations/ponte/card.md)" in (world / "characters" / "lia" / "card.md").read_text()
+    # The card's data moves into its front matter, with the location by id.
+    assert (world / "characters" / "lia" / "card.md").read_text().startswith("---\nhome: ponte\n")
 
 
 def test_the_app_moves_the_old_worlds_when_it_starts_not_when_it_is_created(tmp_path):
-    write(tmp_path, {"mondi/terra/lore.md": "# Terra"})
+    write(tmp_path, {
+        "mondi/terra/lore.md": "# Terra", "mondi/terra/luoghi/ponte/luogo.md": "# Ponte",
+        "mondi/terra/personaggi/lia/character.md": NPC_CARD,
+    })
     app = create_app(tmp_path)
     assert (tmp_path / "mondi" / "terra").is_dir()
 
@@ -79,3 +84,133 @@ def test_the_app_moves_the_old_worlds_when_it_starts_not_when_it_is_created(tmp_
 
     asyncio.run(start())
     assert (tmp_path / "worlds" / "terra" / "world.md").is_file()
+    assert (tmp_path / "worlds" / "terra" / "characters" / "lia" / "card.md").read_text().startswith("---\nhome: ponte\n")
+
+
+OLD_CARD = """# Oste
+
+L'oste del ponte.
+
+## Carattere
+
+Burbero.
+
+Debolezza: beve
+troppo.
+
+Modo di parlare: a monosillabi.
+
+## Cosa si sa in giro
+
+Vive a: [Locanda](../../locations/valdombra/locanda/card.md)
+
+Annacqua il vino.
+
+Noto a: Valdombra
+
+Tiene la locanda.
+
+Noto a: ovunque
+
+Ha combattuto in guerra.
+
+Noto a: Rocca perduta
+
+Nessuno lo sa.
+
+## Rapporti
+
+- [Lia](../lia/card.md) e Viandante, cliente: li tratta bene.
+- Sua madre, sarta: le manca.
+Altri parenti lontani.
+
+## Passato
+
+Ha servito il conte.
+"""
+
+
+def add_inn(project):
+    inn = project.location_dir("mondo-senza-nome") / "valdombra" / "locanda"
+    inn.mkdir()
+    (inn / "card.md").write_text("# Locanda\n\nUna locanda.", encoding="utf-8")
+
+
+def test_an_old_card_moves_its_data_into_the_front_matter(project):
+    add_inn(project)
+    card = project.cast_dir("mondo-senza-nome", "characters") / "oste" / "card.md"
+    write(card.parent, {"card.md": OLD_CARD})
+    backup = project.root / "backup"
+
+    migrate_world_cards(project, "mondo-senza-nome", backup)
+
+    assert card.read_text(encoding="utf-8") == """---
+home: valdombra/locanda
+reputation:
+  - place: valdombra/locanda
+    text: Annacqua il vino.
+  - place: valdombra
+    text: Tiene la locanda.
+  - place: everywhere
+    text: Ha combattuto in guerra.
+  - place: Rocca perduta
+    text: Nessuno lo sa.
+weakness: beve troppo.
+speech: a monosillabi.
+relations:
+  - character: lia
+    bond: cliente
+    feeling: li tratta bene.
+  - player: viandante
+    bond: cliente
+    feeling: li tratta bene.
+  - name: Sua madre
+    bond: sarta
+    feeling: le manca.
+---
+
+# Oste
+
+L'oste del ponte.
+
+## Carattere
+
+Burbero.
+
+## Rapporti
+
+Altri parenti lontani.
+
+## Passato
+
+Ha servito il conte.
+"""
+    assert (backup / "mondo-senza-nome" / "characters" / "oste" / "card.md").read_text(encoding="utf-8") == OLD_CARD
+    # Converted cards are left alone, and so are cards without data to move.
+    converted = card.read_text(encoding="utf-8")
+    migrate_world_cards(project, "mondo-senza-nome", project.root / "again")
+    assert card.read_text(encoding="utf-8") == converted and not (project.root / "again").exists()
+
+
+def test_the_first_card_format_means_the_text_of_the_wider_area(project):
+    add_inn(project)
+    card = project.card_path("mondo-senza-nome", "players", "viandante")
+    card.write_text("# Viandante\n\n## Cosa si sa in giro\n\nVive a: Locanda\nNoto a: Valdombra\n\nUn viandante.\n")
+
+    migrate_world_cards(project, "mondo-senza-nome")
+
+    data = project.card_data("mondo-senza-nome", "players", "viandante")
+    assert data.home == "valdombra/locanda"
+    assert [(entry.place, entry.text) for entry in data.reputation] == [("valdombra", "Un viandante.")]
+
+
+def test_startup_keeps_a_copy_of_each_converted_card(project):
+    card = project.card_path("mondo-senza-nome", "characters", "lia")
+    old = card.read_text(encoding="utf-8")
+    card.write_text(f"{old}\n\n## Carattere\n\nDebolezza: si fida troppo.\n", encoding="utf-8")
+
+    migrate_card_data(Project(project.root))
+
+    copies = list((project.root / ".local" / "migrations").glob("*/mondo-senza-nome/characters/lia/card.md"))
+    assert len(copies) == 1 and "Debolezza" in copies[0].read_text(encoding="utf-8")
+    assert project.card_data("mondo-senza-nome", "characters", "lia").weakness == "si fida troppo."

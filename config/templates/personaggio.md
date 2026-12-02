@@ -1,3 +1,22 @@
+---
+# I dati che l'app legge, con chiavi inglesi. Un luogo è il suo id, il percorso sotto locations/ come
+# valcrest/castello-reale; una persona è il nome della sua cartella, come aldric.
+home: <id del luogo in cui vive o che frequenta; togli la riga se viene da fuori>
+reputation:
+  # Ciò che si dice di lui, senza segreti: lo sa chi vive in quel luogo o in uno al suo interno.
+  - place: <id del luogo in cui vive>
+    text: <ciò che si dice di lui lì>
+  - place: <id di un'altra zona in cui si parla di lui, come la città o la regione, oppure everywhere>
+    text: <ciò che si dice di lui in quella zona; altrimenti togli la voce>
+weakness: <un difetto che lo mette in difficoltà>
+speech: <tono, ritmo, espressioni ricorrenti>
+relations:
+  # Una voce per persona: character per un PNG, player per un personaggio giocante, name per chi non ha scheda.
+  - character: <id del PNG>
+    bond: <legame al singolare, in una o due parole senza articolo, come padre>
+    feeling: <cosa prova per questa persona>
+---
+
 # [Nome con cui il narratore lo chiama]
 
 [Nome completo e titolo, età, ruolo: una riga di presentazione.]
@@ -9,21 +28,3 @@
 ## Carattere
 
 [Indole, valori, abitudini, cosa desidera e cosa teme.]
-
-Debolezza: [un difetto che lo mette in difficoltà.]
-
-Modo di parlare: [tono, ritmo, espressioni ricorrenti.]
-
-## Cosa si sa in giro
-
-Vive a: [luogo del mondo in cui vive o che frequenta]
-
-[Ciò che si dice di lui dove vive, senza segreti: lo sa chi vive in quel luogo o in uno al suo interno.]
-
-Noto a: [un'altra zona in cui si parla di lui, come la città o la regione, oppure «ovunque»; altrimenti togli la voce]
-
-[Ciò che si dice di lui in quella zona.]
-
-## Rapporti
-
-- [Nome](../[cartella della persona]/card.md), [legame al singolare, in una o due parole senza articolo, come padre]: [cosa prova per questa persona.]

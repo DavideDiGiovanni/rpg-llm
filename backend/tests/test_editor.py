@@ -73,7 +73,7 @@ def test_a_world_is_built_step_by_step(endpoints, project):
     assert editor.step == "done"
 
 
-def test_the_public_section_is_written_as_links_the_app_reads(endpoints, project):
+def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
     endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Locanda", parent="valdombra", playable=True))
     endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
         name="Lia", intro="Una guardia.", personality="Severa.", weakness="si fida troppo", speech="frasi brevi",
@@ -85,18 +85,19 @@ def test_the_public_section_is_written_as_links_the_app_reads(endpoints, project
     ))
 
     card = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    # A new heading is in the interface language: English without settings.
     assert card == (
-        "# Lia\n\nUna guardia.\n\n## Carattere\n\nSevera.\n\nDebolezza: si fida troppo\n\nModo di parlare: frasi brevi\n\n"
-        "## Cosa si sa in giro\n\nVive a: [Locanda](../../locations/valdombra/locanda/card.md)\n\nBeve poco.\n\n"
-        "Noto a: [Valdombra](../../locations/valdombra/card.md)\n\nUna guardia onesta.\n\n"
-        "Noto a: ovunque\n\nPorta una spada antica.\n"
+        "---\nhome: valdombra/locanda\nreputation:\n  - place: valdombra/locanda\n    text: Beve poco.\n"
+        "  - place: valdombra\n    text: Una guardia onesta.\n  - place: everywhere\n    text: Porta una spada antica.\n"
+        "weakness: si fida troppo\nspeech: frasi brevi\n---\n\n# Lia\n\nUna guardia.\n\n## Personality\n\nSevera.\n"
     )
     face = public_face(project, WORLD, "characters", "lia")
     assert face.home == "valdombra/locanda"
     assert [(entry.place, entry.everywhere, entry.text) for entry in face.fame] == [
         ("valdombra/locanda", False, "Beve poco."), ("valdombra", False, "Una guardia onesta."),
-        (None, True, "Porta una spada antica."),
+        ("everywhere", True, "Porta una spada antica."),
     ]
+    assert "Debolezza: si fida troppo" in project.card(WORLD, "characters", "lia", "it")
 
 
 def test_what_is_said_needs_a_place(endpoints):
@@ -113,7 +114,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
     )]))
 
     lia = project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
-    assert "## Rapporti\n\n- [Berto](../berto/card.md), collega: lo sopporta.\n" in lia
+    assert "relations:\n  - character: berto\n    bond: collega\n    feeling: lo sopporta.\n" in lia
     berto = next(view.form for view in editor.characters if view.id == "berto")
     assert berto.relations[0].reverse == RelationSide(bond="collega", text="lo sopporta.")
     lia_form = next(view.form for view in editor.characters if view.id == "lia")
@@ -122,7 +123,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
     endpoints["PUT /{world}/characters/{character}"](WORLD, "berto", CharacterForm(name="Berto", relations=[
         RelationForm(target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide()),
     ]))
-    assert "Rapporti" not in project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
+    assert "relations" not in project.card_path(WORLD, "characters", "lia").read_text(encoding="utf-8")
 
 
 def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
@@ -138,34 +139,34 @@ def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
     )]
     assert ("berto", "one_sided") in {(check.id, check.key) for check in editor.checks}
     saved = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia).characters[1].form
-    assert not saved.sections and not saved.relations_note
+    assert not saved.sections
 
 
-def test_names_with_separators_are_refused(endpoints):
-    with pytest.raises(AppError) as error:
-        endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto", relations=[
-            RelationForm(target=lia_link(), bond="collega, amica"),
-        ]))
-    assert error.value.key == "error.editor.separators"
+def test_names_and_bonds_can_hold_commas_and_colons(endpoints):
+    editor = endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto, il fabbro", relations=[
+        RelationForm(target=lia_link(), bond="collega, amica", text="dice: «è brava»."),
+    ]))
 
-
-def test_unknown_sections_are_kept_as_sections(endpoints, project):
-    card = project.card_path(WORLD, "characters", "lia")
-    card.write_text(
-        "# Lia\n\nUna guardia.\n\n## Passato\n\nHa servito il conte.\n\n"
-        "## Rapporti\n\n- Sua madre, madre: le manca.\nAltri parenti lontani.\n",
-        encoding="utf-8",
+    berto = next(view.form for view in editor.characters if view.id == "berto-il-fabbro")
+    assert (berto.name, berto.relations[0].bond, berto.relations[0].text) == (
+        "Berto, il fabbro", "collega, amica", "dice: «è brava».",
     )
+
+
+def test_an_unchanged_card_is_written_back_as_it_was(endpoints, project):
+    card = project.card_path(WORLD, "characters", "lia")
+    text = (
+        "---\nrelations:\n  - name: Sua madre\n    bond: madre\n    feeling: le manca.\nmood: allegra\n---\n\n"
+        "# Lia\n\nUna guardia.\n\n## Carattere\n\nSevera.\n\n## Passato\n\nHa servito il conte.\n"
+    )
+    card.write_text(text, encoding="utf-8")
 
     lia = next(view.form for view in endpoints["GET /{world}"](WORLD).characters if view.id == "lia")
+    assert (lia.personality, lia.relations[0].name) == ("Severa.", "Sua madre")
     assert lia.sections == [CardSection(title="Passato", text="Ha servito il conte.")]
-    assert lia.relations_note == "Altri parenti lontani."
     endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia)
 
-    assert card.read_text(encoding="utf-8") == (
-        "# Lia\n\nUna guardia.\n\n## Rapporti\n\n- Sua madre, madre: le manca.\n\nAltri parenti lontani.\n\n"
-        "## Passato\n\nHa servito il conte.\n"
-    )
+    assert card.read_text(encoding="utf-8") == text
 
 
 def test_fields_hold_plain_text(endpoints, project):
@@ -200,9 +201,8 @@ def test_the_reputation_is_written_in_the_player_card(endpoints, project):
 
     card = project.card_path(WORLD, "players", "viandante")
     assert card.read_text(encoding="utf-8") == (
-        "# Viandante\n\nUn mantello grigio.\n\n## Cosa si sa in giro\n\n"
-        "Noto a: [Valdombra](../../locations/valdombra/card.md)\n\nHa salvato un bambino.\n\n"
-        "Noto a: ovunque\n\nViaggia sempre solo.\n"
+        "---\nreputation:\n  - place: valdombra\n    text: Ha salvato un bambino.\n"
+        "  - place: everywhere\n    text: Viaggia sempre solo.\n---\n\n# Viandante\n\nUn mantello grigio.\n"
     )
     assert card.with_name("private.md").read_text(encoding="utf-8") == "È il figlio del conte.\n"
     player = endpoints["GET /{world}"](WORLD).players[0].form
@@ -211,7 +211,7 @@ def test_the_reputation_is_written_in_the_player_card(endpoints, project):
     ]
 
     endpoints["PUT /{world}/players/{player}"](WORLD, "viandante", PlayerForm(name="Viandante"))
-    assert "Cosa si sa" not in card.read_text(encoding="utf-8") and not card.with_name("private.md").exists()
+    assert card.read_text(encoding="utf-8") == "# Viandante\n" and not card.with_name("private.md").exists()
 
 
 def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):

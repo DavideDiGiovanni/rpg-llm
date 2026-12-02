@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
 
 from app.core.models import Campaign, Session, Slug, TimeAdvance, TimeNote
-from app.core.storage import FIRST_HEADING, Project
+from app.core.storage import Project, without_title
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.i18n import WRITTEN_IN, AppError, Language
@@ -149,7 +149,7 @@ def offscreen_messages(
     for slug, name in campaign_npcs(project, session).items():
         archive = read_archive(project, session, character=slug)
         profile = [version.text for version in current_profile(archive) if version.person is None]
-        sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", slug), count=1).strip()
+        sheet = without_title(project.card(session.world, "characters", slug, language))
         characters.append({"nome": name, "scheda": sheet, "chi_e_ora": profile[0] if profile else ""})
     listed = {name_key(character["nome"]) for character in characters} | player_keys
     characters += [
@@ -167,7 +167,7 @@ def offscreen_messages(
             for message in session.messages[-SCENE_ENDING_MESSAGES:] if message.in_story
         ],
         "nome_del_personaggio_del_giocatore": player_name,
-        "personaggio_del_giocatore": FIRST_HEADING.sub("", project.card(session.world, "players", session.player), count=1).strip(),
+        "personaggio_del_giocatore": without_title(project.card(session.world, "players", session.player, language)),
         "dal": since.label(),
         "al": until.label(),
         "giorni_trascorsi": until.ordinal - since.ordinal,

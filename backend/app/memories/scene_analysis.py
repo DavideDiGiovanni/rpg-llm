@@ -109,7 +109,7 @@ def analyze_scene_memories(
             "joined_at": joined_at, "unused_players": unused_players,
             "exit_message": session.character_exits.get(character),
             "player_reputation": known_reputation(project, session.world, knower, session.player),
-            "npc_intro": intro(without_title(project.card(session.world, "characters", character))),
+            "npc_intro": intro(without_title(project.card_body(session.world, "characters", character))),
             "authors": authors,
             "prior_knowledge": prior_knowledge(project, session.world, knower, other_characters),
         }

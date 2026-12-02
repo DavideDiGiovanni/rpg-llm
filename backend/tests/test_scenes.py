@@ -497,11 +497,12 @@ def test_static_scripts_are_revalidated_on_every_load():
 
 def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project, campaign):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
-    assert "# Reputazione del personaggio del giocatore" not in project.prompt(scene)
+    assert "# Reputazione del personaggio del giocatore" not in project.prompt(scene, "it")
     reputation = "A corte tutti sanno che è il consigliere del re."
     card = project.card_path(scene.world, "players", scene.player)
-    card.write_text(f"{card.read_text()}\n\n## Cosa si sa in giro\n\nNoto a: ovunque\n\n{reputation}")
-    assert f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\nOvunque: {reputation}" in project.prompt(scene)
+    card.write_text(f"---\nreputation:\n  - place: everywhere\n    text: {reputation}\n---\n\n{card.read_text()}")
+    prompt = project.prompt(scene, "it")
+    assert f"# Reputazione del personaggio del giocatore\n{REPUTATION_RULE}\n\nOvunque: {reputation}" in prompt
     lia = public_face(project, scene.world, "characters", "lia")
     messages = analysis_messages(
         scene, "Lia", [], 0, 1, 0, instructions="Estrai", player_name="Viandante",

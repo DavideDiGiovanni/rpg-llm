@@ -15,13 +15,10 @@ def setup_world(project):
     inn.mkdir()
     (inn / "card.md").write_text("# Locanda del Ponte\n\nUna locanda sul ponte.", encoding="utf-8")
     lia = project.card_path("mondo-senza-nome", "characters", "lia")
-    lia.write_text(
-        f"{lia.read_text(encoding='utf-8')}\n\n## Cosa si sa in giro\n\nVive a: Locanda del Ponte\n",
-        encoding="utf-8",
-    )
+    lia.write_text(f"---\nhome: valdombra/locanda\n---\n\n{lia.read_text(encoding='utf-8')}", encoding="utf-8")
     add_card(project, "corvo", (
-        "# Corvo\n\nCorvo, sicario.\n\n## Cosa si sa in giro\n\n"
-        f"Vive a: [Valdombra](../../locations/valdombra/card.md)\n\n{RUMOR}\n\n## Rapporti\n\n- Nessuno."
+        "---\nhome: valdombra\nreputation:\n  - place: valdombra\n"
+        f"    text: \"{RUMOR}\"\nrelations:\n  - name: Nessuno\n---\n\n# Corvo\n\nCorvo, sicario."
     ))
     add_card(project, "nuovo", "# Nuovo\n\nNuovo, appena arrivato.")
 
@@ -55,8 +52,8 @@ def test_the_narrator_learns_who_knows_whom(project, make_scene):
 def test_a_relationship_in_the_card_replaces_the_rumor(project, make_scene):
     setup_world(project)
     add_card(project, "capo", (
-        "# Capo\n\nCapo, mandante.\n\n## Cosa si sa in giro\n\nVive a: Valdombra\n\n"
-        "## Rapporti\n\n- [Corvo](../corvo/card.md), sicario: lo paga bene."
+        "---\nhome: valdombra\nrelations:\n  - character: corvo\n    bond: sicario\n    feeling: lo paga bene.\n"
+        "---\n\n# Capo\n\nCapo, mandante."
     ))
     scene = make_scene([])
 
@@ -76,14 +73,16 @@ def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, 
     scene = make_scene([])
     card = project.card_path(scene.world, "players", scene.player)
     card.write_text(
-        f"{card.read_text(encoding='utf-8')}\n\n## Cosa si sa in giro\n\nNoto a: ovunque\n\nUn viandante dai modi gentili.\n\n"
-        "Noto a: [Locanda del Ponte](../../locations/valdombra/locanda/card.md)\n\nHa offerto da bere a tutti.\n\n"
-        "Noto a: Rocca perduta\n\nNessuno lo sa.",
+        "---\nreputation:\n  - place: everywhere\n    text: Un viandante dai modi gentili.\n"
+        "  - place: valdombra/locanda\n    text: Ha offerto da bere a tutti.\n"
+        f"  - place: Rocca perduta\n    text: Nessuno lo sa.\n---\n\n{card.read_text(encoding='utf-8')}",
         encoding="utf-8",
     )
 
-    fame = project.public_card(scene.world, "players", scene.player).fame
-    assert [(entry.everywhere, entry.place) for entry in fame] == [(True, None), (False, "valdombra/locanda"), (False, None)]
+    fame = project.card_data(scene.world, "players", scene.player).reputation
+    assert [(entry.everywhere, entry.place) for entry in fame] == [
+        (True, "everywhere"), (False, "valdombra/locanda"), (False, "Rocca perduta"),
+    ]
     lia = public_face(project, scene.world, "characters", "lia")
     newcomer = public_face(project, scene.world, "characters", "nuovo")
     assert known_reputation(project, scene.world, lia, scene.player) == (
@@ -91,10 +90,11 @@ def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, 
     )
     assert known_reputation(project, scene.world, newcomer, scene.player) == "Un viandante dai modi gentili."
 
-    prompt = project.prompt(scene)
+    prompt = project.prompt(scene, "it")
     assert "Ovunque: Un viandante dai modi gentili." in prompt
-    assert "Noto a" not in prompt.split("# Personaggio del giocatore: dettagli osservabili")[1].split("# Reputazione")[0]
+    assert "Ovunque" not in prompt.split("# Personaggio del giocatore: dettagli osservabili")[1].split("# Reputazione")[0]
     assert "Presso chi vive a Locanda del Ponte: Ha offerto da bere a tutti." in prompt
+    assert "Presso chi vive a Rocca perduta: Nessuno lo sa." in prompt
     section = knowledge_section(project, scene, ["lia", "nuovo"])
     assert "- Lia conosce la reputazione del personaggio del giocatore: ovunque, Locanda del Ponte." in section
     assert "- Nuovo conosce la reputazione del personaggio del giocatore: ovunque." in section
@@ -103,8 +103,9 @@ def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, 
 def test_fame_can_differ_area_by_area(project):
     setup_world(project)
     add_card(project, "oste", (
-        "# Oste\n\nL'oste.\n\n## Cosa si sa in giro\n\nVive a: Locanda del Ponte\n\nAnnacqua il vino.\n\n"
-        "Noto a: Valdombra\n\nTiene la locanda sul ponte.\n\nNoto a: ovunque\n\nHa combattuto in guerra."
+        "---\nhome: valdombra/locanda\nreputation:\n  - place: valdombra/locanda\n    text: Annacqua il vino.\n"
+        "  - place: valdombra\n    text: Tiene la locanda sul ponte.\n"
+        "  - place: everywhere\n    text: Ha combattuto in guerra.\n---\n\n# Oste\n\nL'oste."
     ))
     lia = public_face(project, "mondo-senza-nome", "characters", "lia")
     corvo = public_face(project, "mondo-senza-nome", "characters", "corvo")

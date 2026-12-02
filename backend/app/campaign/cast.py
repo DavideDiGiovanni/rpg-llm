@@ -10,6 +10,7 @@ from app.campaign.portraits import Gallery, Owner, gallery_folder, read_gallery,
 from app.core.models import LibraryEntry, LocationEntry, LocationId, LocationLabel, ProjectDataError, Slug
 from app.core.storage import CARD_FILE, CastKind, Entry, Project, intro, without_title
 from app.i18n import AppError
+from app.llm.settings_api import interface_language
 from app.memories.archive import MEMORY_FILE, current_profile
 from app.memories.models import MemoryArchive, ProfileVersion
 
@@ -85,7 +86,7 @@ def cast_router(project: Project) -> APIRouter:
         )
 
     def hero_sheet(world: str, kind: CastKind, slug: str, name: str, scenes: Counter[str]) -> HeroSheet:
-        body = without_title(project.card(world, kind, slug))
+        body = without_title(project.card(world, kind, slug, interface_language(project.settings_path)))
         owner = Owner(world, kind, slug)
         gallery = read_gallery(gallery_folder(project, owner), owner)
         return HeroSheet(

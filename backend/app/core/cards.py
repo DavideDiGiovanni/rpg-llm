@@ -1,0 +1,143 @@
+"""The structured data of the cards of NPCs and player characters, in a YAML front matter with English keys.
+
+A card is a Markdown file. Its front matter, between two `---` lines at the top, holds what the app reads: where the
+character lives, what is said of it area by area, its weakness, its way of speaking and its relationships, with places
+named by location id and people by card id. The body after it, from the `#` title, is free text in the world's language.
+"""
+
+import re
+from dataclasses import dataclass, field
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+
+from app.core.models import ProjectDataError, Slug
+from app.core.names import name_key
+from app.i18n import CATALOGS, translate
+
+
+FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
+SECTION_HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+FRONT_MATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)^---[ \t]*$\n?", re.DOTALL | re.MULTILINE)
+# The place of what is said everywhere.
+EVERYWHERE = "everywhere"
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+BodyField = Literal["appearance", "personality"]
+
+
+class Fame(BaseModel):
+    """What is said of a character in an area, known to whoever lives there or in a location inside it."""
+
+    # A location id, or «everywhere».
+    place: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    text: Text = ""
+
+    @property
+    def everywhere(self) -> bool:
+        return self.place == EVERYWHERE
+
+
+class Relation(BaseModel):
+    """What the character feels for a person: an NPC, a player character, or a person without a card."""
+
+    character: Slug | None = None
+    player: Slug | None = None
+    name: Text = ""
+    bond: Text = ""
+    feeling: Text = ""
+
+    @model_validator(mode="after")
+    def check_person(self) -> "Relation":
+        if sum(bool(value) for value in (self.character, self.player, self.name)) != 1:
+            raise ValueError("a relation names exactly one of character, player and name")
+        return self
+
+    @property
+    def card(self) -> tuple[Literal["characters", "players"], str] | None:
+        if self.character:
+            return "characters", self.character
+        if self.player:
+            return "players", self.player
+        return None
+
+
+class CardData(BaseModel):
+    # Keys the app does not know are kept as they are.
+    model_config = ConfigDict(extra="allow")
+
+    home: Text | None = None
+    reputation: list[Fame] = Field(default_factory=list)
+    weakness: Text = ""
+    speech: Text = ""
+    relations: list[Relation] = Field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Card:
+    data: CardData = field(default_factory=CardData)
+    # The Markdown after the front matter, from the title.
+    body: str = ""
+
+
+class CardDumper(yaml.SafeDumper):
+    def increase_indent(self, flow: bool = False, indentless: bool = False) -> None:
+        # The items of a list indented under their key, as people write them.
+        return super().increase_indent(flow, False)
+
+
+def represent_text(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
+    """Several lines as a block; a text that needs quotes in double quotes, so an apostrophe stays as it is."""
+    if "\n" in value:
+        style = "|"
+    elif not dumper.analyze_scalar(value).allow_block_plain:
+        style = '"'
+    else:
+        style = None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
+
+
+CardDumper.add_representer(str, represent_text)
+
+
+def without_front_matter(text: str) -> str:
+    return text[match.end():] if (match := FRONT_MATTER.match(text)) else text
+
+
+def parse_card(text: str, label: str) -> Card:
+    """A card's text as its data and its body; label names the card in the error of an unreadable front matter."""
+    match = FRONT_MATTER.match(text)
+    if match is None:
+        return Card(body=text.strip())
+    try:
+        data = CardData.model_validate(yaml.safe_load(match[1]) or {})
+    except (yaml.YAMLError, ValidationError) as error:
+        raise ProjectDataError("error.card.invalid_front_matter", path=label) from error
+    return Card(data=data, body=text[match.end():].strip())
+
+
+def render_card(card: Card) -> str:
+    data = card.data.model_dump(exclude_defaults=True)
+    dumped = yaml.dump(data, Dumper=CardDumper, allow_unicode=True, sort_keys=False, width=1_000_000)
+    front = f"---\n{dumped}---\n\n" if data else ""
+    return f"{front}{card.body.strip()}\n"
+
+
+def split_card(body: str) -> tuple[str, str, list[tuple[str, str]]]:
+    """The title, the text before the first section and each level-two section with its heading."""
+    heading = FIRST_HEADING.search(body)
+    title = heading[1].strip() if heading else ""
+    rest = body[heading.end():] if heading else body
+    intro, *parts = SECTION_HEADING.split(rest)
+    sections = [(name.strip(), text.strip()) for name, text in zip(parts[::2], parts[1::2])]
+    return title, intro.strip(), sections
+
+
+def body_field(heading: str) -> BodyField | None:
+    """The field a body heading holds, recognized in every interface language: «Aspetto» or «Appearance»."""
+    key = name_key(heading)
+    for body in ("appearance", "personality"):
+        if any(key == name_key(translate(language, f"card.{body}")) for language in CATALOGS):
+            return body
+    return None

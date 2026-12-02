@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.campaign.checkpoints import numbered_name
-from app.core.legacy import LEGACY_WORLDS, modern_card, modern_path
+from app.core.legacy import LEGACY_WORLDS, migrate_world_cards, modern_card, modern_path
 from app.core.models import SLUG_PATTERN, Campaign, Session, Slug
 from app.core.storage import CAMPAIGN_FILE, CAMPAIGNS, SCENES, WORLD_CARD, WORLDS, Project, slugify, write_atomically
 from app.core.tasks import whole_campaign
@@ -188,6 +188,7 @@ def extract(project: Project, archive: ZipFile) -> ImportResult:
             continue
         write_atomically(project.root, target, data)
         result.added_files += 1
+    migrate_world_cards(project, world)
 
     language = interface_language(project.settings_path)
     taken = {campaign.name for campaign in project.campaigns()}

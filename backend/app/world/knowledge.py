@@ -1,16 +1,15 @@
-"""What the people of a world know of each other before play: the public section of their cards.
+"""What the people of a world know of each other before play: the public data of their cards.
 
-A card may have a «## Cosa si sa in giro» section: «Vive a:» names where the character lives, the text after it is what
-is said there, and each «Noto a:» line names another area, or «ovunque», followed by what is said there. Whoever lives
-inside an area knows what is said in it, and nothing else of the card. The player character's reputation works the same.
+The front matter of a card may name where the character lives, `home`, and what is said of it area by area,
+`reputation`, each entry in a location or everywhere. Whoever lives inside an area knows what is said in it, and nothing
+else of the card. The player character's reputation works the same.
 """
 
 from dataclasses import dataclass, field
 
+from app.core.cards import Fame
 from app.core.models import Session
-from app.core.names import name_key
-from app.core.storage import FIRST_HEADING, MARKDOWN_LINK, CastKind, FameEntry, Project, read_text
-from app.world.people import card_relations
+from app.core.storage import MARKDOWN_LINK, CastKind, Project
 
 
 PLAYER_LABEL = "Il personaggio del giocatore"
@@ -24,20 +23,19 @@ KNOWLEDGE_RULE = (
 class PublicFace:
     name: str
     home: str | None
-    fame: list[FameEntry] = field(default_factory=list)
-    # The name keys of the people in the card's Rapporti section.
-    relations: frozenset[str] = frozenset()
+    fame: list[Fame] = field(default_factory=list)
+    # The cards of the people in the card's relationships, as (kind, id).
+    relations: frozenset[tuple[str, str]] = frozenset()
+    slug: str = ""
 
 
 def public_face(project: Project, world: str, kind: CastKind, slug: str) -> PublicFace:
     path = project.card_path(world, kind, slug)
-    card = read_text(path) if path.is_file() else ""
-    heading = FIRST_HEADING.search(card)
     # The player card's title is library metadata, which may name an otherwise unknown player character.
-    name = PLAYER_LABEL if kind == "players" else heading[1].strip() if heading else slug
-    relations = frozenset(name_key(name) for relation in card_relations(card) for name in relation.names)
-    public = project.public_card(world, kind, slug)
-    return PublicFace(name=name, home=public.home, fame=public.fame, relations=relations)
+    name = PLAYER_LABEL if kind == "players" else project.display_name(path) if path.is_file() else slug
+    data = project.card_data(world, kind, slug)
+    relations = frozenset(relation.card for relation in data.relations if relation.card)
+    return PublicFace(name=name, home=data.home, fame=data.reputation, relations=relations, slug=slug)
 
 
 def lives_in(knower: PublicFace, area: str | None) -> bool:
@@ -47,7 +45,7 @@ def lives_in(knower: PublicFace, area: str | None) -> bool:
     return knower.home == area or knower.home.startswith(f"{area}/")
 
 
-def hears(knower: PublicFace, entry: FameEntry) -> bool:
+def hears(knower: PublicFace, entry: Fame) -> bool:
     """Whether the knower has heard what is said in that area: what is said everywhere, everyone has."""
     return entry.everywhere or lives_in(knower, entry.place)
 
@@ -73,14 +71,14 @@ def prior_knowledge(project: Project, world: str, knower: PublicFace, others: li
 def knowledge_section(project: Project, session: Session, present: list[str]) -> str:
     """For the narrator: what each person of the scene knows of the NPCs present who have a public section.
 
-    A pair already tied by the knower's Rapporti section is left out: the narrator has that relationship in the card.
+    A pair already tied by the knower's relationships is left out: the narrator has that relationship in the card.
     """
     npcs = [public_face(project, session.world, "characters", character) for character in present]
     player = public_face(project, session.world, "players", session.player)
     lines = []
     for knower in [*npcs, player]:
         for known in npcs:
-            if known is knower or not known.fame or name_key(known.name) in knower.relations:
+            if known is knower or not known.fame or ("characters", known.slug) in knower.relations:
                 continue
             if text := known_text(knower, known):
                 lines.append(f"- {knower.name} sa di {known.name} soltanto ciò che si dice in giro: «{text}»")
@@ -100,7 +98,7 @@ def reputation_lines(project: Project, session: Session, npcs: list[PublicFace],
     lines = []
     for npc in npcs:
         places = [
-            "ovunque" if entry.everywhere else project.location_name(session.world, entry.place)
+            "ovunque" if entry.everywhere else project.place_name(session.world, entry.place)
             for entry in player.fame if hears(npc, entry)
         ]
         if places:

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.models import Session, Slug, scene_character
 from app.core.schemas import ProposalReview
-from app.core.storage import FIRST_HEADING, Project
+from app.core.storage import Project, without_title
 from app.core.tasks import CLAIMS
 from app.i18n import WRITTEN_IN, AppError, Language
 from app.llm.memory_log import record_analysis
@@ -199,8 +199,8 @@ def profiles_router(
 ) -> APIRouter:
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/profile")
 
-    def npc_of(session: Session, character: Slug) -> tuple[str, str]:
-        sheet = FIRST_HEADING.sub("", project.card(session.world, "characters", character), count=1).strip()
+    def npc_of(session: Session, character: Slug, language: Language) -> tuple[str, str]:
+        sheet = without_title(project.card(session.world, "characters", character, language))
         return project.npc_name(session, character), sheet
 
     def find_version(archive: MemoryArchive, version_id: Slug) -> ProfileVersion:
@@ -225,8 +225,8 @@ def profiles_router(
             # Without new memories the profile in force already says all they say.
             if considered_memories(archive).issuperset(entry.id for entry in profile_memories(archive)):
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
-            npc, sheet = npc_of(session, character)
             settings = read_settings()
+            npc, sheet = npc_of(session, character, settings.language)
             profile = settings.memory
             people = campaign_people(project, session.world, read_aliases(project, session.world, session.campaign))
             knower = public_face(project, session.world, "characters", character)

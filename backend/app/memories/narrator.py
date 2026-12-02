@@ -60,7 +60,7 @@ def memory_context(project: Project, session: Session, budget: int, characters: 
         try:
             npc = project.npc_name(session, character)
             archive = read_archive(project, session, character)
-            notes = project.character_notes(session, character).memories
+            notes = project.npc_notes(session, character)
         except (OSError, ProjectDataError) as error:
             logger.warning("Could not load memories for %s in scene %s. %s", character, session.id, error)
             continue

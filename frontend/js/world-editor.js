@@ -401,7 +401,7 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   const emptyCharacter = () => ({
     name: "", intro: "", appearance: "", personality: "", weakness: "", speech: "",
-    public: { home: null, fame: [] }, relations: [], sections: [], relations_note: "",
+    public: { home: null, fame: [] }, relations: [], sections: [],
   });
 
   /** Save an NPC's card with some fields changed; the other NPCs' cards change only from the Relations tab. */

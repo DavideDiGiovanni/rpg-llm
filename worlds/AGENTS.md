@@ -4,9 +4,9 @@ You help the user create and maintain the worlds of the RPG LLM app: the setting
 characters, tied together by what they know of each other and by their relationships. You either build a
 world from scratch or bring an existing one up to date with the current card format.
 
-The app reads these files as they are, so the structure and the exact headings and labels below matter.
-Write the cards in the world's language: the formats are Italian, and their headings and labels
-(`## Rapporti`, `Vive a:`…) stay in Italian whatever the world's language.
+The app reads these files as they are, so the structure and the exact keys below matter.
+Write the cards' text in the world's language. The data the app reads from the cards of NPCs and player
+characters is a YAML front matter with English keys, the same in every language.
 
 ## Before you start
 
@@ -41,6 +41,7 @@ worlds/<world>/
 
 - Folder names are ids: lowercase letters, digits and hyphens, no accents or spaces (`castello-reale`).
   `images` is reserved for the images, so never use it as a location id.
+  The folder name is also how the cards refer to each other: never rename a folder.
   The display name is the card's `#` title. For an NPC it is the name the narrator calls them by, such as
   «Aldric»: full name, rank and house go in the line below.
 - A location id is its path under `locations/`: `valcrest/castello-reale/stanze-reali`. A location is
@@ -51,7 +52,7 @@ worlds/<world>/
   by the user and the app: leave them alone, except to add a new location to `locations/order.json` when the
   file exists.
 
-The app's **World** window edits the same files as forms and writes them in this format, links included:
+The app's **World** window edits the same files as forms and writes them in this format, front matter included:
 a world built or changed there needs no conversion. Its fields are plain text, so keep the cards' text
 plain too: paragraphs and `- ` lists only, no bold, italics (except in `opening.md`) or headings below `##`;
 the window drops those marks at the first save.
@@ -67,68 +68,75 @@ the window drops those marks at the first save.
   A nested location states only its position inside its parent: the parents' cards reach the narrator too.
 - **`opening.md`**: one short italic paragraph in the third person, with no specific NPC, describing what
   is happening as a scene there starts.
-- **An NPC's `card.md`**: the narrator plays the NPC from this card. Everything outside `## Cosa si sa in giro`
-  is secret to the other characters, so goals, fears and secrets belong in `## Carattere`. Write
-  `Debolezza:` and `Modo di parlare:` as paragraphs of their own in `## Carattere`, as in the template:
-  that is where the World window reads them. Sections outside the template are kept as notes.
-- **A player character's `card.md`**: only what others can observe of the player character. The player decides everything else.
-  Its `## Cosa si sa in giro` section works as for NPCs: `Vive a:` is how the player character knows the
-  NPCs of the place before play, and the entries are its reputation, such as «everyone at court knows he is
-  the king's counselor» under `Noto a:` the castle.
+- **An NPC's `card.md`**: the narrator plays the NPC from this card. The front matter holds its data
+  (below); the body holds the `#` title, a line of presentation, `## Aspetto` and `## Carattere`.
+  Everything except `home` and `reputation` is secret to the other characters, so goals, fears and secrets
+  belong in `## Carattere`. The two headings are recognized in the app's languages (`## Appearance` and
+  `## Personality` in English); other `##` sections are kept as notes.
+- **A player character's `card.md`**: only what others can observe of the player character. The player decides
+  everything else. Its front matter takes only `home`, how the player character knows the NPCs of the place
+  before play, and `reputation`, such as «everyone at court knows he is the king's counselor» in the castle.
 
-## What characters know of each other: `## Cosa si sa in giro`
-
-The app works out who knows whom from this section; no model decides it.
+## The front matter
 
 ```
-## Cosa si sa in giro
+---
+home: borgo/locanda
+reputation:
+  - place: borgo/locanda
+    text: Ciò che si dice di lui alla locanda.
+  - place: borgo
+    text: Ciò che si dice di lui in tutto il borgo.
+  - place: everywhere
+    text: Ciò che sanno tutti.
+weakness: un difetto che lo mette in difficoltà.
+speech: tono, ritmo, espressioni ricorrenti.
+relations:
+  - character: eleonora
+    bond: moglie
+    feeling: amore consolidato, con una tensione tra legge e misericordia.
+  - player: lasher
+    bond: consigliere
+    feeling: ne ascolta il giudizio più di quello di chiunque altro.
+  - name: Sua madre
+    bond: sarta del villaggio
+    feeling: le manca.
+---
 
-Vive a: [Locanda del Gallo](../../locations/borgo/locanda/card.md)
-
-Ciò che si dice di lui alla locanda.
-
-Noto a: [Borgo di Pietralta](../../locations/borgo/card.md)
-
-Ciò che si dice di lui in tutto il borgo.
-
-Noto a: ovunque
-
-Ciò che sanno tutti.
+# Aldric
 ```
 
-- `Vive a:` is where the character lives or spends their days; the text right after it is what is said
-  there. Each `Noto a:` line starts another entry: what is said in that area, or everywhere with
-  `Noto a: ovunque`. Fame can differ area by area: the inn knows more than the village.
-  Write just one entry where the character lives when that is all there is.
-- Name the location with a link to its `card.md`, relative to the card. Its id or name also work,
-  but a link points to the folder unambiguously and keeps working if the location's title changes.
-- Character X knows an entry about Y when X's `Vive a:` is that entry's area or a location inside it, so
+- The keys stay in English; the values are in the world's language. Leave out a key with nothing to say.
+- A place is a location id, its path under `locations/` (`borgo/locanda`), or `everywhere` in `reputation`.
+  A person is the id of their card: `character:` for an NPC, `player:` for a player character, and `name:`
+  with the plain name for a person without a card.
+- YAML: a value containing `: ` or starting with a quote, `[`, `{`, `#`, `*`, `&`, `!` or `-` goes between
+  double quotes (`text: "Lo dicono tutti: è onesto."`). For text over several paragraphs, write `text: |`
+  and indent the paragraphs below it.
+
+### What characters know of each other: `home` and `reputation`
+
+The app works out who knows whom from these keys; no model decides it.
+
+- `home` is where the character lives or spends their days. Each `reputation` entry is what is said in an
+  area, its `place`, or everywhere. Fame can differ area by area: the inn knows more than the village.
+  What is said where the character lives is the entry whose place is its `home`; write just that one
+  when that is all there is.
+- Character X knows an entry about Y when X's `home` is that entry's place or a location inside it, so
   X knows every entry whose area contains where X lives. Whoever lives at the inn knows both entries
   above; whoever lives elsewhere in the village knows only the second.
 - Write each entry as gossip and public fact, never secrets: it is all that a local knows of the character.
   Keep each to a few sentences.
-- A character without `Vive a:`, such as a newcomer, knows no one in advance. Give `Vive a:` to every
+- A character without `home`, such as a newcomer, knows no one in advance. Give `home` to every
   NPC who belongs to a place, so meetings with neighbours are not first acquaintances.
 
-## Relationships: `## Rapporti`
+### Relationships: `relations`
 
-```
-## Rapporti
-
-- [Eleonora](../eleonora/card.md), moglie: amore consolidato, con una tensione tra legge e misericordia.
-- [Lia](../lia/card.md) e [Berto](../berto/card.md), collega: ...
-- Sua madre, sarta del villaggio: ...
-```
-
-- One line per person: link to their card, the bond in the singular in one or two words without article
-  (`padre`, `maestra`, `vecchio rivale`), then what this character feels and why. Several people sharing
-  the same bond can be joined by «e»: the bond applies to each.
-- The app splits the line at the first comma and the first colon: no commas or colons in the names or
-  in the bond, no colon before the text. The World window refuses them.
+- One entry per person: the person, the bond in the singular in one or two words without article
+  (`padre`, `maestra`, `vecchio rivale`), then in `feeling` what this character feels and why.
 - Relationships are subjective: write each side on its own card, with its own point of view.
   When you add A → B, decide B → A too; it can differ or be missing (B may not know A at all).
-- A person without a card is written as plain text, without a link.
-- A relationship says more than the public section: use it for people who know each other personally.
+- A relationship says more than the public data: use it for people who know each other personally.
   The two must not contradict each other.
 
 ## Building a world from scratch
@@ -137,18 +145,20 @@ Ciò che sanno tutti.
 2. Write `world.md`.
 3. Create the location tree from the outside in: each location's `card.md` first, then `opening.md` for the
    playable places.
-4. Write the characters, each with `Vive a:` and a public section.
+4. Write the characters, each with `home` and `reputation`.
 5. Write the relationships, checking both sides of every pair.
 6. Run the checks below.
 
 ## Updating an existing world
 
-- Bring each card to the current template: add the missing sections (`## Cosa si sa in giro`,
-  `## Rapporti`, `Debolezza:`, `Modo di parlare:`), turn names of people with a card into links, and move
-  public knowledge out of the secret sections when the user agrees.
-- A `reputation.md` next to a player character's `card.md` is an older format the app no longer reads: move its text into
-  the player card's `## Cosa si sa in giro` as entries (`Noto a:` the place it names, or `Noto a: ovunque`)
-  and delete the file once the user agrees.
+- Bring each card to the current template: add the missing keys (`home`, `reputation`, `relations`,
+  `weakness`, `speech`) and move public knowledge out of the secret sections when the user agrees.
+- Cards still in the older format, with `## Cosa si sa in giro` (`Vive a:`, `Noto a:`), `## Rapporti`
+  and `Debolezza:` / `Modo di parlare:` paragraphs, are converted by the app when it starts, keeping a copy
+  in `.local/migrations/`. Let the app convert them rather than doing it by hand, then check the result:
+  a place it could not resolve stays as written and the World window flags it.
+- A `reputation.md` next to a player character's `card.md` is an older format the app no longer reads: move its
+  text into the card's `reputation` and delete the file once the user agrees.
 - Keep every existing fact. Rewrite only for format or when the user asks; if two cards contradict each
   other, point it out and ask which one holds.
 - New characters or locations follow the from-scratch steps and must fit what already exists.
@@ -157,9 +167,10 @@ Ciò che sanno tutti.
 
 ## Checks before you finish
 
-- Every link resolves to an existing file.
-- Every `Vive a:` and `Noto a:` names an existing location, or `ovunque` for `Noto a:`.
+- Every front matter is valid YAML between two `---` lines at the very top of the card.
+- Every `home` and `place` is an existing location id, or `everywhere` for a `place`.
+- Every `character:` and `player:` is the id of an existing card.
 - Each pair with a relationship has been considered from both sides.
-- No public section reveals a secret written elsewhere in the card.
+- No `reputation` entry reveals a secret written elsewhere in the card.
 - Every playable location has `opening.md`, and the nesting matches the geography in `world.md`.
 - Names are consistent across `world.md`, the location cards and the character cards.

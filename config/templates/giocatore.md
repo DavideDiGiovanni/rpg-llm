@@ -1,11 +1,12 @@
+---
+# I dati che l'app legge, con chiavi inglesi. Un luogo è il suo id, il percorso sotto locations/.
+home: <id del luogo in cui vive, così conosce già chi è noto lì; altrimenti togli la riga>
+reputation:
+  # Ciò che si dice di lui: lo sa chi vive in quel luogo o in uno al suo interno.
+  - place: <id della zona in cui si parla di lui, oppure everywhere; altrimenti togli la voce>
+    text: <ciò che si dice di lui in quella zona>
+---
+
 # [Nome del tuo personaggio]
 
 [Ciò che gli altri possono vedere: aspetto, abiti, equipaggiamento.]
-
-## Cosa si sa in giro
-
-Vive a: [luogo del mondo in cui vive: conosce già ciò che si dice di chi è noto lì; altrimenti togli la sezione]
-
-Noto a: [zona in cui si parla di lui, oppure «ovunque»; altrimenti togli la voce]
-
-[Ciò che si dice di lui in quella zona.]
