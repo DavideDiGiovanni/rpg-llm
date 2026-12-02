@@ -6,19 +6,18 @@ from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from typing import Literal
-from unicodedata import combining, normalize
 from uuid import uuid4
 
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
 from app.core.models import ProjectDataError, Slug
+from app.core.names import name_key, plain
 from app.core.storage import CastKind, Project, read_text, write_atomically
 
 
 ALIAS_FILE = "alias.json"
 # Guards every read-modify-write of an alias archive.
 ALIAS_LOCK = Lock()
-LEADING_ARTICLE = re.compile(r"^(?:(?:il|lo|la|i|gli|le|un|uno|una)\s+|(?:l|un)')")
 AliasStatus = Literal["pending", "approved", "dismissed"]
 
 
@@ -60,18 +59,6 @@ class PersonView(BaseModel):
     card: CardLink | None
     aliases: list[str]
     names: list[AliasName]
-
-
-def plain(text: str) -> str:
-    """Text without accents and case, with one kind of apostrophe."""
-    stripped = "".join(char for char in normalize("NFD", text) if not combining(char))
-    return stripped.casefold().replace("’", "'")
-
-
-def name_key(name: str) -> str:
-    """What two names must share to be the same alias: «il Viandante» and «viandante» share «viandante»."""
-    words = " ".join(re.findall(r"[\w']+", plain(name)))
-    return LEADING_ARTICLE.sub("", words, count=1).strip()
 
 
 def card_person_id(card: CardLink) -> str:
