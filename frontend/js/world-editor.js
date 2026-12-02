@@ -7,7 +7,7 @@ const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations
 // The tab where each check of an NPC shows; the checks of the other cards show on their own tab.
 const CHARACTER_CHECK_TABS = {
   no_weakness: "characters", no_speech: "characters",
-  no_home: "knowledge", no_public_text: "knowledge", unknown_place: "knowledge",
+  no_public_text: "knowledge", unknown_place: "knowledge",
   no_relations: "relations", one_sided: "relations", broken_link: "relations",
 };
 const WORLD_CHECK_TABS = { no_lore: "world", no_playable: "locations", no_characters: "characters", no_players: "players" };
@@ -447,7 +447,7 @@ function setupWorldEditor({ onChanged, openImages }) {
       if (!byHome.has(home)) byHome.set(home, []);
       byHome.get(home).push(character);
     }
-    // Those who live elsewhere come first: a missing home holds the guided creation.
+    // Those who live elsewhere come first.
     const homeLabel = (home) => (home ? locationLabel(home) : "");
     const homes = [...byHome.keys()].sort((a, b) => homeLabel(a).localeCompare(homeLabel(b)));
     return node("div", { class: "editor-knowledge" }, intro, homes.map((home) => node("section", { class: "editor-knowledge-group" },

@@ -56,9 +56,14 @@ def test_a_world_is_built_step_by_step(endpoints, project):
     editor = endpoints["POST /{world}/characters"]("terra-nuova", CharacterForm(name="Mara"))
     assert (editor.created, editor.step) == ("mara", "knowledge")
     editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
-        name="Mara", public=PublicForm(home="isola/porto", fame=[FameForm(place="isola", text="La pescatrice più brava.")]),
+        name="Mara", public=PublicForm(fame=[FameForm(place="isola", text="La pescatrice più brava.")]),
     ))
+    # A character from elsewhere is complete without a home.
     assert editor.step == "relations"
+    assert not any(check.severity == "missing" for check in editor.checks if check.id == "mara")
+    editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
+        name="Mara", public=PublicForm(home="isola/porto", fame=editor.characters[0].form.public.fame),
+    ))
     editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
         name="Mara", public=editor.characters[0].form.public,
         relations=[RelationForm(name="Sua madre", bond="madre", text="le manca.")],

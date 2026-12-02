@@ -435,8 +435,6 @@ class WorldCards:
             add("world", self.world, "missing", "no_characters")
         for character in editor.characters:
             form = character.form
-            if form.public.home is None:
-                add("characters", character.id, "missing", "no_home")
             if not any(entry.text for entry in form.public.fame):
                 add("characters", character.id, "missing", "no_public_text")
             if not form.weakness:
@@ -452,9 +450,6 @@ class WorldCards:
                     add("characters", character.id, "hint", "one_sided", name=self.titles[row.target.kind, row.target.id])
         if not editor.players:
             add("world", self.world, "missing", "no_players")
-        for player in editor.players:
-            if player.form.public.home is None:
-                add("players", player.id, "hint", "player_no_home")
         return checks
 
     # Writing
@@ -680,7 +675,7 @@ def guided_step(editor: WorldEditor) -> Step:
         return "locations"
     if not characters:
         return "characters"
-    if any(form.public.home is None or not any(entry.text for entry in form.public.fame) for form in characters):
+    if any(not any(entry.text for entry in form.public.fame) for form in characters):
         return "knowledge"
     if any(not any(row.bond or row.text for row in form.relations) for form in characters):
         return "relations"
