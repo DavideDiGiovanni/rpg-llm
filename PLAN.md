@@ -128,6 +128,7 @@ Design: [memories.md](docs/design/memories.md).
 Design: [world-and-characters.md](docs/design/world-and-characters.md).
 
 - To implement: a public event proposes a memory to each NPC with a card who would hear of it, with source «voce» ("rumor") or «sentito da…» ("heard from…"), to be approved like the other memories.
+- To implement: the Memory model also updates the bond of a relationship, such as «amica», together with its text in **Propose profile** and in the **Profile** step of **End scene**. Today the campaign relationship changes only the text: the graph keeps the bond of the card, even when the relationship has changed, and a relationship born in play has none.
 - To evaluate: **Identity proposal**, modeled on the Nemesis system. During the world update, for a character without a card the player has interacted with at length, the model proposes a card modeled on the existing ones: introduction, appearance, personality, weakness, way of speaking and relationships.
   - The signal for proposing it: the lines addressed to the character, its presence in several events or in several scenes.
   - The facts already established in play are constraints, proven by quotes from the transcript; the model invents only the rest.
