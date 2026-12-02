@@ -110,6 +110,8 @@ class WorldState(BaseModel):
     """The campaign world state as seen from one scene."""
 
     analyzed_messages: NonNegativeInt = 0
+    # The scene has narrator turns the world analysis has not read yet.
+    outdated: bool = False
     events: list[WorldEvent] = Field(default_factory=list)
     facts: list[WorldFact] = Field(default_factory=list)
     rejected_proposals: NonNegativeInt = 0
@@ -247,9 +249,12 @@ def archive_markdown(archive: WorldArchive, language: Language) -> str:
     return world_markdown(facts_in_force(archive), approved, language)
 
 
-def world_view(archive: WorldArchive, session: SessionSummary, rejected: int = 0) -> WorldState:
+def world_view(archive: WorldArchive, session: Session, rejected: int = 0) -> WorldState:
+    analyzed = archive.analyzed.get(session.id, 0)
     return WorldState(
-        analyzed_messages=archive.analyzed.get(session.id, 0), events=archive.events, facts=archive.facts,
+        analyzed_messages=analyzed,
+        outdated=bool(narrator_message_numbers(session, analyzed, len(session.messages))),
+        events=archive.events, facts=archive.facts,
         rejected_proposals=rejected,
     )
 

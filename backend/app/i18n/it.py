@@ -661,6 +661,8 @@ MESSAGES = {
         "scheda. Crea un PNG per dargli una scheda e i ricordi della scena, oppure lascialo come comparsa."
     ),
     "end_scene.no_npcs": "Nessun nuovo personaggio in questa scena.",
+    "end_scene.npcs_outdated": "Lo stato del mondo non comprende gli ultimi turni della scena: qui possono mancare dei personaggi.",
+    "end_scene.back_to_review": "Torna alla revisione",
     "end_scene.create_npc": "Crea PNG",
     "end_scene.keep_extra": "Lascia come comparsa",
     "end_scene.npc_home_text": "Cosa si dice di lui dove vive",

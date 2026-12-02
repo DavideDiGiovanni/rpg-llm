@@ -332,3 +332,10 @@ def test_archives_with_italian_values_are_read():
                    "created_at": "2026-01-01T00:00:00Z"}],
     })
     assert (archive.events[0].known_by, archive.facts[0].kind) == ("secret", "location")
+
+
+def test_the_world_state_is_outdated_until_the_last_narrator_turn_is_analyzed(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    endpoints = routes(project, WorldProvider(lambda sources: analysis()))
+    assert endpoints["GET "](scene.id).outdated
+    assert not endpoints["POST /analyze"](scene.id).outdated

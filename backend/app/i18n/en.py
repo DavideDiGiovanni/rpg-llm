@@ -661,6 +661,8 @@ MESSAGES = {
         "Create an NPC to give them a card and the memories of the scene, or keep them as an extra."
     ),
     "end_scene.no_npcs": "No new characters in this scene.",
+    "end_scene.npcs_outdated": "The world state does not cover the last turns of the scene: characters may be missing here.",
+    "end_scene.back_to_review": "Back to review",
     "end_scene.create_npc": "Create NPC",
     "end_scene.keep_extra": "Keep as an extra",
     "end_scene.npc_home_text": "What is said of them where they live",

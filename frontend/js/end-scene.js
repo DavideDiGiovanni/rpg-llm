@@ -325,17 +325,19 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     return item;
   }
 
-  /** The new NPCs to create, then the memory proposals of those created here; return how many candidates wait. */
+  /** The new NPCs to create, then the memory proposals of those created here; return whether the step has anything to
+   * show: candidates that wait, or a world state that misses the last turns and so may miss some. */
   async function loadNpcs() {
-    const candidates = await api(sceneApi(scene.id, "npcs"));
+    const [candidates, world] = await Promise.all([api(sceneApi(scene.id, "npcs")), api(sceneApi(scene.id, "world"))]);
+    byId("end-npcs-outdated").hidden = !world.outdated;
     byId("end-npcs-list").replaceChildren(...candidates.map(npcItem));
-    byId("end-npcs-empty").hidden = Boolean(candidates.length) || Boolean(createdNpcs.size);
+    byId("end-npcs-empty").hidden = world.outdated || Boolean(candidates.length) || Boolean(createdNpcs.size);
     if (createdNpcs.size) {
       await loadProposals("end-npcs-memories", null, (proposal) => createdNpcs.has(proposal.group.key), loadNpcs);
     } else {
       byId("end-npcs-memories").replaceChildren();
     }
-    return candidates.length;
+    return world.outdated || Boolean(candidates.length);
   }
 
   function createNpc(candidate, fields) {
@@ -635,6 +637,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       if (!waiting && !createdNpcs.size) await loadProfile();
     });
   });
+  byId("end-npcs-review").addEventListener("click", () => visit("review"));
   byId("end-npcs-next").addEventListener("click", () => visit("profile"));
   byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {
     try {
