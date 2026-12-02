@@ -47,10 +47,9 @@ The numbers refer to [Next phases](#next-phases).
 21. **Implemented, to be checked in play.** Lasting directions for the narrator: the [campaign's plot or direction](docs/design/saves-and-options.md#campaign), chosen when the campaign is created and editable in **Options**, always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
 22. **Done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model), with the export of every reviewed Memory model task.
 23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
-24. Consistency between open scenes of the same campaign:
-    1. **24a**: a character present in a scene that is not closed cannot join another scene. This holds for the player character and for NPCs, in **New scene**, in **+ Characters** and in the **Next scene** step of **End scene**: the choice stops with the message "This character is already present in another scene".
+24. **One open scene per campaign** (decided on 2026-12-02), so that story time stays consistent and a character cannot be in two scenes at once:
+    1. **24a**: while a scene of the campaign is not closed, no other scene can be opened in it: **New scene** stops with a message that names the open one. **End scene** closes the current scene before opening the next. Campaigns that already hold several open scenes keep them until they are closed.
     2. **24b**: outside a scene, **Pass time** can be clicked only when every scene of the campaign is closed.
-    3. **24c**, to discuss: story time across open scenes. Today a scene set in the morning blocks a new scene at noon until it is closed, and **End scene** proposes a time skip that moves the whole campaign. Time must stay consistent, and the characters of one scene cannot appear in another. The simplest option is to allow a single open scene per campaign, which would also settle 24a and 24b.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
 27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.
@@ -66,6 +65,21 @@ The numbers refer to [Next phases](#next-phases).
     3. **30c**: **Promote to fixed NPC** in a campaign NPC's card, with a confirmation: the card and its portraits move to the world, the memories and notes stay in the campaign, relations with other NPCs of the campaign stay as names without a card. No way back.
     4. **30d**: the draft of a new NPC knows every section of the world's NPC cards, the template's and the extra ones, with a short sample of each, plus an example card with neutral names in `config/templates/{en,it}/`; the draft in **End scene** shows a field for each extra section.
 
+## Consolidation
+
+Decided on 2026-12-02: consolidate what has just been introduced before adding large features, leaving to the code what can be deterministic and to the model what needs interpretation. In order of priority:
+
+1. **What an NPC knows in scenes in turns.** Next to design: an NPC receives its own memories and only what it lives from its entrance to its exit; what it knows and thinks of the other characters reaches the NPC, not the narrator, who gets a short description of each NPC and narrates from how they act in play. Done for the transcript, the opening, the out-of-game exchanges and the player character's reputation. To check in play, and still open:
+    - an NPC who entered after some of the summarized messages receives the whole shared summary, including what happened before its entrance;
+    - an NPC who left and came back loses the transcript of its earlier presence, and keeps only its approved memories;
+    - the world lore and the location card reach every NPC in full;
+    - NPC turns do not receive what the NPC knows of the other characters, which reaches only the narrator.
+2. **Automatic benchmarks for the Memory model**, kept in the repository with cases on the sample world or on Pietralta, to run before and after a change of prompts or checks. The local script in `.local/memtest/` imports modules that no longer exist.
+3. **Long campaigns with many NPCs**: a test that builds one and measures context, times and archive sizes (see phase 9 and [Technical](#technical)).
+4. **Tokens and latency of each turn**: record them and show them, also to measure the effect of the **Verbosity option**.
+5. **Dependencies between the modules**: check them after the recent changes; on 2026-12-02 the top-level imports have no cycle between modules.
+6. Then the **Dynamic reputations** of the backlog.
+
 ## Backlog
 
 ### Decided, to implement
@@ -76,6 +90,8 @@ The numbers refer to [Next phases](#next-phases).
   3. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   4. design documents, README and tests.
 - **Campaign characters** (decided on 2026-12-01). The NPCs in `worlds/<world>/characters/` are the world's original characters, always available to every campaign. The NPCs created during a campaign, today with **Create NPC** in **End scene** and later with the **Identity proposal**, belong only to that campaign: their cards live in a dedicated section of the campaign folder and are not visible to the other campaigns. The same will apply to the locations, once their creation during play is introduced. Decided on 2026-12-02, to implement as phase 30. Dave moves the NPCs already created during play by hand.
+- **Dynamic reputations**: what is said of a character changes during the campaign and spreads through testimonies, rumors and public events. It starts from the reputation of the cards, place by place (phases 27 and 28), and covers the public-event memories listed under [Campaign world state, aliases and characters](#campaign-world-state-aliases-and-characters). To design.
+- **Verbosity option**: the player sets how long the replies of the narrator and of the characters are. The NPC turn prompt, which today asks to match the length of the player's message, follows the choice.
 - Simplify the world analysis (`config/prompts/{en,it}/world_update.md`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
 - Review the narrator, compaction summary (`scene_summary.md`) and name linking (`alias_links.md`) prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
@@ -83,22 +99,18 @@ The numbers refer to [Next phases](#next-phases).
 
 - Data collection misses the world entries and profile relationships added by hand.
 - Split the frontend into native ES modules without a build step, with a single runner for the operations in progress.
-- Add ruff and a `./rpg lint` command.
-- Add tests for `backend/app/llm/settings_api.py`, `backend/app/campaign/portraits.py` and the parsing of Ollama streaming.
-- Make the **Pending proposals** box collapsible on mobile.
 - Long campaigns, to check again: profile, reorganization and unification see at most 40 memories; archives and automatic saves grow without limit; the scene list, **Pass time** and the portrait lists get slower or exceed the context as the campaign grows.
 
 ### To evaluate
 
-- **Out-of-game marker in every language**: the transcript marks out-of-game exchanges with `[Fuori gioco]` (`OUT_OF_GAME_TAG` in `backend/app/scenes/context.py`), which the narrator and the NPC turns read in English games too. A marker per language, or a neutral one, needs the scenes already saved with the Italian one to keep working. Left open by phase 29.
+- **Moral system**, to develop: how the actions of the characters are judged and what follows from it. Its relation with reputations and relationships is to be designed.
 - Play as the narrator.
 - New NPCs: recover memories from closed scenes where the character already appeared, and propose an NPC when the narrator introduces a new name during a turn.
 
 - The unification of repetitions leaves some duplicates of the same batch: with `gemma4:12b`, a last batch can repeat two memories proposed earlier in the same analysis.
 - A **Story** mode next to the current free play. Before the first scene the player gives an outline, picks archetypes from the world's documents, or leaves the narrator free. The narrator writes a plot outline hidden from the player and follows it, bringing in characters and locations where the story needs them.
-- Keep the model loaded during play: send `keep_alive` with every request, for example 30 minutes and configurable in `config/settings.json`, so a pause longer than Ollama's default 5 minutes does not reload the model. The cost is the video memory held for that time.
 - Fine-tune the small Memory model once the collection of step 22 holds a few hundred reviewed examples with stable prompts: LoRA on the reviewed memories and world updates and on the preferred and rejected pairs, in a single adapter for both tasks, compared with the memory and world regression check before and after.
-- Fine-tune the Game profile by distillation: a larger teacher model plays the narrator, and a small model learns its rules and style. The data come from the teacher's turns in the testers' games, with the full prompt, and from the preferences the game already produces: the version kept after **Regenerate** against the discarded ones, the narrator messages edited by hand, and the turns followed by an **Out of game** question. The fine-tuning of the Memory model comes first as a pilot. To check: the video memory needed for LoRA on long contexts, the license of the teacher model, and how to measure a narrator's quality.
+- Fine-tune the Game profile by distillation: a larger teacher model plays the narrator, and a small model learns its rules and style. The data come from the teacher's turns in the testers' games, with the full prompt, and from the preferences the game already produces: the version kept after **Regenerate** against the discarded ones, the narrator messages edited by hand, and the turns followed by an **Out of game** question. A first goal is brevity: the local Gemma models stay very wordy even when asked to be short. Try the **Verbosity option** first, and measure the reply length before and after. The fine-tuning of the Memory model comes first as a pilot. To check: the video memory needed for LoRA on long contexts, the license of the teacher model, and how to measure a narrator's quality.
 - Last in the list: graphic themes selectable in **Options**, built on the color variables of the stylesheet.
 
 ### Game rules
