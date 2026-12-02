@@ -55,14 +55,19 @@ a world built or changed there needs no conversion.
 
 ## Cards
 
-- **`lore.md`**: the setting in a paragraph, then geography, society, religion, economy and open tensions.
-  Leave undecided what the user has not decided, and say so («non ancora definito») instead of inventing it.
+- **`lore.md`**: the setting in a paragraph, then the template's sections with their exact headings
+  (`## Geografia`, `## Società`, `## Religione`, `## Economia`, `## Tensioni attuali`): the World window
+  shows each as a field. Add other `##` sections when the world needs them; the window keeps them as
+  extra sections. Leave undecided what the user has not decided, and say so («non ancora definito»)
+  instead of inventing it.
 - **`luogo.md`**: what the place is like and where it is, then who goes there, rules and tensions.
   A nested location states only its position inside its parent: the parents' cards reach the narrator too.
 - **`opening.md`**: one short italic paragraph in the third person, with no specific NPC, describing what
   is happening as a scene there starts.
 - **`character.md`**: the narrator plays the NPC from this card. Everything outside `## Cosa si sa in giro`
-  is secret to the other characters, so goals, fears and secrets belong in `## Carattere`.
+  is secret to the other characters, so goals, fears and secrets belong in `## Carattere`. Write
+  `Debolezza:` and `Modo di parlare:` as paragraphs of their own in `## Carattere`, as in the template:
+  that is where the World window reads them. Sections outside the template are kept as notes.
 - **`player.md`**: only what others can observe of the player character. The player decides everything else.
   Its `## Cosa si sa in giro` section works as for NPCs: `Vive a:` is how the player character knows the
   NPCs of the place before play, and the entries are its reputation, such as «everyone at court knows he is
@@ -115,8 +120,8 @@ Ciò che sanno tutti.
 - One line per person: link to their card, the bond in the singular in one or two words without article
   (`padre`, `maestra`, `vecchio rivale`), then what this character feels and why. Several people sharing
   the same bond can be joined by «e»: the bond applies to each.
-- The app splits the line at the first comma and the first colon: no commas in the names, no colon
-  before the text.
+- The app splits the line at the first comma and the first colon: no commas or colons in the names or
+  in the bond, no colon before the text. The World window refuses them.
 - Relationships are subjective: write each side on its own card, with its own point of view.
   When you add A → B, decide B → A too; it can differ or be missing (B may not know A at all).
 - A person without a card is written as plain text, without a link.
@@ -138,6 +143,9 @@ Ciò che sanno tutti.
 - Bring each card to the current template: add the missing sections (`## Cosa si sa in giro`,
   `## Rapporti`, `Debolezza:`, `Modo di parlare:`), turn names of people with a card into links, and move
   public knowledge out of the secret sections when the user agrees.
+- A `reputation.md` next to a `player.md` is an older format the app no longer reads: move its text into
+  the player card's `## Cosa si sa in giro` as entries (`Noto a:` the place it names, or `Noto a: ovunque`)
+  and delete the file once the user agrees.
 - Keep every existing fact. Rewrite only for format or when the user asks; if two cards contradict each
   other, point it out and ask which one holds.
 - New characters or locations follow the from-scratch steps and must fit what already exists.
@@ -147,7 +155,7 @@ Ciò che sanno tutti.
 ## Checks before you finish
 
 - Every link resolves to an existing file.
-- Every `Vive a:` and `Noto a:` names an existing location.
+- Every `Vive a:` and `Noto a:` names an existing location, or `ovunque` for `Noto a:`.
 - Each pair with a relationship has been considered from both sides.
 - No public section reveals a secret written elsewhere in the card.
 - Every playable location has `opening.md`, and the nesting matches the geography in `lore.md`.
