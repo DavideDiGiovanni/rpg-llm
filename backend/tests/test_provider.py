@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 
@@ -5,6 +6,7 @@ import pytest
 
 from app.llm import provider
 from app.llm.provider import GameProfile, GenerationOptions, Ollama
+from app.main import create_app
 from app.paths import REPO_ROOT
 
 
@@ -45,6 +47,29 @@ def test_chat_unloads_other_models_first(monkeypatch):
 
     assert [path for path, _ in calls] == ["/api/ps", "/api/generate", "/api/chat"]
     assert calls[1][1] == {"model": "gemma4-e4b-32k:latest", "keep_alive": 0}
+
+
+def test_chat_asks_to_keep_the_model_loaded(monkeypatch):
+    calls = fake_server(monkeypatch, [])
+
+    provider.create_provider(profile("gemma4:12b"), -1).chat([{"role": "user", "content": "Ciao"}])
+
+    assert calls[-1][1]["keep_alive"] == -1
+
+
+def test_stopping_the_app_unloads_only_the_models_it_used(project, monkeypatch):
+    calls = fake_server(monkeypatch, ["gemma4:12b", "other:latest"])
+    Ollama(profile("gemma4:12b")).chat([{"role": "user", "content": "Ciao"}])
+    calls.clear()
+    app = create_app(project.root)
+
+    async def start_and_stop():
+        async with app.router.lifespan_context(app):
+            assert calls == []
+
+    asyncio.run(start_and_stop())
+
+    assert calls == [("/api/ps", None), ("/api/generate", {"model": "gemma4:12b", "keep_alive": 0})]
 
 
 def test_model_without_tag_matches_latest(monkeypatch):

@@ -814,6 +814,18 @@
                 <input name="compaction_threshold" type="number" min="0" max="100" step="any" aria-describedby="compaction-note" required>
               </label>
               <p class="notice" id="compaction-note" data-i18n="settings.compaction_note"></p>
+              <label class="form-field" id="keep-alive-field">
+                <span data-i18n="settings.keep_alive"></span>
+                <select name="ollama_keep_alive" aria-describedby="keep-alive-note">
+                  <option value="5m" data-i18n="settings.keep_alive_5m"></option>
+                  <option value="15m" data-i18n="settings.keep_alive_15m"></option>
+                  <option value="30m" data-i18n="settings.keep_alive_30m"></option>
+                  <option value="1h" data-i18n="settings.keep_alive_1h"></option>
+                  <option value="4h" data-i18n="settings.keep_alive_4h"></option>
+                  <option value="-1m" data-i18n="settings.keep_alive_forever"></option>
+                </select>
+              </label>
+              <p class="notice" id="keep-alive-note" data-i18n="settings.keep_alive_note"></p>
             </div>
           </fieldset>
         </form>

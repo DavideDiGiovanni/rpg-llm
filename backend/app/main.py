@@ -22,7 +22,7 @@ from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, trans
 from app.llm.chatgpt_auth import ChatGPTAuth
 from app.llm.chatgpt_provider import ChatGPT
 from app.llm.ollama_catalog import list_ollama_models
-from app.llm.provider import ChatProvider, GameProfile, ProviderError, Settings, create_provider
+from app.llm.provider import ChatProvider, GameProfile, ProviderError, Settings, create_provider, unload_used_models
 from app.llm.settings_api import (
     chatgpt_local,
     chatgpt_request_scope,
@@ -85,6 +85,7 @@ def create_app(
         migrate_worlds(project.root)
         migrate_card_data(project)
         yield
+        unload_used_models()
 
     app = FastAPI(title="RPG LLM", dependencies=[Depends(chatgpt_request_scope)], lifespan=lifespan)
     chatgpt_auth = ChatGPTAuth(project.root)
@@ -94,7 +95,7 @@ def create_app(
             if not chatgpt_local.get():
                 raise ProviderError("error.chatgpt.local_only", status_code=403)
             return ChatGPT(profile, chatgpt_auth)
-        return create_provider(profile)
+        return create_provider(profile, read_settings().ollama_keep_alive)
 
     provider_factory = provider_factory or project_provider
     app.include_router(portraits_router(project, "characters"))

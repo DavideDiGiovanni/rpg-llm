@@ -7,6 +7,7 @@ import pytest
 
 from app.core.models import CampaignRequest, Message, SceneSelection, Session
 from app.core.storage import Project
+from app.llm import provider
 from app.llm.provider import ChatResult
 from app.paths import REPO_ROOT
 
@@ -74,6 +75,13 @@ class FakeProvider:
         first_new = sources["new_messages"][0]["message_number"]
         self.batches.append(first_new)
         return ChatResult(content=self.reply(first_new), done_reason="stop")
+
+
+@pytest.fixture(autouse=True)
+def no_used_models():
+    """No test leaves a model to unload, so the shutdown of a later app never calls a real Ollama."""
+    yield
+    provider.USED_MODELS.clear()
 
 
 @pytest.fixture

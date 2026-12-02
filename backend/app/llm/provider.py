@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -107,6 +108,8 @@ class ModelPresets(BaseModel):
 MEMORY_TEMPERATURE = 0.1
 CHATGPT_GAME_CONTEXT = 65536
 CHATGPT_RESPONSE_RESERVE = 1024
+# How long Ollama keeps the model in memory after a request: a duration such as "30m", or seconds (-1 for ever).
+OLLAMA_KEEP_ALIVE = "30m"
 
 
 def role_default(presets: ModelPresets, role: ProfileRole) -> GenerationParameters:
@@ -192,6 +195,7 @@ class Settings(BaseModel):
     memory_data_collection: bool = False
     memory_voice: MemoryVoice = "third"
     scene_mode: SceneMode = "narrator"
+    ollama_keep_alive: str | int = OLLAMA_KEEP_ALIVE
 
     @classmethod
     def read(cls, path: Path):
@@ -253,11 +257,15 @@ class Settings(BaseModel):
 
 # One model call at a time: each call unloads the other models, so concurrent calls would unload each other.
 MODEL_LOCK = Lock()
+# The profiles whose model this process has asked Ollama for, by address and model, to unload them when it stops.
+USED_MODELS: dict[tuple[str, str], GameProfile] = {}
+logger = logging.getLogger(__name__)
 
 
 class Ollama:
-    def __init__(self, profile: GameProfile):
+    def __init__(self, profile: GameProfile, keep_alive: str | int = OLLAMA_KEEP_ALIVE):
         self.profile = profile
+        self.keep_alive = keep_alive
 
     def chat(self, messages: list[ChatMessage]) -> str:
         content = self.chat_with_usage(messages).content
@@ -271,24 +279,33 @@ class Ollama:
     def endpoint(self, path: str) -> str:
         return str(self.profile.base_url).rstrip("/") + path
 
-    def unload_other_models(self) -> None:
-        """Unload every model the server holds except the profile's, so the GPU runs one model at a time."""
-        wanted = {self.profile.model, f"{self.profile.model}:latest"}
-        with urlopen(self.endpoint("/api/ps"), timeout=10) as response:
+    def loaded_models(self, timeout: int) -> list[str]:
+        with urlopen(self.endpoint("/api/ps"), timeout=timeout) as response:
             body = json.load(response)
         loaded = body.get("models") if isinstance(body, dict) else None
-        for entry in loaded if isinstance(loaded, list) else []:
-            name = (entry.get("model") or entry.get("name")) if isinstance(entry, dict) else None
-            if not name or name in wanted:
-                continue
-            unload = Request(
-                self.endpoint("/api/generate"),
-                data=json.dumps({"model": name, "keep_alive": 0}).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urlopen(unload, timeout=60):
-                pass
+        entries = loaded if isinstance(loaded, list) else []
+        names = (entry.get("model") or entry.get("name") for entry in entries if isinstance(entry, dict))
+        return [name for name in names if name]
+
+    def unload(self, name: str, timeout: int) -> None:
+        request = Request(
+            self.endpoint("/api/generate"),
+            data=json.dumps({"model": name, "keep_alive": 0}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=timeout):
+            pass
+
+    def is_own_model(self, name: str) -> bool:
+        return name in (self.profile.model, f"{self.profile.model}:latest")
+
+    def prepare_server(self) -> None:
+        """Unload every other model the server holds, so the GPU runs one model at a time."""
+        for name in self.loaded_models(timeout=10):
+            if not self.is_own_model(name):
+                self.unload(name, timeout=60)
+        USED_MODELS[str(self.profile.base_url), self.profile.model] = self.profile
 
     def request(self, messages: list[ChatMessage], *, stream: bool, schema: dict | None = None) -> Request:
         payload = {
@@ -296,6 +313,7 @@ class Ollama:
             "messages": messages,
             "stream": stream,
             "options": self.profile.options.model_dump(),
+            "keep_alive": self.keep_alive,
         }
         if self.profile.think is not None:
             payload["think"] = self.profile.think
@@ -310,7 +328,7 @@ class Ollama:
 
     def chat_with_usage(self, messages: list[ChatMessage], *, schema: dict | None = None) -> ChatResult:
         with MODEL_LOCK, ollama_errors(self.profile):
-            self.unload_other_models()
+            self.prepare_server()
             with urlopen(self.request(messages, stream=False, schema=schema), timeout=300) as response:
                 result = json.load(response)
         return final_result(result, checked_text(result))
@@ -319,7 +337,7 @@ class Ollama:
         """Yield the reply as Ollama writes it, then the complete result."""
         pieces: list[str] = []
         with MODEL_LOCK, ollama_errors(self.profile):
-            self.unload_other_models()
+            self.prepare_server()
             with urlopen(self.request(messages, stream=True), timeout=300) as response:
                 for line in response:
                     if not line.strip():
@@ -392,9 +410,22 @@ def final_result(result: dict, content: str) -> ChatResult:
     )
 
 
-def create_provider(profile: GameProfile) -> ChatProvider:
+def unload_used_models() -> None:
+    """Unload the models this process asked for, so none stays in memory after the app stops."""
+    while USED_MODELS:
+        _, profile = USED_MODELS.popitem()
+        ollama = Ollama(profile)
+        try:
+            for name in ollama.loaded_models(timeout=3):
+                if ollama.is_own_model(name):
+                    ollama.unload(name, timeout=3)
+        except (OSError, HTTPResponseError, ValueError) as error:
+            logger.warning("Could not unload the model %s. %s", profile.model, error)
+
+
+def create_provider(profile: GameProfile, keep_alive: str | int = OLLAMA_KEEP_ALIVE) -> ChatProvider:
     if not profile.model:
         raise ProviderError("error.provider.no_model", status_code=409)
     if profile.provider == "ollama":
-        return Ollama(profile)
+        return Ollama(profile, keep_alive)
     raise ProviderError("error.provider.unsupported", provider=profile.provider)

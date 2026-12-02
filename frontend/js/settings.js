@@ -21,6 +21,7 @@ function setupSettings(onSave) {
   const control = (name) => form.elements.namedItem(name);
   const threshold = control("compaction_threshold");
   const chatgptContext = control("chatgpt_game_context");
+  const keepAlive = control("ollama_keep_alive");
   const optionNames = ["num_ctx", "num_predict", "temperature", "top_p", "top_k", "min_p", "repeat_penalty"];
   const effortOrder = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
   let draft = null;
@@ -71,6 +72,14 @@ function setupSettings(onSave) {
 
   function validateThreshold() {
     threshold.setCustomValidity(threshold.valueAsNumber === 0 ? t("settings.threshold_positive") : "");
+  }
+
+  /** Select the saved duration, adding it to the list when it was written by hand in settings.json. */
+  function fillKeepAlive(value) {
+    if (!Array.from(keepAlive.options).some((option) => option.value === String(value))) {
+      keepAlive.add(new Option(value, value));
+    }
+    keepAlive.value = value;
   }
 
   function renderReasoning(models) {
@@ -262,6 +271,8 @@ function setupSettings(onSave) {
     }
     provider.value = current.provider;
     byId("provider-url-field").hidden = chatgpt;
+    byId("keep-alive-field").hidden = chatgpt;
+    byId("keep-alive-note").hidden = chatgpt;
     control("base_url").disabled = chatgpt;
     control("base_url").value = current.base_url ?? "";
     byId("chatgpt-connection").hidden = !chatgpt;
@@ -338,6 +349,7 @@ function setupSettings(onSave) {
       draft = updated;
       threshold.value = Number(((updated.settings.compaction_threshold ?? 0.8) * 100).toPrecision(15));
       validateThreshold();
+      fillKeepAlive(updated.settings.ollama_keep_alive);
       reloadAvailable = false;
       catalog = null;
       customEdits.clear();
@@ -372,6 +384,9 @@ function setupSettings(onSave) {
   threshold.addEventListener("input", validateThreshold);
   chatgptContext.addEventListener("input", () => {
     if (chatgptContext.validity.valid) draft.settings.chatgpt_game_context = chatgptContext.valueAsNumber;
+  });
+  keepAlive.addEventListener("change", () => {
+    draft.settings.ollama_keep_alive = keepAlive.value;
   });
   control("model").addEventListener("change", (event) => {
     const next = event.target.value;

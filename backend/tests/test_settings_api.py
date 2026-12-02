@@ -29,6 +29,15 @@ def test_saving_an_installed_model(project, routes, monkeypatch):
     assert routes["GET", ""]().revision == saved.revision
 
 
+def test_saving_how_long_the_model_stays_loaded(routes):
+    changed = routes["GET", ""]()
+    changed.settings.ollama_keep_alive = "1h"
+
+    routes["PUT", ""](SettingsSnapshot.model_validate(changed.model_dump(mode="json")))
+
+    assert routes["GET", ""]().settings.ollama_keep_alive == "1h"
+
+
 def test_a_model_that_is_not_installed_is_refused(project, routes, monkeypatch):
     monkeypatch.setattr(settings_api, "list_ollama_models", lambda address: [])
     before = project.settings_path.read_bytes()

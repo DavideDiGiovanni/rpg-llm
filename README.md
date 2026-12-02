@@ -26,7 +26,7 @@ On the first run the script creates the Python environment in `.local/venv`, ins
 
 | Command | Effect |
 | --- | --- |
-| `./rpg stop` | stops the server |
+| `./rpg stop` | stops the server and unloads the Ollama models it used |
 | `./rpg restart` | restarts the server, after a change to the Python code |
 | `./rpg status` | shows the running server's bind address and port |
 | `./rpg logs` | shows the last lines of `.local/logs/uvicorn.log`; `./rpg logs -f` follows them |
@@ -203,6 +203,8 @@ The presets are in `config/settings.json`. To edit a model's baseline by hand, u
 The example configuration names no model: choose one for each profile before playing. Until then, starting a scene, playing a turn or running an analysis stops with a message that points to **Options → Models**; the same happens when the chosen model is no longer installed on Ollama. The Ollama profiles start with 32,768 tokens and thinking off. Memory uses temperature 0.1. Use `ollama list` to see the installed tags.
 
 If Ollama does not answer, the app names the address it tried: start Ollama, then press **Update list** in the **Models** tab.
+
+The model stays loaded for 30 minutes after the last request, so a pause in play does not reload it. To free the video memory sooner, or later, choose **Keep the Ollama model loaded** in the **Models** tab; the choice applies to both profiles. Stopping the app, with `./rpg stop` or Ctrl+C on Windows, unloads the models it used.
 
 The app keeps a single model loaded in Ollama at a time: before each request it unloads the other models loaded on the same server, so the model in use fits entirely on the GPU. If Game and Memory use different models, each switch takes a few seconds of loading. Use `ollama ps` to see the loaded model.
 
