@@ -587,6 +587,17 @@ def test_the_player_character_can_enter_the_scene_later(project, campaign, berto
 
 
 @pytest.mark.usefixtures("cards")
+def test_a_turn_can_be_skipped_while_the_player_character_is_out_of_the_scene(project, campaign, berto):
+    scene = project.create(SceneSelection(
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], mode="turns", player_present=False,
+    ))
+    seats = scene.turn_order
+    move = routes(project)["/api/sessions/{session_id}/turns/move"]
+    skipped = move(scene.id, TurnMove(expected_message_count=1, action="skip"))
+    assert skipped.turn_order == seats and skipped.turn_index == (scene.turn_index + 1) % len(seats)
+
+
+@pytest.mark.usefixtures("cards")
 def test_the_narrator_treats_every_character_alike(project, turns_scene):
     prompt = project.prompt(turns_scene, "it")
     player = project.player_name(turns_scene)

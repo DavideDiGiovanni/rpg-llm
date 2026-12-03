@@ -576,7 +576,7 @@ def scenes_router(
                 raise AppError("error.turns.player_turn" if players_turn else "error.turns.not_player_turn", status_code=409)
             if request.action == "take":
                 session.take_turn()
-            elif not session.player_in_scene:
+            elif request.action == "pass" and not session.player_in_scene:
                 # Passing before the first message gives up the entrance: the player character stays out of the scene.
                 session.leave_turns(PLAYER_SEAT)
             else:
