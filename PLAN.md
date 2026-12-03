@@ -89,6 +89,8 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
 ### Known bugs
 
 - After a scene ends, the cast proposed again from the last scene shows no portrait thumbnails, only initials or nothing; removing a character and adding it back shows the thumbnail. Reported on 2026-12-02.
+- The **Characters** tab of the **World** window does not list the new NPCs. Reported on 2026-12-03; not to be fixed yet. Likely cause, to confirm: the window reads only the world's cards, while the NPCs created during a campaign live in the campaign ([Campaign characters](docs/design/world-and-characters.md#campaign-characters)); phases 30b and 30c do not yet cover listing them in that window.
+- NPCs repeat themselves and sound like robots. Reported on 2026-12-03, to be solved: the second time Elowen was met, they asked Lasher again, almost in the same words, whether someone at the inn was putting up with an illness to save the bread money, although they had already asked and Lasher had promised to spread the word. Likely causes, to verify on the prompt of that turn: the card's short-term goal about who cannot pay for medicines stays unchanged after being acted on, and nothing tells the NPC that this request was already made. Related to **NPC goals and commitments** under [Scenes and campaign time](#scenes-and-campaign-time).
 
 ### Decided, to implement
 
@@ -153,7 +155,7 @@ Design: [memories.md](docs/design/memories.md).
 
 Design: [world-and-characters.md](docs/design/world-and-characters.md).
 
-- To implement: a public event proposes a memory to each NPC with a card who would hear of it, with source «voce» ("rumor") or «sentito da…» ("heard from…"), to be approved like the other memories.
+- To discuss before designing, raised on 2026-12-03: **common knowledge of a place**. What happens in a place, for example the assault at the inn, must reach everyone there. Preferred direction: keep it as knowledge shared by the town, with individual memories only for those directly involved. It replaces the earlier idea of proposing a memory with source «voce» ("rumor") or «sentito da…» ("heard from…") to each NPC who would hear of a public event. Related to **Dynamic reputations** under [Decided, to implement](#decided-to-implement). Requirement added on 2026-12-03: who knows a fact changes over time. When a specific piece of news, such as an assault, is talked about during **Meanwhile**, it becomes known to all, also if it was known only to those present. Memories are a critical area that needs more work.
 - To implement: the **Profile** step of **End scene** says when memories are still waiting for approval, because the profile and the relationships change only with new approved memories; today **Propose profile** then proposes nothing, without saying why. Offer the way back to the review, as the **New NPCs** step does.
 - To evaluate: **Identity proposal**, modeled on the Nemesis system. During the world update, for a character without a card the player has interacted with at length, the model proposes a card modeled on the existing ones: introduction, appearance, personality, weakness, way of speaking and relationships.
   - The signal for proposing it: the lines addressed to the character, its presence in several events or in several scenes.
@@ -168,6 +170,7 @@ Design: [world-and-characters.md](docs/design/world-and-characters.md).
 
 Design: [scenes-and-time.md](docs/design/scenes-and-time.md).
 
+- To design, raised on 2026-12-03: **NPCs know how much time has passed**. In the evening of day 2 Rowena still asked whether Tobren had come back, although he had returned on day 1. Memories enter the prompts as plain sentences without their date, and a time-bound goal on a card, such as Rowena's about Tobren being due for supper, stays until edited by hand. The cause of that turn is still to verify on its prompt. Related to **NPC goals and commitments** below and to the repeated requests under [Known bugs](#known-bugs).
 - To evaluate: the context cost of many NPCs. The approved memories of the NPCs present already share one budget, while each card enters in full; the context meter could show the share of each NPC.
 - To evaluate: a single memory analysis for all the NPCs present at **End scene**, in place of one pass per NPC, to verify with the local models because it may lower the quality.
 - To implement: NPCs with a card not yet met in the campaign also act off screen when recent events concern them, for example when they are named or a family member of theirs is affected.
