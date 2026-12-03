@@ -135,6 +135,8 @@ class TurnPlay(BaseModel):
     narrator: bool = False
     # The NPCs queued by the player to enter in the narrator's turn.
     character_intros: list[Slug] = Field(default_factory=list)
+    # The player's stage direction for the narrator's turn.
+    direction: TurnText | None = None
 
     @model_validator(mode="after")
     def check_intros(self) -> "TurnPlay":
@@ -277,13 +279,15 @@ def scenes_router(
                 request = text("turns.narrator") if turn.turn_request else ""
                 if authors is not None:
                     # Those entering play right after this reply; only those leaving act in it.
+                    player = [authors[PLAYER_SEAT]] if history.player_in_scene else []
                     system += "\n\n" + narrator_turns_section(project, language, [
-                        authors[character] for character in history.present_characters()
-                        if character not in turn.character_outros
+                        *player,
+                        *(authors[character] for character in history.present_characters()
+                          if character not in turn.character_outros),
                     ])
             if turn.character_outros:
                 names = [project.npc_name(history, character) for character in turn.character_outros]
-                system += f"\n\n{text('exit.heading')}\n{group_instructions(language, 'exit', names)}"
+                system += f"\n\n{text('exit.heading')}\n{group_instructions(language, 'exit', names, turns=authors is not None)}"
             elif turn.character_intros:
                 names = [project.npc_name(history, character) for character in turn.character_intros]
                 if authors is not None:
@@ -516,6 +520,8 @@ def scenes_router(
             seat = session.current_seat()
             if seat == PLAYER_SEAT:
                 raise AppError("error.turns.player_turn", status_code=409)
+            if request.direction and seat != NARRATOR_SEAT:
+                raise AppError("error.turns.direction_needs_narrator", status_code=409)
             if request.character_intros:
                 if seat != NARRATOR_SEAT:
                     raise AppError("error.turns.entrance_needs_narrator", status_code=409)
@@ -552,10 +558,13 @@ def scenes_router(
                     scene.messages[-1].drop_variants()
                 scene.messages.append(turn)
             text, passed = split_pass(text) if author else (text, False)
-            scene.messages.append(Message(role="assistant", content=text, author=author, passed=passed))
+            reply = Message(role="assistant", content=text, author=author, passed=passed)
+            if request.direction:
+                reply.variants, reply.variant_directions = [text], [request.direction]
+            scene.messages.append(reply)
             scene.next_turn(after=seat)
 
-        return narrate(claim, session_id, session, history, turn, finish, author=author)
+        return narrate(claim, session_id, session, history, turn, finish, request.direction, author=author)
 
     @router.post("/api/sessions/{session_id}/turns/move")
     def move_scene_turn(session_id: Slug, request: TurnMove) -> Session:
@@ -567,6 +576,9 @@ def scenes_router(
                 raise AppError("error.turns.player_turn" if players_turn else "error.turns.not_player_turn", status_code=409)
             if request.action == "take":
                 session.take_turn()
+            elif not session.player_in_scene:
+                # Passing before the first message gives up the entrance: the player character stays out of the scene.
+                session.leave_turns(PLAYER_SEAT)
             else:
                 session.next_turn()
             session.updated_at = datetime.now(UTC)
@@ -584,6 +596,8 @@ def scenes_router(
                 raise AppError("error.turns.awaiting_narrator", status_code=409)
             if session.messages:
                 session.messages[-1].drop_variants()
+            if not session.player_in_scene:
+                session.player_start = len(session.messages)
             session.messages.append(Message(role="user", content=request.content))
             session.next_turn()
             session.updated_at = datetime.now(UTC)

@@ -55,7 +55,12 @@ function setupMemoryVoice() {
 function setupSceneMode() {
   const selects = [byId("new-scene-mode"), byId("end-next-mode")];
   let saved = "narrator";
-  const show = (mode) => selects.forEach((select) => { select.value = mode; });
+  const playerRows = [byId("new-scene-player-row"), byId("end-next-player-row")];
+  const show = (mode) => {
+    selects.forEach((select) => { select.value = mode; });
+    // Only in a scene in turns can the player character stay out of the scene at the opening.
+    playerRows.forEach((row) => { row.hidden = mode !== "turns"; });
+  };
   api("/api/settings").then(({ settings }) => {
     saved = settings.scene_mode;
     show(saved);

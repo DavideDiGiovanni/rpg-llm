@@ -686,6 +686,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       characters: cast,
       time_note: acceptedActions().length ? "" : draft.time.note.trim(),
       mode: byId("end-next-mode").value,
+      player_present: byId("end-next-mode").value !== "turns" || byId("end-next-player").checked,
     });
   });
   byId("end-choose-player").addEventListener("click", () => choose("players", campaign(), setNextPlayer));

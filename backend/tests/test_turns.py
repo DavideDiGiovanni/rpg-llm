@@ -333,7 +333,7 @@ def test_the_narrator_only_shows_an_entrance_and_the_newcomer_speaks_first(proje
 
     system = players.requests[0][0]["content"]
     assert "Mostra soltanto l'ingresso" in system and "o una battuta" not in system
-    assert "Non far parlare né agire Lia, Berto" in system
+    assert "Non far parlare né agire Viandante, Lia, Berto" in system
     assert updated.current_seat() == berto
 
 
@@ -493,7 +493,8 @@ def test_the_narrator_is_told_which_npcs_are_absent(project, campaign, berto, mo
 
     prompt = project.prompt(scene, "it")
 
-    assert "# PNG con una scheda assenti\nBerto.\n" in prompt
+    heading = "# Personaggi con una scheda assenti" if mode == "turns" else "# PNG con una scheda assenti"
+    assert f"{heading}\nBerto.\n" in prompt
 
 
 def play_two_turns(project, scene, *replies):
@@ -538,10 +539,72 @@ def test_shared_memories_and_campaign_relationships_go_with_the_person(project, 
     lia, _berto = play_two_turns(project, turns_scene, "«Salve.»", "*Berto annuisce.*")
 
     berto_block = lia.split("## Berto\n", 1)[1]
-    assert berto_block.startswith("Il tuo rapporto: Ora si fida di lui.\nCiò che ricordi che riguarda questa persona:\n")
+    # The campaign rewrites the relationship; the card's bond still holds.
+    assert berto_block.startswith(
+        "Il tuo rapporto: Ora si fida di lui.\nLegame secondo la tua scheda: amica\n"
+        "Ciò che ricordi che riguarda questa persona:\n"
+    )
     assert "- Berto mi ha offerto da bere." in berto_block
     # Each memory appears once: the rest stays in the general memories.
     assert lia.count("Berto mi ha offerto da bere") == 1 and lia.count("Ora si fida di lui.") == 1
     # The campaign relationship replaces the card's in the block; the card stays whole above it.
     assert "Lo crede un ladro." not in berto_block.split("\n\n", 1)[0]
     assert "Ho pattugliato le mura." in lia
+
+
+@pytest.mark.usefixtures("cards")
+def test_the_player_character_can_enter_the_scene_later(project, campaign, berto):
+    scene = project.create(SceneSelection(
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], mode="turns", player_present=False,
+    ))
+    assert scene.player_start is None and PLAYER_SEAT not in scene.turn_order
+    player = project.player_name(scene)
+    narrator = project.prompt(scene, "it")
+    assert f"# Personaggi con una scheda assenti\n{player}" in narrator
+    assert f"# {player}" not in narrator
+
+    players = Players("«Salve, Berto.»")
+    endpoints = routes(project, players)
+    move = endpoints["/api/sessions/{session_id}/turns/move"]
+    drain(endpoints["/api/sessions/{session_id}/turns/play"](scene.id, TurnPlay(expected_message_count=1)))
+    lia = players.requests[0][-1]["content"]
+    assert f"## {player}" not in lia and f"- {player}:" not in players.requests[0][0]["content"]
+
+    # Passing before the first message gives up the entrance.
+    scene = move(scene.id, TurnMove(expected_message_count=3, action="take"))
+    assert scene.current_seat() == PLAYER_SEAT
+    scene = move(scene.id, TurnMove(expected_message_count=3, action="pass"))
+    assert PLAYER_SEAT not in scene.turn_order and scene.current_seat() == berto
+
+    move(scene.id, TurnMove(expected_message_count=3, action="take"))
+    scene = endpoints["/api/sessions/{session_id}/turns/player"](
+        scene.id, PlayerMessage(expected_message_count=3, content="Entro dalla porta."),
+    )
+    assert scene.player_start == 3 and scene.player_in_scene
+    assert "- " + player + ": è presente dal messaggio 4" in project.prompt(scene, "it")
+
+
+@pytest.mark.usefixtures("cards")
+def test_the_narrator_treats_every_character_alike(project, turns_scene):
+    prompt = project.prompt(turns_scene, "it")
+    player = project.player_name(turns_scene)
+
+    assert "Narrate everyone in the third person" in prompt
+    assert f"# Personaggio in scena\n# {player}" in prompt
+    assert "# Personaggio del giocatore" not in prompt and "PNG" not in prompt
+
+
+@pytest.mark.usefixtures("cards")
+def test_the_narrators_turn_can_start_with_a_direction(project, turns_scene):
+    players = Players("*Arriva una pattuglia.*", "«Salve.»")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+    with pytest.raises(AppError) as refused:
+        play(turns_scene.id, TurnPlay(expected_message_count=1, direction="Arriva una pattuglia."))
+    assert refused.value.key == "error.turns.direction_needs_narrator"
+
+    updated = Session.model_validate(drain(play(turns_scene.id, TurnPlay(
+        expected_message_count=1, narrator=True, direction="Arriva una pattuglia.",
+    )))[-1]["session"])
+
+    assert "Scrivi la risposta seguendo questa indicazione di regia: Arriva una pattuglia." in players.requests[0][0]["content"]
+    assert updated.messages[-1].variant_directions == ["Arriva una pattuglia."]

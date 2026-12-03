@@ -91,6 +91,9 @@ def delete_last(session: Session) -> None:
     for character in entering_characters(session, start):
         session.drop_character(character)
     del session.messages[start:]
+    if session.player_start and session.player_start >= start:
+        # The player character's first message is gone with their entrance: they are out of the scene again.
+        session.player_start = None
     if session.messages and session.messages[-1].role == "user":
         # A player's turn that brought NPCs in waits again for its reply, without them.
         session.messages[-1].character_intros = []

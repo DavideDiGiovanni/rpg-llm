@@ -20,4 +20,4 @@
 
 ## Tensioni attuali
 
-- [Una situazione aperta che evolve anche senza il giocatore.]
+- [Una situazione aperta che evolve anche per conto suo.]

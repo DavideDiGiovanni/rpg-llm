@@ -145,11 +145,15 @@ class SceneSelection(BaseModel):
     # What happened in the story time before this scene, written by the player when the previous one ended.
     time_note: TimeNote = ""
     mode: SceneMode = "narrator"
+    # In a scene in turns the player character may be absent at the opening and enter later; never saved with the scene.
+    player_present: Annotated[bool, Field(exclude=True)] = True
 
     @model_validator(mode="after")
     def validate_location(self) -> Self:
         if (self.location is None) == (self.custom_location is None):
             raise ValueError("Indica un luogo del mondo oppure una scena temporanea.")
+        if not self.player_present and self.mode != "turns":
+            raise ValueError("Solo in una scena a turni il personaggio del giocatore può essere fuori scena.")
         return self
 
     @model_validator(mode="after")
@@ -230,6 +234,8 @@ class SessionSummary(SceneSelection):
     character_starts: dict[Slug, MessageIndex] = Field(default_factory=dict)
     # The first transcript message where an NPC who left the scene is absent.
     character_exits: dict[Slug, MessageIndex] = Field(default_factory=dict)
+    # The first transcript message where the player character is present, None until they enter a scene in turns.
+    player_start: MessageIndex | None = 0
 
     @model_validator(mode="after")
     def normalize_character_starts(self) -> Self:
@@ -250,6 +256,10 @@ class SessionSummary(SceneSelection):
 
     def present_characters(self) -> list[Slug]:
         return [character for character in self.characters if character not in self.character_exits]
+
+    @property
+    def player_in_scene(self) -> bool:
+        return self.player_start is not None
 
 
 class SceneCompaction(BaseModel):
@@ -344,7 +354,7 @@ class Session(SessionSummary):
         The opening is the narrator's first turn, so the next one plays.
         """
         present = sorted(self.present_characters(), key=lambda character: self.character_starts[character])
-        self.turn_order = [NARRATOR_SEAT, *present, PLAYER_SEAT]
+        self.turn_order = [NARRATOR_SEAT, *present, *([PLAYER_SEAT] if self.player_in_scene else [])]
         self.turn_index = 1
 
     def current_seat(self) -> str | None:
@@ -358,10 +368,14 @@ class Session(SessionSummary):
             self.turn_index = (position + 1) % len(self.turn_order)
 
     def take_turn(self) -> None:
-        """Put the player at the current position for good: whoever plays now and those after them move down by one."""
+        """Put the player at the current position for good: whoever plays now and those after them move down by one.
+
+        A player character not yet in the scene gets a seat here, and enters with their first message.
+        """
         current = self.current_seat()
         if current not in (None, PLAYER_SEAT):
-            self.turn_order.remove(PLAYER_SEAT)
+            if PLAYER_SEAT in self.turn_order:
+                self.turn_order.remove(PLAYER_SEAT)
             self.turn_index = self.turn_order.index(current)
             self.turn_order.insert(self.turn_index, PLAYER_SEAT)
 
@@ -383,6 +397,11 @@ class Session(SessionSummary):
                 raise ValueError("Il punto di presenza del PNG deve indicare un messaggio della scena.")
         if any(end > len(self.messages) for end in self.character_exits.values()):
             raise ValueError("L'uscita del PNG deve indicare un messaggio della scena.")
+        if self.player_start is None and self.mode != "turns":
+            raise ValueError("Solo in una scena a turni il personaggio del giocatore può essere fuori scena.")
+        start = self.player_start
+        if start and (start >= len(self.messages) or self.messages[start].role != "user"):
+            raise ValueError("Il personaggio del giocatore entra in scena con un suo messaggio.")
         for index, message in enumerate(self.messages):
             if not message.character_intros:
                 continue

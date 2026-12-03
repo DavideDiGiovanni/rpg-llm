@@ -15,8 +15,8 @@ narrator.absent: |-
   {names}.
   They are not in this scene: you may name them and others may talk about them, but never make them appear, speak or act, not even when the player goes looking for them. They join only when the game brings them into the scene.
 presence.rules: |-
-  # NPC presence and knowledge
-  Respect the presence points even when you rebuild events from a summary. An NPC may know facts from before their arrival if they already knew them or learned them in play. Use each NPC's card, memories and point of view for that character only.
+  # Presence and knowledge of the characters
+  Respect the presence points even when you rebuild events from a summary. A character may know facts from before their arrival if they already knew them or learned them in play. Use each character's card, memories and point of view for that character only.
 presence.left: >-
   - {name}: left the scene at message {message}, "{excerpt}". Since then they take no part in the scene: they do
   not speak, do not act, nobody addresses them as if they could answer, and they do not know what happens.
@@ -24,11 +24,11 @@ presence.leaving: "- {name}: is in the scene and must leave it in the next reply
 presence.from_start: "- {name}: is present from the start of the scene."
 presence.from_message: "- {name}: is present from message {message}, \"{excerpt}\". They were absent before."
 presence.entering: "- {name}: absent so far, must enter the scene in the next reply."
-presence.heard_player: "- {name}: is present from the player's message you are answering and heard it."
-presence.from_reply: "- {name}: is present from the reply you are about to write and did not hear the player's message you are answering."
+presence.heard_player: "- {name}: is present from the message you are answering and heard it."
+presence.from_reply: "- {name}: is present from the reply you are about to write and did not hear the message you are answering."
 presence.none: |-
-  # NPC presence
-  No NPC assigned. Portray the world and whoever emerges from the situation.
+  # Presence of the characters
+  No character assigned. Portray the world and whoever emerges from the situation.
 player.details: "# Player character: observable details"
 player.reputation: |-
   # Player character's reputation
@@ -52,15 +52,19 @@ opening.request: |-
 
   {opening}
 opening.past: "# Opening already happened"
+opening.first_action: "Leave the player the first action, their words, their thoughts and their decisions."
+opening.first_action_turns: "Do not have the characters who play their own turns speak or act: their first action, words and decisions are their own."
 
 # Narrator requests
 list.and: "{items} and {last}"
-entrance.heading: "# NPC entrance"
+entrance.heading: "# Entering the scene"
 entrance.together: >-
   Present them together, at the same moment and in the same situation, consistently with their roles and
   relationships, without having them arrive one after the other.
 entrance.request: "Out-of-game request: bring {names} into the scene."
-exit.heading: "# NPC exit"
+exit.heading: "# Leaving the scene"
+autonomy.player: "Leave the player their character's actions, words, intentions and reactions."
+autonomy.turns: "Do not decide the actions, words, intentions or reactions of whoever plays their own turns."
 exit.request: "Out-of-game request: have {name} leave the scene."
 pass_turn.heading: "# Turn passed"
 pass_turn.request: "The player passes the turn."
@@ -70,23 +74,34 @@ out_of_game.heading: "# Out of game"
 out_of_game.reminder: "(Answer out of game, as the game master at the table: plain text, no italics, one or two sentences, then stop.)"
 regenerate.direction: |-
   # Direction for this version
-  Rewrite the reply following this direction from the player: {direction}
+  Write the reply following this stage direction: {direction}
 
 # Scenes in turns
 turns.heading: "# Scene in turns"
 turns.cast: "Do not have {names} speak or act: say only what can be perceived of them and the outcomes of their attempts."
+turns.characters: "# Character in the scene"
+turns.direction_heading: |-
+  # Campaign plot and direction
+  This is the story this campaign wants to tell. Steer events and situations in that direction, introducing it gradually when the scene allows. Do not decide for the characters who play their own turns and do not let anyone know what they cannot know.
+turns.absent: |-
+  # Absent characters with a card
+  {names}.
+  They are not in this scene: you may name them and others may talk about them, but never make them appear, speak or act, not even when someone goes looking for them. They join only when the game brings them into the scene.
 turns.narrator: "Narrator's turn."
 turns.npc_turn: "{name}'s turn."
 turns.npc_leaves: "{name}'s turn: leaves the scene."
 turns.passed: "{name}, passes"
 turns.present: "# Present"
-turns.player: "- {name}: the player character."
-turns.npc: "- {name}: character with a card, plays their own turns."
-turns.portraits: "Of these NPCs you know only the outline in the prompt: their character, way of speaking, relationships and memories are their own. Tell how they act from what they do in their turns."
+turns.character: "- {name}: plays their own turns."
+turns.appearance: |-
+  # How those present look
+  What anyone can see of them; the rest they reveal in play.
+turns.portraits: "Of these characters you know only the outline in the prompt: their character, way of speaking, relationships and memories are their own. Tell how they act from what they do in their turns."
 turns.here: |-
   # Who is here
   What you know of each person present, besides your card.
 turns.relation: "Your relationship: {text}"
+turns.bond: "Bond according to your card: {bond}"
 turns.heard: "What is said of them around: \"{text}\""
 turns.unknown: "You know nothing of them beyond what you see or discover in play."
 turns.shared: "What you remember involving them:"
@@ -125,7 +140,7 @@ knowledge.player: "The player character"
 world.heading: |-
   # World state
 
-  What really happened in this campaign. The NPCs know only what they saw, heard or learned: a secret fact, or one known only to those present, stays unknown to the others.
+  What really happened in this campaign. The characters know only what they saw, heard or learned: a secret fact, or one known only to those present, stays unknown to the others.
 world.character_section: "## Characters"
 world.location_section: "## Locations"
 world.events: "## Events"

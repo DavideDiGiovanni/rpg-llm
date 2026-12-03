@@ -1211,6 +1211,7 @@ function startCampaignScene() {
       const scene = await api("/api/sessions", {
         campaign: campaign.id, player: playerField.value, characters: newCast.ids(),
         ...locationSelection(state.newLocation), mode: byId("new-scene-mode").value,
+        player_present: byId("new-scene-mode").value !== "turns" || byId("new-scene-player").checked,
       });
       if (scene.custom_location) choose("locations", null);
       updateCampaign({ ...campaign, player: scene.player });
@@ -1751,8 +1752,8 @@ function playPlayerTurn(scene, content) {
   });
 }
 
-/** Play the narrator's or the current NPC's turn, or call the narrator now. */
-function playSceneTurn(callNarrator) {
+/** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction. */
+function playSceneTurn(callNarrator, direction = null) {
   const scene = state.scene;
   const seat = callNarrator ? NARRATOR_SEAT : currentSeat(scene);
   // An entrance queued after the player's action comes with the narrator's turn.
@@ -1765,6 +1766,7 @@ function playSceneTurn(callNarrator) {
     await analyzeBeforeReturning(scene, returning);
     const updated = await narrate(`/api/sessions/${encodeURIComponent(scene.id)}/turns/play`, {
       expected_message_count: scene.messages.length, narrator: callNarrator, character_intros: entering,
+      direction: direction || undefined,
     }, scene.messages, { discardOnStop: Boolean(entering.length), author }).catch((error) => {
       renderScene();
       throw error;

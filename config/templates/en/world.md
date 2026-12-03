@@ -20,4 +20,4 @@
 
 ## Current tensions
 
-- [An open situation that evolves even without the player.]
+- [An open situation that evolves on its own.]

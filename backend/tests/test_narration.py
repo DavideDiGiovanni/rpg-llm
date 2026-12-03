@@ -234,7 +234,7 @@ def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene
     count = len(scene.messages)
     direction = "Lia non sa del furto."
     reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, direction=direction)))).messages[-1]
-    assert f"# Regia per questa versione\nRiscrivi la risposta seguendo questa indicazione del giocatore: {direction}" in (
+    assert f"# Regia per questa versione\nScrivi la risposta seguendo questa indicazione di regia: {direction}" in (
         requests[0][0]["content"]
     )
     reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count)))).messages[-1]

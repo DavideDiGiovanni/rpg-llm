@@ -101,6 +101,7 @@
                 <option value="narrator" data-i18n="turns.mode_narrator"></option>
                 <option value="turns" data-i18n="turns.mode_turns"></option>
               </select>
+              <label class="end-option" id="new-scene-player-row" hidden><input type="checkbox" id="new-scene-player" checked> <span data-i18n="turns.player_present"></span></label>
               <button class="primary" type="submit" id="start" disabled data-i18n="scenes.start"></button>
             </form>
           </details>
@@ -182,6 +183,13 @@
         </div>
         <div class="turn-panel" id="turn-panel" hidden>
           <p class="turn-panel-who" id="turn-panel-who" role="status"></p>
+          <form class="message-editor" id="turn-direction-form" hidden>
+            <textarea id="turn-direction-text" rows="2" required data-i18n-placeholder="turns.direction_placeholder"></textarea>
+            <div class="turn-tools">
+              <button class="primary" type="submit" data-i18n="turns.start"></button>
+              <button class="secondary" id="turn-direction-cancel" type="button" data-i18n="common.cancel"></button>
+            </div>
+          </form>
           <div class="composer-actions">
             <div class="composer-secondary">
               <button class="secondary" id="turn-skip" type="button" data-i18n="turns.skip"></button>
@@ -189,6 +197,7 @@
               <button class="secondary" id="turn-take" type="button" data-i18n="turns.take_turn"></button>
               <button class="secondary" id="turn-entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
             </div>
+            <button class="secondary" id="turn-direction" type="button" data-i18n="turns.start_with_direction"></button>
             <button class="primary" id="turn-start" type="button" data-i18n="turns.start"></button>
             <button class="secondary" id="turn-stop" type="button" hidden data-i18n="stage.stop"></button>
           </div>
@@ -631,6 +640,7 @@
           <option value="narrator" data-i18n="turns.mode_narrator"></option>
           <option value="turns" data-i18n="turns.mode_turns"></option>
         </select>
+        <label class="end-option" id="end-next-player-row" hidden><input type="checkbox" id="end-next-player" checked> <span data-i18n="turns.player_present"></span></label>
         <div class="memory-actions">
           <button class="primary" id="end-open-next" type="button" data-i18n="end_scene.open_next"></button>
           <button class="secondary" id="end-not-now" type="button" data-i18n="end_scene.not_now"></button>

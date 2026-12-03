@@ -15,8 +15,8 @@ narrator.absent: |-
   {names}.
   Non sono in questa scena: puoi nominarli e gli altri possono parlarne, ma non farli comparire, parlare né agire, nemmeno se il giocatore va a cercarli. Entrano soltanto quando il gioco li porta in scena.
 presence.rules: |-
-  # Presenza e conoscenze dei PNG
-  Rispetta i punti di presenza anche quando ricostruisci gli eventi da un riepilogo. Un PNG può conoscere fatti precedenti al suo arrivo se li conosceva già o ne è venuto a sapere in gioco. Usa la scheda, i ricordi e il punto di vista di ciascun PNG soltanto per quel personaggio.
+  # Presenza e conoscenze dei personaggi
+  Rispetta i punti di presenza anche quando ricostruisci gli eventi da un riepilogo. Un personaggio può conoscere fatti precedenti al suo arrivo se li conosceva già o ne è venuto a sapere in gioco. Usa la scheda, i ricordi e il punto di vista di ciascun personaggio soltanto per lui.
 presence.left: >-
   - {name}: ha lasciato la scena al messaggio {message}, «{excerpt}». Da allora non prende parte alla scena:
   non parla, non agisce, nessuno gli si rivolge come se potesse rispondere e non sa cosa succede.
@@ -24,11 +24,11 @@ presence.leaving: "- {name}: è in scena e deve lasciarla nella prossima rispost
 presence.from_start: "- {name}: è presente dall'inizio della scena."
 presence.from_message: "- {name}: è presente dal messaggio {message}, «{excerpt}». Era assente prima."
 presence.entering: "- {name}: finora assente, deve entrare in scena nella prossima risposta."
-presence.heard_player: "- {name}: è presente dal messaggio del giocatore a cui rispondi e lo ha sentito."
-presence.from_reply: "- {name}: è presente dalla risposta che stai per scrivere e non ha sentito il messaggio del giocatore a cui rispondi."
+presence.heard_player: "- {name}: è presente dal messaggio a cui rispondi e lo ha sentito."
+presence.from_reply: "- {name}: è presente dalla risposta che stai per scrivere e non ha sentito il messaggio a cui rispondi."
 presence.none: |-
-  # Presenza dei PNG
-  Nessun PNG assegnato. Interpreta il mondo e chi emerge dalla situazione.
+  # Presenza dei personaggi
+  Nessun personaggio assegnato. Interpreta il mondo e chi emerge dalla situazione.
 player.details: "# Personaggio del giocatore: dettagli osservabili"
 player.reputation: |-
   # Reputazione del personaggio del giocatore
@@ -52,15 +52,19 @@ opening.request: |-
 
   {opening}
 opening.past: "# Apertura già avvenuta"
+opening.first_action: "Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni."
+opening.first_action_turns: "Non far parlare né agire i personaggi che giocano i propri turni: la prima azione, le parole e le decisioni sono loro."
 
 # Narrator requests
 list.and: "{items} e {last}"
-entrance.heading: "# Ingresso dei PNG"
+entrance.heading: "# Ingresso in scena"
 entrance.together: >-
   Presentali insieme, nello stesso momento e nella stessa situazione, in modo coerente con i loro ruoli e rapporti,
   senza farli arrivare uno dopo l'altro.
 entrance.request: "Richiesta fuori gioco: fai entrare in scena {names}."
-exit.heading: "# Uscita dei PNG"
+exit.heading: "# Uscita dalla scena"
+autonomy.player: "Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."
+autonomy.turns: "Non decidere azioni, parole, intenzioni o reazioni di chi gioca i propri turni."
 exit.request: "Richiesta fuori gioco: fai uscire di scena {name}."
 pass_turn.heading: "# Turno passato"
 pass_turn.request: "Il giocatore passa il turno."
@@ -70,23 +74,34 @@ out_of_game.heading: "# Fuori gioco"
 out_of_game.reminder: "(Rispondi fuori gioco, come il master al tavolo: testo semplice, senza corsivo, una o due frasi, poi fermati.)"
 regenerate.direction: |-
   # Regia per questa versione
-  Riscrivi la risposta seguendo questa indicazione del giocatore: {direction}
+  Scrivi la risposta seguendo questa indicazione di regia: {direction}
 
 # Scenes in turns
 turns.heading: "# Scena a turni"
 turns.cast: "Non far parlare né agire {names}: dici soltanto ciò che si percepisce di loro e gli esiti dei loro tentativi."
+turns.characters: "# Personaggio in scena"
+turns.direction_heading: |-
+  # Trama e direzione della campagna
+  È la storia che questa campagna vuole raccontare. Orienta eventi e situazioni in quella direzione, introducendola gradualmente quando la scena lo permette. Non decidere per i personaggi che giocano i propri turni e non far sapere a nessuno ciò che non può conoscere.
+turns.absent: |-
+  # Personaggi con una scheda assenti
+  {names}.
+  Non sono in questa scena: puoi nominarli e gli altri possono parlarne, ma non farli comparire, parlare né agire, nemmeno se qualcuno va a cercarli. Entrano soltanto quando il gioco li porta in scena.
 turns.narrator: "Turno del narratore."
 turns.npc_turn: "Turno di {name}."
 turns.npc_leaves: "Turno di {name}: esce di scena."
 turns.passed: "{name}, passa"
 turns.present: "# Presenti"
-turns.player: "- {name}: il personaggio del giocatore."
-turns.npc: "- {name}: personaggio con una scheda, gioca i propri turni."
-turns.portraits: "Di questi PNG conosci solo il ritratto nel prompt: carattere, modo di parlare, rapporti e ricordi appartengono a loro. Racconta come agiscono a partire da ciò che fanno nei loro turni."
+turns.character: "- {name}: gioca i propri turni."
+turns.appearance: |-
+  # Come appaiono i presenti
+  Ciò che chiunque può vedere di loro; il resto lo mostrano in gioco.
+turns.portraits: "Di questi personaggi conosci solo il ritratto nel prompt: carattere, modo di parlare, rapporti e ricordi appartengono a loro. Racconta come agiscono a partire da ciò che fanno nei loro turni."
 turns.here: |-
   # Chi è qui
   Ciò che sai di ciascuno dei presenti, oltre alla tua scheda.
 turns.relation: "Il tuo rapporto: {text}"
+turns.bond: "Legame secondo la tua scheda: {bond}"
 turns.heard: "Cosa si dice in giro: «{text}»"
 turns.unknown: "Non ne sai nulla oltre a ciò che vedi o scopri in gioco."
 turns.shared: "Ciò che ricordi che riguarda questa persona:"
@@ -125,7 +140,7 @@ knowledge.player: "Il personaggio del giocatore"
 world.heading: |-
   # Stato del mondo
 
-  Ciò che è davvero accaduto in questa campagna. I PNG conoscono soltanto ciò che hanno visto, sentito o appreso: un fatto segreto o noto solo ai presenti resta ignoto agli altri.
+  Ciò che è davvero accaduto in questa campagna. I personaggi conoscono soltanto ciò che hanno visto, sentito o appreso: un fatto segreto o noto solo ai presenti resta ignoto agli altri.
 world.character_section: "## Personaggi"
 world.location_section: "## Luoghi"
 world.events: "## Eventi"

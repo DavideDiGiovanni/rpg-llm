@@ -300,12 +300,13 @@ class Project:
             paragraphs.append(f"{where}: {MARKDOWN_LINK.sub(r'\1', entry.text)}")
         return "\n\n".join(paragraphs)
 
-    def npc_portrait(self, session: SessionSummary, character: Slug, language: Language) -> str:
-        """What the narrator knows of an NPC who plays its own turns: who it is, its appearance, strengths and
-        weaknesses, and what is said of it where the scene is. Personality, speech and relations stay its own."""
-        card = self.read_card(session.cards, "characters", character)
+    def portrait(self, session: SessionSummary, kind: CastKind, slug: Slug, language: Language) -> str:
+        """What the narrator knows of a character who plays their own turns: who they are, their appearance,
+        strengths and weaknesses, and what is said of them where the scene is. Personality, speech and relations stay
+        their own."""
+        card = self.read_card(session.cards, kind, slug)
         title, intro, sections = split_card(MARKDOWN_LINK.sub(r"\1", card.body))
-        blocks = [f"# {title or character}", intro]
+        blocks = [f"# {title or slug}", intro]
         blocks += [f"## {heading}\n\n{text}" for heading, text in sections if text and body_field(heading) == "appearance"]
         data = card.data
         blocks += [
@@ -316,6 +317,16 @@ class Project:
         if local:
             blocks.append(self.fame_text(session.world, local, language))
         return "\n\n".join(block for block in blocks if block)
+
+    def appearance(self, session: SessionSummary, kind: CastKind, slug: Slug) -> str:
+        """What anyone can see of a character: the appearance sections of their card. A player card without one is
+        all observable details."""
+        card = self.read_card(session.cards, kind, slug)
+        _, intro, sections = split_card(MARKDOWN_LINK.sub(r"\1", card.body))
+        looks = [text for heading, text in sections if text and body_field(heading) == "appearance"]
+        if not looks and kind == "players":
+            return intro
+        return "\n\n".join(looks)
 
     @staticmethod
     def scene_inside(session: SessionSummary, area: str) -> bool:
@@ -613,19 +624,29 @@ class Project:
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),
         leaving: Collection[Slug] = (),
     ) -> str:
+        """The narrator's prompt. In a scene in turns the player character is one of the characters who play their
+        own turns, and the narrator knows each of them only by a short portrait."""
         text = partial(prompt_text, language=language)
-        sections = [prompt_rules("roleplay", language), *self.setting_sections(session, language)]
+        turns = session.mode == "turns"
+        sections = [prompt_rules("roleplay_turns" if turns else "roleplay", language),
+                    *self.setting_sections(session, language)]
         if direction := self.campaign(session.campaign).direction:
-            sections.append(f"{text('narrator.direction')}\n\n{direction}")
+            sections.append(f"{text('turns.direction_heading' if turns else 'narrator.direction')}\n\n{direction}")
         present = [
             character for character in session.characters
             if character not in session.character_exits or character in leaving
         ]
-        heading = text("narrator.main_npc" if len(present) == 1 else "narrator.scene_npcs")
+        if turns:
+            heading = text("turns.characters")
+        else:
+            heading = text("narrator.main_npc" if len(present) == 1 else "narrator.scene_npcs")
         presence = []
+        if turns and session.player_in_scene:
+            sections.append(f"{heading}\n{self.portrait(session, 'players', session.player, language)}")
+            presence.append(self.presence_line(session, self.player_name(session), session.player_start, language))
         for character in session.characters:
-            if session.mode == "turns":
-                sheet = self.npc_portrait(session, character, language)
+            if turns:
+                sheet = self.portrait(session, "characters", character, language)
             else:
                 sheet = self.card(session.cards, "characters", character, language)
             name = FIRST_HEADING.search(sheet)
@@ -638,28 +659,40 @@ class Project:
             sections.append(f"{heading}\n{sheet}")
             if character in leaving:
                 presence.append(text("presence.leaving", name=name))
-                continue
-            start = session.character_starts[character]
-            if start == 0:
-                presence.append(text("presence.from_start", name=name))
-            elif start < len(session.messages):
-                excerpt = " ".join(session.messages[start].content.split())[:240]
-                presence.append(text("presence.from_message", name=name, message=start + 1, excerpt=excerpt))
-            elif character in entering:
+            elif character in entering and session.character_starts[character] >= len(session.messages):
                 presence.append(text("presence.entering", name=name))
-            elif start == len(session.messages):
-                presence.append(text("presence.heard_player", name=name))
             else:
-                presence.append(text("presence.from_reply", name=name))
+                presence.append(self.presence_line(session, name, session.character_starts[character], language))
         if presence:
             sections.append("\n".join([text("presence.rules"), *presence]))
         else:
             sections.append(text("presence.none"))
         cast = self.cast(session.cards, "characters")
-        if absent := [entry.name for entry in cast if entry.id not in session.characters]:
-            sections.append(text("narrator.absent", names=", ".join(absent)))
-        sections.extend(self.player_sections(session, language))
+        absent = [entry.name for entry in cast if entry.id not in session.characters]
+        if turns:
+            if not session.player_in_scene:
+                absent.insert(0, self.player_name(session))
+            if absent:
+                sections.append(text("turns.absent", names=", ".join(absent)))
+        else:
+            if absent:
+                sections.append(text("narrator.absent", names=", ".join(absent)))
+            sections.extend(self.player_sections(session, language))
+        if moment := self.moment_section(session, language):
+            sections.append(moment)
         return "\n\n".join(sections)
+
+    @staticmethod
+    def presence_line(session: Session, name: str, start: int, language: Language) -> str:
+        """From which message a character present is in the scene."""
+        if start == 0:
+            return prompt_text("presence.from_start", language, name=name)
+        if start < len(session.messages):
+            excerpt = " ".join(session.messages[start].content.split())[:240]
+            return prompt_text("presence.from_message", language, name=name, message=start + 1, excerpt=excerpt)
+        if start == len(session.messages):
+            return prompt_text("presence.heard_player", language, name=name)
+        return prompt_text("presence.from_reply", language, name=name)
 
     def setting_sections(self, session: Session, language: Language) -> list[str]:
         """The world lore and the scene's location, as the prompts of a scene receive them."""
@@ -673,22 +706,27 @@ class Project:
         text = partial(prompt_text, language=language)
         return [f"{text('setting.world')}\n{world}", f"{text('setting.location')}\n{location}"]
 
-    def player_sections(self, session: Session, language: Language, *, reputation: bool = True) -> list[str]:
-        """The player character's observable details and, with reputation, what is said of them; the story moment."""
+    def player_sections(self, session: Session, language: Language) -> list[str]:
+        """The player character's observable details and what is said of them, as a Narrator scene receives them."""
         # The title is library metadata, which may identify an otherwise unknown player.
         player = without_title(self.card_body(session.cards, "players", session.player))
         text = partial(prompt_text, language=language)
         sections = [f"{text('player.details')}\n{player}"]
-        if reputation and (fame := self.card_data(session.cards, "players", session.player).reputation):
+        if fame := self.card_data(session.cards, "players", session.player).reputation:
             sections.append(f"{text('player.reputation')}\n\n{self.fame_text(session.world, fame, language)}")
-        if session.date:
-            moment = text("moment.date", date=story_date_text(language, session.date))
-            if session.time_note:
-                moment += " " + text("moment.before_scene", note=session.time_note)
-            if session.weather:
-                moment += "\n" + text("moment.weather", weather=weather_text(language, session.weather))
-            sections.append(moment)
         return sections
+
+    @staticmethod
+    def moment_section(session: SessionSummary, language: Language) -> str:
+        """The story moment: date, what happened before the scene and the day's weather."""
+        if not session.date:
+            return ""
+        moment = prompt_text("moment.date", language, date=story_date_text(language, session.date))
+        if session.time_note:
+            moment += " " + prompt_text("moment.before_scene", language, note=session.time_note)
+        if session.weather:
+            moment += "\n" + prompt_text("moment.weather", language, weather=weather_text(language, session.weather))
+        return moment
 
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
@@ -737,6 +775,7 @@ class Project:
             id=uuid4().hex,
             updated_at=datetime.now(UTC),
             messages=[],
+            player_start=0 if selection.player_present else None,
         )
         if adapt_opening is not None:
             opening = adapt_opening(session, opening)

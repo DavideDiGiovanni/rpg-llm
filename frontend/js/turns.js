@@ -82,13 +82,40 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
       who.replaceChildren(authorAvatar(scene, seat), t("turns.whose_turn", { name }));
     }
     byId("turn-narrator").hidden = seat === NARRATOR_SEAT;
+    // Stage direction goes to the narrator only: the characters play as themselves.
+    byId("turn-direction").hidden = seat !== NARRATOR_SEAT;
+    if (seat !== NARRATOR_SEAT) closeDirection();
+    // A player character out of the scene takes the turn to enter it.
+    byId("turn-take").textContent = t(scene.player_start === null ? "turns.enter_scene" : "turns.take_turn");
     return true;
   }
 
   function setDisabled(disabled) {
-    for (const id of ["turn-start", "turn-skip", "turn-narrator", "turn-take"]) byId(id).disabled = disabled;
+    for (const id of ["turn-start", "turn-skip", "turn-narrator", "turn-take", "turn-direction"]) {
+      byId(id).disabled = disabled;
+    }
   }
 
+  const directionForm = byId("turn-direction-form");
+  const directionField = byId("turn-direction-text");
+  function closeDirection() {
+    directionForm.hidden = true;
+    directionField.value = "";
+  }
+
+  byId("turn-direction").addEventListener("click", () => {
+    directionForm.hidden = false;
+    directionField.focus();
+    directionForm.scrollIntoView({ block: "nearest" });
+  });
+  byId("turn-direction-cancel").addEventListener("click", closeDirection);
+  directionForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const direction = directionField.value.trim();
+    if (!direction) return;
+    closeDirection();
+    onPlay(false, direction);
+  });
   byId("turn-start").addEventListener("click", () => onPlay(false));
   byId("turn-narrator").addEventListener("click", () => onPlay(true));
   byId("turn-skip").addEventListener("click", () => onMove("skip"));

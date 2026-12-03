@@ -37,10 +37,15 @@ def out_of_game_answer(text: str) -> str:
     return text if first.startswith("*") else first
 
 
-def group_instructions(language: Language, prompt: PromptName, names: list[str]) -> str:
-    """An entrance or exit prompt for the named NPCs, asking to present several of them together."""
+def group_instructions(language: Language, prompt: PromptName, names: list[str], *, turns: bool = False) -> str:
+    """An entrance or exit prompt for the named NPCs, asking to present several of them together.
+
+    In a scene in turns the narrator leaves their own actions to everyone who plays their own turns; otherwise to the
+    player.
+    """
     together = " " + prompt_text("entrance.together", language) if len(names) > 1 else ""
-    return prompt_rules(prompt, language, names=names_text(language, names), together=together)
+    autonomy = prompt_text("autonomy.turns" if turns else "autonomy.player", language)
+    return prompt_rules(prompt, language, names=names_text(language, names), together=together, autonomy=autonomy)
 
 
 def recorded_state(project: Project, session: Session, settings: Settings) -> str:
@@ -90,7 +95,8 @@ def adapt_opening(
     if actions:
         changes = json.dumps([action.model_dump() for action in actions], ensure_ascii=False)
         system += f"\n\n{text('opening.actions')}\n{changes}"
-    task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language)}"
+    first_action = text("opening.first_action_turns" if session.mode == "turns" else "opening.first_action")
+    task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language, first_action=first_action)}"
     request = text("opening.request", location=location, opening=opening)
     messages: list[ChatMessage] = [
         {"role": "system", "content": f"{system}\n\n{task}"},
