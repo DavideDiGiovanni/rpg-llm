@@ -11,6 +11,8 @@ Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun pe
 - locations: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla. scene_location
   indica il luogo della scena dal più interno al più esterno; in name usa il nome di un solo luogo.
 Ogni voce di characters e locations riscrive per intero la situazione in vigore: conserva ciò che resta vero.
+Indica al massimo {max_events} voci in events, {max_characters} in characters e {max_locations} in locations:
+se sono di più, tieni le più importanti.
 In text usa al massimo 500 caratteri per un evento e 800 per la situazione di un personaggio o luogo.
 Scrivi in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
 parole player, narrator, user e assistant indicano chi scrive un messaggio e non sono nomi.

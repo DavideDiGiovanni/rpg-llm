@@ -21,7 +21,7 @@ from pydantic import (
     ValidationError,
 )
 
-from app.core.models import ProjectDataError, Session, SessionSummary, Slug
+from app.core.models import MAX_SCENE_NPCS, ProjectDataError, Session, SessionSummary, Slug
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.schemas import MarkdownText, ProposalReview
 from app.core.storage import Project, write_atomically
@@ -53,6 +53,10 @@ FACT_KINDS = ("character", "location")
 BATCH_TOKENS = 4_000
 CARRY_MESSAGES = 4
 RECENT_EVENTS = 10
+MAX_EVENTS = 8
+# Besides the NPCs, a scene can change the player character and a character without a card.
+MAX_CHARACTER_FACTS = MAX_SCENE_NPCS + 2
+MAX_LOCATION_FACTS = 5
 WORLD_EVENT_LENGTH = 500
 WORLD_FACT_LENGTH = 800
 # Guards every read-modify-write of a world archive.
@@ -167,9 +171,9 @@ class FactProposal(BaseModel):
 class WorldAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    events: Annotated[list[EventProposal], Field(max_length=5)]
-    characters: Annotated[list[FactProposal], Field(max_length=4)]
-    locations: Annotated[list[FactProposal], Field(max_length=3)]
+    events: Annotated[list[EventProposal], Field(max_length=MAX_EVENTS)]
+    characters: Annotated[list[FactProposal], Field(max_length=MAX_CHARACTER_FACTS)]
+    locations: Annotated[list[FactProposal], Field(max_length=MAX_LOCATION_FACTS)]
 
 
 class EventUnification(BaseModel):
@@ -325,7 +329,11 @@ def world_messages(
         "lead_in": transcript_items(session, carry, start, authors=project.scene_authors(session)),
         "new_messages": transcript_items(session, start, end, authors=project.scene_authors(session)),
     }
-    return json_request(prompt_rules("world_update", language), sources)
+    rules = prompt_rules(
+        "world_update", language,
+        max_events=MAX_EVENTS, max_characters=MAX_CHARACTER_FACTS, max_locations=MAX_LOCATION_FACTS,
+    )
+    return json_request(rules, sources)
 
 
 def world_schema(session: Session, start: int, end: int) -> dict:

@@ -19,6 +19,7 @@ from app.core.models import (
     Session,
     SessionSummary,
     Slug,
+    check_scene_size,
     scene_character,
 )
 from app.core.prompts import names_text, prompt_rules, prompt_text
@@ -240,6 +241,7 @@ def scenes_router(
     def validate_entrants(session: Session, characters: list[Slug]) -> None:
         if set(characters) & set(session.present_characters()):
             raise AppError("error.scene.character_already_present", status_code=409)
+        check_scene_size(len({*session.characters, *characters}))
         for character in set(characters) & session.character_exits.keys():
             if read_memories(project, session, character).analyzed_messages < session.character_exits[character]:
                 raise AppError("error.scene.exit_memories_pending", status_code=409)

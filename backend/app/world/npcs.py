@@ -9,7 +9,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
 
 from app.core.cards import EVERYWHERE
-from app.core.models import MessageIndex, ProjectDataError, Session, Slug
+from app.core.models import MessageIndex, ProjectDataError, Session, Slug, check_scene_size
 from app.core.prompts import prompt_rules
 from app.core.storage import CAST, Project
 from app.core.tasks import CLAIMS
@@ -339,6 +339,7 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
     if request.exit is not None and (
             request.exit >= len(session.messages) or not can_exit(session, request.exit, request.start)):
         raise AppError("error.scene.character_exit_invalid", status_code=422)
+    check_scene_size(len(session.characters) + 1)
     candidate = find_candidate(project, session, request.subject)
     with ALIAS_LOCK:
         archive = read_aliases(project, session.world, session.campaign)

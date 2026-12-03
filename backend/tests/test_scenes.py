@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from app.campaign.checkpoints import list_checkpoints, load_checkpoint
 from app.campaign.routes import EndSceneProgress, TimeProgress
 from app.core.models import (
+    MAX_SCENE_NPCS,
     Campaign,
     CampaignRequest,
     Message,
@@ -524,3 +525,30 @@ def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project,
         player_reputation=known_reputation(project, scene.cards, lia, scene.player),
     )
     assert json.loads(messages[1]["content"])["player_reputation"] == reputation
+
+
+def test_a_scene_holds_a_limited_number_of_npcs(project, campaign, make_scene):
+    cast = [project.create_cast_card(campaign.cards, "characters", f"# Png {number}\n\nUn abitante.").id
+            for number in range(MAX_SCENE_NPCS)]
+    with pytest.raises(AppError) as refused:
+        project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia", *cast]))
+    assert refused.value.key == "error.scene.too_many_npcs"
+
+    scene = make_scene([("Saluto.", "*Il ponte è affollato.*")])
+    add = routes(project)["/api/sessions/{session_id}/characters"]
+    count = len(scene.messages)
+    with pytest.raises(AppError) as refused:
+        add(scene.id, SceneCharacters(characters=cast, start=0, expected_message_count=count))
+    assert refused.value.key == "error.scene.too_many_npcs"
+    full = add(scene.id, SceneCharacters(characters=cast[:-1], start=0, expected_message_count=count))
+    assert len(full.characters) == MAX_SCENE_NPCS
+
+    # An exit frees no place, but whoever left can come back.
+    full.remove_character("lia", 2)
+    project.save(full)
+    with pytest.raises(AppError) as refused:
+        add(scene.id, SceneCharacters(characters=cast[-1:], start=2, expected_message_count=count))
+    assert refused.value.key == "error.scene.too_many_npcs"
+    with pytest.raises(AppError) as returning:
+        add(scene.id, SceneCharacters(characters=["lia"], start=2, expected_message_count=count))
+    assert returning.value.key == "error.scene.exit_memories_pending"

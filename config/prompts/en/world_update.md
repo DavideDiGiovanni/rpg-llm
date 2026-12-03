@@ -11,6 +11,8 @@ The world state records what really happened, even when no character knows it.
 - locations: lasting changes to a location, such as damage, new rules or who controls it. scene_location
   gives the scene's location from the innermost to the outermost; in name use the name of a single location.
 Each entry of characters and locations rewrites the situation in force in full: keep what is still true.
+Give at most {max_events} entries in events, {max_characters} in characters and {max_locations} in locations:
+if there are more, keep the most important.
 In text use at most 500 characters for an event and 800 for the situation of a character or location.
 Write in the third person. The narrator addresses the player in the second person; the
 words player, narrator, user and assistant mark who writes a message and are not names.

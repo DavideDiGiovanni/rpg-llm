@@ -121,6 +121,7 @@ MESSAGES = {
     "error.scene.character_already_present": "Questo personaggio è già in scena.",
     "error.scene.character_not_present": "Questo personaggio è fuori dal cast della scena.",
     "error.scene.character_start_invalid": "Scegli un messaggio della scena da cui il personaggio è presente.",
+    "error.scene.too_many_npcs": "In una scena possono partecipare al massimo {limit} PNG, compresi quelli usciti. Per aggiungerne altri usa «Fine scena» e aprine una nuova.",
     "error.scene.no_character": "Scegli un personaggio per questa azione.",
     "error.turn.pass_unavailable": "Puoi passare il turno dopo una risposta del narratore.",
     "error.turn.not_a_reply": "L'ultimo messaggio non è una risposta del narratore a un tuo turno.",

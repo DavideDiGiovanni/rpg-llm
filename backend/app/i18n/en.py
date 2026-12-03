@@ -121,6 +121,7 @@ MESSAGES = {
     "error.scene.character_already_present": "This character is already in the scene.",
     "error.scene.character_not_present": "This character is outside the scene's cast.",
     "error.scene.character_start_invalid": "Choose a message from the scene to mark when the character joined.",
+    "error.scene.too_many_npcs": "At most {limit} NPCs can take part in a scene, counting those who left. To add more, use End scene and open a new one.",
     "error.scene.no_character": "Choose a character for this action.",
     "error.turn.pass_unavailable": "You can pass the turn after a narrator reply.",
     "error.turn.not_a_reply": "The last message is not a narrator reply to one of your turns.",

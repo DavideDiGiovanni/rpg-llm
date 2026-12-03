@@ -48,6 +48,7 @@ from app.core.models import (
     StoryDateTaken,
     TimeAdvance,
     WorldEntry,
+    check_scene_size,
 )
 from app.core.names import name_key
 from app.core.prompts import prompt_rules, prompt_text
@@ -719,6 +720,7 @@ class Project:
             opening = self.location_opening(campaign.world, selection.location)
             if opening is None:
                 raise MissingFile("error.storage.missing_file", path=f"{selection.location}/{LOCATION_OPENING}")
+        check_scene_size(len(selection.characters))
         for character in selection.characters:
             self.read_card(campaign.cards, "characters", character)
         player = selection.player or campaign.player

@@ -339,3 +339,14 @@ def test_the_world_state_is_outdated_until_the_last_narrator_turn_is_analyzed(pr
     endpoints = routes(project, WorldProvider(lambda sources: analysis()))
     assert endpoints["GET "](scene.id).outdated
     assert not endpoints["POST /analyze"](scene.id).outdated
+
+
+def test_a_crowded_scene_keeps_every_character_fact(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    names = [f"Png {number}" for number in range(world.MAX_CHARACTER_FACTS)]
+    endpoints = routes(project, WorldProvider(lambda sources: analysis(characters=[
+        {"name": name, "text": f"{name} è nel magazzino con Lia.", "message_number": 3,
+         "quote": "Nel magazzino Lia riceve una mappa."}
+        for name in names
+    ])))
+    assert [fact.subject for fact in endpoints["POST /analyze"](scene.id).facts] == names

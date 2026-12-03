@@ -17,6 +17,8 @@ SceneMode = Literal["narrator", "turns"]
 # The seats of a round in a scene in turns, beside the NPCs' slugs, which cannot start with "@".
 NARRATOR_SEAT = "@narrator"
 PLAYER_SEAT = "@player"
+# The NPCs who can take part in a scene, counting those who left: the world analysis reports on all of them.
+MAX_SCENE_NPCS = 10
 
 
 class LibraryEntry(BaseModel):
@@ -260,6 +262,12 @@ class PromptCalibration(BaseModel):
     base_url: str
     model: str
     factor: Annotated[float, Field(ge=1, allow_inf_nan=False)]
+
+
+def check_scene_size(npcs: int) -> None:
+    """Refuse more NPCs than can take part in a scene."""
+    if npcs > MAX_SCENE_NPCS:
+        raise AppError("error.scene.too_many_npcs", status_code=409, limit=MAX_SCENE_NPCS)
 
 
 def scene_character(session: SessionSummary, character: Slug | None, *, required: bool = False) -> Slug | None:
