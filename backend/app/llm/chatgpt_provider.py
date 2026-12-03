@@ -1,6 +1,7 @@
 """Model catalog and streamed Responses API requests using a ChatGPT plan."""
 
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.client import HTTPException
@@ -23,6 +24,7 @@ DOCUMENTED_EFFORTS = {
     "gpt-6-luna": ("none", "low", "medium", "high", "xhigh", "max"),
     "gpt-6.2-sol": ("low", "medium", "high", "xhigh", "max"),
 }
+logger = logging.getLogger(__name__)
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -41,6 +43,7 @@ class ChatGPTModel(BaseModel):
 
 
 def response_error(error: object, auth: ChatGPTAuth, access_token: str, status: int | None = None) -> ProviderError:
+    logger.warning("ChatGPT request failed (HTTP status %s): %s", status, error)
     code = error.get("code") if isinstance(error, dict) else None
     if code in ("invalid_token", "token_revoked"):
         auth.invalidate(access_token)
@@ -138,6 +141,7 @@ def completed_result(response: dict, pieces: list[str], *, incomplete: bool) -> 
     if incomplete:
         details = response.get("incomplete_details")
         if not isinstance(details, dict) or details.get("reason") != "max_output_tokens":
+            logger.warning("ChatGPT reply left incomplete: %s", details)
             raise ProviderError("error.chatgpt.response_failed")
     content = "".join(pieces).strip()
     if not content and not incomplete:

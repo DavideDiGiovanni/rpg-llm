@@ -1,8 +1,10 @@
 import io
 import json
 
+import pytest
+
 from app.llm import chatgpt_provider
-from app.llm.provider import ChatResult, GameProfile, Settings, default_ollama_profile
+from app.llm.provider import ChatResult, GameProfile, ProviderError, Settings, default_ollama_profile
 
 
 def test_chatgpt_profile_saves_without_ollama_fields():
@@ -78,3 +80,25 @@ def test_chatgpt_stream_uses_responses_payload_and_reports_usage(monkeypatch):
     assert list(provider.stream_chat([
         {"role": "system", "content": "Narrate."}, {"role": "user", "content": "I wait."},
     ])) == ["She listens.", ChatResult("She listens.", 25, "stop")]
+
+
+@pytest.mark.parametrize(("event", "logged"), [
+    ({"type": "response.failed", "response": {"error": {"code": "server_error", "message": "Try again."}}},
+     "server_error"),
+    ({"type": "response.incomplete", "response": {"incomplete_details": {"reason": "content_filter"}}},
+     "content_filter"),
+])
+def test_chatgpt_failures_log_the_reason_given_by_the_service(monkeypatch, caplog, event, logged):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    body = f"data: {json.dumps(event)}\n\n".encode()
+    monkeypatch.setattr(chatgpt_provider, "open_request", lambda request, *, timeout: io.BytesIO(body))
+    provider = chatgpt_provider.ChatGPT(GameProfile(provider="chatgpt", model="gpt-6.2-sol"), Auth())
+
+    with pytest.raises(ProviderError) as error:
+        provider.chat([{"role": "user", "content": "I wait."}])
+
+    assert error.value.key == "error.chatgpt.response_failed"
+    assert logged in caplog.text
