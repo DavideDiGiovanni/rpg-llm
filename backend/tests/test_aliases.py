@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.campaign.checkpoints import load_checkpoint, save_checkpoint
+from app.core.names import plain
 from app.core.schemas import ProposalReview
 from app.i18n import AppError
 from app.llm.provider import Settings
@@ -10,7 +11,7 @@ from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence, ProfileVersion
 from app.memories.narrator import memory_context
 from app.world.alias_links import LinkRequest, MergeRequest, NewAlias, aliases_router
-from app.world.aliases import alias_path, campaign_people, name_key, present_aliases, read_aliases
+from app.world.aliases import alias_path, alias_pattern, campaign_people, name_key, present_aliases, read_aliases
 from tests.conftest import JsonProvider
 
 
@@ -68,6 +69,16 @@ def test_name_keys_ignore_case_accents_and_leading_articles():
     assert name_key("il Viandante") == name_key("viandante") == "viandante"
     assert name_key("L’Oste") == "oste"
     assert name_key("Città   Vecchia!") == "citta vecchia"
+
+
+@pytest.mark.parametrize(("text", "found"), [
+    ("La cosa ringhia sulla strada.", True),
+    ("Il braccio della cosa si apre.", True),
+    ("Lia chiede che cosa sia successo.", False),
+    ("Non ha visto una cosa del genere.", False),
+])
+def test_an_alias_that_is_an_everyday_word_needs_its_article(text, found):
+    assert bool(alias_pattern([name_key("la cosa")]).search(plain(text))) is found
 
 
 def test_names_matching_an_alias_are_linked_without_the_model(project, campaign, scene):

@@ -19,6 +19,8 @@ ALIAS_FILE = "aliases.json"
 # Guards every read-modify-write of an alias archive.
 ALIAS_LOCK = Lock()
 AliasStatus = Literal["pending", "approved", "dismissed"]
+# Alias keys that are also everyday words match only after a definite article: «che cosa» names nobody.
+EVERYDAY_KEYS = {"cosa": r"(?:la|della|alla|dalla|nella|sulla)\s+cosa"}
 
 
 class AliasName(BaseModel):
@@ -145,7 +147,8 @@ def alias_owners(people: list[PersonView]) -> dict[str, PersonView]:
 
 def alias_pattern(keys: list[str]) -> re.Pattern[str] | None:
     """A pattern finding any of the alias keys as whole words in plain text."""
-    alternatives = sorted({re.escape(key).replace(r"\ ", r"\s+") for key in keys if key}, key=len, reverse=True)
+    patterns = {EVERYDAY_KEYS.get(key, re.escape(key).replace(r"\ ", r"\s+")) for key in keys if key}
+    alternatives = sorted(patterns, key=len, reverse=True)
     return re.compile(rf"\b(?:{'|'.join(alternatives)})\b") if alternatives else None
 
 
