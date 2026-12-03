@@ -15,7 +15,7 @@ le fonti tacciono, completa con dettagli sobri e coerenti, senza contraddirle.
   - weakness: i difetti o i limiti che lo mettono in difficoltà, in una frase.
   - speech: tono, ritmo ed espressioni ricorrenti, in una frase.
   - home: l'id del luogo, scelto da world_locations, in cui vive o che frequenta; null se nessuno è adatto.
-  - fame: ciò che si dice di lui, senza segreti, al massimo in tre zone. In area indica l'id del luogo da
+  - fame: ciò che si dice sul suo conto, senza segreti, al massimo in tre zone. In area indica l'id del luogo da
     world_locations, di solito quello di home, oppure everywhere per ciò che sanno tutti; in text ciò che si dice.
     Lo sa chi vive in quel luogo o in uno al suo interno.
   - relations: soltanto legami stabili, come famiglia o lavoro, con persone che le fonti collegano al

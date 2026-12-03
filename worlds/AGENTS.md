@@ -90,9 +90,9 @@ the window drops those marks at the first save.
 home: borgo/locanda
 reputation:
   - place: borgo/locanda
-    text: Ciò che si dice di lui alla locanda.
+    text: Ciò che si dice sul suo conto alla locanda.
   - place: borgo
-    text: Ciò che si dice di lui in tutto il borgo.
+    text: Ciò che si dice sul suo conto in tutto il borgo.
   - place: everywhere
     text: Ciò che sanno tutti.
 strengths: ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati.
