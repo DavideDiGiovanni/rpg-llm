@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.models import SceneSelection
+from app.core.prompts import prompt_text
 from app.i18n import AppError
 
 
@@ -33,6 +34,16 @@ def test_scene_takes_world_and_player_from_campaign(project, campaign):
     assert "# Lore del mondo\n# Mondo senza nome" in prompt
     assert "# Luogo della scena\n## Valdombra" in prompt
     assert "Collocazione" not in prompt
+
+
+@pytest.mark.parametrize("verbosity", ["brief", "balanced", "descriptive"])
+def test_narrator_reply_length_follows_the_verbosity_option(project, campaign, verbosity):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+
+    prompt = project.prompt(scene, "it", verbosity=verbosity)
+
+    assert prompt_text(f"length.narrator.{verbosity}", "it") in prompt
+    assert "{length}" not in prompt
 
 
 def test_unknown_campaign_is_not_found(project):

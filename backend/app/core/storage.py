@@ -47,6 +47,7 @@ from app.core.models import (
     Slug,
     StoryDateTaken,
     TimeAdvance,
+    Verbosity,
     WorldEntry,
     check_scene_size,
 )
@@ -636,14 +637,15 @@ class Project:
         return self.location_names(session.world, session.location)
 
     def prompt(
-        self, session: Session, language: Language = DEFAULT_LANGUAGE, *, entering: Collection[Slug] = (),
-        leaving: Collection[Slug] = (),
+        self, session: Session, language: Language = DEFAULT_LANGUAGE, *, verbosity: Verbosity = "balanced",
+        entering: Collection[Slug] = (), leaving: Collection[Slug] = (),
     ) -> str:
         """The narrator's prompt. In a scene in turns the player character is one of the characters who play their
         own turns, and the narrator knows each of them only by a short portrait."""
         text = partial(prompt_text, language=language)
         turns = session.mode == "turns"
-        sections = [prompt_rules("roleplay_turns" if turns else "roleplay", language),
+        length = text(f"length.{'narrator_turns' if turns else 'narrator'}.{verbosity}")
+        sections = [prompt_rules("roleplay_turns" if turns else "roleplay", language, length=length),
                     *self.setting_sections(session, language)]
         if direction := self.campaign(session.campaign).direction:
             sections.append(f"{text('turns.direction_heading' if turns else 'narrator.direction')}\n\n{direction}")

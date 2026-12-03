@@ -5,9 +5,10 @@ import pytest
 
 from app.core.cards import without_front_matter
 from app.core.models import NARRATOR_SEAT, PLAYER_SEAT, CardSource, Message, SceneSelection, Session
+from app.core.prompts import prompt_text
 from app.core.storage import NPC_NOTES, without_title
 from app.i18n import AppError
-from app.llm.provider import ChatResult
+from app.llm.provider import ChatResult, Settings
 from app.main import create_app
 from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
@@ -23,7 +24,7 @@ from app.scenes.routes import (
     TurnPlay,
 )
 from app.scenes.transcript import transcript_items
-from app.scenes.turns import split_marker
+from app.scenes.turns import character_system, split_marker
 from tests.conftest import all_routes, drain
 
 
@@ -183,6 +184,18 @@ def test_npc_prompts_share_the_transcript_and_end_with_the_character(project, tu
     lia_prompt, berto_prompt = players.requests
     assert berto_prompt[0] == lia_prompt[0]
     assert berto_prompt[-1]["content"].startswith("[Lia] «Ben arrivato,» *dice Lia.*\n\n# Il tuo turno: sei Berto")
+
+
+@pytest.mark.parametrize("verbosity", ["brief", "balanced", "descriptive"])
+def test_the_reply_length_follows_the_verbosity_option(project, turns_scene, verbosity):
+    settings = Settings.read(project.settings_path).model_copy(update={"language": "it", "verbosity": verbosity})
+
+    npc = character_system(project, turns_scene, settings)
+    narrator = project.prompt(turns_scene, "it", verbosity=verbosity)
+
+    assert prompt_text(f"length.character.{verbosity}", "it") in npc
+    assert prompt_text(f"length.narrator_turns.{verbosity}", "it") in narrator
+    assert "{length}" not in npc + narrator
 
 
 def test_the_player_writes_on_their_turn_and_the_narrator_answers(project, turns_scene, berto):

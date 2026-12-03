@@ -830,6 +830,15 @@
               </div>
             </fieldset>
             <div class="form-grid compaction-settings">
+              <label class="form-field">
+                <span data-i18n="settings.verbosity"></span>
+                <select name="verbosity" aria-describedby="verbosity-note">
+                  <option value="brief" data-i18n="settings.verbosity_brief"></option>
+                  <option value="balanced" data-i18n="settings.verbosity_balanced"></option>
+                  <option value="descriptive" data-i18n="settings.verbosity_descriptive"></option>
+                </select>
+              </label>
+              <p class="notice" id="verbosity-note" data-i18n="settings.verbosity_note"></p>
               <label class="form-field" id="chatgpt-context-field" hidden>
                 <span data-i18n="settings.chatgpt_context_budget"></span>
                 <input name="chatgpt_game_context" type="number" min="1025" step="1" required disabled>

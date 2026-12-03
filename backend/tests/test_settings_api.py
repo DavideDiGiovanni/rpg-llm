@@ -38,6 +38,16 @@ def test_saving_how_long_the_model_stays_loaded(routes):
     assert routes["GET", ""]().settings.ollama_keep_alive == "1h"
 
 
+def test_saving_the_reply_length(routes):
+    changed = routes["GET", ""]()
+    assert changed.settings.verbosity == "balanced"
+    changed.settings.verbosity = "brief"
+
+    routes["PUT", ""](SettingsSnapshot.model_validate(changed.model_dump(mode="json")))
+
+    assert routes["GET", ""]().settings.verbosity == "brief"
+
+
 def test_saving_the_last_campaign(routes):
     routes["PUT", "/last-campaign"](CampaignChoice(campaign="valdombra"))
 

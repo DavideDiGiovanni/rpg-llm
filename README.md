@@ -208,6 +208,8 @@ The example configuration names no model: choose one for each profile before pla
 
 If Ollama does not answer, the app names the address it tried: start Ollama, then press **Update list** in the **Models** tab.
 
+Choose **Reply length** in the **Models** tab to make the narrator and the characters reply briefly, balanced (the default) or descriptively.
+
 The model stays loaded for 30 minutes after the last request, so a pause in play does not reload it. To free the video memory sooner, or later, choose **Keep the Ollama model loaded** in the **Models** tab; the choice applies to both profiles. Stopping the app, with `./rpg stop` or Ctrl+C on Windows, unloads the models it used.
 
 The app keeps a single model loaded in Ollama at a time: before each request it unloads the other models loaded on the same server, so the model in use fits entirely on the GPU. If Game and Memory use different models, each switch takes a few seconds of loading. Use `ollama ps` to see the loaded model.

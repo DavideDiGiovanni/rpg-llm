@@ -225,6 +225,8 @@ def settings_router(project: Project, auth: ChatGPTAuth | None = None) -> APIRou
             updated.compaction_threshold = snapshot.settings.compaction_threshold
         if "ollama_keep_alive" in snapshot.settings.model_fields_set:
             updated.ollama_keep_alive = snapshot.settings.ollama_keep_alive
+        if "verbosity" in snapshot.settings.model_fields_set:
+            updated.verbosity = snapshot.settings.verbosity
         return write(updated, snapshot.revision)
 
     return router

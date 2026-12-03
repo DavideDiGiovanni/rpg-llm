@@ -22,6 +22,7 @@ function setupSettings(onSave) {
   const threshold = control("compaction_threshold");
   const chatgptContext = control("chatgpt_game_context");
   const keepAlive = control("ollama_keep_alive");
+  const verbosity = control("verbosity");
   const optionNames = ["num_ctx", "num_predict", "temperature", "top_p", "top_k", "min_p", "repeat_penalty"];
   const effortOrder = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
   let draft = null;
@@ -350,6 +351,7 @@ function setupSettings(onSave) {
       threshold.value = Number(((updated.settings.compaction_threshold ?? 0.8) * 100).toPrecision(15));
       validateThreshold();
       fillKeepAlive(updated.settings.ollama_keep_alive);
+      verbosity.value = updated.settings.verbosity;
       reloadAvailable = false;
       catalog = null;
       customEdits.clear();
@@ -387,6 +389,9 @@ function setupSettings(onSave) {
   });
   keepAlive.addEventListener("change", () => {
     draft.settings.ollama_keep_alive = keepAlive.value;
+  });
+  verbosity.addEventListener("change", () => {
+    draft.settings.verbosity = verbosity.value;
   });
   control("model").addEventListener("change", (event) => {
     const next = event.target.value;

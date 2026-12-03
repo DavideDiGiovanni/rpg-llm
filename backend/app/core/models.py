@@ -14,6 +14,8 @@ LocationId = Annotated[str, StringConstraints(pattern=LOCATION_ID_PATTERN)]
 MessageIndex = Annotated[int, Field(ge=0, strict=True)]
 # How a scene is played: the narrator answers every turn, or the narrator and each NPC with a card take turns.
 SceneMode = Literal["narrator", "turns"]
+# How long the replies of the narrator and of the characters are.
+Verbosity = Literal["brief", "balanced", "descriptive"]
 # The seats of a round in a scene in turns, beside the NPCs' slugs, which cannot start with "@".
 NARRATOR_SEAT = "@narrator"
 PLAYER_SEAT = "@player"

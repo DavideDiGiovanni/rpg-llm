@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from app.core.models import SceneSelection
-from app.core.prompts import FRAGMENTS, PROMPTS_DIR, PromptName, prompt_rules
+from app.core.prompts import FRAGMENTS, PROMPTS_DIR, PromptName, prompt_rules, prompt_text
 from app.i18n import CATALOGS, PLACEHOLDER, AppError, translate
 from app.llm.provider import ChatResult, Settings
 from app.llm.settings_api import LanguageChoice, settings_router
@@ -45,6 +45,10 @@ def test_error_detail_follows_the_interface_language(project):
         session_info("missing")
     response = asyncio.run(app.exception_handlers[AppError](None, error.value))
     assert (response.status_code, json.loads(response.body)) == (404, {"detail": "Sessione non trovata."})
+
+
+def narrator_rules(language):
+    return prompt_rules("roleplay", language, length=prompt_text("length.narrator.balanced", language))
 
 
 def test_options_language_selects_narration_and_memory_prompts(project, campaign):
@@ -86,10 +90,10 @@ def test_options_language_selects_narration_and_memory_prompts(project, campaign
         analyze(scene.id)
 
     opening, italian_turn, italian_memory, english_turn, english_memory = provider.prompts
-    assert opening.startswith(prompt_rules("roleplay", "en"))
+    assert opening.startswith(narrator_rules("en"))
     assert "apertura della scena in italiano" not in opening
-    assert english_turn.startswith(prompt_rules("roleplay", "en"))
-    assert italian_turn.startswith(prompt_rules("roleplay", "it"))
+    assert english_turn.startswith(narrator_rules("en"))
+    assert italian_turn.startswith(narrator_rules("it"))
     assert english_memory == memory_instructions("en")
     assert italian_memory == memory_instructions("it")
 

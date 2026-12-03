@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_serializer, model_validator
 
-from app.core.models import SceneMode, Slug
+from app.core.models import SceneMode, Slug, Verbosity
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language
 
 
@@ -195,6 +195,7 @@ class Settings(BaseModel):
     memory_data_collection: bool = False
     memory_voice: MemoryVoice = "third"
     scene_mode: SceneMode = "narrator"
+    verbosity: Verbosity = "balanced"
     last_campaign: Slug | None = None
     ollama_keep_alive: str | int = OLLAMA_KEEP_ALIVE
 

@@ -23,7 +23,7 @@
 
 - The ⚙ button in the chat header opens the **Options** window, reachable also with the scene column hidden and without an open scene. The window has three tabs:
   - **General**: the language for the interface and the narration and memory prompts, described in [Language](#language);
-  - **Models**: the **Game** and **Memory** profiles and the compaction threshold;
+  - **Models**: the **Game** and **Memory** profiles, the compaction threshold and the **Reply length** (`verbosity` in `config/settings.json`: `brief`, `balanced`, the default, or `descriptive`). The choice fills the `{length}` placeholder of `roleplay.md`, `roleplay_turns.md` and `character_turn.md` with the `length.narrator.*`, `length.narrator_turns.*` or `length.character.*` fragment, so it applies to every scene from the next reply;
   - **Saves**: the sections **Campaign**, described in [Campaign](#campaign), **Game**, described in [Saves](#saves), **Export and import** and **Delete campaign**, all referring to the selected campaign.
 
 ### Language

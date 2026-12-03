@@ -68,7 +68,8 @@ def scene_prompt(
     project: Project, session: Session, recorded: str, settings: Settings, *,
     entering: list[Slug] | None = None, leaving: list[Slug] | None = None,
 ) -> str:
-    scene = project.prompt(session, settings.language, entering=entering or (), leaving=leaving or ())
+    scene = project.prompt(
+        session, settings.language, verbosity=settings.verbosity, entering=entering or (), leaving=leaving or ())
     present = [
         character for character in session.characters
         if character not in session.character_exits or character in (leaving or ())

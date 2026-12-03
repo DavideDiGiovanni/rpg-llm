@@ -69,7 +69,7 @@ def character_system(project: Project, session: Session, settings: Settings) -> 
         if (look := project.appearance(session, kind, slug))
     ]
     sections = [
-        prompt_rules("character_turn", settings.language),
+        prompt_rules("character_turn", settings.language, length=text(f"length.character.{settings.verbosity}")),
         *project.setting_sections(session, settings.language),
         presence,
     ]

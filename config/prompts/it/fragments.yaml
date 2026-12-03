@@ -186,3 +186,23 @@ memories.pinned: "## Ricordi importanti"
 memories.list: "## Ricordi"
 memories.none: "Nessun ricordo approvato."
 memories.notes: "# Appunti su {npc}"
+
+# Reply length, chosen with the Verbosity option
+length.narrator.brief: |-
+  Keep every reply brief. For a simple question or routine action, respond in one or two short sentences total. Answer a simple question directly. A line of dialogue is a complete reply when nothing else changes. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Even significant actions or changes in the scene take one short paragraph at most.
+
+  Example of an ordinary exchange: the player asks «Dov’è la stalla?». The reply is simply «Dietro la locanda, in fondo al vicolo.»
+length.narrator.balanced: |-
+  For a simple question or routine action, respond in one to three short sentences total. Answer a simple question directly. A line of dialogue is a complete reply when nothing else changes. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Use more space for significant actions or changes in the scene.
+
+  Example of an ordinary exchange: the player asks «Dov’è la stalla?». The reply is simply «Dietro la locanda, in fondo al vicolo.»
+length.narrator.descriptive: |-
+  Write rich, descriptive replies. Even for a simple question or routine action, frame the answer with a sensory detail or a gesture of the NPC, in a few sentences. Describe places, people, sounds and atmosphere when the scene changes or someone new appears. Give significant actions or changes in the scene several paragraphs, with their details and the NPCs' reactions. Do not describe again what is already known, and keep the scene moving.
+
+  Example of an ordinary exchange: the player asks «Dov’è la stalla?». The reply is: *L'oste si asciuga le mani sul grembiule e indica con il mento la porta sul retro, da cui uno spiffero freddo porta odore di fieno.* «Dietro la locanda, in fondo al vicolo. Attento al fango, piove da stamattina.»
+length.narrator_turns.brief: "Keep every reply brief. When little changes, one or two short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Even significant actions or changes in the scene take one short paragraph at most."
+length.narrator_turns.balanced: "When little changes, one to three short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Use more space for significant actions or changes in the scene."
+length.narrator_turns.descriptive: "Write rich, descriptive replies. Even when little changes, frame the moment with a sensory detail or a reaction, in a few sentences. Describe places, people, sounds and atmosphere when the scene changes or someone new appears. Give significant actions or changes in the scene several paragraphs, with their details and the reactions of those present. Do not describe again what is already known, and keep the scene moving."
+length.character.brief: "Adatta il tono al momento e a chi ti parla, e sii breve: una o due frasi, una battuta con al massimo un gesto. Anche se qualcuno si dilunga, racconta o ti fa domande, rispondi solo con ciò che conta di più per il tuo personaggio."
+length.character.balanced: "Adatta la lunghezza e il tono al momento e a chi ti parla: a un saluto rapido basta una battuta; se qualcuno si dilunga, racconta o ti fa domande, rispondi con altrettanta ricchezza, spiega, chiedi, aggiungi dettagli che il tuo personaggio direbbe."
+length.character.descriptive: "Adatta il tono al momento e a chi ti parla, e sii espressivo: insieme alle parole mostra i gesti, le espressioni e la postura del tuo personaggio, in qualche frase. Se qualcuno si dilunga, racconta o ti fa domande, rispondi con ricchezza, spiega, chiedi, aggiungi i dettagli e i ricordi che il tuo personaggio direbbe."

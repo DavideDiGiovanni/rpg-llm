@@ -26,6 +26,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To verify in play:** relationship bonds, added on 2026-12-03: the Memory model proposes the bond with the relationship («amica → fidanzata»), the review shows the change and the cited memories, and graph, turns and `memories.md` use the bond in force ([Memories](docs/design/memories.md)).
 - **To verify in play:** characters who stay in the scene's place and leave it on their own with `[ESCO]`, added on 2026-12-03 after Morwen went on to Agnese's house from the smugglers' cave; **End scene** offered when everyone has left ([Scenes and time](docs/design/scenes-and-time.md)).
 - **To verify in play:** the inner life of the NPCs (ambition, goals, fears, commitments), added on 2026-12-03, in the **World** window, in the draft of **New NPCs** and in the NPCs' turns.
+- **To verify in play:** the **Reply length** option in **Options → Models** (brief, balanced, descriptive), added on 2026-12-04: it picks the length rules of the narrator, in both modes, and of the characters' turns ([Saves and options](docs/design/saves-and-options.md#options)).
 - **To try in the browser:** the **Options** window and importing on another PC.
 
 ## Next phases
@@ -101,7 +102,6 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
   4. design documents, README and tests.
 - **Campaign characters** (decided on 2026-12-01, redesigned on 2026-12-02): the world's NPCs are templates copied into each campaign, which plays only its copies; the NPCs created during a campaign live only there. To implement as phase 30, design in [Campaign characters](docs/design/world-and-characters.md#campaign-characters). The same will apply to the locations, once their creation during play is introduced. Dave moves the NPCs already created during play by hand.
 - **Dynamic reputations**: what is said of a character changes during the campaign and spreads through testimonies, rumors and public events. It starts from the reputation of the cards, place by place (phases 27 and 28), and covers the public-event memories listed under [Campaign world state, aliases and characters](#campaign-world-state-aliases-and-characters). To design.
-- **Verbosity option**: the player sets how long the replies of the narrator and of the characters are. The NPC turn prompt, which today asks to match the length of the player's message, follows the choice.
 - Simplify the world analysis (`config/prompts/{en,it}/world_update.md`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
 - Review the narrator, compaction summary (`scene_summary.md`) and name linking (`alias_links.md`) prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
