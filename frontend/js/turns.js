@@ -82,6 +82,8 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
       who.replaceChildren(authorAvatar(scene, seat), t("turns.whose_turn", { name }));
     }
     byId("turn-narrator").hidden = seat === NARRATOR_SEAT;
+    // Only the narrator is left once every character, the player's included, has left the scene.
+    byId("turn-everyone-left").hidden = scene.turn_order.some((other) => other !== NARRATOR_SEAT);
     // A direction written for one seat does not carry over to the next.
     if (seat !== directionSeat) closeDirection();
     directionSeat = seat;
@@ -92,7 +94,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
   }
 
   function setDisabled(disabled) {
-    for (const id of ["turn-start", "turn-skip", "turn-narrator", "turn-take", "turn-direction"]) {
+    for (const id of ["turn-start", "turn-skip", "turn-narrator", "turn-take", "turn-direction", "turn-end-scene"]) {
       byId(id).disabled = disabled;
     }
   }
@@ -127,6 +129,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
   byId("turn-start").addEventListener("click", () => onPlay(false));
   byId("turn-narrator").addEventListener("click", () => onPlay(true));
   byId("turn-skip").addEventListener("click", () => onMove("skip"));
+  byId("turn-end-scene").addEventListener("click", () => byId("end-scene").click());
   byId("turn-take").addEventListener("click", () => onMove("take"));
   // While the panel is shown, Enter starts the narrator's or the NPC's turn, as it sends the player's, and Space skips it.
   const shortcuts = { Enter: "turn-start", " ": "turn-skip" };

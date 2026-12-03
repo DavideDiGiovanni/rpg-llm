@@ -445,6 +445,7 @@ MESSAGES = {
     "turns.direction_placeholder": "Cosa deve succedere in questo turno, per esempio: arriva una pattuglia",
     "turns.direction_placeholder_character": "La direzione che deve prendere il personaggio in questo turno, per esempio: si insospettisce e chiede del carro",
     "turns.player_present": "Il mio personaggio è in scena dall'inizio",
+    "turns.everyone_left": "Tutti i personaggi hanno lasciato la scena: puoi chiuderla, oppure farne entrare altri.",
     "turns.awaiting_narrator": "Il tuo messaggio aspetta il turno del narratore: puoi solo passare il turno.",
     "turns.pass_line": "{name} — {text}",
     "turns.passes": "{name} passa",

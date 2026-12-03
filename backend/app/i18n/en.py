@@ -445,6 +445,7 @@ MESSAGES = {
     "turns.direction_placeholder": "What should happen in this turn, for example: a patrol arrives",
     "turns.direction_placeholder_character": "The direction the character should take in this turn, for example: grows suspicious and asks about the cart",
     "turns.player_present": "My character is in the scene from the start",
+    "turns.everyone_left": "Every character has left the scene: you can end it, or bring others in.",
     "turns.awaiting_narrator": "Your message waits for the narrator’s turn: you can only pass the turn.",
     "turns.pass_line": "{name} — {text}",
     "turns.passes": "{name} passes",

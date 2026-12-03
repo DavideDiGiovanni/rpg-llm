@@ -54,7 +54,7 @@ from app.scenes.turns import (
     character_system,
     character_turn,
     narrator_turns_section,
-    split_pass,
+    split_marker,
 )
 
 
@@ -463,7 +463,7 @@ def scenes_router(
                     if scene.messages:
                         scene.messages[-1].drop_variants()
                     scene.messages.append(turn)
-                scene.messages.append(Message(role="assistant", content=split_pass(text)[0], author=character))
+                scene.messages.append(Message(role="assistant", content=split_marker(text)[0], author=character))
                 # The reply is the last message the NPC lives; the turn moves on only if it was theirs.
                 scene.remove_character(character, len(scene.messages))
 
@@ -495,8 +495,8 @@ def scenes_router(
 
         def finish(scene: Session, text: str) -> None:
             reply = scene.messages[-1]
-            text, passed = split_pass(text) if author else (text, False)
-            passed = passed and not leaving
+            text, marker = split_marker(text) if author else (text, None)
+            passed = marker == "pass" and not leaving
             if scene.messages[-2].opening_pass != message.opening_pass:
                 reply.content = text
                 reply.passed = passed
@@ -504,6 +504,8 @@ def scenes_router(
             else:
                 add_variant(reply, text, request.direction or "", passed)
             scene.messages[-2] = message
+            if marker == "leave" and not leaving:
+                scene.remove_character(author, len(scene.messages))
 
         return narrate(
             claim, session_id, session, history, message, finish, request.direction, author=author, leaving=leaving,
@@ -555,12 +557,15 @@ def scenes_router(
                 if scene.messages:
                     scene.messages[-1].drop_variants()
                 scene.messages.append(turn)
-            text, passed = split_pass(text) if author else (text, False)
-            reply = Message(role="assistant", content=text, author=author, passed=passed)
+            text, marker = split_marker(text) if author else (text, None)
+            reply = Message(role="assistant", content=text, author=author, passed=marker == "pass")
             if request.direction:
                 reply.variants, reply.variant_directions = [text], [request.direction]
             scene.messages.append(reply)
             scene.next_turn(after=seat)
+            if marker == "leave":
+                # The character left on their own: the reply is the last message they live in the scene.
+                scene.remove_character(author, len(scene.messages))
 
         return narrate(claim, session_id, session, history, turn, finish, request.direction, author=author)
 

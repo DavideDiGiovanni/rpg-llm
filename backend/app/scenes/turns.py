@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from functools import partial
+from typing import Literal
 
 from app.core.cards import Relation
 from app.core.models import ProjectDataError, Session, Slug
@@ -19,16 +20,20 @@ from app.world.aliases import PersonView, alias_pattern, campaign_people, read_a
 from app.world.knowledge import PublicFace, known_text, public_face
 
 
-# An NPC with nothing to add opens its reply with a marker, in either prompt language.
-PASS_MARKER = re.compile(r"^\s*\[(?:PASSA|PASS)\]\s*", re.IGNORECASE)
+# An NPC with nothing to add, or who leaves the scene, opens its reply with a marker, in either prompt language.
+TURN_MARKER = re.compile(r"^\s*\[(PASSA|PASS|ESCO|LEAVE)\]\s*", re.IGNORECASE)
+TurnMarker = Literal["pass", "leave"]
 # The memories an NPC's turn holds about each person present, at most.
 SHARED_MEMORIES = 5
 
 
-def split_pass(text: str) -> tuple[str, bool]:
-    """The text of an NPC turn without the pass marker, and whether the NPC passed."""
-    stripped = PASS_MARKER.sub("", text, count=1)
-    return stripped.strip(), stripped != text
+def split_marker(text: str) -> tuple[str, TurnMarker | None]:
+    """The text of an NPC turn without its opening marker, and whether the NPC passed or left the scene."""
+    found = TURN_MARKER.match(text)
+    if found is None:
+        return text.strip(), None
+    marker: TurnMarker = "pass" if found.group(1).upper() in ("PASSA", "PASS") else "leave"
+    return text[found.end():].strip(), marker
 
 
 def narrator_turns_section(project: Project, language: Language, names: list[str]) -> str:

@@ -23,7 +23,7 @@ from app.scenes.routes import (
     TurnPlay,
 )
 from app.scenes.transcript import transcript_items
-from app.scenes.turns import split_pass
+from app.scenes.turns import split_marker
 from tests.conftest import all_routes, drain
 
 
@@ -128,12 +128,29 @@ def test_a_saved_rest_of_a_round_becomes_the_order(turns_scene, berto):
 
 
 @pytest.mark.parametrize(("reply", "expected"), [
-    ("[PASSA] *Beve un sorso.*", ("*Beve un sorso.*", True)),
-    ("  [pass]*Tace.*", ("*Tace.*", True)),
-    ("«Buonasera.» [PASSA]", ("«Buonasera.» [PASSA]", False)),
+    ("[PASSA] *Beve un sorso.*", ("*Beve un sorso.*", "pass")),
+    ("  [pass]*Tace.*", ("*Tace.*", "pass")),
+    ("[ESCO] «Torno in bottega.»", ("«Torno in bottega.»", "leave")),
+    ("[leave] I head for the door.", ("I head for the door.", "leave")),
+    ("«Buonasera.» [PASSA]", ("«Buonasera.» [PASSA]", None)),
 ])
-def test_the_pass_marker_is_removed(reply, expected):
-    assert split_pass(reply) == expected
+def test_the_turn_marker_is_removed(reply, expected):
+    assert split_marker(reply) == expected
+
+
+def test_a_character_who_leaves_on_their_own_turn_leaves_the_scene(project, turns_scene, berto):
+    players = Players("[ESCO] «Torno in caserma.» Mi avvio verso la porta.")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+    count = len(turns_scene.messages)
+    seats = [seat for seat in turns_scene.turn_order if seat != "lia"]
+
+    updated = Session.model_validate(drain(play(turns_scene.id, TurnPlay(expected_message_count=count)))[-1]["session"])
+
+    reply = updated.messages[-1]
+    assert (reply.author, reply.passed, reply.content) == ("lia", False, "«Torno in caserma.» Mi avvio verso la porta.")
+    assert updated.character_exits == {"lia": len(updated.messages)}
+    assert updated.turn_order == seats and updated.current_seat() == berto
+    assert "[ESCO]" in players.requests[0][0]["content"]
 
 
 def test_an_npc_turn_sees_only_its_own_card_and_can_pass(project, turns_scene, berto):
@@ -216,6 +233,19 @@ def test_story_turns_of_a_scene_in_turns_go_through_the_turn_routes(project, tur
     with pytest.raises(AppError) as refused:
         play_turn(turns_scene.id, PlayerTurn(content="Saluto.", expected_message_count=1))
     assert refused.value.status_code == 409
+
+
+def test_a_regenerated_turn_can_leave_the_scene(project, turns_scene):
+    players = Players("«Salve.»", "[ESCO] Mi avvio verso la porta.")
+    endpoints = routes(project, players)
+    play = endpoints["/api/sessions/{session_id}/turns/play"]
+    scene = Session.model_validate(drain(play(turns_scene.id, TurnPlay(expected_message_count=1)))[-1]["session"])
+    regenerate = endpoints["/api/sessions/{session_id}/regenerate"]
+
+    updated = Session.model_validate(drain(regenerate(scene.id, Regeneration(expected_message_count=3)))[-1]["session"])
+
+    assert updated.messages[-1].content == "Mi avvio verso la porta."
+    assert updated.character_exits == {"lia": 3} and "lia" not in updated.turn_order
 
 
 def test_regenerating_an_npc_turn_keeps_its_author_and_passes(project, turns_scene):
