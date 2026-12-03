@@ -74,6 +74,78 @@ def test_proposals_are_checked_against_the_transcript(project, make_scene):
     assert record["task"] == "world" and record["proposals"][1]["outcome"] == "rejected"
 
 
+@pytest.mark.parametrize("repair_succeeds", [True, False])
+def test_world_retries_an_overlong_fact_once(project, make_scene, repair_succeeds):
+    scene = make_scene([WAREHOUSE])
+    short_text = "Lia è nel magazzino e custodisce una mappa."
+    long_text = short_text + " E conserva anche altri oggetti." * 27
+    valid_fact = {"name": "Milo", "text": "Milo era presente nel magazzino.", "message_number": 3,
+                  "quote": "Nel magazzino Lia riceve una mappa."}
+    long_fact = {"name": "Lia", "text": long_text, "message_number": 3,
+                 "quote": "«La custodirò!» promette Lia."}
+    original = analysis(characters=[valid_fact, long_fact])
+    calls = []
+
+    class Provider:
+        def structured_chat(self, messages, schema):
+            calls.append(messages)
+            if len(calls) == 1:
+                return ChatResult(content=json.dumps(original), done_reason="stop")
+            return ChatResult(content=json.dumps(analysis(characters=[
+                valid_fact, {**long_fact, "text": short_text if repair_succeeds else long_text},
+            ])), done_reason="stop")
+
+    endpoints = routes(project, Provider())
+    if repair_succeeds:
+        state = endpoints["POST /analyze"](scene.id)
+        assert state.analyzed_messages == 3
+        assert {fact.subject: fact.text for fact in state.facts} == {"Milo": valid_fact["text"], "Lia": short_text}
+    else:
+        with pytest.raises(AppError) as error:
+            endpoints["POST /analyze"](scene.id)
+        assert error.value.key == "error.memory_profile.unreadable"
+        assert endpoints["GET "](scene.id).analyzed_messages == 0
+
+    assert len(calls) == 2
+    assert calls[1][:2] == calls[0]
+    assert json.loads(calls[1][2]["content"]) == original
+    assert "characters.1.text: at most 800 characters" in calls[1][3]["content"]
+    first_record = json.loads(memory_log_path(project).read_text().splitlines()[0])
+    assert first_record["validation_errors"] == [
+        {"field": ["characters", 1, "text"], "message": "String should have at most 800 characters"},
+    ]
+
+
+def test_shortening_a_fact_keeps_the_retry_of_truncated_replies(project, make_scene):
+    scene = make_scene([WAREHOUSE])
+    fact = {"name": "Lia", "text": "Lia custodisce una mappa.", "message_number": 3,
+            "quote": "«La custodirò!» promette Lia."}
+    truncated = ChatResult(content="", done_reason="length")
+    replies = [
+        truncated,
+        ChatResult(content=json.dumps(analysis(characters=[{**fact, "text": "Mappa. " * 120}])), done_reason="stop"),
+        truncated,
+        ChatResult(content=json.dumps(analysis(characters=[fact])), done_reason="stop"),
+    ]
+    limits = []
+
+    class Provider:
+        def __init__(self, profile):
+            self.limit = profile.options.num_predict
+
+        def structured_chat(self, messages, schema):
+            limits.append(self.limit)
+            return replies[len(limits) - 1]
+
+    settings = Settings.read(project.settings_path)
+    router = world.world_router(project, lambda: settings, Provider)
+    analyze = next(route.endpoint for route in router.routes if route.path.endswith("/world/analyze"))
+
+    assert analyze(scene.id).analyzed_messages == 3
+    first, doubled = limits[:2]
+    assert limits == [first, doubled, first, doubled] and doubled > first
+
+
 def test_approved_state_reaches_markdown_and_context(project, make_scene):
     scene = make_scene([WAREHOUSE, BRIDGE])
     endpoints = routes(project, WorldProvider(lambda sources: analysis(

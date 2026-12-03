@@ -6,8 +6,9 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from app.core.prompts import prompt_text
 from app.core.storage import Project
-from app.i18n import AppError
+from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import (
     ChatMessage,
@@ -73,34 +74,70 @@ def ask_structured[M: BaseModel](
     project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
     messages: list[ChatMessage], schema: dict,
     model: type[M], record: dict[str, Any], *, context_too_small: str = "error.memory_profile.context_too_small",
-    truncated: str = "error.memory_profile.truncated", retry_truncated: bool = True, collecting: bool = False,
+    truncated: str = "error.memory_profile.truncated", retry_truncated: bool = True,
+    shorten_language: Language | None = None, collecting: bool = False,
 ) -> tuple[M, dict[str, Any]]:
     """Ask the model for JSON matching the schema and read it as model.
 
     Return the reply and its log record, which the caller completes with the outcome of each proposal and writes
     with record_analysis. A failure is written before it is raised, to the training data too while collecting.
+    With shorten_language, a reply whose only fault is overlong texts is asked once to shorten them.
     """
-    if estimate_tokens(messages) > profile.options.num_ctx - profile.options.num_predict:
+    prompt_budget = profile.options.num_ctx - profile.options.num_predict
+    if estimate_tokens(messages) > prompt_budget:
         raise AppError(context_too_small, status_code=422)
     record = {
         "time": datetime.now(UTC).isoformat(timespec="seconds"), "model": profile.model, **record,
         "prompt": messages, "schema": schema,
     }
 
-    def failure(error: ProviderError) -> ProviderError:
-        record_analysis(project, {**record, "error": str(error)}, collecting=collecting)
-        return error
+    repairing = False
+    while True:
+        record = {**record, "prompt": messages}
+        try:
+            result = (
+                generate_with_output_retry(profile, provider_factory, messages, schema=schema)
+                if retry_truncated
+                else generate_structured_chat(provider_factory(profile), messages, schema)
+            )
+        except ProviderError as error:
+            record_analysis(project, {**record, "error": str(error)}, collecting=collecting)
+            raise
 
-    try:
-        result = (
-            generate_with_output_retry(profile, provider_factory, messages, schema=schema) if retry_truncated
-            else generate_structured_chat(provider_factory(profile), messages, schema)
-        )
-    except ProviderError as error:
-        raise failure(error)
-    record |= {"done_reason": result.done_reason, "response": result.content}
-    try:
-        reply = parse_reply(result, model, truncated=truncated)
-    except ProviderError as error:
-        raise failure(error)
-    return reply, record
+        result_record = {**record, "done_reason": result.done_reason, "response": result.content}
+        try:
+            return parse_reply(result, model, truncated=truncated), result_record
+        except ProviderError as error:
+            validation = error.__cause__
+            problems = (
+                validation.errors(include_url=False, include_input=False)
+                if isinstance(validation, ValidationError) else []
+            )
+            diagnostics = [
+                {"field": problem["loc"], "message": problem["msg"]} for problem in problems
+            ]
+            record_analysis(
+                project, {**result_record, "error": str(error), "validation_errors": diagnostics},
+                collecting=collecting,
+            )
+            if repairing or shorten_language is None or not problems or not all(
+                problem["type"] == "string_too_long" and problem["loc"][-1:] == ("text",)
+                for problem in problems
+            ):
+                raise
+
+            limits = "\n".join(
+                prompt_text(
+                    "shorten.limit", shorten_language, field=".".join(map(str, problem["loc"])),
+                    limit=problem["ctx"]["max_length"],
+                )
+                for problem in problems
+            )
+            messages = [
+                *messages,
+                {"role": "assistant", "content": result.content},
+                {"role": "user", "content": prompt_text("shorten.request", shorten_language, limits=limits)},
+            ]
+            if estimate_tokens(messages) > prompt_budget:
+                raise
+            repairing = True

@@ -168,6 +168,12 @@ check.unused_player: "The memory names another player character with no trace in
 profile.voice_third: "Write in the third person."
 profile.voice_first: "Write in the first person, as the NPC speaking of themselves: \"I am more wary than I used to be\", \"I trust Milo, but…\". Call other people by name and never use \"you\" or \"your\"."
 
+# Correction of an analysis reply with overlong texts
+shorten.request: |-
+  Shorten these text fields in your previous JSON response (array indices start at zero). Keep the essential facts and the same language, and leave all other fields unchanged. Return the complete corrected JSON.
+  {limits}
+shorten.limit: "- {field}: at most {limit} characters."
+
 # Memories of an NPC
 memories.heading: |-
   # Memories of {npc}

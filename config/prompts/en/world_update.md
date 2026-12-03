@@ -13,7 +13,8 @@ The world state records what really happened, even when no character knows it.
 Each entry of characters and locations rewrites the situation in force in full: keep what is still true.
 Give at most {max_events} entries in events, {max_characters} in characters and {max_locations} in locations:
 if there are more, keep the most important.
-In text use at most 500 characters for an event and 800 for the situation of a character or location.
+In text use at most 500 characters for an event. Aim for 650 characters for a character or location
+update, with a hard limit of 800. Keep the changes and the details that still matter to the campaign.
 Write in the third person. The narrator addresses the player in the second person; the
 words player, narrator, user and assistant mark who writes a message and are not names.
 For each entry copy into quote a literal passage of at most 500 characters from a narrator message that

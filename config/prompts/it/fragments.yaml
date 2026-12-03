@@ -168,6 +168,12 @@ check.unused_player: "Il ricordo nomina un altro personaggio giocante senza risc
 profile.voice_third: "Scrivi in terza persona."
 profile.voice_first: "Scrivi in prima persona, come il PNG che parla di sé: «Sono più diffidente di un tempo», «Mi fido di Milo, ma…». Chiama le altre persone per nome e non usare mai «tu», «te» o «ti»."
 
+# Correction of an analysis reply with overlong texts
+shorten.request: |-
+  Accorcia questi campi di testo della risposta JSON precedente (gli indici partono da zero). Conserva i fatti essenziali, mantieni la stessa lingua e lascia invariati tutti gli altri campi. Restituisci il JSON completo e corretto.
+  {limits}
+shorten.limit: "- {field}: al massimo {limit} caratteri."
+
 # Memories of an NPC
 memories.heading: |-
   # Memorie di {npc}

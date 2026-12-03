@@ -165,6 +165,8 @@ In a memory's ⋯ menu, **Pin** marks it as important and **Unlock** removes the
 
 The world state records what actually happened in the campaign, even when no character knows it: where the characters are and how they are doing, what changed in the locations, and the events in order. Each event gives the date it happened and who knows about it: known to everyone, known only to those present, or secret.
 
+If a proposal exceeds the text limit, **Update** can ask the Memory model to shorten it once before showing the proposals.
+
 **Update** also analyses the world state. The proposals appear in the **Pending proposals** box, with the transcript quote that supports them; approve or discard them. A newer proposal about a character or a location replaces those still pending. **Edit** and **Undo**, in an entry's ⋯ menu, and **Add manually**, in the **World** panel's ⋯ menu, work as for the NPC profile. The narrator receives the world state up to about a tenth of the Game context window and at most 1,024 tokens: first the facts about the scene's location, the NPC, your character and the people present, then those about the locations that contain the scene's location, then the most recent approved events, then the other facts.
 
 The state is saved in `worlds/<world>/campaigns/<campaign-id>/`: `world_state.json` is the archive with all versions and the last message analysed in each scene, and the app generates `world_state.md` from the approved entries.

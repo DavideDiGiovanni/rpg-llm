@@ -502,7 +502,8 @@ def analyze_scene_world(
                 messages = world_messages(project, session, archive, start, end, language=language)
                 analysis, record = ask_structured(
                     project, provider_factory, profile, messages, world_schema(session, start, end), WorldAnalysis,
-                    {"task": "world", "session": session_id, "messages": [start + 1, end]}, collecting=collecting,
+                    {"task": "world", "session": session_id, "messages": [start + 1, end]},
+                    shorten_language=language, collecting=collecting,
                 )
             with WORLD_LOCK:
                 latest = project.read(session_id)

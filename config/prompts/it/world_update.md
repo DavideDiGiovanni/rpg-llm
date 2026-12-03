@@ -13,7 +13,8 @@ Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun pe
 Ogni voce di characters e locations riscrive per intero la situazione in vigore: conserva ciò che resta vero.
 Indica al massimo {max_events} voci in events, {max_characters} in characters e {max_locations} in locations:
 se sono di più, tieni le più importanti.
-In text usa al massimo 500 caratteri per un evento e 800 per la situazione di un personaggio o luogo.
+In text usa al massimo 500 caratteri per un evento. Per la situazione di un personaggio o luogo punta a
+650 caratteri e non superare 800: conserva i cambiamenti e i dettagli che contano ancora per la campagna.
 Scrivi in terza persona. Il narratore si rivolge al giocatore in seconda persona; le
 parole player, narrator, user e assistant indicano chi scrive un messaggio e non sono nomi.
 Per ogni voce copia in quote un frammento letterale di al massimo 500 caratteri di un messaggio del narratore che la
