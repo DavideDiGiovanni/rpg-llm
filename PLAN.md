@@ -171,6 +171,13 @@ Design: [scenes-and-time.md](docs/design/scenes-and-time.md).
 - To evaluate: a single memory analysis for all the NPCs present at **End scene**, in place of one pass per NPC, to verify with the local models because it may lower the quality.
 - To implement: NPCs with a card not yet met in the campaign also act off screen when recent events concern them, for example when they are named or a family member of theirs is affected.
 - To design: **NPC goals and commitments**, to develop **Meanwhile**. The NPC cards have their inner life since 2026-12-03 (ambition, short-term goals, fears, commitments; see [World and characters](docs/design/world-and-characters.md)); still to do: goals and commitments reached, abandoned or new in the campaign profile, approved like the other proposals, and off-screen actions that follow each character's intentions, instead of inventing every time something the character might have done. Avoid simulating every NPC for every day that passes: it would quickly become expensive.
+- To evaluate, after goals and commitments in the campaign profile: a **dynamic psychology**, in which the whole inner life evolves during the campaign, each part at its own pace, so that the model does not rewrite a character's identity after the last scene:
+  - commitments change fast: an appointment can be cancelled in an instant;
+  - goals change often, when reached, abandoned or replaced;
+  - relationships change with the events, as the bond already does;
+  - fears change gradually, through repeated or marking experiences;
+  - the ambition changes slowly, only after significant experiences;
+  - the personality changes very slowly, as **Who they are now** of the profile already does for lasting traits.
 - To implement: the player's character has an entry in the Characters section of the world state, for example «ricercato per aver colpito il re» ("wanted for striking the king"). Off-screen actions propose it as a consequence of what the NPCs do, without making the player's character act.
 - Start with manual review of the updates to lore and memories. Later evaluate saving new memories automatically, with approval for changes to the canon, contradictions and removals.
 
