@@ -1,7 +1,8 @@
 """The structured data of the cards of NPCs and player characters, in a YAML front matter with English keys.
 
 A card is a Markdown file. Its front matter, between two `---` lines at the top, holds what the app reads: where the
-character lives, what is said of it area by area, its strengths and weaknesses, its way of speaking and its relationships, with places
+character lives, what is said of it area by area, its strengths and weaknesses, its way of speaking, its inner life
+(ambition, short-term goals, fears and commitments) and its relationships, with places
 named by location id and people by card id. The body after it, from the `#` title, is free text in the world's language.
 """
 
@@ -72,7 +73,16 @@ class CardData(BaseModel):
     strengths: Text = ""
     weakness: Text = ""
     speech: Text = ""
+    # The inner life of an NPC, its own: it reaches its turns, never the narrator of a scene in turns.
+    ambition: Text = ""
+    goals: list[Text] = Field(default_factory=list)
+    fears: Text = ""
+    commitments: list[Text] = Field(default_factory=list)
     relations: list[Relation] = Field(default_factory=list)
+
+    @property
+    def inner_life(self) -> bool:
+        return bool(self.ambition or self.goals or self.fears or self.commitments)
 
 
 @dataclass(frozen=True)

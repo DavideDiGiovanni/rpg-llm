@@ -11,6 +11,15 @@ reputation:
 strengths: <ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati; lascia "" se non deciso>
 weakness: <i difetti o i limiti che lo mettono in difficoltà; lascia "" se non deciso>
 speech: <tono, ritmo, espressioni ricorrenti>
+# La vita interiore: ciò che muove il personaggio anche quando nessuno lo guarda. Lo conosce solo lui.
+ambition: <ciò che vuole dalla vita, a lungo termine>
+goals:
+  # Da uno a tre: ciò che sta cercando di ottenere adesso.
+  - <un obiettivo a breve>
+fears: <ciò che teme davvero>
+commitments:
+  # Promesse, incarichi e appuntamenti in corso, con chi e per quando; togli la chiave se non ce ne sono.
+  - <un impegno>
 relations:
   # Una voce per persona: character per un PNG, player per un personaggio giocante, name per chi non ha scheda.
   - character: <id del PNG>
@@ -28,4 +37,4 @@ relations:
 
 ## Carattere
 
-[Indole, valori, abitudini, cosa desidera e cosa teme.]
+[Indole, valori, abitudini.]

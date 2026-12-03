@@ -2455,6 +2455,24 @@ details[open] > summary.people-card-header::before {
   color: var(--muted);
 }
 
+.editor-inner-life {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.editor-inner-life > legend {
+  padding: 0 0.25rem;
+  font: 500 1.05rem/1.3 Georgia, serif;
+}
+
+.editor-inner-life > .notice {
+  margin: 0;
+}
+
 #world-editor-panel {
   display: grid;
 }

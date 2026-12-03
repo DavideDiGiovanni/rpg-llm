@@ -7,6 +7,7 @@ const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations
 // The tab where each check of an NPC shows; the checks of the other cards show on their own tab.
 const CHARACTER_CHECK_TABS = {
   no_strengths: "characters", no_weakness: "characters", no_speech: "characters",
+  no_inner_life: "characters", many_goals: "characters",
   no_public_text: "knowledge", unknown_place: "knowledge",
   one_sided: "relations", broken_link: "relations",
 };
@@ -401,6 +402,7 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   const emptyCharacter = () => ({
     name: "", intro: "", appearance: "", personality: "", strengths: "", weakness: "", speech: "",
+    ambition: "", goals: [], fears: "", commitments: [],
     public: { home: null, fame: [] }, relations: [], sections: [],
   });
 
@@ -432,11 +434,18 @@ function setupWorldEditor({ onChanged, openImages }) {
       strengths: textarea(form.strengths, 2),
       weakness: textarea(form.weakness, 2),
       speech: textarea(form.speech, 2),
+      ambition: textarea(form.ambition, 2),
+      fears: textarea(form.fears, 2),
     };
+    // One goal or commitment per line.
+    const lists = { goals: textarea(form.goals.join("\n"), 3), commitments: textarea(form.commitments.join("\n"), 3) };
     const sections = sectionList(form.sections);
     return formElement(() => {
       const values = Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value]));
-      saveCharacter(id, { ...values, sections: sections.value() });
+      const items = Object.fromEntries(Object.entries(lists).map(([key, control]) => [
+        key, control.value.split("\n").map((line) => line.trim()).filter(Boolean),
+      ]));
+      saveCharacter(id, { ...values, ...items, sections: sections.value() });
     },
     id ? imagesBlock("characters", id, form.name) : null,
     checkList(id ? checksFor("characters", id, "characters") : []),
@@ -447,6 +456,13 @@ function setupWorldEditor({ onChanged, openImages }) {
     field(t("editor.strengths"), fields.strengths),
     field(t("editor.weakness"), fields.weakness),
     field(t("editor.speech"), fields.speech),
+    node("fieldset", { class: "editor-inner-life" },
+      node("legend", {}, t("card.inner_life")),
+      node("p", { class: "notice" }, t("editor.inner_life_hint")),
+      field(t("card.ambition"), fields.ambition, t("editor.ambition_hint")),
+      field(t("card.goals"), lists.goals, t("editor.goals_hint")),
+      field(t("card.fears"), fields.fears),
+      field(t("card.commitments"), lists.commitments, t("editor.commitments_hint"))),
     node("details", { class: "editor-notes", open: Boolean(form.sections.length) },
       node("summary", {}, t("editor.notes")), node("p", { class: "notice" }, t("editor.notes_hint")), sections.element),
     actions(submitButton(id ? t("common.save") : t("editor.create"))));

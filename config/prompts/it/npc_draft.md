@@ -10,10 +10,15 @@ le fonti tacciono, completa con dettagli sobri e coerenti, senza contraddirle.
     stile dei nomi del mondo e diverso da quelli in existing_names, e metti la descrizione in aliases.
   - intro: una riga di presentazione, con nome completo e titolo, età e ruolo.
   - appearance: corporatura, volto, capelli, occhi, abiti ed equipaggiamento.
-  - personality: indole, valori, abitudini, cosa desidera e cosa teme.
+  - personality: indole, valori, abitudini.
   - strengths: ciò in cui eccelle, in una frase.
   - weakness: i difetti o i limiti che lo mettono in difficoltà, in una frase.
   - speech: tono, ritmo ed espressioni ricorrenti, in una frase.
+  - ambition: ciò che vuole dalla vita a lungo termine, in una frase.
+  - goals: da uno a tre obiettivi a breve che persegue per il suo ruolo e la sua indole, uno per voce.
+  - fears: ciò che teme davvero, in una frase.
+  - commitments: fino a tre impegni stabili legati al suo ruolo, come un incarico o un debito, uno per voce;
+    non le promesse fatte nella scena. Lascia la lista vuota se non ce ne sono.
   - home: l'id del luogo, scelto da world_locations, in cui vive o che frequenta; null se nessuno è adatto.
   - fame: ciò che si dice sul suo conto, senza segreti, al massimo in tre zone. In area indica l'id del luogo da
     world_locations, di solito quello di home, oppure everywhere per ciò che sanno tutti; in text ciò che si dice.

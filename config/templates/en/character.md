@@ -11,6 +11,15 @@ reputation:
 strengths: <what they excel at, such as skill with the sword or sway over the soldiers; leave "" if undecided>
 weakness: <the flaws or limits that get them into trouble; leave "" if undecided>
 speech: <tone, rhythm, recurring expressions>
+# The inner life: what drives the character even when nobody is watching. Only they know it.
+ambition: <what they want from life, in the long run>
+goals:
+  # One to three: what they are trying to achieve now.
+  - <a short-term goal>
+fears: <what they truly fear>
+commitments:
+  # Promises, tasks and appointments in progress, with whom and by when; remove the key if there are none.
+  - <a commitment>
 relations:
   # One entry per person: character for an NPC, player for a player character, name for someone without a card.
   - character: <id of the NPC>
@@ -28,4 +37,4 @@ relations:
 
 ## Personality
 
-[Temper, values, habits, what they want and what they fear.]
+[Temper, values, habits.]

@@ -61,6 +61,8 @@ EDITOR_LOCK = Lock()
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40000)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+# Short-term goals an NPC pursues at once; more are hinted at, not refused.
+MAX_GOALS = 3
 Step = Literal["world", "locations", "characters", "knowledge", "players", "done"]
 
 
@@ -107,6 +109,10 @@ class CharacterForm(BaseModel):
     strengths: Line = ""
     weakness: Line = ""
     speech: Line = ""
+    ambition: Line = ""
+    goals: list[Line] = Field(default_factory=list)
+    fears: Line = ""
+    commitments: list[Line] = Field(default_factory=list)
     public: PublicForm = Field(default_factory=PublicForm)
     relations: list[RelationForm] = Field(default_factory=list)
     # The card's sections the editor has no field for.
@@ -280,7 +286,9 @@ class WorldCards:
         data = card.data
         form = CharacterForm(
             name=title or slug, intro=plain_text(intro), strengths=one_line(data.strengths),
-            weakness=one_line(data.weakness), speech=one_line(data.speech),
+            weakness=one_line(data.weakness), speech=one_line(data.speech), ambition=one_line(data.ambition),
+            goals=[one_line(goal) for goal in data.goals], fears=one_line(data.fears),
+            commitments=[one_line(commitment) for commitment in data.commitments],
             public=self.public_form("characters", slug, data, issues),
             relations=[self.relation_row(relation) for relation in data.relations],
         )
@@ -424,6 +432,10 @@ class WorldCards:
                 add("characters", character.id, "hint", "no_weakness")
             if not form.speech:
                 add("characters", character.id, "hint", "no_speech")
+            if not (form.ambition or form.goals):
+                add("characters", character.id, "hint", "no_inner_life")
+            if len(form.goals) > MAX_GOALS:
+                add("characters", character.id, "hint", "many_goals")
             for row in form.relations:
                 if row.target and (row.target.kind, row.target.id) not in self.titles:
                     add("characters", character.id, "error", "broken_link", name=row.name)
@@ -480,6 +492,8 @@ class WorldCards:
         blocks += [render_section(section) for section in form.sections]
         data = existing.data.model_copy(update={
             **self.public_data(form.public), "strengths": form.strengths, "weakness": form.weakness, "speech": form.speech,
+            "ambition": form.ambition, "goals": [goal for goal in form.goals if goal], "fears": form.fears,
+            "commitments": [commitment for commitment in form.commitments if commitment],
             "relations": [self.relation(row) for row in form.relations if written(row)],
         })
         return render_card(Card(data=data, body=joined(*blocks)), NPC_KEYS)

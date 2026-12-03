@@ -218,6 +218,13 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       strengths: draftField(t("editor.strengths"), card.strengths, 2),
       weakness: draftField(t("editor.weakness"), card.weakness, 2),
       speech: draftField(t("editor.speech"), card.speech, 2),
+      ambition: draftField(t("card.ambition"), card.ambition, 2),
+      fears: draftField(t("card.fears"), card.fears, 2),
+    };
+    // One goal or commitment per line.
+    const lists = {
+      goals: draftField(t("card.goals"), card.goals.join("\n"), 3),
+      commitments: draftField(t("card.commitments"), card.commitments.join("\n"), 3),
     };
     const home = document.createElement("select");
     home.append(new Option(t("editor.elsewhere"), ""),
@@ -247,6 +254,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     moreBlock.append(moreNotice, moreList);
     const readForm = () => {
       const values = Object.fromEntries(Object.entries(fields).map(([key, { control }]) => [key, control.value]));
+      for (const [key, { control }] of Object.entries(lists)) {
+        values[key] = control.value.split("\n").map((line) => line.trim()).filter(Boolean);
+      }
       const fame = homeText.control.value.trim() && home.value
         ? [{ place: home.value, everywhere: false, text: homeText.control.value }, ...otherFame] : otherFame;
       return { ...card, ...values, public: { home: home.value || null, fame } };
@@ -279,7 +289,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       void run(t("end_scene.loading_npcs"), loadNpcs);
     });
     actions.append(confirm, cancel);
-    form.append(...Object.values(fields).map(({ field }) => field), homeLabel, homeText.field, moreBlock,
+    form.append(...[...Object.values(fields), ...Object.values(lists)].map(({ field }) => field), homeLabel, homeText.field, moreBlock,
       aliasLabel, start.field, exit.field, actions);
     return form;
   }

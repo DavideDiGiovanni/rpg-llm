@@ -25,7 +25,9 @@ OPENING = 1
 def sheet(home=None, area="unknown"):
     return {
         "name": "Marta", "intro": "Figlia del locandiere, giovane cameriera della locanda.", "appearance": "",
-        "personality": "Timida.", "strengths": "", "weakness": "arrossisce.", "speech": "", "home": home,
+        "personality": "Timida.", "strengths": "", "weakness": "arrossisce.", "speech": "",
+        "ambition": "aprire una locanda tutta sua.", "goals": ["imparare a tenere i conti", ""], "fears": "il buio.",
+        "commitments": [], "home": home,
         "fame": [{"area": area, "text": "Serve ai tavoli."}, {"area": "everywhere", "text": "Canta bene."}],
         "relations": [{"name": "Lia", "bond": "amica", "feeling": "la ammira."}],
     }
@@ -79,6 +81,9 @@ def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
     game = Settings.read(project.settings_path).game
     draft = draft_npc(project, scene, "Marta", game, lambda _profile: provider, language="it")
     assert (draft.form.name, draft.form.personality, draft.form.weakness) == ("Marta", "Timida.", "arrossisce.")
+    assert (draft.form.ambition, draft.form.goals, draft.form.fears) == (
+        "aprire una locanda tutta sua.", ["imparare a tenere i conti"], "il buio.",
+    )
     # Without a home the NPC lives in the scene's location; an area the world does not have is left out.
     assert draft.form.public.home == scene.location
     assert [(entry.place, entry.everywhere, entry.text) for entry in draft.form.public.fame] == [

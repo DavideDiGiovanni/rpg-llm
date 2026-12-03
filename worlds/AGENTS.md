@@ -76,8 +76,8 @@ the window drops those marks at the first save.
   itself. There the narrator sees only the line of presentation, `## Aspetto`, `strengths`, `weakness` and
   what is said of it where the scene is: write in `## Aspetto` whether it carries a weapon. The front matter
   holds its data (below); the body holds the `#` title, a line of presentation, `## Aspetto` and `## Carattere`.
-  Everything except `home` and `reputation` is secret to the other characters, so goals, fears and secrets
-  belong in `## Carattere`. The two headings are recognized in the app's languages (`## Appearance` and
+  Everything except `home` and `reputation` is secret to the other characters: secrets belong in
+  `## Carattere`, and what drives the NPC in its inner life (below). The two headings are recognized in the app's languages (`## Appearance` and
   `## Personality` in English); other `##` sections are kept as notes.
 - **A player character's `card.md`**: only what others can observe of the player character. The player decides
   everything else. Its front matter takes only `home`, how the player character knows the NPCs of the place
@@ -98,6 +98,12 @@ reputation:
 strengths: ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati.
 weakness: i difetti o i limiti che lo mettono in difficoltà.
 speech: tono, ritmo, espressioni ricorrenti.
+ambition: ciò che vuole dalla vita, a lungo termine.
+goals:
+  - ciò che sta cercando di ottenere adesso
+fears: ciò che teme davvero.
+commitments:
+  - una promessa, un incarico o un appuntamento in corso, con chi e per quando
 relations:
   - character: eleonora
     bond: moglie
@@ -115,6 +121,11 @@ relations:
 
 - The keys stay in English; the values are in the world's language. Leave out a key with nothing to say,
   except `strengths` and `weakness` in an NPC's card: keep them, empty (`strengths: ""`) if undecided.
+- The inner life of an NPC, `ambition`, `goals` (one to three), `fears` and `commitments`, is what moves it
+  even when nobody is watching: it acts on it in its turns, and the actions off screen follow it. Make it concrete
+  and tied to the world, such as «pagare il debito con Vargan prima del raccolto», not «essere felice». Ambition
+  and fears are lasting; goals and commitments are what the NPC is busy with when the campaign starts, with
+  whom and by when. The narrator of a scene in turns never sees them.
 - A place is a location id, its path under `locations/` (`borgo/locanda`), or `everywhere` in `reputation`.
   A person is the id of their card: `character:` for an NPC, `player:` for a player character, and `name:`
   with the plain name for a person without a card.

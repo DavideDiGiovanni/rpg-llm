@@ -100,6 +100,35 @@ def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
     assert "Punti di forza: spada\n\nPunti di debolezza: si fida troppo" in project.card(CardSource(WORLD), "characters", "lia", "it")
 
 
+def test_the_inner_life_is_written_in_the_front_matter(endpoints, project):
+    editor = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+        name="Lia", ambition="Diventare capitano.", goals=["Trovare il ladro", "", "Pagare il fabbro"],
+        fears="Deludere il padre.", commitments=["Di guardia alla porta fino all'alba"],
+    ))
+
+    card = project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
+    assert (
+        "ambition: Diventare capitano.\ngoals:\n  - Trovare il ladro\n  - Pagare il fabbro\n"
+        "fears: Deludere il padre.\ncommitments:\n  - Di guardia alla porta fino all'alba\n"
+    ) in card
+    form = next(entry.form for entry in editor.characters if entry.id == "lia")
+    assert (form.ambition, form.goals, form.commitments) == (
+        "Diventare capitano.", ["Trovare il ladro", "Pagare il fabbro"], ["Di guardia alla porta fino all'alba"],
+    )
+    checks = {check.key for check in editor.checks if check.id == "lia"}
+    assert "no_inner_life" not in checks and "many_goals" not in checks
+
+
+def test_the_inner_life_is_hinted(endpoints):
+    editor = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(name="Lia"))
+    assert "no_inner_life" in {check.key for check in editor.checks if check.id == "lia"}
+    editor = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+        name="Lia", goals=["uno", "due", "tre", "quattro"],
+    ))
+    checks = {check.key for check in editor.checks if check.id == "lia"}
+    assert "many_goals" in checks and "no_inner_life" not in checks
+
+
 def test_what_is_said_needs_a_place(endpoints):
     with pytest.raises(AppError) as error:
         endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(

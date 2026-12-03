@@ -268,10 +268,25 @@ class Project:
             public.append(self.fame_text(world, data.reputation, language))
         if public:
             blocks.append("\n\n".join([f"## {translate(language, 'card.public')}", *public]))
+        if data.inner_life:
+            blocks.append(self.inner_life_text(data, language))
         lines = [f"- {self.relation_line(source, relation)}" for relation in data.relations]
         if lines:
             blocks.append("\n\n".join([f"## {translate(language, 'card.relations')}", "\n".join(lines)]))
         return "\n\n".join(blocks)
+
+    @staticmethod
+    def inner_life_text(data: CardData, language: Language) -> str:
+        """The NPC's ambition, short-term goals, fears and commitments, under one heading."""
+        lines = [f"## {translate(language, 'card.inner_life')}"]
+        if data.ambition:
+            lines.append(f"{translate(language, 'card.ambition')}: {data.ambition}")
+        for key, items in (("card.goals", data.goals), ("card.commitments", data.commitments)):
+            if items:
+                lines.append("\n".join([f"{translate(language, key)}:", *(f"- {item}" for item in items)]))
+        if data.fears:
+            lines.append(f"{translate(language, 'card.fears')}: {data.fears}")
+        return "\n\n".join(lines)
 
     def relation_line(self, source: CardSource, relation: Relation) -> str:
         """A relation as text: «Name, bond: feeling»."""

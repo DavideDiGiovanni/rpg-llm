@@ -443,6 +443,9 @@ reputation:
 strengths: Tira di spada come nessuno.
 weakness: ""
 speech: Frasi brevi.
+ambition: Diventare capitano della guardia.
+goals:
+  - Scoprire chi annacqua il vino
 relations:
   - character: berto
     bond: amica
@@ -502,7 +505,7 @@ def test_the_narrator_of_a_scene_in_turns_gets_only_a_portrait_of_each_npc(proje
         assert seen in system
     for hidden in (
         "Teme di deludere il padre.", "Frasi brevi.", "Lo crede un ladro.", "Beve al bancone.", "Punti di debolezza",
-        "Nasconde una lettera.", "# Cosa sanno",
+        "Nasconde una lettera.", "# Cosa sanno", "Diventare capitano", "Vita interiore",
     ):
         assert hidden not in system
 
@@ -514,6 +517,10 @@ def test_the_narrator_mode_keeps_the_full_card(project, campaign):
     prompt = project.prompt(scene, "it")
 
     assert "Teme di deludere il padre." in prompt and "Lo crede un ladro." in prompt
+    assert (
+        "## Vita interiore\n\nAmbizione: Diventare capitano della guardia.\n\n"
+        "Obiettivi a breve:\n- Scoprire chi annacqua il vino"
+    ) in prompt
 
 
 @pytest.mark.usefixtures("cards")

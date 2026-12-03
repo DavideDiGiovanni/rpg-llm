@@ -11,10 +11,15 @@ them.
     names of the world and different from those in existing_names, and put the description in aliases.
   - intro: a one-line introduction, with full name and title, age and role.
   - appearance: build, face, hair, eyes, clothes and equipment.
-  - personality: temperament, values, habits, what they want and what they fear.
+  - personality: temperament, values, habits.
   - strengths: what they excel at, in one sentence.
   - weakness: the flaws or limits that get them into trouble, in one sentence.
   - speech: tone, pace and recurring expressions, in one sentence.
+  - ambition: what they want from life in the long run, in one sentence.
+  - goals: one to three short-term goals they pursue for their role and temperament, one per item.
+  - fears: what they truly fear, in one sentence.
+  - commitments: up to three standing commitments tied to their role, such as a task or a debt, one per item;
+    not the promises made in the scene. Leave the list empty if there are none.
   - home: the id of the location, chosen from world_locations, where they live or spend their time; null if none
     fits.
   - fame: what is said of them, without secrets, in at most three areas. In area give the id of the location from
