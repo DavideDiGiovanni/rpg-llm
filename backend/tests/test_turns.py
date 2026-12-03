@@ -608,16 +608,17 @@ def test_the_narrator_treats_every_character_alike(project, turns_scene):
 
 
 @pytest.mark.usefixtures("cards")
-def test_the_narrators_turn_can_start_with_a_direction(project, turns_scene):
-    players = Players("*Arriva una pattuglia.*", "«Salve.»")
+@pytest.mark.parametrize(("narrator", "direction"), [(True, "Arriva una pattuglia."), (False, "Lia chiede del carro.")])
+def test_a_turn_can_start_with_a_direction(project, turns_scene, narrator, direction):
+    players = Players("*Arriva una pattuglia.*")
     play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
-    with pytest.raises(AppError) as refused:
-        play(turns_scene.id, TurnPlay(expected_message_count=1, direction="Arriva una pattuglia."))
-    assert refused.value.key == "error.turns.direction_needs_narrator"
+    assert turns_scene.current_seat() == "lia"
 
     updated = Session.model_validate(drain(play(turns_scene.id, TurnPlay(
-        expected_message_count=1, narrator=True, direction="Arriva una pattuglia.",
+        expected_message_count=1, narrator=narrator, direction=direction,
     )))[-1]["session"])
 
-    assert "Scrivi la risposta seguendo questa indicazione di regia: Arriva una pattuglia." in players.requests[0][0]["content"]
-    assert updated.messages[-1].variant_directions == ["Arriva una pattuglia."]
+    assert f"Scrivi la risposta seguendo questa indicazione di regia: {direction}" in players.requests[0][0]["content"]
+    assert (updated.messages[-1].author, updated.messages[-1].variant_directions) == (
+        None if narrator else "lia", [direction],
+    )

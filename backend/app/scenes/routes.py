@@ -135,7 +135,7 @@ class TurnPlay(BaseModel):
     narrator: bool = False
     # The NPCs queued by the player to enter in the narrator's turn.
     character_intros: list[Slug] = Field(default_factory=list)
-    # The player's stage direction for the narrator's turn.
+    # The player's stage direction for the turn, of the narrator or of a character.
     direction: TurnText | None = None
 
     @model_validator(mode="after")
@@ -520,8 +520,6 @@ def scenes_router(
             seat = session.current_seat()
             if seat == PLAYER_SEAT:
                 raise AppError("error.turns.player_turn", status_code=409)
-            if request.direction and seat != NARRATOR_SEAT:
-                raise AppError("error.turns.direction_needs_narrator", status_code=409)
             if request.character_intros:
                 if seat != NARRATOR_SEAT:
                     raise AppError("error.turns.entrance_needs_narrator", status_code=409)

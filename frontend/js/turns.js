@@ -82,9 +82,10 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
       who.replaceChildren(authorAvatar(scene, seat), t("turns.whose_turn", { name }));
     }
     byId("turn-narrator").hidden = seat === NARRATOR_SEAT;
-    // Stage direction goes to the narrator only: the characters play as themselves.
-    byId("turn-direction").hidden = seat !== NARRATOR_SEAT;
-    if (seat !== NARRATOR_SEAT) closeDirection();
+    // A direction written for one seat does not carry over to the next.
+    if (seat !== directionSeat) closeDirection();
+    directionSeat = seat;
+    directionField.placeholder = t(seat === NARRATOR_SEAT ? "turns.direction_placeholder" : "turns.direction_placeholder_character");
     // A player character out of the scene takes the turn to enter it.
     byId("turn-take").textContent = t(scene.player_start === null ? "turns.enter_scene" : "turns.take_turn");
     return true;
@@ -96,6 +97,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     }
   }
 
+  let directionSeat = null;
   const directionForm = byId("turn-direction-form");
   const directionField = byId("turn-direction-text");
   function closeDirection() {
@@ -109,6 +111,12 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     directionForm.scrollIntoView({ block: "nearest" });
   });
   byId("turn-direction-cancel").addEventListener("click", closeDirection);
+  // Enter sends the direction, as it sends the player's message; Shift+Enter starts a new line.
+  directionField.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.altKey || event.isComposing) return;
+    event.preventDefault();
+    if (!event.repeat && !byId("turn-direction").disabled) directionForm.requestSubmit();
+  });
   directionForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const direction = directionField.value.trim();
