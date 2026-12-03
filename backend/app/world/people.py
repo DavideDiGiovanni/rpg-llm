@@ -106,7 +106,8 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
                 ))
             card_relation = relations.get((source.id, target.id))
             relations[source.id, target.id] = Relation(
-                source=source.id, target=target.id, label=card_relation.label if card_relation else "",
+                source=source.id, target=target.id,
+                label=version.bond or (card_relation.label if card_relation else ""),
                 text=version.text, origin="campaign",
                 memories=[texts[memory_id] for memory_id in version.memories if memory_id in texts],
             )

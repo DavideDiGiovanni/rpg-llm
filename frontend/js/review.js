@@ -127,6 +127,7 @@ async function pendingNpcProposals(scene, character) {
     api(memories()), api(portraits).catch(() => null),
   ]);
   const profileInForce = inForce(memoryState.profile, (version) => version.person);
+  const memoryTexts = new Map(memoryState.entries.map((entry) => [entry.id, entry.text]));
   const thumbnail = gallery?.primary ? `${portraits}/${encodeURIComponent(gallery.primary)}/thumbnail` : null;
   const group = { key: `npc:${character}`, name: npcLabel(scene, character), thumbnail };
   const proposals = [
@@ -142,7 +143,9 @@ async function pendingNpcProposals(scene, character) {
       text: version.text,
       edited: Boolean(version.proposed_text),
       editor: { min: 20, max: 1000 },
+      relationship: version.person === null ? null : { bond: version.bond ?? "", before: version.bond_before ?? "" },
       previous: profileInForce.get(version.person)?.text,
+      extra: citedMemories(version.memories.map((id) => memoryTexts.get(id)).filter(Boolean)),
     })),
   ];
   return { character, proposals, canProposeProfile: memoryState.entries.some(({ status }) => status === "approved") };
@@ -229,10 +232,13 @@ function editProposal(proposal, onSaved, reload) {
   const error = byId("proposal-editor-error");
   const save = byId("proposal-editor-save");
   const cancel = byId("proposal-editor-cancel");
-  const { editor, memory } = proposal;
-  const inputs = memory ? [field, source, intensity] : [field];
+  const bond = byId("proposal-editor-bond");
+  const { editor, memory, relationship } = proposal;
+  const inputs = [field, ...(memory ? [source, intensity] : []), ...(relationship ? [bond] : [])];
   byId("proposal-editor-label").textContent = proposal.title;
   byId("proposal-editor-memory").hidden = !memory;
+  byId("proposal-editor-relationship").hidden = !relationship;
+  bond.value = relationship?.bond ?? "";
   source.disabled = intensity.disabled = !memory;
   source.value = memory?.source ?? "";
   if (memory) intensity.value = memory.intensity;
@@ -271,6 +277,7 @@ function editProposal(proposal, onSaved, reload) {
     } else if (proposal.kind !== "profile") {
       body.expected_text = proposal.text;
     }
+    if (relationship) body.bond = bond.value.trim();
     error.hidden = true;
     for (const input of [...inputs, save, cancel]) input.disabled = true;
     save.textContent = t("common.saving");
@@ -290,18 +297,29 @@ function editProposal(proposal, onSaved, reload) {
   dialog.showModal();
 }
 
+/** The bond of a relationship proposal, and the one it replaces when it changes. */
+function bondNote(relationship) {
+  if (!relationship?.bond) return null;
+  const { bond, before } = relationship;
+  return before && before.toLocaleLowerCase() !== bond.toLocaleLowerCase()
+    ? t("review.bond_changed", { before, after: bond }) : t("review.bond", { bond });
+}
+
 function proposalItem(proposal, decide, reload) {
-  const edit = () => editProposal(proposal, async ({ text, source, intensity }, result) => {
-    const memory = proposal.memory;
-    const changed = text !== proposal.text || (memory && (source !== memory.source || intensity !== memory.intensity));
+  const edit = () => editProposal(proposal, async ({ text, source, intensity, bond }, result) => {
+    const { memory, relationship } = proposal;
+    const changed = text !== proposal.text || (memory && (source !== memory.source || intensity !== memory.intensity))
+      || (relationship && bond !== relationship.bond);
     if (changed) proposal.edited = true;
     proposal.text = text;
+    if (relationship) relationship.bond = bond;
     if (memory) Object.assign(memory, { source, intensity });
     item.replaceWith(proposalItem(proposal, decide, reload));
     await reload(result).catch(() => {});
   }, reload);
   const note = [
     proposal.memory ? `${proposal.memory.source} · ${intensityLabel(proposal.memory)}` : proposal.note,
+    bondNote(proposal.relationship),
     proposal.edited ? t("memories.edited_by_hand") : null,
   ].filter(Boolean).join(" · ");
   const item = reviewItem({

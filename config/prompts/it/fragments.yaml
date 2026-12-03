@@ -101,7 +101,7 @@ turns.here: |-
   # Chi è qui
   Ciò che sai di ciascuno dei presenti, oltre alla tua scheda.
 turns.relation: "Il tuo rapporto: {text}"
-turns.bond: "Legame secondo la tua scheda: {bond}"
+turns.bond: "Legame: {bond}"
 turns.heard: "Cosa si dice in giro: «{text}»"
 turns.unknown: "Non ne sai nulla oltre a ciò che vedi o scopri in gioco."
 turns.shared: "Ciò che ricordi che riguarda questa persona:"

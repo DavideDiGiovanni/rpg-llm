@@ -109,9 +109,9 @@ def person_block(
     if version := next((version for version in known.profile if name_key(version.person or "") in keys), None):
         lines.append(prompt_text("turns.relation", language, text=version.text))
         used.add(version.id)
-        # The campaign rewrites the relationship, but the bond of the card, such as a role, still holds.
-        if relation and relation.bond:
-            lines.append(prompt_text("turns.bond", language, bond=relation.bond))
+        # Without a bond of its own, the campaign relationship keeps the bond of the card, such as a role.
+        if bond := version.bond or (relation.bond if relation else ""):
+            lines.append(prompt_text("turns.bond", language, bond=bond))
     elif relation:
         lines.append(prompt_text("turns.relation", language, text=project.relation_line(session.cards, relation)))
     elif heard := known_text(knower, public_face(project, session.cards, kind, slug)):

@@ -22,6 +22,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To verify in play:** the [narrator's limits](docs/design/game-rules.md), added on 2026-12-02: it stays around the scene's location, never plays an absent NPC with a card and adds supporting characters only when needed.
 - **To verify in play:** the scenes in turns reworked on 2026-12-03 from the Pietralta scenes with Vargan: every character, the player's included, is a separate profile and the narrator is the game master who narrates everyone in the third person and decides every outcome ([Game rules](docs/design/game-rules.md)); characters address a newcomer only with a reason; the card's bond stays beside the campaign relationship in **Who is here**; the player character may open a scene absent and use **Enter the scene**; **Start with direction** on the narrator's turn.
+- **To verify in play:** relationship bonds, added on 2026-12-03: the Memory model proposes the bond with the relationship («amica → fidanzata»), the review shows the change and the cited memories, and graph, turns and `memories.md` use the bond in force ([Memories](docs/design/memories.md)).
 - **To try in the browser:** the **Options** window and importing on another PC.
 
 ## Next phases
@@ -150,7 +151,6 @@ Design: [memories.md](docs/design/memories.md).
 Design: [world-and-characters.md](docs/design/world-and-characters.md).
 
 - To implement: a public event proposes a memory to each NPC with a card who would hear of it, with source «voce» ("rumor") or «sentito da…» ("heard from…"), to be approved like the other memories.
-- To implement: the Memory model also updates the bond of a relationship, such as «amica», together with its text in **Propose profile** and in the **Profile** step of **End scene**. Today the campaign relationship changes only the text: the graph keeps the bond of the card, even when the relationship has changed, and a relationship born in play has none. When a relationship between characters improves or worsens, propose the change, bond included, to be approved like the other proposals.
 - To implement: the **Profile** step of **End scene** says when memories are still waiting for approval, because the profile and the relationships change only with new approved memories; today **Propose profile** then proposes nothing, without saying why. Offer the way back to the review, as the **New NPCs** step does.
 - To evaluate: **Identity proposal**, modeled on the Nemesis system. During the world update, for a character without a card the player has interacted with at length, the model proposes a card modeled on the existing ones: introduction, appearance, personality, weakness, way of speaking and relationships.
   - The signal for proposing it: the lines addressed to the character, its presence in several events or in several scenes.

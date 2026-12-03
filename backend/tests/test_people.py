@@ -65,7 +65,7 @@ def test_card_relations_link_people_and_campaign_relations_prevail(project, camp
             id="r1", person="Berto", text="Lia non si fida più di Berto.", memories=["m1"], origin="model",
             status="approved", created_at=datetime.now(UTC),
         ), ProfileVersion(
-            id="r2", person="il mercante", text="Lia lo trova simpatico.", origin="model",
+            id="r2", person="il mercante", text="Lia lo trova simpatico.", bond="amico", origin="model",
             status="approved", created_at=datetime.now(UTC),
         )],
     ))
@@ -77,4 +77,6 @@ def test_card_relations_link_people_and_campaign_relations_prevail(project, camp
     assert relations["characters-berto", "characters-lia"].origin == "card"
     stranger = next(person for person in view.people if person.unlinked)
     assert (stranger.name, stranger.status) == ("il mercante", "named")
-    assert relations["characters-lia", stranger.id].text == "Lia lo trova simpatico."
+    assert (relations["characters-lia", stranger.id].label, relations["characters-lia", stranger.id].text) == (
+        "amico", "Lia lo trova simpatico.",
+    )

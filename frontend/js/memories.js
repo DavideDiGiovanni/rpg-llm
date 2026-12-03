@@ -8,6 +8,7 @@ function setupMemories(onChanged) {
   const editor = byId("profile-editor");
   const editorPerson = byId("profile-person");
   const editorText = byId("profile-text");
+  const editorBond = byId("profile-bond");
   const memoryEditor = byId("memory-editor");
   const quoteFields = byId("memory-quote-fields");
   const memoryQuote = byId("memory-quote");
@@ -42,7 +43,9 @@ function setupMemories(onChanged) {
   function profileInForce(profile) {
     const inForce = new Map();
     for (const version of profile) {
-      if (version.status === "approved") inForce.set(version.person, version);
+      if (version.status !== "approved") continue;
+      const bond = version.bond || inForce.get(version.person)?.bond || null;
+      inForce.set(version.person, { ...version, bond });
     }
     return [...inForce.values()].sort((a, b) => (a.person !== null) - (b.person !== null)
       || (a.person ?? "").localeCompare(b.person ?? "", locale));
@@ -51,7 +54,7 @@ function setupMemories(onChanged) {
   function profileItem(view, version) {
     const memories = view.data.entries.filter((entry) => version.memories.includes(entry.id)).map((entry) => entry.text);
     return panelItem({
-      title: version.person,
+      title: version.bond ? `${version.person} (${version.bond})` : version.person,
       text: version.text,
       note: version.origin === "manual" ? t("common.written_by_hand")
         : memories.length ? t("memories.motivated_by", { memories: memories.join("; ") }) : t("memories.proposed_by_model"),
@@ -70,6 +73,7 @@ function setupMemories(onChanged) {
   function openEditor(version) {
     editorPerson.value = version?.person ?? "";
     editorText.value = version?.text ?? "";
+    editorBond.value = version?.bond ?? "";
     editor.hidden = false;
     editorText.focus();
   }
@@ -313,7 +317,8 @@ function setupMemories(onChanged) {
     if (!view) return;
     void panel.perform(view, t("common.saving"), async () => {
       const person = editorPerson.value.trim() || null;
-      view.data = await api(view.path("profile/manual"), { person, text: editorText.value.trim() });
+      const bond = person ? editorBond.value.trim() : "";
+      view.data = await api(view.path("profile/manual"), { person, bond, text: editorText.value.trim() });
       if (panel.current() === view) editor.hidden = true;
       view.message = t("memories.profile_updated");
       onChanged(view.id);

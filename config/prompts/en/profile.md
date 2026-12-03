@@ -15,11 +15,16 @@ Propose only the sections that the new memories really change, at most four, giv
   such as "Lia's father" or "Berto's wife". Never write "my father" or "her mother" and do not use
   long descriptions: the tie to the NPC goes in the text, as in "I trust my father".
   The words player, user and narrator are not people.
+  In bond write the state of the tie as the NPC sees it, in one to three words, such as "friend",
+  "girlfriend", "rival" or "master". The bond in force is the one in profile_in_force, else the one of the
+  relationship in the base card: copy it, and change it only when the memories show an explicit turn, such as
+  a declaration, a breakup, a betrayal or a sworn alliance, not a single impression. A broken tie becomes a
+  new state, such as "former girlfriend". Prefer the spelling of bonds_in_use. Leave bond empty in the now section.
 already_knew_of says what the NPC had heard about some people before the memories: the memories with them
 are not a first acquaintance, and the relationship starts from what the NPC knew of them.
 Each proposal rewrites the section in full and replaces the text in force: keep what is still
 true, remove what no longer is and condense instead of adding sentences. Do not rewrite a section just to
-rephrase it: if the new memories do not change what it says, leave it as it is.
+rephrase it: if the new memories change neither what it says nor the bond, leave it as it is.
 Write at most 1,000 characters in text. In memories list up to 10 numbers of the memories behind
 the proposal, including at least one new memory. Use only facts found in the memories and in the card.
 For each person the NPC had a significant interaction with in the new memories and who has

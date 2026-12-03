@@ -101,7 +101,7 @@ turns.here: |-
   # Who is here
   What you know of each person present, besides your card.
 turns.relation: "Your relationship: {text}"
-turns.bond: "Bond according to your card: {bond}"
+turns.bond: "Bond: {bond}"
 turns.heard: "What is said of them around: \"{text}\""
 turns.unknown: "You know nothing of them beyond what you see or discover in play."
 turns.shared: "What you remember involving them:"

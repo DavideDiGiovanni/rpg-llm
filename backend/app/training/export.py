@@ -167,7 +167,8 @@ def profile_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
     chosen = []
     for item, outcome in zip(reply["proposals"], record["proposals"], strict=True):
         if outcome["outcome"] == "accepted" and (review := kept(reviews, "profile", entry_id(outcome))):
-            chosen.append({**item, "text": review.get("text", item["text"])})
+            bond = {"bond": review.get("bond") or ""} if "bond" in item else {}
+            chosen.append({**item, "text": review.get("text", item["text"]), **bond})
     return {"proposals": chosen}
 
 

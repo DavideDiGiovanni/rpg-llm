@@ -72,7 +72,7 @@ def test_a_profile_review_joins_the_training_data(project, scene):
     save_archive(project, scene, archive)
     settings = settings_for(project, True)
     provider = JsonProvider({"proposals": [{
-        "section": "relationship", "person": "Viandante", "text": "Lia si fida del viandante e vuole aiutarlo.",
+        "section": "relationship", "person": "Viandante", "bond": "", "text": "Lia si fida del viandante e vuole aiutarlo.",
         "memories": [1],
     }]})
     router = profiles_router(project, lambda: settings, lambda _profile: provider)

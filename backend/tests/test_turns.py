@@ -521,7 +521,8 @@ def test_an_npc_turn_knows_who_is_here(project, turns_scene):
 
 
 @pytest.mark.usefixtures("cards")
-def test_shared_memories_and_campaign_relationships_go_with_the_person(project, turns_scene):
+@pytest.mark.parametrize(("bond", "shown"), [(None, "amica"), ("fidanzata", "fidanzata")])
+def test_shared_memories_and_campaign_relationships_go_with_the_person(project, turns_scene, bond, shown):
     now = datetime.now(UTC)
     save_archive(project, turns_scene, MemoryArchive(
         entries=[
@@ -532,16 +533,17 @@ def test_shared_memories_and_campaign_relationships_go_with_the_person(project, 
             for index, text in enumerate(["Berto mi ha offerto da bere", "Ho pattugliato le mura"])
         ],
         profile=[ProfileVersion(
-            id="r-berto", person="Berto", text="Ora si fida di lui.", origin="manual", status="approved", created_at=now,
+            id="r-berto", person="Berto", text="Ora si fida di lui.", bond=bond, origin="manual", status="approved",
+            created_at=now,
         )],
     ), "lia")
 
     lia, _berto = play_two_turns(project, turns_scene, "«Salve.»", "*Berto annuisce.*")
 
     berto_block = lia.split("## Berto\n", 1)[1]
-    # The campaign rewrites the relationship; the card's bond still holds.
+    # The campaign rewrites the relationship; without a bond of its own the card's still holds.
     assert berto_block.startswith(
-        "Il tuo rapporto: Ora si fida di lui.\nLegame secondo la tua scheda: amica\n"
+        f"Il tuo rapporto: Ora si fida di lui.\nLegame: {shown}\n"
         "Ciò che ricordi che riguarda questa persona:\n"
     )
     assert "- Berto mi ha offerto da bere." in berto_block

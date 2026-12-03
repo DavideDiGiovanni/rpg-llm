@@ -107,11 +107,18 @@ def archive_markdown(
 
 
 def current_profile(archive: MemoryArchive) -> list[ProfileVersion]:
-    """The version in force for each section: who the NPC is now first, then people by name."""
+    """The version in force for each section: who the NPC is now first, then people by name.
+
+    A relationship without a bond keeps the bond of its previous approved version.
+    """
     current: dict[str | None, ProfileVersion] = {}
     for version in archive.profile:
-        if version.status == "approved":
-            current[version.person] = version
+        if version.status != "approved":
+            continue
+        previous = current.get(version.person)
+        if not version.bond and previous is not None and previous.bond:
+            version = version.model_copy(update={"bond": previous.bond})
+        current[version.person] = version
     return sorted(current.values(), key=lambda version: (version.person is not None, (version.person or "").casefold()))
 
 
@@ -132,7 +139,8 @@ def memory_markdown(npc: str, profile: list[ProfileVersion], entries: list[Memor
     if people:
         lines += ["", text("memories.relationships")]
         for version in people:
-            lines += ["", f"### {version.person}", "", version.text]
+            bond = f" ({version.bond})" if version.bond else ""
+            lines += ["", f"### {version.person}{bond}", "", version.text]
     # One plain sentence per memory: sources stay in the archive and in the review panel.
     pinned = [sentence(entry.text) for entry in entries if entry.pinned]
     others = [sentence(entry.text) for entry in entries if not entry.pinned]

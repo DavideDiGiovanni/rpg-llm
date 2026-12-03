@@ -331,6 +331,8 @@
           <form class="profile-editor" id="profile-editor" hidden>
             <label for="profile-person" data-i18n="character.profile_person"></label>
             <input type="text" id="profile-person" maxlength="80" autocomplete="off">
+            <label for="profile-bond" data-i18n="character.profile_bond"></label>
+            <input type="text" id="profile-bond" maxlength="40" autocomplete="off">
             <label for="profile-text" data-i18n="character.profile_text"></label>
             <textarea id="profile-text" rows="5" minlength="20" maxlength="1000" required></textarea>
             <div class="memory-actions">
@@ -657,6 +659,10 @@
       <form class="profile-editor" id="proposal-editor-form">
         <label for="proposal-editor-text" id="proposal-editor-label"></label>
         <textarea id="proposal-editor-text" rows="6" minlength="20" maxlength="1000" required autofocus></textarea>
+        <div class="profile-editor" id="proposal-editor-relationship" hidden>
+          <label for="proposal-editor-bond" data-i18n="character.profile_bond"></label>
+          <input type="text" id="proposal-editor-bond" maxlength="40" autocomplete="off">
+        </div>
         <div class="profile-editor" id="proposal-editor-memory" hidden>
           <label for="proposal-editor-source" data-i18n="character.memory_source"></label>
           <textarea id="proposal-editor-source" rows="2" minlength="5" maxlength="300" required></textarea>

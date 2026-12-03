@@ -132,6 +132,10 @@ class ProfileVersion(BaseModel):
     id: Slug
     person: str | None = None
     text: str
+    # The state of a relationship, such as «fidanzata»; without it the bond of an earlier version, else the card's.
+    bond: str | None = None
+    # The bond in force when the model proposed the version, to show the change in the review.
+    bond_before: str | None = None
     proposed_text: str | None = None
     memories: list[Slug] = Field(default_factory=list)
     origin: Literal["model", "manual"]
