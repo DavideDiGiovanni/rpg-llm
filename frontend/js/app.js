@@ -767,6 +767,8 @@ function editMessage(item, content, action, save, { placeholder = "", keepText =
   else item.querySelector(".message-body").replaceWith(form);
   item.querySelector(".turn-tools:not(form .turn-tools)")?.remove();
   field.focus();
+  // Bring the confirm button into view, below the field.
+  actions.scrollIntoView({ block: "nearest" });
 }
 
 async function loadLastTurn(scene) {
