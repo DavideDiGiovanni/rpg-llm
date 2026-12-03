@@ -118,7 +118,7 @@ def rewrites_router(
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, REWRITE_SCHEMA, RewriteAnalysis,
                 {"task": "rewrite", "session": session_id, "npc": npc, "character": character},
-                collecting=settings.memory_data_collection,
+                shorten_language=settings.language, collecting=settings.memory_data_collection,
             )
             proposals = {proposal.number: proposal for proposal in analysis.rewrites}
             outcomes = []

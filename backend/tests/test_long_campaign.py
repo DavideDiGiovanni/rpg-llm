@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -5,7 +6,7 @@ import pytest
 from app.core.models import SceneSelection
 from app.core.story_time import StoryDate
 from app.i18n import AppError
-from app.llm.provider import Settings
+from app.llm.provider import ChatResult, Settings
 from app.llm.tokens import estimate_tokens
 from app.memories.archive import joined_traits, memory_dir, memory_markdown, read_archive, save_archive, scene_view
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence, PinRequest, ProfileVersion
@@ -202,6 +203,31 @@ def test_reorganize_proposes_merges_and_archives_at_once(project, scene, memory_
     review = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}")]
     state = review(scene.id, "c", EntryReview(status="approved"))
     assert (state.entries[2].status, state.entries[2].archive_reason) == ("approved", None)
+
+
+def test_reorganize_asks_once_to_shorten_an_overlong_merge(project, scene):
+    save_archive(project, scene, MemoryArchive(entries=[
+        entry("a", "Berto ha promesso un carro a Lia", scene),
+        entry("b", "Berto ha ripetuto la promessa del carro", scene),
+    ]))
+    merge = {"numbers": [1, 2], "text": "Berto ha promesso un carro a Lia. " * 20, "source": "detto da Berto"}
+    replies = [
+        {"merges": [merge], "archives": []},
+        {"merges": [{**merge, "text": "Berto ha promesso due volte un carro a Lia"}], "archives": []},
+    ]
+    calls = []
+
+    class Provider:
+        def structured_chat(self, messages, schema):
+            calls.append(messages)
+            return ChatResult(content=json.dumps(replies[len(calls) - 1]), done_reason="stop")
+
+    settings = Settings.read(project.settings_path)
+    endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: Provider()))
+    result = endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](scene.id)
+    assert len(calls) == 2
+    assert "merges.0.text" in calls[1][-1]["content"]
+    assert result.entries[-1].text == "Berto ha promesso due volte un carro a Lia"
 
 
 def test_a_proposed_archiving_of_an_older_archive_applies_at_once(project, scene):

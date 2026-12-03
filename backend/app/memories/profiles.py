@@ -248,7 +248,7 @@ def profiles_router(
             analysis, record = ask_structured(
                 project, provider_factory, profile, messages, PROFILE_SCHEMA, ProfileAnalysis,
                 {"task": "profile", "session": session_id, "npc": npc, "character": character},
-                collecting=settings.memory_data_collection,
+                shorten_language=settings.language, collecting=settings.memory_data_collection,
             )
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session, character)

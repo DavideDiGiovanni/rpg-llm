@@ -155,7 +155,7 @@ def reorganize_router(
             analysis, record = ask_structured(
                 project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
                 ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc, "character": character},
-                collecting=settings.memory_data_collection,
+                shorten_language=settings.language, collecting=settings.memory_data_collection,
             )
             with ARCHIVE_LOCK:
                 latest = read_archive(project, session, character)
