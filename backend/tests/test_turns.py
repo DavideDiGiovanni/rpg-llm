@@ -634,6 +634,15 @@ def test_a_turn_can_be_skipped_while_the_player_character_is_out_of_the_scene(pr
     assert skipped.turn_order == seats and skipped.turn_index == (scene.turn_index + 1) % len(seats)
 
 
+def test_a_scene_with_the_narrator_alone_starts_on_the_narrator(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", mode="turns", player_present=False))
+    assert scene.current_seat() == NARRATOR_SEAT
+
+    stored = json.loads(project.scene_path(scene).read_text(encoding="utf-8"))
+    stored["turn_index"] = 1
+    assert Session.model_validate(stored).current_seat() == NARRATOR_SEAT
+
+
 @pytest.mark.usefixtures("cards")
 def test_the_narrator_treats_every_character_alike(project, turns_scene):
     prompt = project.prompt(turns_scene, "it")

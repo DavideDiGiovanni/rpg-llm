@@ -351,11 +351,11 @@ class Session(SessionSummary):
     def start_turns(self) -> None:
         """The first order: the narrator, the NPCs present in the order they entered the scene, then the player.
 
-        The opening is the narrator's first turn, so the next one plays.
+        The opening is the narrator's first turn, so the next one plays, again the narrator when nobody else is there.
         """
         present = sorted(self.present_characters(), key=lambda character: self.character_starts[character])
         self.turn_order = [NARRATOR_SEAT, *present, *([PLAYER_SEAT] if self.player_in_scene else [])]
-        self.turn_index = 1
+        self.turn_index = 1 % len(self.turn_order)
 
     def current_seat(self) -> str | None:
         """Who plays now in a scene in turns, or None in a Narrator scene."""
@@ -417,6 +417,13 @@ class Session(SessionSummary):
                 or index + 1 >= len(self.messages) or self.messages[index + 1].role != "assistant"
             ):
                 raise ValueError("L'uscita narrata del PNG deve coincidere con la risposta del narratore.")
+        return self
+
+    @model_validator(mode="after")
+    def wrap_turn_index(self) -> Self:
+        # Scenes opened with the narrator alone were saved with an index past the end of the order.
+        if self.turn_order:
+            self.turn_index %= len(self.turn_order)
         return self
 
     @model_validator(mode="after")
