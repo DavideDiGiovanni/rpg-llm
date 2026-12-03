@@ -59,11 +59,9 @@ def deletion_lock(project: Project, session: Session) -> str | None:
         return "error.delete.opening"
     if any(message.story_date is not None for message in removed):
         return "error.delete.time_marker"
-    # The first entrance of an NPC can be taken back; an exit, or the return of an NPC who had left, cannot.
-    if (any(message.character_outros for message in removed)
-            or any(end > start for end in session.character_exits.values())
-            or any(read_memories(project, session, character).analyzed_messages > 0
-                   for character in entering_characters(session, start))):
+    # An exit and the first entrance of an NPC can be taken back; the return of an NPC who had left cannot.
+    if any(read_memories(project, session, character).analyzed_messages > 0
+           for character in entering_characters(session, start)):
         return "error.delete.cast_change"
     compacted = session.compaction.compacted_messages if session.compaction else 0
     if compacted > start:
@@ -81,7 +79,7 @@ def entering_characters(session: Session, start: int) -> list[Slug]:
 
 
 def delete_last(session: Session) -> None:
-    """Remove the last message with what goes with it, and the NPCs who entered with it.
+    """Remove the last message with what goes with it: the NPCs who entered with it, and the exits it records.
 
     In a scene in turns, deleting a turn gives the turn back to its author; an entrance or an out-of-game exchange
     leaves the turn where it is.
@@ -90,6 +88,9 @@ def delete_last(session: Session) -> None:
     removed = session.messages[start:]
     for character in entering_characters(session, start):
         session.drop_character(character)
+    for character, end in list(session.character_exits.items()):
+        if end > start:
+            session.cancel_exit(character)
     del session.messages[start:]
     if session.player_start and session.player_start >= start:
         # The player character's first message is gone with their entrance: they are out of the scene again.

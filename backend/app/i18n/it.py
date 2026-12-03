@@ -136,7 +136,7 @@ MESSAGES = {
     "error.turn.world_analyzed": "Lo stato del mondo ha già analizzato l'ultimo turno.",
     "error.delete.opening": "L’apertura della scena non si può eliminare.",
     "error.delete.time_marker": "Il passaggio del tempo non si può eliminare dalla scena.",
-    "error.delete.cast_change": "Il messaggio registra l’uscita di un PNG o il ritorno di chi era uscito: usa Rigenera o Modifica.",
+    "error.delete.cast_change": "Il messaggio registra il ritorno di un PNG che era uscito: usa Rigenera o Modifica.",
     "error.turns.not_turns": "Questa scena non si gioca a turni.",
     "error.turns.use_turn_routes": "In una scena a turni invia il tuo turno dalla casella di testo quando tocca a te.",
     "error.turns.awaiting_narrator": "Il tuo ultimo messaggio aspetta ancora i turni che gli rispondono.",

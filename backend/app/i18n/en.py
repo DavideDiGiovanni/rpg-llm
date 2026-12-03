@@ -136,7 +136,7 @@ MESSAGES = {
     "error.turn.world_analyzed": "The world state analysis already covers the last turn.",
     "error.delete.opening": "The opening of the scene cannot be deleted.",
     "error.delete.time_marker": "The passing of time cannot be deleted from the scene.",
-    "error.delete.cast_change": "The message records an NPC’s exit or the return of an NPC who had left: use Regenerate or Edit.",
+    "error.delete.cast_change": "The message records the return of an NPC who had left: use Regenerate or Edit.",
     "error.turns.not_turns": "This scene is not played in turns.",
     "error.turns.use_turn_routes": "In a scene in turns, send your turn with the input box on your turn.",
     "error.turns.awaiting_narrator": "Your last message is still waiting for the turns that answer it.",

@@ -352,6 +352,33 @@ def test_an_npc_tells_its_own_exit_after_the_players_message(project, turns_scen
     assert "In questo turno lasci la scena" in players.requests[0][-1]["content"]
 
 
+def test_deleting_a_turn_in_which_a_character_left_brings_them_back(project, turns_scene, berto):
+    endpoints = routes(project, Players("[ESCO] «Torno in caserma.»"))
+    scene = Session.model_validate(drain(endpoints["/api/sessions/{session_id}/turns/play"](
+        turns_scene.id, TurnPlay(expected_message_count=1),
+    ))[-1]["session"])
+    assert endpoints["/api/sessions/{session_id}/last-turn"](scene.id).deletable
+
+    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=3))
+
+    assert updated.messages == turns_scene.messages and updated.character_exits == {}
+    assert updated.turn_order == turns_scene.turn_order and updated.current_seat() == "lia"
+
+
+def test_deleting_a_narrated_exit_brings_the_character_back_without_moving_the_turn(project, turns_scene, berto):
+    endpoints = routes(project, Players("*Berto se ne va.*"))
+    drain(endpoints["/api/sessions/{session_id}/characters/{character}/exit"](
+        turns_scene.id, berto, SceneExit(expected_message_count=1),
+    ))
+
+    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](
+        turns_scene.id, MessageDeletion(expected_message_count=3),
+    )
+
+    assert updated.messages == turns_scene.messages and updated.character_exits == {}
+    assert sorted(updated.turn_order) == sorted(turns_scene.turn_order) and updated.current_seat() == "lia"
+
+
 def test_the_narrator_only_shows_an_entrance_and_the_newcomer_speaks_first(project, campaign, berto):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"], mode="turns"))
     players = Players("*La porta si apre: entra Berto, il grembiule macchiato di farina.*")

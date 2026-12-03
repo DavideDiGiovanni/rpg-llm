@@ -332,6 +332,13 @@ class Session(SessionSummary):
         self.character_exits[character] = end
         self.leave_turns(character)
 
+    def cancel_exit(self, character: Slug) -> None:
+        """Take back an NPC's exit, as if they had never left; the turn of whoever plays now stays theirs."""
+        del self.character_exits[character]
+        if self.turn_order is not None:
+            self.turn_order.insert(self.turn_index, character)
+            self.turn_index += 1
+
     def drop_character(self, character: Slug) -> None:
         """Take back the entrance of an NPC who had never been in the scene, as if they had never come."""
         self.characters.remove(character)
