@@ -14,6 +14,7 @@ from app.core.models import (
     Campaign,
     CampaignChange,
     CampaignRequest,
+    OpeningAction,
     PlayedSeat,
     SceneClosed,
     SceneSelection,
@@ -190,7 +191,7 @@ def campaigns_router(
                     next_scene = next_scene.model_copy(update={"time_note": advance.note})
                 next_session = project.prepare_scene(next_scene, arrived, partial(
                     adapt_opening, project, read_settings, provider_factory, actions=advance.actions,
-                ))
+                ), actions=[OpeningAction.model_validate(action.model_dump()) for action in advance.actions])
                 files.append(project.scene_path(next_session))
 
             # Keep the archives stable through the snapshot, writes and any rollback, in checkpoint lock order.

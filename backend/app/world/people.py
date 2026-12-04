@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.campaign.cast import campaign_archive
 from app.campaign.portraits import card_owner, gallery_folder, read_gallery, thumbnail_url
-from app.core.models import Campaign, CardSource, Slug
+from app.core.models import NARRATOR_SEAT, Campaign, CardSource, Slug
 from app.core.storage import Project
 from app.memories.archive import MEMORY_FILE, current_profile
 from app.world.alias_links import campaign_names
@@ -67,7 +67,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     owners = alias_owners(people)
     scenes = [project.read(summary.id) for summary in project.summaries() if summary.campaign == campaign.id]
     met_cards = {character for scene in scenes for character in scene.characters}
-    if campaign.played is not None:
+    if campaign.played not in (None, NARRATOR_SEAT):
         met_cards.add(campaign.played)
     card_owners = {person.card.id: person for person in people if person.card}
 

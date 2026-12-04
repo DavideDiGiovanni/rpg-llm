@@ -20,6 +20,11 @@ function userWrites(scene, seat) {
 /** The narrator's picture, beside its turns and in the side column. */
 const NARRATOR_IMAGE = "/static/assets/narrator.jpg";
 
+/** The narrator as a choice of whom to play, beside the characters. */
+function narratorEntry() {
+  return { id: NARRATOR_SEAT, name: t("stage.narrator"), thumbnail: NARRATOR_IMAGE };
+}
+
 /**
  * label(scene, id) gives the name of a character of the scene, and avatar(thumbnail, name) a round portrait;
  * onImage runs when a portrait arrives, to draw it again.
@@ -92,7 +97,9 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
       const name = label(scene, seat);
       who.replaceChildren(authorAvatar(scene, seat), t("turns.whose_turn", { name }));
     }
-    byId("turn-narrator").hidden = seat === NARRATOR_SEAT;
+    // Whoever plays the narrator takes the turn without a reply of the narrator's model.
+    const narratorPlayed = scene.played === NARRATOR_SEAT;
+    byId("turn-narrator").hidden = seat === NARRATOR_SEAT || narratorPlayed;
     // Only the narrator is left once every character has left the scene.
     byId("turn-everyone-left").hidden = scene.turn_order.some((other) => other !== NARRATOR_SEAT);
     // A direction written for one seat does not carry over to the next.
@@ -101,7 +108,8 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     directionField.placeholder = t(seat === NARRATOR_SEAT ? "turns.direction_placeholder" : "turns.direction_placeholder_character");
     // The character played, out of the scene, takes the turn to enter it.
     byId("turn-take").hidden = !scene.played;
-    const outside = scene.played && (!scene.characters.includes(scene.played) || hasLeft(scene, scene.played));
+    const outside = scene.played && !narratorPlayed
+      && (!scene.characters.includes(scene.played) || hasLeft(scene, scene.played));
     byId("turn-take").textContent = t(outside ? "turns.enter_scene" : "turns.take_turn");
     return true;
   }

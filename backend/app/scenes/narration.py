@@ -15,15 +15,22 @@ logger = logging.getLogger(__name__)
 
 
 def last_turn_lock(project: Project, session: Session) -> str | None:
-    """The message key of why the last turn cannot be regenerated or edited, or None when it can."""
+    """The message key of why the last turn cannot be regenerated or edited, or None when it can.
+
+    The opening written by whoever plays the narrator can be edited too.
+    """
     messages = session.messages
     if session.closed:
         return "error.scene.closed"
-    if len(messages) < 2 or (messages[-2].role, messages[-1].role) != ("user", "assistant"):
-        return "error.turn.not_a_reply"
     reply = len(messages) - 1
+    if reply == 0 and messages[0].written:
+        start = 0
+    elif len(messages) < 2 or (messages[-2].role, messages[-1].role) != ("user", "assistant"):
+        return "error.turn.not_a_reply"
+    else:
+        start = reply - 1
     compacted = session.compaction.compacted_messages if session.compaction else 0
-    if compacted > reply - 1:
+    if compacted > start:
         return "error.turn.compacted"
     if any(read_memories(project, session, character).analyzed_messages > reply for character in session.characters):
         return "error.turn.memories_analyzed"
@@ -50,11 +57,12 @@ def deletion_lock(project: Project, session: Session) -> str | None:
     """The message key of why the last message cannot be deleted, or None when it can."""
     if session.closed:
         return "error.scene.closed"
-    if len(session.messages) < 2:
+    if not session.messages:
         return "error.delete.opening"
     start = deletion_start(session)
     removed = session.messages[start:]
-    if start == 0:
+    # Only the opening written by whoever plays the narrator can be deleted, emptying the scene.
+    if start == 0 and not (len(session.messages) == 1 and session.messages[0].written):
         return "error.delete.opening"
     if any(message.story_date is not None for message in removed):
         return "error.delete.time_marker"
@@ -73,8 +81,9 @@ def deletion_lock(project: Project, session: Session) -> str | None:
 
 
 def entering_characters(session: Session, start: int) -> list[Slug]:
-    """The characters whose presence in the scene starts from the message at start on."""
-    return [character for character, begin in session.character_starts.items() if begin >= start]
+    """The characters whose presence in the scene starts from the message at start on; those present from the
+    opening stay when it is deleted."""
+    return [character for character, begin in session.character_starts.items() if begin >= start and begin > 0]
 
 
 def delete_last(session: Session) -> None:

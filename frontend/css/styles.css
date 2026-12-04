@@ -333,6 +333,43 @@ button:disabled, select:disabled {
   margin-bottom: 0.4rem;
 }
 
+/* A choice with a × that clears it, inside the button's edge. */
+.clearable-choice {
+  position: relative;
+  display: grid;
+}
+
+.clearable-choice:has(.clear-choice:not([hidden])) .scene-choice {
+  padding-right: 2.6rem;
+}
+
+/* Nothing chosen: the action reads centered, as the other buttons of the column. */
+.clearable-choice .scene-choice-value[hidden] + .scene-choice-action {
+  justify-self: center;
+  text-align: center;
+}
+
+.clear-choice {
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.clear-choice:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--ink);
+}
+
 .chosen-character {
   display: flex;
   align-items: center;
@@ -1299,6 +1336,29 @@ select {
   text-align: center;
 }
 
+.opening-notes {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  max-width: 42rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+}
+
+.opening-notes h3,
+.opening-notes h4 {
+  margin: 0;
+}
+
+.opening-notes ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
 .empty-mark {
   color: var(--accent);
   font: 2.4rem Georgia, serif;
@@ -1353,7 +1413,7 @@ select {
   background: var(--sidebar);
 }
 
-.composer form, .composer .turn-panel, .composer .queued-entrance, .composer .error, .composer .progress,
+.composer form, .composer .turn-panel, .composer .error, .composer .progress,
 .composer .scene-context {
   max-width: var(--reading-width);
   margin-inline: auto;

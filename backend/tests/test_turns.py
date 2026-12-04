@@ -5,7 +5,7 @@ import pytest
 
 from app.core.cards import without_front_matter
 from app.core.models import NARRATOR_SEAT, CardSource, Message, SceneSelection, Session
-from app.core.prompts import prompt_text
+from app.core.prompts import prompt_rules, prompt_text
 from app.core.storage import NPC_NOTES, without_title
 from app.i18n import AppError
 from app.llm.provider import ChatResult, Settings
@@ -15,7 +15,9 @@ from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
 from app.scenes.context import game_messages
 from app.scenes.routes import (
     MessageDeletion,
+    OutOfGameTurn,
     Regeneration,
+    ReplyEdit,
     SceneCharacters,
     SceneExit,
     TurnMessage,
@@ -685,3 +687,123 @@ def test_a_turn_can_start_with_a_direction(project, turns_scene, narrator, direc
     assert (updated.messages[-1].author, updated.messages[-1].variant_directions) == (
         None if narrator else "lia", [direction],
     )
+
+
+@pytest.fixture
+def narrator_scene(project, campaign, berto):
+    return project.create(SceneSelection(
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], played=NARRATOR_SEAT,
+    ))
+
+
+def write(project, scene, content, provider=None):
+    return routes(project, provider)["/api/sessions/{session_id}/turns/write"](
+        scene.id, TurnMessage(expected_message_count=len(scene.messages), content=content),
+    )
+
+
+def test_the_narrator_played_writes_the_opening_then_turns_as_generated_ones(project, narrator_scene, berto):
+    scene = write(project, narrator_scene, "*La locanda è piena di fumo.*")
+    opening = scene.messages[0]
+    assert (opening.role, opening.author, opening.written) == ("assistant", None, True)
+    assert scene.character_starts == {"lia": 0, berto: 0} and scene.current_seat() == "lia"
+
+    players = Players("«Chi va là?»")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+    scene = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=1)))[-1]["session"])
+    move = routes(project)["/api/sessions/{session_id}/turns/move"]
+    scene = move(scene.id, TurnMove(expected_message_count=3, action="take"))
+    assert scene.current_seat() == NARRATOR_SEAT and scene.turn_order == [NARRATOR_SEAT, "lia", berto]
+
+    scene = write(project, scene, "*Un tuono scuote le finestre.*")
+    request, reply = scene.messages[-2:]
+    assert request.turn_request and request.opening_pass and request.role == "user"
+    assert (reply.role, reply.author, reply.written, reply.narrated) == ("assistant", None, True, True)
+    assert scene.current_seat() == "lia"
+    lia = Players("*Lia sobbalza.*")
+    play = routes(project, lia)["/api/sessions/{session_id}/turns/play"]
+    drain(play(scene.id, TurnPlay(expected_message_count=5)))
+    messages = lia.requests[0]
+    assert "*La locanda è piena di fumo.*" in messages[0]["content"]
+    assert {"role": "assistant", "content": "*Un tuono scuote le finestre.*"} in messages
+
+
+def test_the_narrator_played_cannot_pass_before_the_opening(project, narrator_scene):
+    move = routes(project)["/api/sessions/{session_id}/turns/move"]
+    with pytest.raises(AppError) as error:
+        move(narrator_scene.id, TurnMove(expected_message_count=0, action="skip"))
+    assert error.value.key == "error.turns.opening_needed"
+
+
+def test_the_narrators_model_never_replies_when_the_narrator_is_played(project, narrator_scene, berto):
+    scene = write(project, narrator_scene, "*La locanda è piena di fumo.*")
+    ada = project.create_cast_card(scene.cards, "# Ada\n\nUna mercante.").id
+    endpoints = routes(project, Players())
+    refused = [
+        lambda: endpoints["/api/sessions/{session_id}/out-of-game"](
+            scene.id, OutOfGameTurn(content="Domanda.", expected_message_count=1)),
+        lambda: endpoints["/api/sessions/{session_id}/characters"](
+            scene.id, SceneCharacters(characters=[ada], expected_message_count=1)),
+        lambda: endpoints["/api/sessions/{session_id}/characters/{character}/exit"](
+            scene.id, "lia", SceneExit(expected_message_count=1)),
+        lambda: endpoints["/api/sessions/{session_id}/regenerate"](scene.id, Regeneration(expected_message_count=1)),
+    ]
+    for call in refused:
+        with pytest.raises(AppError) as error:
+            call()
+        assert error.value.key == "error.turns.narrator_played"
+    left = endpoints["/api/sessions/{session_id}/characters/{character}/exit"](
+        scene.id, "lia", SceneExit(expected_message_count=1, message=0))
+    assert left.character_exits == {"lia": 1}
+
+
+def test_the_written_opening_can_be_edited_and_deleted(project, narrator_scene, berto):
+    scene = write(project, narrator_scene, "*La locanda è piena di fumo.*")
+    endpoints = routes(project)
+    edited = endpoints["/api/sessions/{session_id}/reply"](
+        scene.id, ReplyEdit(expected_message_count=1, content="*La locanda è vuota.*"))
+    assert edited.messages[0].content == "*La locanda è vuota.*"
+
+    emptied = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=1))
+
+    assert emptied.messages == [] and emptied.current_seat() == NARRATOR_SEAT
+    assert emptied.characters == ["lia", berto] and emptied.opening_notes is not None
+
+
+def test_deleting_a_written_narrator_turn_takes_its_hidden_request_too(project, narrator_scene):
+    scene = write(project, narrator_scene, "*Fumo.*")
+    scene = routes(project)["/api/sessions/{session_id}/turns/move"](
+        scene.id, TurnMove(expected_message_count=1, action="skip"))
+    scene = routes(project)["/api/sessions/{session_id}/turns/move"](
+        scene.id, TurnMove(expected_message_count=1, action="skip"))
+    scene = write(project, scene, "*Un tuono.*")
+    assert len(scene.messages) == 3
+
+    updated = routes(project)["/api/sessions/{session_id}/last-message/delete"](
+        scene.id, MessageDeletion(expected_message_count=3))
+
+    assert len(updated.messages) == 1 and updated.current_seat() == NARRATOR_SEAT
+
+
+def test_an_npc_tells_its_own_entrance_and_whoever_plays_keeps_the_turn(project, narrator_scene, berto):
+    scene = write(project, narrator_scene, "*La locanda è piena di fumo.*")
+    ada = project.create_cast_card(scene.cards, "# Ada\n\nUna mercante.").id
+    players = Players("[PASSA] Spingo la porta e scuoto la pioggia dal mantello.")
+    enter = routes(project, players)["/api/sessions/{session_id}/characters"]
+
+    updated = Session.model_validate(drain(enter(
+        scene.id, SceneCharacters(characters=[ada], expected_message_count=1, own_turn=True),
+    ))[-1]["session"])
+
+    request, reply = updated.messages[-2:]
+    assert request.turn_request and request.opening_pass
+    assert (reply.author, reply.passed, reply.content) == (ada, False, "Spingo la porta e scuoto la pioggia dal mantello.")
+    assert updated.character_starts[ada] == 2 and updated.current_seat() == "lia"
+    assert updated.turn_order == [NARRATOR_SEAT, "lia", ada, berto]
+    last = players.requests[0][-1]["content"]
+    assert prompt_rules("turn_entering", "it", name="Ada") in last
+    assert "*La locanda è piena di fumo.*" not in json.dumps(players.requests[0], ensure_ascii=False)
+
+    emptied = routes(project)["/api/sessions/{session_id}/last-message/delete"](
+        updated.id, MessageDeletion(expected_message_count=3))
+    assert ada not in emptied.characters and ada not in emptied.turn_order

@@ -15,6 +15,8 @@ function setupChooser({ onEntries, openPortraits }) {
   const list = byId("chooser-list");
   const sheet = byId("chooser-sheet");
   const custom = byId("chooser-custom");
+  // Whom to play can also be the narrator, above the characters.
+  const narrator = byId("chooser-narrator");
   const customForm = byId("chooser-custom-form");
   const customName = byId("chooser-custom-name");
   const customIntro = byId("chooser-custom-intro");
@@ -308,6 +310,7 @@ function setupChooser({ onEntries, openPortraits }) {
   function showPart(part) {
     for (const element of [list, sheet, customForm]) element.hidden = element !== part;
     custom.hidden = part !== list || kind !== "locations";
+    narrator.hidden = part !== list || kind !== "played";
     dialog.scrollTop = 0;
   }
 
@@ -353,6 +356,9 @@ function setupChooser({ onEntries, openPortraits }) {
     }
     choose({ id: "", name, custom_location: { name, introduction } });
   });
+  byId("chooser-narrator-choose").addEventListener("click", () => {
+    choose({ id: NARRATOR_SEAT, name: t("stage.narrator"), thumbnail: NARRATOR_IMAGE });
+  });
   byId("chooser-portraits").addEventListener("click", () => {
     if (shown) openImages(shown);
   });
@@ -369,6 +375,7 @@ function setupChooser({ onEntries, openPortraits }) {
     customForm.reset();
     customName.setCustomValidity("");
     customIntro.setCustomValidity("");
+    byId("chooser-narrator-choose").disabled = selected.has(NARRATOR_SEAT);
     byId("chooser-title").textContent = kinds[kind].title;
     list.replaceChildren();
     showPart(list);

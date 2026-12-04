@@ -38,6 +38,8 @@ from app.core.models import (
     LocationLabel,
     Message,
     MissingFile,
+    OpeningAction,
+    OpeningNotes,
     PlayedSeat,
     ProjectDataError,
     SceneClosed,
@@ -342,7 +344,8 @@ class Project:
 
     def scene_authors(self, session: SessionSummary) -> dict[str, str]:
         """The name of each character of the scene, and of the character played before they enter, by seat."""
-        seats = [*session.characters, *([session.played] if session.played not in (None, *session.characters) else [])]
+        absent_played = session.played not in (None, NARRATOR_SEAT, *session.characters)
+        seats = [*session.characters, *([session.played] if absent_played else [])]
         return {character: self.npc_name(session, character) for character in seats}
 
     def create_cast_card(self, source: CardSource, markdown: str) -> LibraryEntry:
@@ -718,16 +721,19 @@ class Project:
             raise SceneStillOpen("error.scene.still_open", scene=title)
 
     def check_played(self, campaign: Campaign, played: PlayedSeat | None) -> None:
-        """Refuse to play a character without a card in the campaign; the narrator cannot be played yet."""
-        if played == NARRATOR_SEAT:
-            raise AppError("error.campaign.narrator_not_yet", status_code=422)
-        if played is not None:
+        """Refuse to play a character without a card in the campaign."""
+        if played not in (None, NARRATOR_SEAT):
             self.read_card(campaign.cards, played)
 
     def prepare_scene(
         self, selection: SceneSelection, campaign: Campaign, adapt_opening: Callable[[Session, str], str] | None = None,
+        actions: Collection[OpeningAction] = (),
     ) -> Session:
-        """Prepare an opening at the supplied date before writing the scene or changing the campaign."""
+        """Prepare an opening at the supplied date before writing the scene or changing the campaign.
+
+        Whoever plays the narrator writes the opening: the scene opens empty, with the location's opening and the
+        off-screen actions as material for it.
+        """
         if selection.custom_location is not None:
             opening = selection.custom_location.introduction
         else:
@@ -754,7 +760,7 @@ class Project:
             messages=[],
         )
         if selection.played == NARRATOR_SEAT:
-            # Whoever plays the narrator presents the scene in its first turn.
+            session.opening_notes = OpeningNotes(location=opening, actions=list(actions))
             session.start_turns(opened=False)
             return session
         if adapt_opening is not None:

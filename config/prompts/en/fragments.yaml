@@ -72,6 +72,7 @@ turns.absent: |-
 turns.narrator: "Narrator's turn."
 turns.npc_turn: "{name}'s turn."
 turns.npc_leaves: "{name}'s turn: leaves the scene."
+turns.npc_enters: "{name}'s turn: enters the scene."
 turns.passed: "{name}, passes"
 turns.present: "# Present"
 turns.character: "- {name}: plays their own turns."

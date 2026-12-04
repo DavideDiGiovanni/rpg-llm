@@ -182,10 +182,11 @@ def test_the_campaign_keeps_whom_to_play_until_changed_and_not_while_a_scene_is_
     assert project.campaign(campaign.id).played is None
     assert choose(campaign.id, PlayedChoice(played="ada")).played == "ada"
     assert project.campaign(campaign.id).played == "ada"
-    for played, status in (("nessuno", 404), (NARRATOR_SEAT, 422)):
-        with pytest.raises(AppError) as error:
-            choose(campaign.id, PlayedChoice(played=played))
-        assert error.value.status_code == status
+    with pytest.raises(AppError) as error:
+        choose(campaign.id, PlayedChoice(played="nessuno"))
+    assert error.value.status_code == 404
+    assert choose(campaign.id, PlayedChoice(played=NARRATOR_SEAT)).played == NARRATOR_SEAT
+    assert choose(campaign.id, PlayedChoice(played="ada")).played == "ada"
     make_scene([])
     with pytest.raises(AppError) as error:
         choose(campaign.id, PlayedChoice(played=None))
@@ -210,10 +211,7 @@ def test_a_new_scene_is_played_by_whom_the_campaign_chose(project, campaign, mon
     assert error.value.status_code == 422
 
 
-def test_a_scene_played_as_the_narrator_opens_without_a_presentation(project, campaign, monkeypatch):
-    # Playing the narrator is refused until it is enabled.
-    monkeypatch.setattr(project, "check_played", lambda *_arguments: None)
-
+def test_a_scene_played_as_the_narrator_opens_without_a_presentation(project, campaign):
     def adapt_opening(_session, _opening):
         raise AssertionError("the narrator played presents the scene")
 
@@ -222,6 +220,8 @@ def test_a_scene_played_as_the_narrator_opens_without_a_presentation(project, ca
         adapt_opening,
     )
     assert (scene.messages, scene.characters, scene.current_seat()) == ([], ["lia"], NARRATOR_SEAT)
+    assert scene.opening_notes.location == project.location_opening(campaign.world, "valdombra")
+    assert scene.opening_notes.actions == []
 
 
 def test_locations_have_galleries_whose_folder_is_not_a_location(project, campaign):

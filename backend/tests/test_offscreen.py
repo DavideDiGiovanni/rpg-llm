@@ -2,7 +2,7 @@ import pytest
 
 from app.campaign.checkpoints import list_checkpoints, load_checkpoint
 from app.campaign.routes import CampaignTime, EndSceneProgress, OffscreenSetting, TimeProgress
-from app.core.models import SceneSelection, SceneStillOpen, TimeAdvance
+from app.core.models import NARRATOR_SEAT, OpeningAction, SceneSelection, SceneStillOpen, TimeAdvance
 from app.core.storage import Project
 from app.core.story_time import StoryDate
 from app.i18n import AppError
@@ -224,6 +224,21 @@ def test_failed_next_opening_allows_trying_end_scene_again(project, campaign, ma
         if summary.campaign == loaded.campaign.id and not summary.closed
     ]
     assert open_scenes == [loaded.session.id]
+
+
+def test_the_narrator_played_gets_the_offscreen_actions_to_write_the_opening(project, campaign, make_scene):
+    scene = make_scene([])
+    advance = EndSceneProgress(
+        kind="giorni", since=campaign.date, expected_updated_at=scene.updated_at,
+        actions=[OffscreenAction(**action("Lia", "Lia ha fatto la ronda.", "Il ponte è chiuso."))],
+        next_scene=SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played=NARRATOR_SEAT),
+    )
+
+    ended = routes(project)["/api/sessions/{session_id}/end"](scene.id, advance)
+
+    notes = ended.next_session.opening_notes
+    assert ended.next_session.messages == [] and ended.campaign.played == NARRATOR_SEAT
+    assert notes.actions == [OpeningAction(who="Lia", text="Lia ha fatto la ronda.", situation="Il ponte è chiuso.")]
 
 
 def test_a_campaign_with_several_open_scenes_opens_no_other_until_they_close(project, campaign, make_scene):

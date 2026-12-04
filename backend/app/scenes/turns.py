@@ -163,12 +163,12 @@ def character_memories(project: Project, session: Session, character: Slug, sett
 
 def character_turn(
     project: Project, session: Session, character: Slug, memories: str, language: Language, *, leaving: bool = False,
-    verbosity: Verbosity = "balanced",
+    entering: bool = False, verbosity: Verbosity = "balanced",
 ) -> str:
     """The last part of an NPC's prompt: who it is, its card, what it knows of who is here, its profile and memories,
     and the request for its turn.
 
-    When leaving, the turn is the NPC's exit from the scene. A length other than balanced is recalled in the request
+    When leaving, the turn is the NPC's exit from the scene; when entering, its entrance. A length other than balanced is recalled in the request
     itself: as a separate last line, it made local models answer like a transcript line, with their name label.
     """
     name = project.npc_name(session, character)
@@ -180,6 +180,8 @@ def character_turn(
         sections.append(memories)
     if leaving:
         sections.append(prompt_rules("turn_leaving", language, name=name))
+    elif entering:
+        sections.append(prompt_rules("turn_entering", language, name=name))
     else:
         sections.append(prompt_text("turns.write", language, name=name))
     if verbosity != "balanced":

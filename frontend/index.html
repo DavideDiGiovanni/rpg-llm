@@ -41,14 +41,17 @@
               <select id="campaign" aria-labelledby="campaign-heading" disabled></select>
               <div class="played-picker" role="group" aria-labelledby="played-label">
                 <span class="field-label" id="played-label" data-i18n="common.your_character"></span>
-                <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
-                  <span class="scene-choice-value" hidden>
-                    <img class="character-thumb" alt="" hidden>
-                    <span class="scene-choice-name"></span>
-                  </span>
-                  <span class="scene-choice-action" data-i18n="common.choose_your_character"></span>
-                </button>
-                <button class="secondary" type="button" id="play-nobody" hidden data-i18n="campaign.play_nobody"></button>
+                <div class="clearable-choice">
+                  <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
+                    <span class="scene-choice-value" hidden>
+                      <img class="character-thumb" alt="" hidden>
+                      <span class="scene-choice-name"></span>
+                    </span>
+                    <span class="scene-choice-action" data-i18n="common.choose_your_character"></span>
+                  </button>
+                  <button class="clear-choice" type="button" id="play-nobody" hidden
+                    data-i18n-title="campaign.play_nobody" data-i18n-aria-label="campaign.play_nobody">×</button>
+                </div>
                 <p class="notice" id="played-locked" hidden data-i18n="campaign.played_locked"></p>
               </div>
               <button class="secondary" type="button" id="open-people" data-i18n="common.characters"></button>
@@ -160,6 +163,17 @@
           <div class="empty-state" id="empty-state">
             <span class="empty-mark" aria-hidden="true">✦</span>
             <p id="empty-message" data-i18n="stage.empty"></p>
+            <section class="opening-notes" id="opening-notes" aria-labelledby="opening-notes-title" hidden>
+              <h3 id="opening-notes-title" data-i18n="opening_notes.title"></h3>
+              <p id="opening-notes-time"></p>
+              <h4 data-i18n="opening_notes.location"></h4>
+              <div class="markdown-view" id="opening-notes-location"></div>
+              <button class="secondary" type="button" id="opening-notes-draft" data-i18n="opening_notes.use_as_draft"></button>
+              <div id="opening-notes-meanwhile">
+                <h4 data-i18n="opening_notes.meanwhile"></h4>
+                <ul id="opening-notes-actions"></ul>
+              </div>
+            </section>
           </div>
           <ol class="messages" id="messages" data-i18n-aria-label="stage.turns" hidden></ol>
         </div>
@@ -172,10 +186,6 @@
         <p class="error" id="error" role="alert" hidden></p>
         <p class="progress" id="progress" role="status"></p>
         <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
-        <div class="composer-actions queued-entrance" id="queued-entrance" hidden>
-          <span class="notice" id="queued-entrance-text" role="status"></span>
-          <button class="secondary" type="button" id="cancel-queued-entrance" data-i18n="cast.cancel_queued_entrance"></button>
-        </div>
         <div class="turn-panel" id="turn-panel" hidden>
           <p class="turn-panel-who" id="turn-panel-who" role="status"></p>
           <div class="notice" id="turn-everyone-left" hidden>
@@ -422,6 +432,15 @@
     <div class="modal-content">
       <p class="progress" id="chooser-progress" role="status"></p>
       <p class="error" id="chooser-error" role="alert" hidden></p>
+      <div class="cast-item" id="chooser-narrator" hidden>
+        <img class="character-thumb" src="/static/assets/narrator.jpg" alt="">
+        <span class="cast-text">
+          <strong id="chooser-narrator-title" data-i18n="stage.narrator"></strong>
+          <span data-i18n="chooser.narrator_hint"></span>
+        </span>
+        <button class="primary" type="button" id="chooser-narrator-choose" aria-describedby="chooser-narrator-title"
+          data-i18n="common.choose"></button>
+      </div>
       <ul class="cast-list" id="chooser-list"></ul>
       <div class="cast-item" id="chooser-custom" hidden>
         <span class="cast-text">
@@ -478,7 +497,7 @@
       <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
       <div class="entrance-actions">
         <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
-        <button class="secondary" type="button" id="queue-introduce-characters" data-i18n="cast.introduce_after_player" disabled></button>
+        <button class="secondary" type="button" id="own-entrance" data-i18n="cast.own_entrance" disabled></button>
         <button class="secondary" type="button" id="mark-present-characters" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
       </div>
     </div>
@@ -623,12 +642,17 @@
       <section data-step="next" hidden>
         <p data-i18n="end_scene.next_intro"></p>
         <span class="field-label" data-i18n="common.your_character"></span>
-        <div class="chosen-character">
-          <img class="character-thumb" id="end-player-thumb" alt="" hidden>
-          <span id="end-player-name"></span>
+        <div class="clearable-choice">
+          <button class="secondary scene-choice" id="end-choose-player" type="button" aria-haspopup="dialog">
+            <span class="scene-choice-value" id="end-player-value" hidden>
+              <img class="character-thumb" id="end-player-thumb" alt="" hidden>
+              <span id="end-player-name"></span>
+            </span>
+            <span class="scene-choice-action" id="end-player-action"></span>
+          </button>
+          <button class="clear-choice" id="end-play-nobody" type="button" hidden
+            data-i18n-title="campaign.play_nobody" data-i18n-aria-label="campaign.play_nobody">×</button>
         </div>
-        <button class="secondary" id="end-choose-player" type="button" data-i18n="common.choose_your_character"></button>
-        <button class="secondary" id="end-play-nobody" type="button" hidden data-i18n="campaign.play_nobody"></button>
         <span class="field-label" data-i18n="common.location"></span>
         <p class="chosen-character" id="end-location-name"></p>
         <button class="secondary" id="end-choose-location" type="button" data-i18n="common.choose_location"></button>

@@ -195,6 +195,9 @@ class Message(BaseModel):
     variant_passes: list[bool] = Field(default_factory=list)
     # On the hidden request that opens a turn of the narrator or of an NPC in a scene in turns.
     turn_request: bool = False
+    # On a turn the player wrote in place of a model, such as the narrator's when they play it: it is never
+    # regenerated.
+    written: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -220,6 +223,21 @@ class Message(BaseModel):
     def narrated(self) -> bool:
         """Whether the message is narration, or an NPC turn, that memories and world updates can quote."""
         return self.role == "assistant" and not (self.out_of_game or self.passed)
+
+
+class OpeningAction(BaseModel):
+    """What a character did off screen before the scene, shown to whoever plays the narrator."""
+
+    who: str
+    text: str
+    situation: str = ""
+
+
+class OpeningNotes(BaseModel):
+    """What the opening of a scene would adapt, shown to whoever plays the narrator while the scene is empty."""
+
+    location: str
+    actions: list[OpeningAction] = Field(default_factory=list)
 
 
 class SessionSummary(SceneSelection):
@@ -290,6 +308,8 @@ class Session(SessionSummary):
     # In a scene in turns, the order of a round, which lasts across rounds, and the position of whoever plays now.
     turn_order: list[str] | None = None
     turn_index: Annotated[int, Field(ge=0)] = 0
+    # With the narrator played: the material for the opening they write.
+    opening_notes: OpeningNotes | None = None
 
     def add_character(self, character: Slug, start: MessageIndex, *, after_current: bool = False) -> None:
         """Bring an NPC into the scene, or back into it after an exit.
@@ -359,10 +379,13 @@ class Session(SessionSummary):
         """Put the character played at the current position for good: whoever plays now and those after them move
         down by one.
 
-        A character played not yet in the scene gets a seat here, and enters with their first message.
+        A character played not yet in the scene gets a seat here, and enters with their first message. The narrator
+        played is called at once instead, the order unchanged.
         """
         current = self.current_seat()
-        if self.played is not None and current not in (None, self.played):
+        if self.played == NARRATOR_SEAT:
+            self.call_narrator()
+        elif self.played is not None and current not in (None, self.played):
             if self.played in self.turn_order:
                 self.turn_order.remove(self.played)
             self.turn_index = self.turn_order.index(current)

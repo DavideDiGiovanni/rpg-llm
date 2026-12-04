@@ -485,9 +485,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   /** Whom the player plays in the next scene, a character or nobody; the campaign keeps it from then on. */
   function setNextPlayed(character) {
     draft.next.played = character?.id ?? null;
-    showPick("end-player", character ?? { name: t("campaign.nobody_played") });
+    showPick("end-player", character ?? { name: "" });
+    byId("end-player-value").hidden = !character;
+    byId("end-player-action").textContent = t(character ? "scenes.change_player" : "common.choose_your_character");
     byId("end-play-nobody").hidden = !character;
-    byId("end-next-player-row").hidden = !character;
+    byId("end-next-player-row").hidden = !character || character.id === NARRATOR_SEAT;
     // The character played is never among those to meet.
     if (character) nextCast.remove(character.id);
     persist();
@@ -506,7 +508,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     };
     setNextLocation(draft.next.location);
     nextCast.set(draft.next.cast.map((character) => worldEntry("characters", character)));
-    setNextPlayed(draft.next.played ? worldEntry("characters", draft.next.played) : null);
+    const played = draft.next.played;
+    setNextPlayed(played === NARRATOR_SEAT ? narratorEntry() : played ? worldEntry("characters", played) : null);
     if (scene.location && !draft.next.location) {
       void api(campaignLibraryPath(scene.campaign, "locations", scene.location)).then((place) => {
         if (request === defaultLocationRequest && dialog.open && draft.step === "next" && !draft.next.location && place.selectable) {

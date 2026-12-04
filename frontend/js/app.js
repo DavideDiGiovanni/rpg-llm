@@ -97,6 +97,7 @@ function entryLabel(world, kind, id) {
 
 /** The name of an NPC of the scene's campaign, from the campaign's own copy of its card. */
 function npcLabel(scene, id) {
+  if (id === NARRATOR_SEAT) return t("stage.narrator");
   const entry = state.library?.cast?.[scene.campaign]?.find((npc) => npc.id === id);
   return entry?.name ?? entryLabel(scene.world, "characters", id);
 }
@@ -252,7 +253,6 @@ function updateControls() {
   entrance.setDisabled(busy());
   byId("entrance-toggle").disabled = busy();
   byId("turn-entrance").disabled = busy();
-  byId("cancel-queued-entrance").disabled = busy();
   updateEntranceControls();
   byId("exit-scene-character").disabled = busy() || !state.sidebarCharacter || hasLeft(state.scene, state.sidebarCharacter);
   byId("start").disabled = busy() || !state.newLocation || !campaignField.value;
@@ -358,10 +358,13 @@ function choose(kind, entry) {
 /** Show whom the campaign plays, with the thumbnail once the campaign's characters arrive. */
 function showPlayed(campaign) {
   const playedId = campaign.played;
-  choose("played", worldList(campaign.world, "characters").find(({ id }) => id === playedId) ?? null);
+  const narrator = playedId === NARRATOR_SEAT;
+  choose("played", narrator ? narratorEntry()
+    : worldList(campaign.world, "characters").find(({ id }) => id === playedId) ?? null);
   byId("play-nobody").hidden = !playedId;
-  byId("new-scene-player-row").hidden = !playedId;
-  if (!playedId) return;
+  // The narrator is always there: only a character can be absent at the opening.
+  byId("new-scene-player-row").hidden = !playedId || narrator;
+  if (!playedId || narrator) return;
   void api(`/api/campaigns/${encodeURIComponent(campaign.id)}/characters`).then((characters) => {
     const character = characters.find(({ id }) => id === playedId);
     if (character && selectedCampaign()?.played === playedId) choose("played", character);
@@ -397,17 +400,21 @@ function avatar(thumbnail, name) {
 
 function showComposerPortrait(scene) {
   const button = byId("composer-portrait");
+  const narrator = scene.played === NARRATOR_SEAT;
+  byId("message").placeholder = t(narrator ? "stage.narrator_placeholder" : "stage.message_placeholder");
   button.hidden = !scene.played;
   if (!scene.played) return;
   const name = npcLabel(scene, scene.played);
-  button.replaceChildren(turns.authorAvatar(scene, scene.played));
-  button.title = t("common.portraits_of", { name });
+  // The narrator has no gallery: its picture is only shown.
+  button.replaceChildren(narrator ? avatar(NARRATOR_IMAGE, name) : turns.authorAvatar(scene, scene.played));
+  button.disabled = narrator;
+  button.title = narrator ? name : t("common.portraits_of", { name });
   button.setAttribute("aria-label", button.title);
 }
 
 function openPlayedPortraits() {
   const scene = state.scene;
-  if (!scene?.played) return;
+  if (!scene?.played || scene.played === NARRATOR_SEAT) return;
   openGallery(scene.world, "characters", scene.played, npcLabel(scene, scene.played), () => {}, scene.campaign);
 }
 
@@ -697,6 +704,16 @@ function addTurnTools(list) {
     return row;
   };
   const deletion = state.lastTurn.deletable ? [[t("common.delete"), deleteLastMessage]] : [];
+  const last = scene.messages.at(-1);
+  if (last?.written) {
+    // A turn written in place of a model is never regenerated: it can only be corrected or deleted.
+    const item = list.lastElementChild;
+    const edit = state.lastTurn.editable
+      ? [[t("common.edit"), () => editMessage(item, last.content, t("common.save"), (content) => saveReply(content))]]
+      : [];
+    if (edit.length || deletion.length) item?.append(tools([...edit, ...deletion]));
+    return;
+  }
   if (user?.role !== "user" || reply?.role !== "assistant") {
     // A message without a reply, such as the player's turn waiting for the others in a scene in turns.
     if (deletion.length) list.lastElementChild?.append(tools(deletion));
@@ -935,7 +952,9 @@ function renderScene(visibleMessages = state.scene.messages) {
   meta.hidden = false;
   byId("end-scene").hidden = scene.closed;
   byId("remove-scene").hidden = scene.closed;
-  byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed" : "stage.scene_ready");
+  byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed"
+    : scene.played === NARRATOR_SEAT ? "stage.write_opening" : "stage.scene_ready");
+  renderOpeningNotes(scene);
   const panelShown = turns.render(scene);
   byId("turn").hidden = scene.closed || panelShown;
   followTurn(scene);
@@ -943,12 +962,15 @@ function renderScene(visibleMessages = state.scene.messages) {
   if (entranceScene !== scene.id) {
     entranceScene = scene.id;
     closeEntrance();
-    queuedEntrance = [];
     messagePick = null;
     byId("message-pick").hidden = true;
   }
-  renderQueuedEntrance();
-  byId("pass-turn").hidden = !(userWrites(scene, currentSeat(scene)) && byId("stop").hidden);
+  // Whoever plays the narrator writes the opening before anyone else plays.
+  const narratorPlayed = scene.played === NARRATOR_SEAT;
+  byId("pass-turn").hidden = !(userWrites(scene, currentSeat(scene)) && byId("stop").hidden)
+    || (narratorPlayed && !scene.messages.length);
+  // Out of game asks the narrator's model, which does not play when the player is the narrator.
+  byId("out-of-game").hidden = narratorPlayed;
   // An entrance can also wait for the narrator's turn that answers the player's message.
   const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
@@ -1028,6 +1050,33 @@ function followTurn(scene) {
   byId("character-panel").hidden = !state.sidebarCharacter || (!npcTurn && !chosenCharacter);
 }
 
+/** In an empty scene where the player plays the narrator: what the opening of a model would have adapted. */
+function renderOpeningNotes(scene) {
+  const box = byId("opening-notes");
+  const notes = scene?.opening_notes;
+  box.hidden = !notes || scene.closed || Boolean(scene.messages.length);
+  if (box.hidden) return;
+  const time = byId("opening-notes-time");
+  time.hidden = !scene.time_note;
+  time.textContent = scene.time_note ? t("opening_notes.time_note", { text: scene.time_note }) : "";
+  renderMarkdown(byId("opening-notes-location"), notes.location);
+  byId("opening-notes-meanwhile").hidden = !notes.actions.length;
+  byId("opening-notes-actions").replaceChildren(...notes.actions.map(({ who, text, situation }) => {
+    const item = document.createElement("li");
+    item.textContent = [`${who}: ${text}`, situation].filter(Boolean).join(" ");
+    return item;
+  }));
+}
+
+byId("opening-notes-draft").addEventListener("click", () => {
+  const notes = state.scene?.opening_notes;
+  if (!notes) return;
+  const message = byId("message");
+  message.value = notes.location;
+  message.dispatchEvent(new Event("input"));
+  message.focus();
+});
+
 /** Close the open scene and show the empty stage, as when the app starts. */
 function closeScene() {
   state.scene = null;
@@ -1040,6 +1089,7 @@ function closeScene() {
     byId(id).hidden = true;
   }
   byId("empty-message").textContent = t("stage.empty");
+  byId("opening-notes").hidden = true;
   byId("empty-state").hidden = false;
   renderSavedScenes();
   updateControls();
@@ -1258,24 +1308,16 @@ const entrance = setupCastPicker(byId("entrance-list"), openChooser, selectedCam
   onChange: updateEntranceControls,
 });
 let entranceScene = null;
-let queuedEntrance = [];
 
 function updateEntranceControls() {
-  const scene = state.scene;
   const unavailable = busy() || !entrance.ids().length;
   // A player's message waiting for a reply can still bring the entrance with the narrator's turn.
   byId("introduce-characters").disabled = unavailable;
-  byId("queue-introduce-characters").disabled = unavailable;
+  // Whoever plays the narrator has the newcomer tell their own entrance, or writes it and marks them present.
+  byId("introduce-characters").hidden = state.scene?.played === NARRATOR_SEAT;
+  // A character tells their own entrance alone, after the last reply.
+  byId("own-entrance").disabled = busy() || entrance.ids().length !== 1 || awaitingNarrator(state.scene);
   byId("mark-present-characters").disabled = unavailable;
-}
-
-function renderQueuedEntrance() {
-  const scene = state.scene;
-  const present = new Set(presentCharacters());
-  queuedEntrance = scene.closed ? [] : queuedEntrance.filter((id) => !present.has(id));
-  byId("queued-entrance").hidden = !queuedEntrance.length;
-  const names = listFormat.format(queuedEntrance.map((id) => npcLabel(scene, id)));
-  byId("queued-entrance-text").textContent = names ? t("cast.queued_entrance", { names }) : "";
 }
 
 /** Close the Entering the scene window; closing it empties the entrance list. */
@@ -1293,7 +1335,8 @@ let exitingCharacter = null;
 function showExitChoice(scene, character) {
   exitingCharacter = character;
   byId("exit-title").textContent = t("cast.exit_title", { name: npcLabel(scene, character) });
-  byId("narrate-exit").hidden = scene.messages.at(-1)?.role !== "assistant";
+  // Whoever plays the narrator writes the exit, then marks it.
+  byId("narrate-exit").hidden = scene.messages.at(-1)?.role !== "assistant" || scene.played === NARRATOR_SEAT;
   // In a scene in turns the NPC can tell its own exit, even right after the player's message.
   byId("own-exit").hidden = currentSeat(scene) === null;
   exitDialog.showModal();
@@ -1412,6 +1455,20 @@ byId("scene-character").addEventListener("change", (event) => {
   byId("character-panel").hidden = false;
   byId("character-panel").open = true;
 });
+byId("own-entrance").addEventListener("click", () => {
+  const scene = state.scene;
+  const [character] = entrance.ids();
+  if (!scene || scene.closed || !character || busy()) return;
+  const returning = hasLeft(scene, character) ? [character] : [];
+  const body = { characters: [character], expected_message_count: scene.messages.length, own_turn: true };
+  void perform(t("cast.entering_own", { name: npcLabel(scene, character) }), async () => {
+    const updated = await changeCast(scene, character, async () => {
+      await analyzeBeforeReturning(scene, returning);
+      return narrate(sceneApi(scene.id, "characters"), body, scene.messages, { discardOnStop: true, author: character });
+    });
+    if (updated) closeEntrance();
+  });
+});
 byId("mark-present-characters").addEventListener("click", () => {
   const scene = state.scene;
   const characters = entrance.ids();
@@ -1449,24 +1506,10 @@ byId("introduce-characters").addEventListener("click", () => {
   closeEntrance();
   if (scene.messages.at(-1)?.role !== "assistant") {
     // The narrator answers the player's waiting message now, bringing the newcomers in.
-    queuedEntrance = [...new Set([...queuedEntrance, ...characters])];
-    renderQueuedEntrance();
-    playSceneTurn(true);
+    playSceneTurn(true, null, characters);
     return;
   }
   addCharacters(scene, { characters, expected_message_count: scene.messages.length });
-});
-byId("queue-introduce-characters").addEventListener("click", () => {
-  if (!state.scene || state.scene.closed || busy()) return;
-  queuedEntrance = [...new Set([...queuedEntrance, ...entrance.ids()])];
-  closeEntrance();
-  renderQueuedEntrance();
-  byId("message").focus();
-});
-byId("cancel-queued-entrance").addEventListener("click", () => {
-  queuedEntrance = [];
-  renderQueuedEntrance();
-  byId("message").focus();
 });
 byId("own-exit").addEventListener("click", () => {
   const scene = state.scene;
@@ -1731,12 +1774,11 @@ function playPlayerTurn(scene, content) {
   });
 }
 
-/** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction. */
-function playSceneTurn(callNarrator, direction = null) {
+/** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction and
+ * brings in the characters entering. */
+function playSceneTurn(callNarrator, direction = null, entering = []) {
   const scene = state.scene;
   const seat = callNarrator ? NARRATOR_SEAT : currentSeat(scene);
-  // An entrance queued after the player's action comes with the narrator's turn.
-  const entering = seat === NARRATOR_SEAT ? queuedEntrance : [];
   const returning = entering.filter((character) => hasLeft(scene, character));
   const author = seat === NARRATOR_SEAT ? null : seat;
   const progress = returning.length ? t("cast.returning") : state.nearThreshold ? t("turn.compacting")
@@ -1754,7 +1796,6 @@ function playSceneTurn(callNarrator, direction = null) {
       renderScene();
       return;
     }
-    if (entering.length) queuedEntrance = [];
     showReplyScene(updated, scene, entering[0]);
   });
 }

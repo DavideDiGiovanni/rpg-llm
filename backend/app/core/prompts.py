@@ -17,7 +17,7 @@ FRAGMENTS = "fragments.yaml"
 PromptName = Literal[
     "roleplay_turns", "character_turn", "memory", "memory_style", "memory_first_person", "memory_style_first_person",
     "scene_summary", "opening", "out_of_game", "exit",
-    "narrator_turns", "turn_entrance", "turn_leaving", "world_update", "world_unify", "offscreen", "alias_links",
+    "narrator_turns", "turn_entrance", "turn_entering", "turn_leaving", "world_update", "world_unify", "offscreen", "alias_links",
     "npc_draft", "profile", "memory_unify", "memory_rewrite", "memory_reorganize",
 ]
 
