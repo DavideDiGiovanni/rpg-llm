@@ -17,7 +17,7 @@ from app.i18n import AppError, Language, story_date_text, weather_text
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, current_profile, read_archive, save_archive
+from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, current_profile, read_scene_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryText
 from app.scenes.transcript import message_label
 from app.world.aliases import name_key
@@ -101,7 +101,7 @@ def offscreen_messages(
     facts = facts_in_force(world)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
-        archive = read_archive(project, session, character=slug)
+        archive = read_scene_archive(project, session, slug)
         profile = [version.text for version in current_profile(archive) if version.person is None]
         sheet = without_title(project.card(session.cards, slug, language))
         characters.append({"name": name, "card": sheet, "who_they_are_now": profile[0] if profile else ""})
@@ -201,14 +201,14 @@ def apply_offscreen(
             continue
         memory_id = identifier("fuori scena", slug, action.text, str(day))
         with ARCHIVE_LOCK:
-            archive = read_archive(project, session, character=slug)
+            archive = read_scene_archive(project, session, slug)
             if any(entry.id == memory_id for entry in archive.entries):
                 continue
             archive.entries.append(MemoryEntry(
                 id=memory_id, text=action.text, source=prompt_text("memory.lived", language), evidence=[], session=session.id,
                 message_numbers=[], status="approved", origin="offscreen", day=day, story_date=date,
             ))
-            save_archive(project, session, archive, character=slug)
+            save_archive(project, session.cards, slug, archive)
         remembered += 1
     return OffscreenResult(events=added, memories=remembered)
 

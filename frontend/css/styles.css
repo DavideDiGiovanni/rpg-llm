@@ -2442,7 +2442,7 @@ details[open] > summary.people-card-header::before {
   text-align: center;
 }
 
-.editor-form, .editor-knowledge, .editor-relations, .editor-reputation {
+.editor-form, .editor-knowledge, .editor-relations, .editor-reputation, .editor-memories {
   display: grid;
   gap: 0.75rem;
 }

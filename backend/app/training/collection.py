@@ -44,7 +44,7 @@ def append_proposals(project: Project, record: dict[str, Any]) -> None:
 
 
 def append_review(
-    project: Project, *, session: str, character: str | None, entry_id: str, by: Decider, decision: str,
+    project: Project, *, session: str | None, character: str | None, entry_id: str, by: Decider, decision: str,
     reason: str | None = None, **details: Any,
 ) -> None:
     record = {

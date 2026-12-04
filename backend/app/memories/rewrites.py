@@ -12,7 +12,7 @@ from app.i18n import Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive, scene_view
+from app.memories.archive import ARCHIVE_LOCK, read_scene_archive, save_archive, scene_view
 from app.memories.models import (
     MemoryAnalysisResult,
     MemoryArchive,
@@ -110,7 +110,7 @@ def rewrites_router(
         with CLAIMS.claim(key, session.campaign, "error.rewrites.running"):
             with ARCHIVE_LOCK:
                 session = project.read(session_id)
-                archive = read_archive(project, session, character)
+                archive = read_scene_archive(project, session, character)
             npc = project.npc_name(session, character)
             settings = read_settings()
             profile = settings.memory
@@ -128,7 +128,7 @@ def rewrites_router(
             proposals = {proposal.number: proposal for proposal in analysis.rewrites}
             outcomes = []
             with ARCHIVE_LOCK:
-                latest = read_archive(project, session, character)
+                latest = read_scene_archive(project, session, character)
                 by_id = {entry.id: entry for entry in latest.entries}
                 for number, proposal in proposals.items():
                     entry = by_id.get(candidates[number - 1].id) if number <= len(candidates) else None
@@ -145,7 +145,7 @@ def rewrites_router(
                     [*latest.rewrite_examined, *(candidate.id for candidate in candidates)]
                 ))
                 record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
-                save_archive(project, session, latest, character)
+                save_archive(project, session.cards, character, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
 

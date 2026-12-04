@@ -55,7 +55,7 @@ def test_people_enter_the_story_when_met_or_named(project, campaign, make_scene,
 def test_card_relations_link_people_and_campaign_relations_prevail(project, campaign, make_scene, world):
     scene = make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
     write_card(project, campaign, "lia", "Lia", [{"character": "berto", "bond": "il fratello", "feeling": "gli vuole bene."}])
-    save_archive(project, scene, MemoryArchive(
+    save_archive(project, scene.cards, scene.character, MemoryArchive(
         entries=[MemoryEntry(
             id="m1", text="Berto ha mentito a Lia sul carro", source="vissuto in prima persona", session=scene.id,
             message_numbers=[2], status="approved",

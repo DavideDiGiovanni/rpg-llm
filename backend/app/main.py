@@ -35,7 +35,7 @@ from app.llm.settings_api import (
 from app.memories.profiles import profiles_router
 from app.memories.reorganize import reorganize_router
 from app.memories.rewrites import rewrites_router
-from app.memories.routes import memories_router
+from app.memories.routes import campaign_memories_router, memories_router
 from app.paths import FRONTEND_DIR, REPO_ROOT
 from app.scenes.routes import scenes_router
 from app.world.alias_links import aliases_router
@@ -128,6 +128,7 @@ def create_app(
     app.include_router(reorganize_router(project, read_settings, provider_factory))
     app.include_router(world_router(project, read_settings, provider_factory))
     app.include_router(memories_router(project, read_settings, provider_factory))
+    app.include_router(campaign_memories_router(project, read_settings))
     app.include_router(offscreen_router(project, read_settings, provider_factory))
     app.include_router(npcs_router(project, read_settings, provider_factory))
     app.include_router(checkpoints_router(project))

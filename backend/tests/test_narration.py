@@ -88,7 +88,7 @@ def test_edit_reply_changes_the_shown_version(project, make_scene):
 def test_analyzed_turn_cannot_be_redone(project, make_scene):
     scene = make_scene([("Saluto Lia.", "Lia annuisce.")])
     archive = MemoryArchive(analyzed={scene.id: len(scene.messages)})
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     routes = endpoints(project, Narrator("Altra risposta."))
     state = routes[("GET", "/api/sessions/{session_id}/last-turn")](scene.id)
     assert (state.editable, state.reason) == (False, "The memory analysis already covers the last turn.")

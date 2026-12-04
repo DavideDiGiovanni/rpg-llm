@@ -8,7 +8,14 @@ from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatResult, Settings
 from app.llm.tokens import estimate_tokens
-from app.memories.archive import joined_traits, memory_dir, memory_markdown, read_archive, save_archive, scene_view
+from app.memories.archive import (
+    joined_traits,
+    memory_dir,
+    memory_markdown,
+    read_scene_archive,
+    save_archive,
+    scene_view,
+)
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence, PinRequest, ProfileVersion
 from app.memories.narrator import memory_context
 from app.memories.reorganize import ReorganizeRequest, reorganize_router
@@ -61,7 +68,7 @@ def test_light_and_strong_memories_fade_unless_pinned(project, scene):
         entry("pinned", "Berto ha regalato a Lia un fischietto", scene, intensity="light", story_date=then, pinned=True),
         entry("indelible", "Berto ha colpito Lia al volto", scene, intensity="indelible", story_date=then),
     ])
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     session = project.read(scene.id)
     session.date = then.advance(40, "sera")
     context = memory_context(project, session, 1024, "it")
@@ -86,7 +93,7 @@ def test_context_prefers_pinned_then_pertinent_memories(project, scene):
         *[entry(f"routine{index}", f"Un mercante ha pagato il pedaggio numero {index} al ponte", scene)
           for index in range(30)],
     ])
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     context = memory_context(project, project.read(scene.id), 200, "it")
     assert "astrolabio" in context
     assert "Berto ha promesso" in context
@@ -105,7 +112,7 @@ def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
 
     absent = [version(f"r{index}", f"Persona{index} Lontana", "Lia ne parla con rispetto e un po' di nostalgia. " * 6)
               for index in range(8)]
-    save_archive(project, scene, MemoryArchive(
+    save_archive(project, scene.cards, scene.character, MemoryArchive(
         entries=[entry("pinned", "Milo Ferri ha consegnato a Lia un astrolabio", scene, pinned=True)],
         profile=[version("now", None, "Lia è la guardia del ponte."), version("berto", "Berto", "Lia si fida di Berto."),
                  *absent],
@@ -120,14 +127,14 @@ def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
 def test_multi_character_context_keeps_memories_distinct_under_one_budget(project, campaign):
     project.create_cast_card(campaign.cards, "# Berto\n\nIl custode del ponte.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia", "berto"]))
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, "lia", MemoryArchive(entries=[
         *[entry(f"f{index}", f"Il mercato ha aperto alle sei per il giorno {index}", scene) for index in range(40)],
         entry("same-id", "Lia nasconde l'astrolabio", scene, pinned=True),
-    ]), "lia")
-    save_archive(project, scene, MemoryArchive(entries=[
+    ]))
+    save_archive(project, scene.cards, "berto", MemoryArchive(entries=[
         entry("same-id", "Berto riconosce la lanterna", scene, pinned=True),
         entry("pending", "Berto riceve una mappa segreta", scene, status="pending"),
-    ]), "berto")
+    ]))
     budget = 250
     context = memory_context(project, scene, budget, "it")
     assert estimate_tokens([{"role": "system", "content": context}]) <= budget
@@ -135,12 +142,12 @@ def test_multi_character_context_keeps_memories_distinct_under_one_budget(projec
     assert "# Memorie di Lia" in lia and "Lia nasconde l'astrolabio" in lia
     assert "Berto riconosce la lanterna" in berto and "mappa segreta" not in context
 
-    (memory_dir(project, scene, "lia") / "memories.json").write_text("{")
+    (memory_dir(project, scene.cards, "lia") / "memories.json").write_text("{")
     assert "Berto riconosce la lanterna" in memory_context(project, scene, budget, "it")
 
 
 def test_archive_and_restore(project, scene, memory_routes):
-    save_archive(project, scene, MemoryArchive(entries=[entry("a", "Berto ha salutato Lia", scene)]))
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[entry("a", "Berto ha salutato Lia", scene)]))
     review = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}")]
     pin = memory_routes[("PUT", "/api/sessions/{session_id}/memories/{entry_id}/pin")]
     pin(scene.id, "a", PinRequest(pinned=True))
@@ -158,7 +165,7 @@ def test_archive_and_restore(project, scene, memory_routes):
 
 
 def test_merge_archives_its_sources_until_undone(project, scene, memory_routes):
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         entry("a", "Berto ha promesso un carro a Lia", scene),
         entry("b", "Berto ha ripetuto la promessa del carro", scene),
         MemoryEntry(
@@ -176,7 +183,7 @@ def test_merge_archives_its_sources_until_undone(project, scene, memory_routes):
 
 
 def test_reorganize_proposes_merges_and_archives_at_once(project, scene, memory_routes):
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         entry("a", "Berto ha promesso un carro a Lia", scene),
         entry("b", "Berto ha ripetuto la promessa del carro", scene),
         entry("c", "Un mercante ha pagato il pedaggio", scene),
@@ -206,7 +213,7 @@ def test_reorganize_proposes_merges_and_archives_at_once(project, scene, memory_
 
 
 def test_reorganize_asks_once_to_shorten_an_overlong_merge(project, scene):
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         entry("a", "Berto ha promesso un carro a Lia", scene),
         entry("b", "Berto ha ripetuto la promessa del carro", scene),
     ]))
@@ -231,15 +238,15 @@ def test_reorganize_asks_once_to_shorten_an_overlong_merge(project, scene):
 
 
 def test_a_proposed_archiving_of_an_older_archive_applies_at_once(project, scene):
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         entry("a", "Un mercante ha pagato il pedaggio", scene, archive_reason="Pedaggio di routine."),
     ]))
-    assert read_archive(project, scene).entries[0].status == "archived"
+    assert read_scene_archive(project, scene).entries[0].status == "archived"
 
 
 @pytest.mark.parametrize(("count", "requests"), [(30, 0), (31, 1)])
 def test_end_scene_reorganizes_only_past_the_threshold(project, scene, count, requests):
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         entry(f"r{index}", f"Un mercante ha pagato il pedaggio numero {index}", scene) for index in range(count)
     ]))
     provider = JsonProvider({"merges": [], "archives": []})

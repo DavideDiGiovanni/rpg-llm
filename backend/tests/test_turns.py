@@ -608,7 +608,7 @@ def test_an_npc_turn_knows_who_is_here(project, turns_scene):
 @pytest.mark.parametrize(("bond", "shown"), [(None, "amica"), ("fidanzata", "fidanzata")])
 def test_shared_memories_and_campaign_relationships_go_with_the_person(project, turns_scene, bond, shown):
     now = datetime.now(UTC)
-    save_archive(project, turns_scene, MemoryArchive(
+    save_archive(project, turns_scene.cards, "lia", MemoryArchive(
         entries=[
             MemoryEntry(
                 id=f"m{index}", session=turns_scene.id, message_numbers=[1], status="approved",
@@ -620,7 +620,7 @@ def test_shared_memories_and_campaign_relationships_go_with_the_person(project, 
             id="r-berto", person="Berto", text="Ora si fida di lui.", bond=bond, origin="manual", status="approved",
             created_at=now,
         )],
-    ), "lia")
+    ))
 
     lia, _berto = play_two_turns(project, turns_scene, "«Salve.»", "*Berto annuisce.*")
 

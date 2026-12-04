@@ -25,7 +25,7 @@ from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
 from app.i18n import AppError
 from app.main import create_app
-from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
+from app.memories.archive import ARCHIVE_LOCK, read_scene_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryEvidence
 from tests.conftest import all_routes
 
@@ -59,7 +59,7 @@ def test_failed_checkpoint_removes_its_incomplete_folder(project, campaign, make
 
 def remember(project, scene, identifier, message_number):
     with ARCHIVE_LOCK:
-        archive = read_archive(project, scene)
+        archive = read_scene_archive(project, scene)
         archive.entries.append(MemoryEntry(
             id=identifier, text=f"Ricordo {identifier} del viandante", source="vissuto in prima persona",
             session=scene.id, message_numbers=[message_number],
@@ -67,7 +67,7 @@ def remember(project, scene, identifier, message_number):
             status="approved",
         ))
         archive.analyzed[scene.id] = message_number
-        save_archive(project, scene, archive)
+        save_archive(project, scene.cards, scene.character, archive)
 
 
 def record_event(project, scene, identifier, message_number):
@@ -120,7 +120,7 @@ def test_load_continues_from_the_checkpoint_in_a_new_campaign(project, campaign,
     assert len(loaded_scenes) == 2 and resumed.id in loaded_scenes
     assert not {earlier.id, later.id} & loaded_scenes
 
-    archive = read_archive(project, resumed)
+    archive = read_scene_archive(project, resumed)
     assert [entry.id for entry in archive.entries] == ["saluto"]
     assert archive.entries[0].session == resumed.id
     assert archive.analyzed == {resumed.id: 2}
@@ -128,7 +128,7 @@ def test_load_continues_from_the_checkpoint_in_a_new_campaign(project, campaign,
     assert [event.id for event in state.events] == ["arrivo"]
     assert state.events[0].evidence.session == resumed.id and state.analyzed == {resumed.id: 2}
 
-    original = read_archive(project, project.read(scene.id))
+    original = read_scene_archive(project, project.read(scene.id))
     assert [entry.id for entry in original.entries] == ["saluto", "berto"]
     assert len(project.read(scene.id).messages) == 5
 

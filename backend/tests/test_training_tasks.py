@@ -69,7 +69,7 @@ def test_a_profile_review_joins_the_training_data(project, scene):
         id="m1", session=scene.id, message_numbers=[3], status="approved", text="Lia ha dato una mappa al viandante",
         source="vissuto in prima persona", evidence=[],
     )])
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     settings = settings_for(project, True)
     provider = JsonProvider({"proposals": [{
         "section": "relationship", "person": "Viandante", "bond": "", "text": "Lia si fida del viandante e vuole aiutarlo.",

@@ -45,7 +45,7 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 
 - Every scene belongs to a campaign. An NPC's memories are shared by all the scenes of the same campaign and live in `worlds/<world>/campaigns/<campaign>/characters/<npc>/`.
 - The `memories.json` archive keeps, for each memory, text, source, quote, scene and source messages, and status (proposed, approved, discarded, archived), whether the memory is pinned, its intensity and story date, and which memories a merge comes from, plus the last analyzed message of each scene. Later it can add certainty.
-- From the archive the app generates `memories.md`, which is also the text inserted into the NPC's context. It rewrites it on every approval, edit or undo. Corrections go through the memories box.
+- From the archive the app generates `memories.md`, which is also the text inserted into the NPC's context. It rewrites it on every approval, edit, undo or deletion. Corrections go through the memories box or the **Memories** tab of the Campaign window.
 - The context receives the NPC's profile and approved memories up to about a tenth of the Game window, at most 1,024 tokens, in the same format as `memories.md`. Who they are now always enters. The rest fills the space in this order: pinned memories and the relationships with people present in the scene, then the memories relevant to the scene, then the relationships with absent people, then the other memories; memories from the most recent. Faded memories are left out. In the text the selected entries keep the order of `memories.md`.
 - `memories.md` is organized from the most stable to the most detailed:
   - **Who they are now**: the NPC's evolving profile in the campaign, updated rarely and with approval.
@@ -63,6 +63,16 @@ The goal is a living world: NPCs remember across scenes and the world changes of
 - Every version of a section stays in the archive with status, origin (model or manual edit), quoted memories and date. The version in force is the last approved version of each section. Undoing an approval brings the previous version back into force. A manual correction from the box becomes a new approved version.
 - In **Pending proposals** and in the **Profile** step of **End scene**, **Edit** saves a correction to the pending version while keeping the original text and its cited memories. The correction takes effect when the proposal is approved.
 - Hand-written notes live in `notes.md` in the same folder and also enter the NPC's context.
+
+### Memories tab of the Campaign window
+
+- The **Memories** tab of the [Campaign window](world-and-characters.md#world-window) shows the memories and profile of every character of the campaign, the one played included, with or without an open scene: the characters **From the world** and **Created in the campaign** on the left, and on the right Who they are now, What they think of…, Key memories, Memories (faded ones marked) and the archived memories. The narrator has none. The memories fade by the date of the open scene, else by the campaign's.
+- There every memory has **Pin** or **Unlock**, **Edit**, **Archive** or **Restore** and **Delete**, and every profile section **Edit** (a new approved version, as from the box) and **Delete**. **Add memory** and **Add to profile** write by hand. Pending proposals stay in the scene's review: the tab shows only how many there are.
+- The routes are `/api/campaigns/<campaign>/characters/<character>/memories`; the changes shared with the scene's routes live in `backend/app/memories/edits.py`.
+- **Add memory** in the tab writes a memory without a quote: text, source and intensity, with an optional scene among those the character was in and, in it, an optional reply of their presence. It is approved at once with the origin «written by hand»; its date is the reply's, else the scene's, else the date of the open scene or of the campaign, and it fades like the others. A memory without a scene has none (`session` empty). **Add memory** in the scene's box still asks for a reply and a quote.
+- **Delete** removes an approved or archived memory for good, after a confirmation. Deleting a merge deletes the source memories it archived too, since for the player they are one memory; the pending merges that include a deleted memory are dismissed, because they could no longer be approved. The profile versions that cite it keep the id, and the box leaves it out. What the analysis already read does not change, so it does not propose the memory again.
+- **Delete** on a profile section removes all its versions, approved, pending and dismissed: removing only the one in force would bring the previous one back, like **Undo**.
+- Neither additions without a quote nor deletions are recorded in the training data: they are choices of story, not judgments on the model's proposals. Edits from the tab are recorded as edits from the box.
 
 ### First-person memories (experimental)
 

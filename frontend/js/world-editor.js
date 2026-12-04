@@ -53,6 +53,9 @@ function setupWorldEditor({ onChanged, openImages }) {
   let campaign = null;
   // The cards created since the window opened, by kind.
   let created = {};
+  // The memories of each character, read since the window opened, and the memory or profile form open in the tab.
+  const memoryStates = new Map();
+  let memoryForm = null;
   let onClose = null;
 
   const worldPath = () => (campaign
@@ -215,7 +218,9 @@ function setupWorldEditor({ onChanged, openImages }) {
   function renderTabs() {
     const stepIndex = data ? EDITOR_TABS.indexOf(data.step === "done" ? EDITOR_TABS.at(-1) : data.step) : 0;
     const done = data?.step === "done";
-    tabs.replaceChildren(...EDITOR_TABS.map((name, index) => {
+    // The memories belong to a campaign: the World window has none.
+    const names = campaign ? [...EDITOR_TABS, "memories"] : EDITOR_TABS;
+    tabs.replaceChildren(...names.map((name, index) => {
       // A campaign's copy is played already: its tabs show no progress of the guided creation.
       const guided = data && !campaign;
       const state = !guided ? "" : done || index < stepIndex ? "done" : index === stepIndex ? "current" : "";
@@ -238,7 +243,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     campaigns.textContent = data?.campaigns.length ? t("editor.campaigns", { names: data.campaigns.join(", ") }) : "";
     renderTabs();
     const view = { world: worldTab, locations: locationsTab, characters: charactersTab, knowledge: knowledgeTab,
-      relations: relationsTab }[tab]();
+      relations: relationsTab, memories: memoriesTab }[tab]();
     panel.replaceChildren(...[view, nextStep()].filter(Boolean));
     for (const element of panel.querySelectorAll("textarea")) grow(element);
     dirty = false;
@@ -675,6 +680,172 @@ function setupWorldEditor({ onChanged, openImages }) {
     return row;
   }
 
+  // Memories
+
+  const memoriesPath = (id, part = "") => `/api/campaigns/${encodeURIComponent(campaign.id)}/characters/`
+    + `${encodeURIComponent(id)}/memories${part ? `/${part}` : ""}`;
+
+  function memoriesTab() {
+    if (!characters().length) return node("p", { class: "notice" }, t("editor.no_characters_yet"));
+    return node("div", {}, node("p", { class: "notice" }, t("editor.memories_hint")),
+      split("memories", characterEntries("memories"), null, memoriesPanel));
+  }
+
+  /** The memories and profile of a character, read when first shown since the window opened. */
+  function memoriesPanel(id) {
+    if (memoryForm?.character !== id) memoryForm = null;
+    const loaded = memoryStates.get(id);
+    if (loaded) return memoriesView(id, loaded);
+    void api(memoriesPath(id)).then((memories) => {
+      memoryStates.set(id, memories);
+      if (tab === "memories" && selected.memories === id && !dirty) render();
+    }, (failure) => {
+      error.textContent = failure instanceof ApiError ? failure.message : t("memories.update_failed");
+      error.hidden = false;
+    });
+    return node("p", { class: "notice" }, t("memories.loading"));
+  }
+
+  function changeMemories(id, request) {
+    void work(t("editor.saving"), async () => {
+      memoryStates.set(id, await request());
+      memoryForm = null;
+      changed = true;
+      render();
+    });
+  }
+
+  const deleteRequest = (path) => () => requestJson(path, { method: "DELETE" });
+
+  function openMemoryForm(character, kind, item = null) {
+    if (!leave()) return;
+    memoryForm = { character, kind, item };
+    render();
+    panel.querySelector(".editor-memories form textarea")?.focus();
+  }
+
+  function memoryActions(id, entry) {
+    const path = (part = "") => memoriesPath(id, [encodeURIComponent(entry.id), part].filter(Boolean).join("/"));
+    const remove = [t("common.delete"), () => {
+      if (window.confirm(t("memories.delete_confirm"))) changeMemories(id, deleteRequest(path()));
+    }];
+    const status = (value) => () => changeMemories(id, () => api(path(), { status: value }, "PUT"));
+    if (entry.status === "archived") return [[t("memories.restore"), status("approved")], remove];
+    return [
+      [t(entry.pinned ? "memories.unpin" : "memories.pin"),
+        () => changeMemories(id, () => api(path("pin"), { pinned: !entry.pinned }, "PUT"))],
+      [t("common.edit"), () => openMemoryForm(id, "memory", entry)],
+      ...(entry.pinned ? [] : [[t("memories.archive"), status("archived")]]),
+      remove,
+    ];
+  }
+
+  function profileActions(id, version) {
+    const section = version.person === null ? "" : `?${new URLSearchParams({ person: version.person })}`;
+    return [
+      [t("common.edit"), () => openMemoryForm(id, "profile", version)],
+      [t("common.delete"), () => {
+        if (window.confirm(t("memories.delete_section_confirm"))) {
+          changeMemories(id, deleteRequest(memoriesPath(id, `profile/sections${section}`)));
+        }
+      }],
+    ];
+  }
+
+  function memorySection(heading, items) {
+    return items.length ? node("section", { class: "panel-section" }, node("h3", {}, heading),
+      node("ul", { class: "memory-list" }, items)) : null;
+  }
+
+  function memoriesView(id, memories) {
+    const { entries, faded } = memories;
+    const pending = [...entries, ...memories.profile].filter(({ status }) => status === "pending").length;
+    const approved = entries.filter(({ status }) => status === "approved");
+    const archived = entries.filter(({ status }) => status === "archived");
+    const item = (entry) => memoryItem(entry, { entries, faded, sceneId: null, actions: memoryActions(id, entry) });
+    const inForce = profileInForce(memories.profile);
+    const section = (version) => profileItem(version, entries, profileActions(id, version));
+    const addMemory = node("button", { type: "button", class: "secondary" }, `+ ${t("memories.add")}`);
+    addMemory.addEventListener("click", () => openMemoryForm(id, "memory"));
+    const addProfile = node("button", { type: "button", class: "secondary" }, `+ ${t("memories.add_to_profile")}`);
+    addProfile.addEventListener("click", () => openMemoryForm(id, "profile"));
+    const form = memoryForm && (memoryForm.kind === "memory" ? memoryEntryForm : profileForm)(id, memoryForm.item);
+    return node("div", { class: "editor-memories" },
+      pending ? node("p", { class: "notice" }, t("memories.pending_in_scene", { count: pending })) : null,
+      form ?? actions(addMemory, addProfile),
+      memorySection(t("common.who_now"), inForce.filter(({ person }) => person === null).map(section)),
+      memorySection(t("character.what_they_think"), inForce.filter(({ person }) => person !== null).map(section)),
+      memorySection(t("character.key_memories"), approved.filter(({ pinned }) => pinned).map(item)),
+      memorySection(t("character.memories"), approved.filter(({ pinned }) => !pinned).map(item)),
+      approved.length ? null : node("p", { class: "notice" }, t("character.no_memories")),
+      archived.length ? node("details", { class: "memory-group" },
+        node("summary", {}, `${t("character.archived_memories")} · ${archived.length}`),
+        node("ul", { class: "memory-list" }, archived.map(item))) : null);
+  }
+
+  function cancelMemoryForm() {
+    const cancel = node("button", { type: "button", class: "secondary" }, t("common.cancel"));
+    cancel.addEventListener("click", () => {
+      if (!leave()) return;
+      memoryForm = null;
+      render();
+    });
+    return cancel;
+  }
+
+  /** Edit a memory, or add one by hand, with a scene of the campaign where the character was and a reply in it. */
+  function memoryEntryForm(id, entry) {
+    const text = textarea(entry?.text, 3, { required: true, minlength: 8, maxlength: 500 });
+    const source = input(entry?.source ?? t("memories.firsthand"), { required: true, minlength: 5, maxlength: 300 });
+    const intensity = node("select", {}, ["light", "strong", "indelible"]
+      .map((value) => new Option(t(`memories.intensity_${value}`), value)));
+    intensity.value = entry?.intensity ?? "strong";
+    const scenes = state.sessions.filter((scene) => scene.campaign === campaign.id && scene.characters.includes(id))
+      .sort(byStoryDate);
+    const scene = node("select", {}, new Option(t("memories.no_scene"), ""), scenes.map((option) => new Option(
+      [option.date ? storyDateLabel(option.date) : "", sceneLabel(option.id)].filter(Boolean).join(" · "), option.id,
+    )));
+    const message = node("input", { type: "number", min: 1, step: 1, disabled: true });
+    scene.addEventListener("change", () => {
+      message.disabled = !scene.value;
+      if (!scene.value) message.value = "";
+    });
+    return formElement(() => {
+      const memory = { text: text.value.trim(), source: source.value.trim(), intensity: intensity.value };
+      if (entry) {
+        changeMemories(id, () => api(memoriesPath(id, `${encodeURIComponent(entry.id)}/text`), memory, "PUT"));
+        return;
+      }
+      const reply = message.value ? Number(message.value) - 1 : null;
+      changeMemories(id, () => api(memoriesPath(id, "manual"), { ...memory, session: scene.value || null, message: reply }));
+    },
+    node("h3", {}, t(entry ? "memories.edit" : "memories.add")),
+    field(t("common.memory"), text),
+    field(t("character.memory_source"), source),
+    field(t("memories.intensity"), intensity),
+    entry ? null : field(t("memories.scene"), scene, t("memories.scene_hint")),
+    entry ? null : field(t("memories.message"), message, t("memories.message_hint")),
+    actions(submitButton(t("common.save")), cancelMemoryForm()));
+  }
+
+  /** A profile section written by hand: a new version in force at once. */
+  function profileForm(id, version) {
+    const person = input(version?.person, { maxlength: 80 });
+    const bond = input(version?.bond, { maxlength: 40 });
+    const text = textarea(version?.text, 5, { required: true, minlength: 20, maxlength: 1000 });
+    return formElement(() => {
+      const who = person.value.trim() || null;
+      changeMemories(id, () => api(memoriesPath(id, "profile/manual"), {
+        person: who, bond: who ? bond.value.trim() : "", text: text.value.trim(),
+      }));
+    },
+    node("h3", {}, t(version ? "memories.edit_profile" : "memories.add_to_profile")),
+    field(t("character.profile_person"), person),
+    field(t("character.profile_bond"), bond),
+    field(t("character.profile_text"), text),
+    actions(submitButton(t("common.save")), cancelMemoryForm()));
+  }
+
   // Window
 
   dialog.addEventListener("cancel", (event) => {
@@ -704,6 +875,8 @@ function setupWorldEditor({ onChanged, openImages }) {
     changed = false;
     campaign = target;
     created = {};
+    memoryStates.clear();
+    memoryForm = null;
     onClose = closed;
     tab = "world";
     for (const key of Object.keys(selected)) delete selected[key];

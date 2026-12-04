@@ -4,7 +4,14 @@ import pytest
 
 from app.i18n import AppError
 from app.llm.provider import Settings
-from app.memories.archive import current_profile, memory_dir, memory_markdown, read_archive, read_memories, save_archive
+from app.memories.archive import (
+    current_profile,
+    memory_dir,
+    memory_markdown,
+    read_memories,
+    read_scene_archive,
+    save_archive,
+)
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence, ProfileVersion
 from app.memories.narrator import memory_context
 from app.memories.profiles import (
@@ -39,7 +46,7 @@ def scene(project, make_scene):
         approved_memory(scene, 1, "Milo Ferri ha restituito a Lia un lasciapassare smarrito"),
         approved_memory(scene, 2, "Milo Ferri ha aiutato Lia a riordinare l'archivio"),
     ])
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     return scene
 
 
@@ -76,7 +83,7 @@ def test_approved_profile_reaches_markdown_and_context(project, scene):
     ]))
     for version in endpoints["POST analyze"](scene.id).profile:
         endpoints["PUT {version_id}"](scene.id, version.id, ProfileReview(status="approved"))
-    markdown = (memory_dir(project, scene) / "memories.md").read_text()
+    markdown = (memory_dir(project, scene.cards, scene.character) / "memories.md").read_text()
     assert f"## Chi è ora\n\n{NOW}" in markdown
     assert f"## Cosa pensa di…\n\n### Milo Ferri\n\n{REGARD}" in markdown
     context = memory_context(project, scene, 1024, "it")
@@ -123,7 +130,7 @@ def test_editing_a_reviewed_profile_proposal_is_rejected(project, scene, status)
     with pytest.raises(AppError) as error:
         endpoints["PATCH {version_id}"](scene.id, version.id, ProfileEdit(text=NOW))
     assert error.value.status_code == 409
-    saved, = read_archive(project, scene).profile
+    saved, = read_scene_archive(project, scene).profile
     assert (saved.status, saved.text, saved.proposed_text) == (status, REGARD, None)
 
 
@@ -132,9 +139,9 @@ def test_undoing_an_approval_restores_the_previous_version(project, scene):
     endpoints["POST manual"](scene.id, ManualProfile(text="Lia è una guardia scrupolosa e riservata."))
     endpoints["POST manual"](scene.id, ManualProfile(text=NOW))
     state = read_memories(project, scene)
-    assert current_profile(read_archive(project, scene))[0].text == NOW
+    assert current_profile(read_scene_archive(project, scene))[0].text == NOW
     endpoints["PUT {version_id}"](scene.id, state.profile[-1].id, ProfileReview(status="pending"))
-    in_force = current_profile(read_archive(project, scene))
+    in_force = current_profile(read_scene_archive(project, scene))
     assert in_force[0].text == "Lia è una guardia scrupolosa e riservata."
 
 
@@ -146,11 +153,11 @@ def test_profile_needs_approved_memories(project, make_scene):
 
 
 def test_unchanged_section_is_rejected(project, scene):
-    archive = read_archive(project, scene)
+    archive = read_scene_archive(project, scene)
     archive.profile.append(ProfileVersion(
         id="v1", text=NOW, origin="manual", status="approved", created_at=datetime.now(UTC),
     ))
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     result = routes(project, profile_provider([
         {"section": "now", "person": "", "bond": "", "text": NOW, "memories": [1]},
     ]))["POST analyze"](scene.id)
@@ -213,17 +220,17 @@ def test_markdown_endpoint_matches_the_file(project, scene):
     router = memories_router(project, lambda: settings, lambda _profile: None)
     endpoint = next(route.endpoint for route in router.routes if route.path.endswith("/markdown"))
     text = endpoint(scene.id).markdown
-    assert text in (memory_dir(project, scene) / "memories.md").read_text()
+    assert text in (memory_dir(project, scene.cards, scene.character) / "memories.md").read_text()
     assert "\nMilo Ferri ha restituito a Lia un lasciapassare smarrito.\n" in text
 
 
 def regard_in_force(project, scene, cited):
-    archive = read_archive(project, scene)
+    archive = read_scene_archive(project, scene)
     archive.profile.append(ProfileVersion(
         id="v1", person="Milo Ferri", text=REGARD, memories=cited, origin="model", status="approved",
         created_at=datetime.now(UTC),
     ))
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
 
 
 def test_a_proposal_must_cite_a_memory_new_to_the_profile(project, scene):

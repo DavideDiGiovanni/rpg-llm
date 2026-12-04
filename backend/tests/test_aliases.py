@@ -52,7 +52,7 @@ def routes(project, provider):
 @pytest.fixture
 def scene(project, make_scene):
     scene = make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
-    save_archive(project, scene, MemoryArchive(
+    save_archive(project, scene.cards, scene.character, MemoryArchive(
         entries=[
             entry("m1", "Milo Ferri ha restituito a Lia un lasciapassare smarrito", scene),
             entry("m2", "Il viandante ha pagato il pedaggio a Lia", scene),
@@ -162,7 +162,7 @@ def test_names_by_hand_merges_and_conflicts(project, campaign, scene):
 
 def test_memories_with_an_alias_of_the_player_are_pertinent(project, campaign, make_scene):
     scene = make_scene([("Mi avvicino.", "*Lia ti guarda e sospira.*")])
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         entry("saved", "Il viandante ha salvato Lia dalle acque del fiume", scene),
         *[entry(f"routine{index}", f"Un mercante ha pagato il pedaggio numero {index} al ponte", scene)
           for index in range(30)],

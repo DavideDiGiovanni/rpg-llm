@@ -12,7 +12,7 @@ from app.i18n import Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_archive, save_archive, scene_view
+from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive, save_archive, scene_view
 from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemorySource, MemoryText, memory_id
 from app.memories.prompts import memory_style
 
@@ -142,7 +142,7 @@ def reorganize_router(
         with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
             with ARCHIVE_LOCK:
                 session = project.read(session_id)
-                archive = read_archive(project, session, character)
+                archive = read_scene_archive(project, session, character)
             candidates = reorganize_candidates(archive)
             unpinned = sum(entry.status == "approved" and not entry.pinned for entry in archive.entries)
             if len(candidates) < 2 or (request and request.automatic and unpinned <= AUTOMATIC_THRESHOLD):
@@ -158,11 +158,11 @@ def reorganize_router(
                 shorten_language=settings.language, collecting=settings.memory_data_collection,
             )
             with ARCHIVE_LOCK:
-                latest = read_archive(project, session, character)
+                latest = read_scene_archive(project, session, character)
                 outcomes = apply_proposals(analysis, candidates, latest, session_id, settings.memory_voice)
                 record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-                    save_archive(project, session, latest, character)
+                    save_archive(project, session.cards, character, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             archived = sum(outcome["kind"] == "archive" and outcome["outcome"] == "accepted" for outcome in outcomes)
             return MemoryAnalysisResult(

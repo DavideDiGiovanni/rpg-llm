@@ -1,8 +1,6 @@
-import json
 import re
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
-from hashlib import sha256
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter
@@ -17,8 +15,26 @@ from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, current_profile, locked_archive, read_archive, save_archive, scene_view
-from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemoryState, ProfileVersion
+from app.memories.archive import (
+    ARCHIVE_LOCK,
+    current_profile,
+    locked_archive,
+    read_scene_archive,
+    save_archive,
+    scene_view,
+)
+from app.memories.edits import add_profile_version
+from app.memories.models import (
+    Bond,
+    ManualProfile,
+    MemoryAnalysisResult,
+    MemoryArchive,
+    MemoryEntry,
+    MemoryState,
+    ProfileText,
+    ProfileVersion,
+    profile_version_id,
+)
 from app.training.collection import append_review
 from app.world.aliases import PersonView, add_placeholder, alias_owners, campaign_people, name_key, read_aliases
 from app.world.knowledge import prior_knowledge, public_face
@@ -30,8 +46,6 @@ PROFILE_MEMORY_LIMIT = 40
 RELATIVE_PERSON = re.compile(
     r"^(?i:(?:il|lo|la|i|gli|le|the)\s+)?(?i:mio|mia|miei|mie|tuo|tua|suo|sua|suoi|sue|my|your|his|her|their)\s+[^\W\d_A-ZÀ-Þ]",
 )
-ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=1000)]
-Bond = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 
 
 class ProfileProposal(BaseModel):
@@ -49,12 +63,6 @@ class ProfileAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     proposals: Annotated[list[ProfileProposal], Field(max_length=4)]
-
-
-class ManualProfile(BaseModel):
-    person: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
-    bond: Bond = ""
-    text: ProfileText
 
 
 class ProfileEdit(BaseModel):
@@ -110,11 +118,6 @@ def profile_messages(
     instructions = prompt_rules("profile", language, voice=prompt_text(f"profile.voice_{voice}", language))
     messages: list[ChatMessage] = json_request(instructions, sources)
     return messages, [entry.id for entry in approved]
-
-
-def profile_version_id(person: str | None, text: str, origin: str, bond: str | None = None) -> str:
-    parts = [person, text, origin, *([bond] if bond else [])]
-    return sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def card_bonds(project: Project, cards: CardSource, character: Slug) -> dict[str, str]:
@@ -227,7 +230,7 @@ def profiles_router(
         with CLAIMS.claim(key, session.campaign, "error.profile.update_running"):
             with ARCHIVE_LOCK:
                 session = project.read(session_id)
-                archive = read_archive(project, session, character)
+                archive = read_scene_archive(project, session, character)
             if not any(entry.status == "approved" for entry in archive.entries):
                 raise AppError("error.profile.no_approved_memories", status_code=422)
             # Without new memories the profile in force already says all they say.
@@ -251,27 +254,22 @@ def profiles_router(
                 shorten_language=settings.language, collecting=settings.memory_data_collection,
             )
             with ARCHIVE_LOCK:
-                latest = read_archive(project, session, character)
+                latest = read_scene_archive(project, session, character)
                 versions, outcomes = profile_versions(
                     analysis, memory_ids, latest, owners, settings.memory_voice, bonds,
                 )
                 record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 if versions:
                     latest.profile.extend(versions)
-                    save_archive(project, session, latest, character)
+                    save_archive(project, session.cards, character, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             return MemoryAnalysisResult(**scene_view(latest, session).model_dump(), rejected_proposals=rejected)
 
     @router.post("/manual")
     def edit_profile(session_id: Slug, edit: ManualProfile, character: Slug | None = None) -> MemoryState:
         with locked_archive(project, session_id, character) as (session, character, archive):
-            now = datetime.now(UTC)
-            archive.profile.append(ProfileVersion(
-                id=profile_version_id(edit.person, edit.text, f"manual {now.isoformat()}", edit.bond), person=edit.person,
-                text=edit.text, bond=(edit.bond or None) if edit.person else None, origin="manual", status="approved",
-                created_at=now,
-            ))
-            save_archive(project, session, archive, character)
+            add_profile_version(archive, edit.person, edit.text, edit.bond)
+            save_archive(project, session.cards, character, archive)
             state = scene_view(archive, session)
         if edit.person:
             add_placeholder(project, session.world, session.campaign, edit.person)
@@ -293,7 +291,7 @@ def profiles_router(
                 if review.status == "approved":
                     archive.profile.remove(version)
                     archive.profile.append(version)
-                save_archive(project, session, archive, character)
+                save_archive(project, session.cards, character, archive)
             state = scene_view(archive, session)
         if changed and version.origin == "model" and read_settings().memory_data_collection:
             append_review(
@@ -319,7 +317,7 @@ def profiles_router(
                     version.proposed_text = version.proposed_text or version.text
                     version.text = edit.text
                 version.bond = bond
-                save_archive(project, session, archive, character)
+                save_archive(project, session.cards, character, archive)
             return scene_view(archive, session)
 
     return router

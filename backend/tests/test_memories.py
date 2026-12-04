@@ -219,7 +219,7 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     analyze, review = endpoints(project, FakeProvider(first_batch_valid))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, EntryReview(status="approved"))
-    folder = memory_dir(project, scene)
+    folder = memory_dir(project, scene.cards, scene.character)
     assert f"\n{entry.text}.\n" in (folder / "memories.md").read_text()
     (folder / "notes.md").write_text("Lia ha una sorella al mulino.")
 
@@ -385,7 +385,7 @@ def test_memory_can_be_rewritten(project, make_scene):
     text = "Il viandante le ha chiesto un consiglio e lei lo ha mandato alla Taverna del Falco."
     state = rewrite(scene.id, entry.id, MemoryEdit(text=text, source="detto da Lia"))
     assert (state.entries[0].text, state.entries[0].proposed_text) == (text, entry.text)
-    assert f"\n{text}\n" in (memory_dir(project, scene) / "memories.md").read_text()
+    assert f"\n{text}\n" in (memory_dir(project, scene.cards, scene.character) / "memories.md").read_text()
     review(scene.id, entry.id, EntryReview(status="dismissed"))
     with pytest.raises(AppError):
         rewrite(scene.id, entry.id, MemoryEdit(text=text, source="detto da Lia"))
@@ -406,7 +406,7 @@ def test_editing_a_pending_memory_keeps_its_evidence_and_requires_a_fresh_approv
     updated = rewrite(scene.id, entry.id, edit).entries[0]
     assert (updated.status, updated.proposed_text, updated.evidence) == ("pending", entry.text, entry.evidence)
     assert updated.edited_by_hand
-    markdown = memory_dir(project, scene) / "memories.md"
+    markdown = memory_dir(project, scene.cards, scene.character) / "memories.md"
     assert edit.text not in markdown.read_text()
     for snapshot in (stale, stale.model_copy(update={"text": edit.text})):
         with pytest.raises(AppError) as error:
@@ -444,7 +444,7 @@ def approved(entry_id, text, scene):
 
 def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
     scene = make_scene([INSULT])
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         approved("insulto", "Il viandante ha insultato il re", scene),
         approved("cancello", "Lia ha chiuso il cancello del ponte", scene),
     ]))
@@ -484,7 +484,7 @@ def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
 
 def test_failed_unification_keeps_the_proposals(project, make_scene):
     scene = make_scene([INSULT])
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         approved("insulto", "Il viandante ha insultato il re", scene),
     ]))
     provider = FakeProvider(

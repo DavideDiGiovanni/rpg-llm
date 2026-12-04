@@ -4,7 +4,7 @@ import pytest
 
 from app.core.prompts import prompt_rules
 from app.llm.provider import Settings
-from app.memories.archive import memory_dir, read_archive, save_archive
+from app.memories.archive import memory_dir, read_scene_archive, save_archive
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence
 from app.memories.prompts import memory_style
 from app.memories.reorganize import MergeProposal, ReorganizeAnalysis, apply_proposals
@@ -33,7 +33,7 @@ def scene(project, make_scene):
             evidence=[MemoryEvidence(message_number=3, quote="Lia controlla l'incarico")],
         ),
     ])
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     return scene
 
 
@@ -76,16 +76,16 @@ def test_approved_rewrite_archives_the_old_wording_until_undone(project, scene):
     rewrite = proposed_rewrite(propose(scene.id))
     state = review(scene.id, rewrite.id, EntryReview(status="approved"))
     assert [(entry.id, entry.status) for entry in state.entries][:1] == [("m1", "archived")]
-    markdown = (memory_dir(project, scene) / "memories.md").read_text()
+    markdown = (memory_dir(project, scene.cards, scene.character) / "memories.md").read_text()
     assert f"\n{CLEAR}.\n" in markdown and ORIGINAL not in markdown
     state = review(scene.id, rewrite.id, EntryReview(status="pending"))
     assert state.entries[0].status == "approved"
 
 
 def test_a_rewrite_of_a_pinned_memory_stays_pinned(project, scene):
-    archive = read_archive(project, scene)
+    archive = read_scene_archive(project, scene)
     archive.entries[0].pinned = True
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
     propose, review = routes(project, rewrite_provider([{"number": 1, "text": CLEAR, "source": "detto da Milo Ferri"}]))
     rewrite = proposed_rewrite(propose(scene.id))
     state = review(scene.id, rewrite.id, EntryReview(status="approved"))
@@ -103,11 +103,11 @@ def test_examined_memories_are_not_sent_again(project, scene):
 
 
 def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
-    path = memory_dir(project, scene) / "memories.json"
+    path = memory_dir(project, scene.cards, scene.character) / "memories.json"
     data = json.loads(path.read_text())
     data["entries"][0]["rewrite"] = {"text": CLEAR, "source": "detto da Milo Ferri"}
     path.write_text(json.dumps(data))
-    archive = read_archive(project, scene)
+    archive = read_scene_archive(project, scene)
     assert [entry.merged_from for entry in archive.entries] == [[], ["m1"], []]
     assert archive.entries[1].text == CLEAR
 

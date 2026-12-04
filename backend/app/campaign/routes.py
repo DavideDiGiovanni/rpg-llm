@@ -81,7 +81,7 @@ def time_files(project: Project, session: Session, actions: list[OffscreenAction
         actors = action_actors(project, session)
         affected = {actors[action.who.casefold()] for action in actions if action.who.casefold() in actors}
         for character in sorted(affected):
-            memory = memory_dir(project, session, character)
+            memory = memory_dir(project, session.cards, character)
             paths.extend(memory / filename for filename in (MEMORY_FILE, MEMORY_PAGE))
     return paths
 

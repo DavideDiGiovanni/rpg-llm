@@ -58,7 +58,7 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
         id="m1", session=scene.id, message_numbers=[3], status="approved", source="vissuto in prima persona",
         text="Lia ha chiesto il pedaggio al viandante", evidence=[MemoryEvidence(message_number=3, quote="Lia risponde")],
     )])
-    save_archive(project, scene, archive)
+    save_archive(project, scene.cards, scene.character, archive)
 
     provider = GameProvider()
     app = create_app(project.root, lambda _profile: provider)

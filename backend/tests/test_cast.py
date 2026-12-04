@@ -41,7 +41,7 @@ def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene,
     project.create_cast_card(scene.cards, "# Berto\n\nCustode del ponte.")
     scene.add_character("berto", 2)
     project.save(scene)
-    save_archive(project, scene, MemoryArchive(entries=[
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         MemoryEntry(id=name, text=f"Lia ricorda il fatto {name}", source="vissuto in prima persona",
                              evidence=[], session=scene.id, message_numbers=[], status=status)
         for name, status in (("a", "approved"), ("b", "approved"), ("c", "pending"))
@@ -59,7 +59,7 @@ def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene,
 
 def test_sheet_shows_the_profile_in_force(project, campaign, make_scene):
     scene = make_scene([])
-    save_archive(project, scene, MemoryArchive(profile=[ProfileVersion(
+    save_archive(project, scene.cards, scene.character, MemoryArchive(profile=[ProfileVersion(
         id="p", text="Lia ora diffida dei viandanti.", origin="manual", status="approved",
         created_at="2026-01-01T00:00:00Z",
     )]))

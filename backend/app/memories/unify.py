@@ -8,7 +8,7 @@ from app.i18n import Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatProvider, GameProfile, MemoryVoice
 from app.llm.repetitions import ask_repetitions, check_repetitions
-from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_archive, save_archive
+from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive, save_archive
 from app.memories.checks import plain_source
 from app.memories.models import MemoryEntry, MemoryRepetition, MemoryUnification
 from app.memories.prompts import memory_style
@@ -57,7 +57,7 @@ def take_traits(entry: MemoryEntry, entries: list[MemoryEntry]) -> None:
 
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
-    provider_factory: Callable[[GameProfile], ChatProvider], character: Slug | None = None,
+    provider_factory: Callable[[GameProfile], ChatProvider], character: Slug,
     *, language: Language, collecting: bool = False, voice: MemoryVoice = "third",
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
@@ -66,7 +66,7 @@ def unify_memories(
     discard or join is a review event made by the app.
     """
     with ARCHIVE_LOCK:
-        archive = read_archive(project, session, character)
+        archive = read_scene_archive(project, session, character)
     scene_numbers: dict[str, int] = {}
 
     def describe(entry: MemoryEntry) -> dict[str, Any]:
@@ -90,7 +90,7 @@ def unify_memories(
     outcomes: list[dict[str, Any]] = []
     app_events: list[dict[str, Any]] = []
     with ARCHIVE_LOCK:
-        latest = read_archive(project, session, character)
+        latest = read_scene_archive(project, session, character)
         by_id = {entry.id: entry for entry in latest.entries}
         reasons = check_repetitions(unification.reply.repetitions, len(items), unification.first_new)
         for repetition, reason in zip(unification.reply.repetitions, reasons):
@@ -129,7 +129,7 @@ def unify_memories(
             outcomes.append({"numbers": [repetition.new, repetition.earlier], "kind": repetition.outcome,
                              "outcome": "accepted"})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-            save_archive(project, session, latest, character)
+            save_archive(project, session.cards, character, latest)
     record_analysis(project, {**unification.record, "proposals": outcomes}, collecting=collecting)
     for event in app_events:
         append_review(project, session=session.id, character=character, by="app", **event)

@@ -40,34 +40,16 @@ function setupMemories(onChanged) {
     }
   }
 
-  function profileInForce(profile) {
-    const inForce = new Map();
-    for (const version of profile) {
-      if (version.status !== "approved") continue;
-      const bond = version.bond || inForce.get(version.person)?.bond || null;
-      inForce.set(version.person, { ...version, bond });
-    }
-    return [...inForce.values()].sort((a, b) => (a.person !== null) - (b.person !== null)
-      || (a.person ?? "").localeCompare(b.person ?? "", locale));
-  }
-
-  function profileItem(view, version) {
-    const memories = view.data.entries.filter((entry) => version.memories.includes(entry.id)).map((entry) => entry.text);
-    return panelItem({
-      title: version.bond ? `${version.person} (${version.bond})` : version.person,
-      text: version.text,
-      note: version.origin === "manual" ? t("common.written_by_hand")
-        : memories.length ? t("memories.motivated_by", { memories: memories.join("; ") }) : t("memories.proposed_by_model"),
-      actions: [[t("common.edit"), () => openEditor(version)], [t("common.undo"), () => undoProfile(view, version)]],
-    });
+  function profileActions(view, version) {
+    return [[t("common.edit"), () => openEditor(version)], [t("common.undo"), () => undoProfile(view, version)]];
   }
 
   function renderProfile(view) {
     const inForce = profileInForce(view.data?.profile ?? []);
     fillSection(byId("profile-now"), inForce.filter(({ person }) => person === null)
-      .map((version) => profileItem(view, version)));
+      .map((version) => profileItem(version, view.data.entries, profileActions(view, version))));
     fillSection(byId("profile-people"), inForce.filter(({ person }) => person !== null)
-      .map((version) => profileItem(view, version)));
+      .map((version) => profileItem(version, view.data.entries, profileActions(view, version))));
   }
 
   function openEditor(version) {
@@ -100,51 +82,6 @@ function setupMemories(onChanged) {
     byId("memory-text").focus();
   }
 
-  function collapsible(label, children) {
-    const details = document.createElement("details");
-    details.className = "memory-evidence memory-citations";
-    const title = document.createElement("summary");
-    title.textContent = label;
-    details.append(title, ...children);
-    return details;
-  }
-
-  function citations(entry) {
-    return entry.evidence?.length ? collapsible(t("common.citations"), citationLines(entry.evidence)) : null;
-  }
-
-  function citationLines(evidence) {
-    return evidence.map(({ message_number, quote }) => {
-      const reference = document.createElement("p");
-      const citation = document.createElement("q");
-      citation.textContent = quote;
-      reference.append(`${t("common.message", { number: message_number })} · `, citation);
-      return reference;
-    });
-  }
-
-  function mergedSources(view, entry) {
-    const sources = view.data.entries.filter(({ id }) => entry.merged_from.includes(id));
-    return collapsible(t("memories.original_memories"), sources.flatMap((source) => {
-      const original = document.createElement("p");
-      original.textContent = source.text;
-      return [original, ...citationLines(source.evidence)];
-    }));
-  }
-
-  function memoryOrigin(view, entry) {
-    if (entry.origin === "offscreen") {
-      return [t("common.offscreen"), recordedDayLabel(entry)].filter(Boolean).join(" · ");
-    }
-    if (entry.origin === "merge") return t("memories.merge_of", { count: entry.merged_from.length });
-    const references = entry.message_numbers;
-    const excerpt = references.length === 1
-      ? t("common.message", { number: references[0] })
-      : t("memories.messages", { numbers: references.join(", ") });
-    const place = entry.session === view.id ? excerpt : t("memories.other_scene", { excerpt: excerpt.toLowerCase() });
-    return entry.origin === "manual" ? `${t("memories.origin_manual")} · ${place}` : place;
-  }
-
   function memoryActions(view, entry) {
     if (entry.status === "archived") return [[t("memories.restore"), () => changeMemory(view, entry, "approved")]];
     return [
@@ -157,14 +94,9 @@ function setupMemories(onChanged) {
     ];
   }
 
-  function memoryItem(view, entry) {
-    const faded = view.data.faded.includes(entry.id) ? ` · ${t("memories.faded")}` : "";
-    const marks = entry.edited_by_hand || entry.proposed_text ? ` · ${t("memories.edited_by_hand")}` : "";
-    return panelItem({
-      text: entry.text,
-      note: `${entry.source} · ${intensityLabel(entry)}${faded} · ${memoryOrigin(view, entry)}${marks}`,
-      extra: entry.origin === "merge" ? mergedSources(view, entry) : citations(entry),
-      actions: memoryActions(view, entry),
+  function memoryEntry(view, entry) {
+    return memoryItem(entry, {
+      entries: view.data.entries, faded: view.data.faded, sceneId: view.id, actions: memoryActions(view, entry),
     });
   }
 
@@ -190,11 +122,11 @@ function setupMemories(onChanged) {
         onChanged(view.id);
       },
     ));
-    fillSection(byId("pinned-memories"), approved.filter(({ pinned }) => pinned).map((entry) => memoryItem(view, entry)));
-    fillSection(byId("approved-memories"), approved.filter(({ pinned }) => !pinned).map((entry) => memoryItem(view, entry)));
+    fillSection(byId("pinned-memories"), approved.filter(({ pinned }) => pinned).map((entry) => memoryEntry(view, entry)));
+    fillSection(byId("approved-memories"), approved.filter(({ pinned }) => !pinned).map((entry) => memoryEntry(view, entry)));
     byId("memory-empty").hidden = !view.data || Boolean(approved.length || pending.length);
     fillGroup(byId("archived-memories"), entries.filter(({ status }) => status === "archived")
-      .map((entry) => memoryItem(view, entry)));
+      .map((entry) => memoryEntry(view, entry)));
     renderProfile(view);
     updateStatus(view);
   }

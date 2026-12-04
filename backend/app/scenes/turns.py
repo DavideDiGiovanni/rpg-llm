@@ -13,7 +13,7 @@ from app.core.storage import Project, without_title
 from app.i18n import Language
 from app.llm.provider import Settings
 from app.llm.tokens import text_tokens
-from app.memories.archive import current_profile, faded, read_archive, sentence
+from app.memories.archive import current_profile, faded, read_scene_archive, sentence
 from app.memories.models import MemoryEntry, ProfileVersion
 from app.memories.narrator import memory_context
 from app.world.aliases import PersonView, alias_pattern, campaign_people, read_aliases
@@ -125,7 +125,7 @@ def person_block(
 
 def who_is_here(project: Project, session: Session, character: Slug, language: Language) -> tuple[str, set[Slug]]:
     """The NPC's section on each other person present, and the ids of the profile sections and memories it holds."""
-    archive = read_archive(project, session, character)
+    archive = read_scene_archive(project, session, character)
     known = KnownSources(
         profile=[version for version in current_profile(archive) if version.person is not None],
         relations=project.card_data(session.cards, character).relations,

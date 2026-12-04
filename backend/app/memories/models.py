@@ -1,3 +1,4 @@
+import json
 import re
 from hashlib import sha256
 from typing import Annotated, Any, Literal, Self
@@ -100,7 +101,8 @@ class MemoryEntry(MemoryProposal):
     id: Slug
     # Off-screen and merged memories have no transcript evidence of their own.
     evidence: Annotated[list[MemoryEvidence], Field(max_length=3)]
-    session: Slug
+    # None for a memory written by hand with no scene.
+    session: Slug | None
     message_numbers: list[int]
     origin: Literal["scene", "offscreen", "merge", "manual"] = "scene"
     # Memories from before intensities, and off-screen actions, never fade.
@@ -205,13 +207,28 @@ class EntryReview(BaseModel):
 
 
 class ManualMemory(BaseModel):
-    """A memory the player adds by hand, with a quote from the narrator reply in which the NPC lives the fact."""
+    """A memory the player adds by hand.
 
-    message: NonNegativeInt
-    quote: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=STORED_QUOTE_LENGTH)]
+    It may name a scene of the campaign and, in it, a reply in which the character lives the fact, with a quote from
+    it; the scene's panel always gives reply and quote, the Campaign window never a quote.
+    """
+
+    session: Slug | None = None
+    message: NonNegativeInt | None = None
+    quote: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=STORED_QUOTE_LENGTH)] | None = None
     text: MemoryText
     source: MemorySource
     intensity: Intensity
+
+
+ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=1000)]
+Bond = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
+
+
+class ManualProfile(BaseModel):
+    person: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
+    bond: Bond = ""
+    text: ProfileText
 
 
 class PinRequest(BaseModel):
@@ -225,6 +242,11 @@ def rewrite_entry(memory: MemoryEntry, text: str, source: str, voice: MemoryVoic
         "merged_from": [memory.id], "status": "pending", "pinned": False, "proposed_text": None,
         "archive_reason": None, "voice": voice,
     })
+
+
+def profile_version_id(person: str | None, text: str, origin: str, bond: str | None = None) -> str:
+    parts = [person, text, origin, *([bond] if bond else [])]
+    return sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
 def memory_id(text: str) -> str:

@@ -1,36 +1,59 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
+from pydantic import BaseModel
 
-from app.core.models import Slug, scene_character
+from app.core.models import Campaign, Slug, scene_character
 from app.core.schemas import MarkdownText
 from app.core.storage import Project
+from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.memories.archive import (
     ARCHIVE_LOCK,
     archive_markdown,
+    archive_view,
     locked_archive,
     read_archive,
     read_memories,
+    read_scene_archive,
     save_archive,
     scene_view,
+)
+from app.memories.edits import (
+    add_memory,
+    add_profile_version,
+    delete_memory,
+    delete_profile_section,
+    edit_text,
+    keep_or_archive,
+    manual_memory,
+    record_archiving,
+    record_review,
+    set_pinned,
 )
 from app.memories.models import (
     EntryReview,
     ManualMemory,
+    ManualProfile,
     MemoryAnalysisResult,
+    MemoryArchive,
     MemoryEdit,
-    MemoryEntry,
-    MemoryEvidence,
     MemoryState,
     PinRequest,
-    memory_id,
 )
 from app.memories.review import change_status, find_entry
 from app.memories.scene_analysis import analyze_scene_memories
-from app.scenes.transcript import STORED_QUOTE_LENGTH, locate_quote
-from app.training.collection import DismissReason, append_review
+from app.training.collection import append_review
+from app.world.aliases import add_placeholder
+
+
+class KeptStatus(BaseModel):
+    """Archive an approved memory, or restore an archived one."""
+
+    status: Literal["approved", "archived"]
 
 
 def memories_router(
@@ -38,22 +61,6 @@ def memories_router(
     provider_factory: Callable[[GameProfile], ChatProvider],
 ) -> APIRouter:
     router = APIRouter(prefix="/api/sessions/{session_id}/memories")
-
-    def record_review(
-        entry: MemoryEntry, character: Slug, decision: str, reason: DismissReason | None = None,
-    ) -> None:
-        """Write a tester's review of a proposal from the memory analysis, or of a merge, while collecting training data.
-
-        A merge comes from Improve memories or Reorganize memories; the analysis proposals carry no task.
-        """
-        if entry.origin not in ("scene", "merge") or not read_settings().memory_data_collection:
-            return
-        task = {"task": "merge"} if entry.origin == "merge" else {}
-        append_review(
-            project, session=entry.session, character=character, entry_id=entry.id, by="tester", decision=decision, **task,
-            reason=reason, model_text=entry.proposed_text or entry.text, text=entry.text, source=entry.source,
-            intensity=entry.intensity, flagged_by=entry.flagged_by,
-        )
 
     @router.get("")
     def get_memories(session_id: Slug, character: Slug | None = None) -> MemoryState:
@@ -66,8 +73,8 @@ def memories_router(
         character = scene_character(session, character)
         if character is None:
             return MarkdownText(markdown="")
-        archive = read_archive(project, session, character)
-        return MarkdownText(markdown=archive_markdown(project, session, archive, read_settings().language, character))
+        archive = read_scene_archive(project, session, character)
+        return MarkdownText(markdown=archive_markdown(project, session.cards, character, archive, read_settings().language))
 
     @router.post("/analyze")
     def analyze_memories(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:
@@ -91,39 +98,24 @@ def memories_router(
                     raise AppError("error.memories.already_reviewed", status_code=409)
                 previous = entry.status
                 change_status(archive, entry, review.status)
-                save_archive(project, session, archive, character)
-                record_review(entry, character, review.status, review.reason if review.status == "dismissed" else None)
-                if "archived" in (previous, review.status) and read_settings().memory_data_collection:
-                    # Archiving and restoring settle the archivings proposed by Reorganize memories.
-                    append_review(
-                        project, session=entry.session, character=character, entry_id=entry.id, by="tester",
-                        decision=review.status, task="archive",
-                    )
+                save_archive(project, session.cards, character, archive)
+                settings = read_settings()
+                reason = review.reason if review.status == "dismissed" else None
+                record_review(project, settings, entry, character, review.status, reason)
+                if "archived" in (previous, review.status):
+                    record_archiving(project, settings, entry, character, review.status)
             return scene_view(archive, session)
 
     @router.post("/manual")
-    def add_memory(session_id: Slug, memory: ManualMemory, character: Slug | None = None) -> MemoryState:
-        with ARCHIVE_LOCK:
-            session = project.read(session_id)
-            character = scene_character(session, character, required=True)
-            start = session.character_starts.get(character, 0)
-            end = session.character_exits.get(character, len(session.messages))
-            if not start <= memory.message < end or not session.messages[memory.message].narrated:
-                raise AppError("error.memories.manual_message", status_code=422)
-            passage = locate_quote(memory.quote, session.messages[memory.message].content)
-            if passage is None:
-                raise AppError("error.memories.manual_quote", status_code=422)
-            archive = read_archive(project, session, character)
-            entry = MemoryEntry(
-                text=memory.text, source=memory.source, intensity=memory.intensity,
-                evidence=[MemoryEvidence(message_number=memory.message + 1, quote=passage[:STORED_QUOTE_LENGTH])],
-                id=memory_id(memory.text), session=session.id, message_numbers=[memory.message + 1],
-                story_date=session.date_at(memory.message + 1), origin="manual", status="approved",
-            )
-            if any(existing.id == entry.id for existing in archive.entries):
-                raise AppError("error.memories.manual_duplicate", status_code=409)
-            archive.entries.append(entry)
-            save_archive(project, session, archive, character)
+    def add_manual_memory(session_id: Slug, memory: ManualMemory, character: Slug | None = None) -> MemoryState:
+        if memory.message is None:
+            raise AppError("error.memories.manual_message", status_code=422)
+        if memory.quote is None:
+            raise AppError("error.memories.manual_quote", status_code=422)
+        with locked_archive(project, session_id, character) as (session, character, archive):
+            entry = manual_memory(memory, character, session, session.date)
+            add_memory(archive, entry)
+            save_archive(project, session.cards, character, archive)
             if read_settings().memory_data_collection:
                 append_review(
                     project, session=session.id, character=character, entry_id=entry.id, by="tester",
@@ -137,36 +129,113 @@ def memories_router(
         session_id: Slug, entry_id: Slug, request: PinRequest, character: Slug | None = None,
     ) -> MemoryState:
         with locked_archive(project, session_id, character) as (session, character, archive):
-            entry = find_entry(archive, entry_id)
-            if entry.status != "approved":
-                raise AppError("error.memories.pin_only_approved", status_code=409)
-            if entry.pinned != request.pinned:
-                entry.pinned = request.pinned
-                save_archive(project, session, archive, character)
+            if set_pinned(archive, entry_id, request.pinned):
+                save_archive(project, session.cards, character, archive)
             return scene_view(archive, session)
 
     @router.put("/{entry_id}/text")
     def edit_memory(session_id: Slug, entry_id: Slug, edit: MemoryEdit, character: Slug | None = None) -> MemoryState:
         with locked_archive(project, session_id, character) as (session, character, archive):
-            entry = find_entry(archive, entry_id)
-            if edit.only_pending and entry.status != "pending":
-                raise AppError("error.proposal.not_pending", status_code=409)
-            if entry.status == "dismissed":
-                raise AppError("error.proposal.dismissed", status_code=409)
-            if edit.expected is not None and not (entry.matches_content(edit.expected) or entry.matches_content(edit)):
-                raise AppError("error.proposal.changed", status_code=409)
-            changed = False
-            if (entry.text, entry.source) != (edit.text, edit.source):
-                entry.proposed_text = entry.proposed_text or entry.text
-                entry.text, entry.source = edit.text, edit.source
-                changed = True
-            if edit.intensity is not None and edit.intensity != entry.intensity:
-                entry.intensity = edit.intensity
-                changed = True
-            if changed:
-                entry.edited_by_hand = True
-                save_archive(project, session, archive, character)
-                record_review(entry, character, "edited")
+            entry = edit_text(archive, entry_id, edit)
+            if entry is not None:
+                save_archive(project, session.cards, character, archive)
+                record_review(project, read_settings(), entry, character, "edited")
             return scene_view(archive, session)
+
+    return router
+
+
+def campaign_memories_router(project: Project, read_settings: Callable[[], Settings]) -> APIRouter:
+    """The memories and profile of any character of a campaign, the one played included, with or without a scene.
+
+    Pending proposals are reviewed in the scene: here memories are only edited, pinned, archived, deleted and added.
+    """
+    router = APIRouter(prefix="/api/campaigns/{campaign_id}/characters/{character}/memories")
+
+    @contextmanager
+    def campaign_archive(campaign_id: Slug, character: Slug) -> Iterator[tuple[Campaign, MemoryArchive]]:
+        with ARCHIVE_LOCK:
+            campaign = project.campaign(campaign_id)
+            if not project.card_path(campaign.cards, character).is_file():
+                raise AppError("error.portrait.owner_not_found", status_code=404)
+            yield campaign, read_archive(project, campaign.cards, character)
+
+    def today(campaign: Campaign) -> StoryDate:
+        """The date of the open scene, else the campaign's: memories fade by it, and those added by hand take it."""
+        scene = project.open_scene(campaign.id)
+        return scene.date if scene and scene.date else campaign.date
+
+    def view(campaign: Campaign, archive: MemoryArchive) -> MemoryState:
+        return archive_view(archive, today(campaign))
+
+    def saved(campaign: Campaign, character: Slug, archive: MemoryArchive) -> MemoryState:
+        save_archive(project, campaign.cards, character, archive)
+        return view(campaign, archive)
+
+    @router.get("")
+    def get_memories(campaign_id: Slug, character: Slug) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            return view(campaign, archive)
+
+    @router.put("/{entry_id}/text")
+    def edit_memory(campaign_id: Slug, character: Slug, entry_id: Slug, edit: MemoryEdit) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            entry = edit_text(archive, entry_id, edit)
+            if entry is None:
+                return view(campaign, archive)
+            state = saved(campaign, character, archive)
+            record_review(project, read_settings(), entry, character, "edited")
+            return state
+
+    @router.put("/{entry_id}/pin")
+    def pin_memory(campaign_id: Slug, character: Slug, entry_id: Slug, request: PinRequest) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            if set_pinned(archive, entry_id, request.pinned):
+                return saved(campaign, character, archive)
+            return view(campaign, archive)
+
+    @router.put("/{entry_id}")
+    def archive_memory(campaign_id: Slug, character: Slug, entry_id: Slug, request: KeptStatus) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            entry = keep_or_archive(archive, entry_id, request.status == "archived")
+            if entry is None:
+                return view(campaign, archive)
+            state = saved(campaign, character, archive)
+            record_archiving(project, read_settings(), entry, character, request.status)
+            return state
+
+    @router.delete("/{entry_id}")
+    def remove_memory(campaign_id: Slug, character: Slug, entry_id: Slug) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            delete_memory(archive, entry_id)
+            return saved(campaign, character, archive)
+
+    @router.post("/manual", status_code=status.HTTP_201_CREATED)
+    def add_manual_memory(campaign_id: Slug, character: Slug, memory: ManualMemory) -> MemoryState:
+        if memory.quote is not None:
+            raise AppError("error.memories.manual_quote", status_code=422)
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            scene = None
+            if memory.session is not None:
+                scene = project.read(memory.session)
+                if scene.campaign != campaign.id:
+                    raise AppError("error.scene.not_found", status_code=404)
+            add_memory(archive, manual_memory(memory, character, scene, today(campaign)))
+            return saved(campaign, character, archive)
+
+    @router.post("/profile/manual", status_code=status.HTTP_201_CREATED)
+    def add_profile(campaign_id: Slug, character: Slug, edit: ManualProfile) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            add_profile_version(archive, edit.person, edit.text, edit.bond)
+            state = saved(campaign, character, archive)
+        if edit.person:
+            add_placeholder(project, campaign.world, campaign.id, edit.person)
+        return state
+
+    @router.delete("/profile/sections")
+    def remove_profile_section(campaign_id: Slug, character: Slug, person: str | None = None) -> MemoryState:
+        with campaign_archive(campaign_id, character) as (campaign, archive):
+            delete_profile_section(archive, person or None)
+            return saved(campaign, character, archive)
 
     return router

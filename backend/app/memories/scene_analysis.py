@@ -9,7 +9,7 @@ from app.i18n import AppError, Language
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatProvider, GameProfile, MemoryVoice
 from app.memories.analysis import analyze
-from app.memories.archive import ARCHIVE_LOCK, read_archive, read_memories, save_archive, scene_view
+from app.memories.archive import ARCHIVE_LOCK, read_memories, read_scene_archive, save_archive, scene_view
 from app.memories.batches import MemoryLog
 from app.memories.checks import plain_source
 from app.memories.models import MemoryAnalysisResult
@@ -123,7 +123,7 @@ def analyze_scene_memories(
                 latest = project.read(session_id)
                 if scene_changed(latest, session, character, joined_at, stop):
                     raise AppError("error.memories.scene_changed", status_code=409)
-                current = read_archive(project, latest, character)
+                current = read_scene_archive(project, latest, character)
                 if current.analyzed.get(session_id, 0) != checkpoint:
                     raise AppError("error.memories.scene_changed", status_code=409)
                 known_ids = {entry.id for entry in current.entries}
@@ -133,7 +133,7 @@ def analyze_scene_memories(
                 current.entries.extend(fresh)
                 added.update(entry.id for entry in fresh)
                 current.analyzed[session_id] = checkpoint = batch.end
-                save_archive(project, latest, current, character)
+                save_archive(project, latest.cards, character, current)
             rejected += batch.rejected
         rejected += unify_memories(
             project, latest, npc, added, profile, provider_factory, character,
@@ -141,5 +141,5 @@ def analyze_scene_memories(
             voice=voice,
         )
         with ARCHIVE_LOCK:
-            current = read_archive(project, latest, character)
+            current = read_scene_archive(project, latest, character)
         return MemoryAnalysisResult(**scene_view(current, latest).model_dump(), rejected_proposals=rejected)

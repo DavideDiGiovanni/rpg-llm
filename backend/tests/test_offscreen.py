@@ -8,7 +8,7 @@ from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ProviderError, Settings
 from app.main import create_app
-from app.memories.archive import read_archive
+from app.memories.archive import read_scene_archive
 from app.world.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, apply_offscreen, propose_offscreen
 from app.world.state import facts_in_force, read_world
 from tests.conftest import JsonProvider, all_routes
@@ -84,7 +84,7 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
     assert request["weather_on_arrival"] == campaign.weather(campaign.date).label()
     apply_offscreen(project, scene, plan, language="it")
     assert read_world(project, scene).events[-1].story_date == campaign.date
-    assert read_archive(project, scene).entries[-1].story_date == campaign.date
+    assert read_scene_archive(project, scene).entries[-1].story_date == campaign.date
 
 
 def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(project, make_scene):
@@ -105,7 +105,7 @@ def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(projec
     assert [(fact.subject, fact.text) for fact in facts_in_force(world)] == [
         ("Lia", "Lia è a casa del padre, con il braccio fasciato."),
     ]
-    memories = read_archive(project, scene)
+    memories = read_scene_archive(project, scene)
     assert [(entry.text, entry.day, entry.status, entry.evidence) for entry in memories.entries] == [
         ("Lia è tornata a casa del padre.", 3, "approved", []),
     ]
@@ -131,7 +131,7 @@ def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_
     world = read_world(project, scene)
     assert world.events[-1].text == text
     assert facts_in_force(world)[0].text == situation
-    assert read_archive(project, scene).entries[-1].text == text
+    assert read_scene_archive(project, scene).entries[-1].text == text
 
 
 def test_offscreen_actions_can_be_turned_off_for_a_campaign(project, campaign):
@@ -183,7 +183,7 @@ def test_offscreen_preview_can_be_retried_before_closing(project, campaign, make
     ))
     assert ended.session.closed and ended.campaign.date == StoryDate(day=3)
     assert read_world(project, scene).events[-1].story_date == ended.campaign.date
-    assert read_archive(project, scene).entries[-1].story_date == ended.campaign.date
+    assert read_scene_archive(project, scene).entries[-1].story_date == ended.campaign.date
 
 
 def test_failed_next_opening_allows_trying_end_scene_again(project, campaign, make_scene):
@@ -277,5 +277,5 @@ def test_failed_time_write_restores_campaign_scene_and_actions(project, campaign
         routes(project)["/api/sessions/{session_id}/end"](scene.id, advance)
 
     assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
-    assert read_world(project, scene).events == [] and read_archive(project, scene).entries == []
+    assert read_world(project, scene).events == [] and read_scene_archive(project, scene).entries == []
     assert list_checkpoints(project, campaign) == []

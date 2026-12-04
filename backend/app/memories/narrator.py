@@ -8,7 +8,7 @@ from app.core.prompts import prompt_text
 from app.core.storage import Project
 from app.i18n import Language
 from app.llm.tokens import fill_budget
-from app.memories.archive import current_profile, faded, memory_markdown, read_archive
+from app.memories.archive import current_profile, faded, memory_markdown, read_scene_archive
 from app.memories.models import MemoryEntry, ProfileVersion
 from app.scenes.focus import SceneFocus, scene_focus
 from app.world.aliases import campaign_people, read_aliases
@@ -69,7 +69,7 @@ def memory_context(
     for character in session.present_characters() if characters is None else characters:
         try:
             npc = project.npc_name(session, character)
-            archive = read_archive(project, session, character)
+            archive = read_scene_archive(project, session, character)
             notes = project.npc_notes(session, character)
         except (OSError, ProjectDataError) as error:
             logger.warning("Could not load memories for %s in scene %s. %s", character, session.id, error)
