@@ -72,12 +72,14 @@ CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 class TimeAdvance(BaseModel):
     """How much story time passes when a scene ends."""
 
-    # Some time always passes: two scenes of a campaign never share a story date.
-    kind: Literal["stesso_giorno", "giorni"]
+    # "nessuno" keeps the date, so several scenes in a row can share the same moment.
+    kind: Literal["nessuno", "stesso_giorno", "giorni"]
     days: PositiveInt = 1
     moment: Moment = "mattina"
 
     def apply(self, date: StoryDate) -> StoryDate:
+        if self.kind == "nessuno":
+            return date
         if self.kind == "giorni":
             return date.advance(self.days, self.moment)
         if MOMENTS.index(self.moment) <= MOMENTS.index(date.moment):
@@ -459,10 +461,6 @@ class ProjectDataError(AppError):
 
 class MissingFile(AppError, FileNotFoundError):
     status_code = 404
-
-
-class StoryDateTaken(AppError):
-    status_code = 409
 
 
 class SceneClosed(AppError):

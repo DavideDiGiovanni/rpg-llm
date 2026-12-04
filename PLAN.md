@@ -28,6 +28,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To verify in play:** the inner life of the NPCs (ambition, goals, fears, commitments), added on 2026-12-03, in the **World** window, in the draft of **New NPCs** and in the NPCs' turns.
 - **To verify in play:** the **Reply length** option in **Options → Models** (brief, balanced, descriptive), added on 2026-12-04: it picks the length rules of the narrator, in both modes, and of the characters' turns ([Saves and options](docs/design/saves-and-options.md#options)).
 - **To try in the browser:** the **Options** window and importing on another PC.
+- **To try in the browser:** **No time skip** in the Time step of **End scene**, added on 2026-12-04: the next scene opens at the same moment, without **Meanwhile** ([Scenes and time](docs/design/scenes-and-time.md)).
 
 ## Next phases
 
@@ -145,6 +146,7 @@ Design: [memories.md](docs/design/memories.md).
 
 - To verify in play: whether a meeting in a place unusual for the NPC reliably becomes a memory that also says how it went, for example «Aveline ha incontrato Lasher nel Bosco Antico e ha rifiutato la sua scorta».
 - To do if the variant is confirmed: move off-screen actions and memories added by hand to the first person; propose the conversion of third-person archives, approved like the other proposals; show the NPC's memories on its card as personal experience.
+- To design with the improved memory management, raised on 2026-12-04: **parallel scenes**. **End scene** may leave the story time unchanged, so several scenes can be played at the same moment. The first time advance after them, with its **Meanwhile** step and the updates, must take every one of those scenes into account, not only the last one played.
 - **Linking people mentioned in a memory**:
   - Planned. A memory can link each mention to a person in the campaign, using the person's identifier. The app generates a Markdown link to the character card, when available, using the name or description in the memory as its label. For example, Eleonora's «Nessel» and «the master merchant» can both open Borwick's `card.md`. The text keeps Eleonora's wording and point of view.
   - Link unambiguous approved aliases automatically. In the review and editing views for pending and approved memories, show **Person referred to** for each mention. Suggest Borwick when «Nessel» is a unique surname match. The player can confirm the suggestion, choose another person or leave the mention unresolved, with the source quote visible.

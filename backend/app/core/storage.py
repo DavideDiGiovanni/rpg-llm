@@ -45,7 +45,6 @@ from app.core.models import (
     Session,
     SessionSummary,
     Slug,
-    StoryDateTaken,
     TimeAdvance,
     Verbosity,
     WorldEntry,
@@ -780,8 +779,6 @@ class Project:
             self.read_card(campaign.cards, "characters", character)
         player = selection.player or campaign.player
         self.read_card(campaign.cards, "players", player)
-        if any(scene.campaign == campaign.id and scene.date == campaign.date for scene in self.summaries()):
-            raise StoryDateTaken("error.scene.date_taken", date=partial(story_date_text, date=campaign.date))
         session = Session(
             **selection.model_dump(exclude={"player"}),
             world=campaign.world,

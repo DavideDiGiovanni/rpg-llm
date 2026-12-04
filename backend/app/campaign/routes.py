@@ -4,10 +4,10 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from shutil import rmtree
-from typing import Annotated
+from typing import Annotated, Self
 
 from fastapi import APIRouter, status
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from app.campaign.checkpoints import checkpoints_dir, save_checkpoint
 from app.core.models import (
@@ -51,6 +51,12 @@ class TimeProgress(TimeSkip):
     since: StoryDate | None = None
     expected_updated_at: AwareDatetime | None = None
     actions: Annotated[list[OffscreenAction], Field(max_length=NOTE_LIMIT)] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_time_passes(self) -> Self:
+        if self.kind == "nessuno" and (self.actions or self.note):
+            raise ValueError("off-screen actions and a time note need some time to pass")
+        return self
 
 
 class EndSceneProgress(TimeProgress):

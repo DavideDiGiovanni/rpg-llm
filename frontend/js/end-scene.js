@@ -58,17 +58,22 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     } catch { /* The wizard is usable without browser storage. */ }
   }
 
+  // Off-screen actions need some time to pass.
+  function meanwhile(time = draft.time) {
+    return time.enabled && time.advance.kind !== "nessuno";
+  }
+
   function canVisit(step) {
     if (!mode.steps.includes(step)) return false;
-    if (step === "offscreen") return draft.time.enabled && draft.time.valid;
-    if (step === "next") return draft.time.valid && (!draft.time.enabled || draft.reviewed);
+    if (step === "offscreen") return meanwhile() && draft.time.valid;
+    if (step === "next") return draft.time.valid && (!meanwhile() || draft.reviewed);
     return true;
   }
 
   function updateSteps() {
     for (const item of stepList.children) {
       const step = item.dataset.step;
-      item.hidden = !mode.steps.includes(step) || (step === "offscreen" && !draft.time.enabled);
+      item.hidden = !mode.steps.includes(step) || (step === "offscreen" && !meanwhile());
       const button = item.querySelector("button");
       button.disabled = !canVisit(step);
       if (step === draft.step) button.setAttribute("aria-current", "step");
@@ -396,14 +401,16 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const time = draft.time;
     offscreenToggle.closest("label").hidden = !hasScene;
     offscreenToggle.checked = hasScene && (time?.enabled ?? current.offscreen ?? true);
-    byId("end-note-label").hidden = noteField.hidden = !hasScene;
     noteField.value = time?.note ?? "";
     byId("end-time-question").textContent = mode.question;
-    // Some time always passes; after the night only a later day is left.
+    // Only a scene that ends may keep the time; after the night, time passing means a later day.
     const next = MOMENTS[MOMENTS.indexOf(current?.date?.moment) + 1];
     const sameDay = dialog.querySelector("input[name=end-time][value=stesso_giorno]");
     sameDay.disabled = !next;
-    const kind = time?.advance.kind ?? (next ? "stesso_giorno" : "giorni");
+    const noTime = dialog.querySelector("input[name=end-time][value=nessuno]");
+    noTime.disabled = noTime.closest("label").hidden = mode !== modes.end;
+    const kind = time && !(time.advance.kind === "nessuno" && noTime.disabled)
+      ? time.advance.kind : (next ? "stesso_giorno" : "giorni");
     dialog.querySelector(`input[name=end-time][value=${kind}]`).checked = true;
     days.value = time?.days ?? "1";
     updateTimeFields(time?.advance.moment);
@@ -419,16 +426,22 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     const advance = timeAdvance();
     const laterDay = advance.kind === "giorni";
     const preview = byId("end-next-date");
-    preview.hidden = !current || (laterDay && !days.validity.valid);
+    preview.hidden = !current || advance.kind === "nessuno" || (laterDay && !days.validity.valid);
     if (preview.hidden) return;
     const dayIndex = storyDayIndex(current) + (laterDay ? advance.days : 0);
     preview.textContent = t("end_scene.new_date", { date: storyDateLabel(storyDateAt(dayIndex, advance.moment)) });
   }
 
   function updateTimeFields(chosenMoment) {
-    const sameDay = timeAdvance().kind === "stesso_giorno";
+    const { kind } = timeAdvance();
+    const sameDay = kind === "stesso_giorno";
+    const passes = kind !== "nessuno";
+    const hasScene = mode !== modes.campaign;
     const currentMoment = MOMENTS.indexOf(campaign()?.date?.moment);
-    byId("end-days-field").hidden = sameDay;
+    byId("end-days-field").hidden = kind !== "giorni";
+    byId("end-moment-field").hidden = !passes;
+    offscreenToggle.closest("label").hidden = !hasScene || !passes;
+    byId("end-note-label").hidden = noteField.hidden = !hasScene || !passes;
     for (const option of moment.options) option.disabled = sameDay && MOMENTS.indexOf(option.value) <= currentMoment;
     moment.value = chosenMoment ?? (sameDay ? MOMENTS[currentMoment + 1] : "mattina");
     recordTime();
@@ -437,7 +450,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   function recordTime() {
     const advance = timeAdvance();
     const current = { advance, days: days.value, note: noteField.value, enabled: offscreenToggle.checked,
-      valid: advance.kind === "stesso_giorno" || days.validity.valid };
+      valid: advance.kind !== "giorni" || days.validity.valid };
     const previous = draft.time;
     if (previous && (previous.enabled !== current.enabled || previous.note !== current.note
       || JSON.stringify(previous.advance) !== JSON.stringify(current.advance))) {
@@ -445,7 +458,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       draft.reviewed = false;
     }
     draft.time = current;
-    byId("end-close-scene").textContent = t(mode === modes.end || current.enabled ? "common.next" : "end_scene.pass_time_action");
+    byId("end-close-scene").textContent = t(mode === modes.end || meanwhile(current) ? "common.next" : "end_scene.pass_time_action");
     updateTimePreview();
     updateSteps();
     persist();
@@ -579,7 +592,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function acceptedActions() {
-    return draft.time.enabled && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
+    return meanwhile() && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
       .map(({ who, text, known_by, situation }) => ({ who, text: text.trim(), known_by, situation: situation.trim() })) : [];
   }
 
@@ -590,7 +603,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       if (mode === modes.campaign) {
         onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/time`, advance));
       } else {
-        const request = { ...advance, expected_updated_at: draft.updatedAt, actions: acceptedActions(), note: draft.time.note.trim() };
+        const request = { ...advance, expected_updated_at: draft.updatedAt, actions: acceptedActions(),
+          note: draft.time.advance.kind === "nessuno" ? "" : draft.time.note.trim() };
         if (opening) request.next_scene = nextScene;
         const result = await api(sceneApi(scene.id, mode === modes.end ? "end" : "time"), request);
         scene = result.session;
@@ -680,7 +694,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   });
   byId("end-close-scene").addEventListener("click", () => {
     if (draft.time.advance.kind === "giorni" && !days.reportValidity()) return;
-    if (draft.time.enabled) visit("offscreen");
+    if (meanwhile()) visit("offscreen");
     else if (mode === modes.end) visit("next");
     else finish();
   });

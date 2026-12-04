@@ -15,7 +15,6 @@ from app.core.models import (
     SceneSelection,
     SceneStillOpen,
     Session,
-    StoryDateTaken,
     TimeAdvance,
 )
 from app.core.prompts import prompt_text
@@ -350,6 +349,7 @@ def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(projec
 
 
 @pytest.mark.parametrize(("advance", "date"), [
+    (TimeAdvance(kind="nessuno", moment="sera"), StoryDate(day=1, moment="mattina")),
     (TimeAdvance(kind="stesso_giorno", moment="sera"), StoryDate(day=1, moment="sera")),
     (TimeAdvance(kind="giorni", days=3, moment="alba"), StoryDate(day=4, moment="alba")),
 ])
@@ -362,17 +362,17 @@ def test_ending_a_scene_closes_it_and_moves_the_date(project, make_scene, advanc
         project.end_scene(scene.id, advance)
 
 
-def test_scenes_of_a_campaign_never_share_a_story_date(project, campaign):
+def test_a_scene_can_open_at_the_moment_the_previous_one_ended(project, campaign):
     selection = SceneSelection(campaign=campaign.id, location="valdombra", character="lia")
     first = project.create(selection)
-    _closed, advanced = project.end_scene(first.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
-    advanced.date = first.date
-    project.save_campaign(advanced)
-    with pytest.raises(StoryDateTaken, match=r"day 1, morning.*Use “End scene”"):
-        project.create(selection)
-    advanced.date = StoryDate(moment="sera")
-    project.save_campaign(advanced)
-    assert project.create(selection).date == StoryDate(day=1, moment="sera")
+    project.end_scene(first.id, TimeAdvance(kind="nessuno"))
+    assert project.create(selection).date == first.date
+
+
+def test_no_time_passing_leaves_nothing_to_happen_meanwhile():
+    assert TimeProgress(kind="nessuno").kind == "nessuno"
+    with pytest.raises(ValidationError):
+        TimeProgress(kind="nessuno", note="Lia è partita.")
 
 
 def test_a_campaign_has_one_open_scene_at_a_time(project, campaign):
