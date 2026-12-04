@@ -44,7 +44,7 @@ function submitOnEnter(field, form, button) {
  * onImage runs when a portrait arrives, to draw it again. onWrite(content) records the current turn written by the
  * player and onOutOfGame(field) asks the narrator the field's text out of game; both resolve whether they succeeded.
  */
-function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGame }) {
+function setupTurns({ label, avatar, onPlay, onMove, onRelease, onImage, onWrite, onOutOfGame }) {
   const panel = byId("turn-panel");
   // The gallery of each character by campaign and id, or null without one; a pending request holds a promise.
   const galleries = new Map();
@@ -129,6 +129,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGa
     byId("turn-out-of-game").hidden = Boolean(scene.played);
     // The character played, out of the scene, takes the turn to enter it.
     byId("turn-take").hidden = !scene.played;
+    byId("turn-release").hidden = !scene.played;
     const outside = scene.played && !narratorPlayed
       && (!scene.characters.includes(scene.played) || hasLeft(scene, scene.played));
     byId("turn-take").textContent = t(outside ? "turns.enter_scene" : "turns.take_turn");
@@ -137,7 +138,8 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGa
 
   function setDisabled(disabled) {
     for (const id of [
-      "turn-start", "turn-skip", "turn-narrator", "turn-take", "turn-direction", "turn-interpret", "turn-out-of-game",
+      "turn-start", "turn-skip", "turn-narrator", "turn-take", "turn-release", "turn-direction", "turn-interpret",
+      "turn-out-of-game",
     ]) {
       byId(id).disabled = disabled;
     }
@@ -214,6 +216,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGa
   byId("turn-narrator").addEventListener("click", () => onPlay(true));
   byId("turn-skip").addEventListener("click", () => onMove("skip"));
   byId("turn-take").addEventListener("click", () => onMove("take"));
+  byId("turn-release").addEventListener("click", onRelease);
   // While the panel is shown, Enter starts the narrator's or the NPC's turn, as it sends the player's, and Space skips it.
   const shortcuts = { Enter: "turn-start", " ": "turn-skip" };
   document.addEventListener("keydown", (event) => {

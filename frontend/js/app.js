@@ -986,6 +986,8 @@ function renderScene(visibleMessages = state.scene.messages) {
     || (narratorPlayed && !scene.messages.length);
   // Out of game asks the narrator's model, which does not play when the player is the narrator.
   byId("out-of-game").hidden = narratorPlayed;
+  // The narrator played hands over control once the opening is written.
+  byId("release-played").hidden = !scene.played || !byId("stop").hidden || (narratorPlayed && !scene.messages.length);
   const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
   byId("turn-entrance").hidden = !canBringIn;
@@ -1882,12 +1884,32 @@ function moveSceneTurn(action, progress = "") {
   });
 }
 
+/** Hand the seat played to its model for the rest of the scene: the campaign then plays nobody. */
+function releasePlayed() {
+  const scene = state.scene;
+  if (!scene?.played) return;
+  const name = scene.played === NARRATOR_SEAT ? t("stage.narrator") : npcLabel(scene, scene.played);
+  if (!confirm(t("turns.release_confirm", { name }))) return;
+  perform("", async () => {
+    const updated = await api(`/api/sessions/${encodeURIComponent(scene.id)}/played/release`, {
+      expected_message_count: scene.messages.length,
+    });
+    const campaign = state.library.campaigns.find(({ id }) => id === updated.campaign);
+    if (campaign) {
+      updateCampaign({ ...campaign, played: null });
+      if (selectedCampaign()?.id === campaign.id) showPlayed(selectedCampaign());
+    }
+    showScene(updated, { collapseTools: false });
+  });
+}
+
 byId("turn").addEventListener("submit", (event) => {
   event.preventDefault();
   sendPlayerTurn();
 });
 byId("pass-turn").addEventListener("click", () => sendPlayerTurn("pass"));
 byId("out-of-game").addEventListener("click", () => sendPlayerTurn("out_of_game"));
+byId("release-played").addEventListener("click", releasePlayed);
 
 const portraits = setupPortraits();
 const turns = setupTurns({
@@ -1895,6 +1917,7 @@ const turns = setupTurns({
   avatar,
   onPlay: playSceneTurn,
   onMove: moveSceneTurn,
+  onRelease: releasePlayed,
   onWrite: (content) => writeTurn(state.scene, content),
   onOutOfGame: (field) => askOutOfGame(state.scene, field),
   onImage: () => {

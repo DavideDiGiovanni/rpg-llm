@@ -137,6 +137,10 @@ class TurnMove(BaseModel):
     action: Literal["skip", "take"]
 
 
+class PlayedRelease(BaseModel):
+    expected_message_count: MessageCount
+
+
 class TurnMessage(BaseModel):
     expected_message_count: MessageCount
     # The seat whose turn the player writes: the one played, or another one interpreted.
@@ -551,6 +555,29 @@ def scenes_router(
                 session.skip_turn()
             session.updated_at = datetime.now(UTC)
             project.save(session)
+            return session
+
+    @router.post("/api/sessions/{session_id}/played/release")
+    def release_played(session_id: Slug, request: PlayedRelease) -> Session:
+        """Hand the seat the player plays to its model for the rest of the scene, and play nobody in the campaign.
+
+        The seat keeps its place in the round, unless it is a character played who has not entered the scene yet.
+        """
+        with scene_turn(session_id):
+            session = open_session(session_id, request.expected_message_count)
+            if session.played is None:
+                raise AppError("error.turns.nobody_played", status_code=409)
+            if session.played == NARRATOR_SEAT and not session.messages:
+                raise AppError("error.turns.opening_needed", status_code=409)
+            with campaign_change(session.campaign):
+                if session.played != NARRATOR_SEAT and session.played not in session.characters:
+                    session.leave_turns(session.played)
+                session.played = None
+                session.updated_at = datetime.now(UTC)
+                project.save(session)
+                campaign = project.campaign(session.campaign)
+                campaign.played = None
+                project.save_campaign(campaign)
             return session
 
     @router.post("/api/sessions/{session_id}/turns/write")

@@ -16,6 +16,7 @@ from app.scenes.context import game_messages
 from app.scenes.routes import (
     MessageDeletion,
     OutOfGameTurn,
+    PlayedRelease,
     Regeneration,
     ReplyEdit,
     SceneCharacters,
@@ -772,6 +773,42 @@ def test_the_narrator_played_keeps_its_seat_when_passing(project, narrator_scene
     assert scene.turn_order == [NARRATOR_SEAT, "lia", berto] and scene.current_seat() == "lia"
     scene = move(scene.id, TurnMove(expected_message_count=1, action="take"))
     assert scene.current_seat() == NARRATOR_SEAT
+
+
+def release(project, scene):
+    return routes(project)["/api/sessions/{session_id}/played/release"](
+        scene.id, PlayedRelease(expected_message_count=len(scene.messages)),
+    )
+
+
+def test_the_narrator_played_can_be_handed_to_its_model(project, narrator_scene, berto):
+    with pytest.raises(AppError) as error:
+        release(project, narrator_scene)
+    assert error.value.key == "error.turns.opening_needed"
+    scene = write(project, narrator_scene, "*Fumo.*")
+
+    released = release(project, scene)
+
+    assert released.played is None and project.campaign(scene.campaign).played is None
+    assert released.turn_order == [NARRATOR_SEAT, "lia", berto]
+    players = Players("*Un tuono.*")
+    move = routes(project)["/api/sessions/{session_id}/turns/move"]
+    move(scene.id, TurnMove(expected_message_count=1, action="skip"))
+    move(scene.id, TurnMove(expected_message_count=1, action="skip"))
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+    narrated = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=1)))[-1]["session"])
+    assert narrated.messages[-1].content == "*Un tuono.*" and not narrated.messages[-1].written
+    with pytest.raises(AppError) as again:
+        release(project, narrated)
+    assert again.value.key == "error.turns.nobody_played"
+
+
+def test_a_character_played_not_yet_in_the_scene_leaves_the_round_when_handed_over(project, campaign, berto):
+    scene = project.create(SceneSelection(
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], played=PLAYED, played_present=False,
+    ))
+    released = release(project, scene)
+    assert released.played is None and released.turn_order == [NARRATOR_SEAT, "lia", berto]
 
 
 def test_a_scene_saved_without_the_narrators_seat_gets_it_back(project, narrator_scene, berto):
