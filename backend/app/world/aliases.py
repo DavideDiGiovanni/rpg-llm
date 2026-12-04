@@ -132,6 +132,31 @@ def add_placeholder(project: Project, world: Slug, campaign: Slug, name: str) ->
         save_aliases(project, world, campaign, archive)
 
 
+def keep_former_name(project: Project, cards: CardSource, card: CardLink, name: str) -> None:
+    """Keep the former title of a renamed campaign card as an approved alias of its person.
+
+    A name that already belongs to someone, the card included, stays where it is.
+    """
+    assert cards.campaign is not None
+    with ALIAS_LOCK:
+        archive = read_aliases(project, cards.world, cards.campaign)
+        if not name_key(name) or name_key(name) in alias_owners(campaign_people(project, cards, archive)):
+            return
+        person = next((person for person in archive.people if person.card == card), None)
+        if person is None:
+            person = Person(id=card_person_id(card), card=card)
+            archive.people.append(person)
+        known = next((alias for alias in person.names if name_key(alias.name) == name_key(name)), None)
+        if known is not None:
+            known.status = "approved"
+        else:
+            person.names.append(AliasName(
+                id=alias_id(person.id, name), name=name, status="approved", origin="manual",
+                created_at=datetime.now(UTC),
+            ))
+        save_aliases(project, cards.world, cards.campaign, archive)
+
+
 def alias_owners(people: list[PersonView]) -> dict[str, PersonView]:
     return {name_key(alias): person for person in people for alias in person.aliases}
 

@@ -36,7 +36,7 @@ from app.world.aliases import (
     read_aliases,
     save_aliases,
 )
-from app.world.editor import CharacterForm, FameForm, PublicForm, RelationForm, WorldCards
+from app.world.editor import EDITOR_LOCK, CharacterForm, FameForm, PublicForm, RelationForm, WorldCards
 from app.world.state import WORLD_LOCK, facts_in_force, read_world
 
 
@@ -345,7 +345,8 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
         raise AppError("error.scene.character_exit_invalid", status_code=422)
     check_scene_size(len(session.characters) + 1)
     candidate = find_candidate(project, session, request.subject)
-    with ALIAS_LOCK:
+    # The editor's lock too: a save from the World window rewrites the cards of the people a character relates to.
+    with EDITOR_LOCK, ALIAS_LOCK:
         archive = read_aliases(project, session.world, session.campaign)
         people = campaign_people(project, session.cards, archive)
         try:

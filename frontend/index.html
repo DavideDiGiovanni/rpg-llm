@@ -38,8 +38,18 @@
           <section aria-labelledby="campaign-heading">
             <h2 id="campaign-heading" data-i18n="campaign.heading"></h2>
             <div class="campaign-picker" id="campaign-picker" hidden>
-              <select id="campaign" aria-labelledby="campaign-heading" disabled></select>
-              <div class="played-picker" role="group" aria-labelledby="played-label">
+              <div class="clearable-choice">
+                <select id="campaign" aria-labelledby="campaign-heading" disabled></select>
+                <button class="clear-choice" type="button" id="clear-campaign" hidden
+                  data-i18n-title="campaign.clear" data-i18n-aria-label="campaign.clear">×</button>
+              </div>
+              <div class="template-world-picker" id="template-world-picker" hidden>
+                <label for="template-world" data-i18n="common.world"></label>
+                <select id="template-world"></select>
+                <p class="notice" data-i18n="campaign.no_campaign_hint"></p>
+                <button class="secondary" type="button" id="new-template-world" data-i18n="common.new_world"></button>
+              </div>
+              <div class="played-picker" id="played-picker" role="group" aria-labelledby="played-label">
                 <span class="field-label" id="played-label" data-i18n="common.your_character"></span>
                 <div class="clearable-choice">
                   <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
@@ -55,7 +65,7 @@
                 <p class="notice" id="played-locked" hidden data-i18n="campaign.played_locked"></p>
               </div>
               <button class="secondary" type="button" id="open-people" data-i18n="common.characters"></button>
-              <button class="secondary" type="button" id="open-world-editor" data-i18n="common.world"></button>
+              <button class="secondary" type="button" id="open-world-editor" data-i18n="campaign.heading"></button>
               <button class="secondary" type="button" id="open-new-campaign" data-i18n="campaign.new"></button>
             </div>
             <div id="first-campaign" hidden>
@@ -332,6 +342,7 @@
             <img id="scene-portrait" alt="" hidden>
             <span data-i18n="common.portraits"></span>
           </button>
+          <button class="secondary" id="edit-character-card" type="button" data-i18n="common.edit_card"></button>
           <p class="character-copy" id="character-intro"></p>
           <details class="character-section" id="sheet-section">
             <summary class="section-summary" data-i18n="character.full_card"></summary>
@@ -458,6 +469,14 @@
         <button class="primary" type="button" id="chooser-custom-open" aria-describedby="chooser-custom-title"
           data-i18n="common.choose"></button>
       </div>
+      <div class="cast-item" id="chooser-new-location" hidden>
+        <span class="cast-text">
+          <strong id="chooser-new-location-title" data-i18n="editor.new_location"></strong>
+          <span data-i18n="chooser.new_location_hint"></span>
+        </span>
+        <button class="secondary" type="button" id="chooser-new-location-open"
+          aria-describedby="chooser-new-location-title" data-i18n="editor.create"></button>
+      </div>
       <form class="campaign-form" id="chooser-custom-form" hidden>
         <h3 data-i18n="chooser.custom_location"></h3>
         <label for="chooser-custom-name" data-i18n="common.name"></label>
@@ -486,6 +505,7 @@
         <div class="modal-actions">
           <button class="primary" type="button" id="chooser-choose" data-i18n="common.choose"></button>
           <button class="secondary" type="button" id="chooser-portraits"></button>
+          <button class="secondary" type="button" id="chooser-edit" data-i18n="common.edit_card"></button>
           <button class="secondary" type="button" id="chooser-back" data-i18n="common.back"></button>
         </div>
       </article>

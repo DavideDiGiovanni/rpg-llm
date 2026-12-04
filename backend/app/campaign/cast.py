@@ -23,6 +23,8 @@ class Hero(BaseModel):
     intro: str
     thumbnail: str | None
     scenes: int
+    # Created during play: the world has no card with that id.
+    in_campaign: bool
 
 
 class HeroSheet(Hero):
@@ -91,6 +93,7 @@ def cast_router(project: Project) -> APIRouter:
         gallery = read_gallery(gallery_folder(project, owner), owner)
         return HeroSheet(
             id=slug, name=name, intro=intro(body), sheet=body, gallery=gallery, scenes=scenes[slug],
+            in_campaign=project.created_in_campaign(cards, slug),
             thumbnail=thumbnail_url(owner, gallery.primary) if gallery.primary else None,
         )
 

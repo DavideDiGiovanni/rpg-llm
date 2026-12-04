@@ -42,7 +42,7 @@ from app.core.storage import (
 )
 from app.i18n import AppError, Language, translate
 from app.llm.settings_api import interface_language
-from app.world.aliases import CardLink
+from app.world.aliases import CardLink, keep_former_name
 
 
 # The opening of a location that is no longer playable, kept for when it is playable again.
@@ -51,6 +51,7 @@ LIST_ITEM = re.compile(r"^[-*+][ \t]+")
 HEADING_LINE = re.compile(r"^#+[ \t]*")
 BOLD = re.compile(r"\*\*(.+?)\*\*")
 WORLDS = "/api/editor/worlds"
+CAMPAIGNS = "/api/editor/campaigns"
 # Guards every save: a character's save also rewrites the cards of the people it relates to.
 EDITOR_LOCK = Lock()
 
@@ -156,6 +157,8 @@ class EditorCheck(BaseModel):
 class CharacterView(BaseModel):
     id: Slug
     form: CharacterForm
+    # In a campaign: created during play, with no world card of the same id.
+    in_campaign: bool = False
 
 
 class LocationView(BaseModel):
@@ -166,13 +169,15 @@ class LocationView(BaseModel):
 
 class WorldEditor(BaseModel):
     id: Slug
+    # Set when the editor works on a campaign's own copy of its world.
+    campaign: Slug | None = None
     lore: LoreForm
     locations: list[LocationView]
     characters: list[CharacterView]
     checks: list[EditorCheck]
     # The first step of the guided creation the world has not completed.
     step: Step
-    # The names of the world's campaigns, which see every change at once.
+    # The names of the world's campaigns, which keep their own copies of the world.
     campaigns: list[str]
     # The id of the card the request created.
     created: str | None = None
@@ -332,17 +337,26 @@ class WorldCards:
             LocationView(id=folder.id, parent=folder.id.rpartition("/")[0] or None, form=self.read_location(folder.id))
             for folder in self.folders.values()
         ]
+        campaign = self.cards.campaign
         characters = [
-            CharacterView(id=entry.id, form=self.read_character(entry.id, issues))
+            CharacterView(
+                id=entry.id, form=self.read_character(entry.id, issues),
+                in_campaign=self.project.created_in_campaign(self.cards, entry.id),
+            )
             for entry in self.project.cast(self.cards)
         ]
         self.add_reverse_relations(characters)
         editor = WorldEditor(
-            id=self.world, lore=lore, locations=locations, characters=characters, checks=[], step="done",
-            campaigns=[campaign.name for campaign in self.project.campaigns() if campaign.world == self.world],
+            id=self.world, campaign=campaign, lore=lore, locations=locations, characters=characters, checks=[],
+            step="done",
+            campaigns=[] if campaign else [
+                other.name for other in self.project.campaigns() if other.world == self.world
+            ],
         )
         editor.checks = [*issues, *self.checks(editor)]
-        editor.step = guided_step(editor)
+        # A campaign's copy is played already: no guided creation.
+        if campaign is None:
+            editor.step = guided_step(editor)
         return editor
 
     def add_reverse_relations(self, characters: list[CharacterView]) -> None:
@@ -469,11 +483,15 @@ class WorldCards:
             other = others.get(row.target.id) or self.read_character(row.target.id, [])
             others[row.target.id] = other
             replace_answer(other, this, form.name, row.reverse)
+        former = self.titles.get(slug) if slug is not None else None
         if slug is None:
-            slug = self.project.create_card(card.parent.parent, card.name, markdown.strip()).id
+            slug = self.project.create_cast_card(self.cards, markdown.strip()).id
         else:
             self.write(card, markdown)
         self.titles[slug] = form.name
+        if self.cards.campaign is not None and former is not None and name_key(former) != name_key(form.name):
+            # The campaign's scenes, memories and aliases still name the character by the former title.
+            keep_former_name(self.project, self.cards, CardLink(id=slug), former)
         for other_slug, other in others.items():
             path = self.project.card_path(self.cards, other_slug)
             self.write(path, self.render_character(path, other))
@@ -580,16 +598,43 @@ def guided_step(editor: WorldEditor) -> Step:
 def editor_router(project: Project) -> APIRouter:
     router = APIRouter()
 
-    def run(world: Slug, change: Callable[[WorldCards], str | None] | None = None) -> WorldEditor:
+    def run(cards: CardSource, change: Callable[[WorldCards], str | None] | None = None) -> WorldEditor:
         try:
             language = interface_language(project.settings_path)
             with EDITOR_LOCK:
-                created = change(WorldCards(project, world, language)) if change else None
-                editor = WorldCards(project, world, language).editor()
+                created = change(WorldCards(project, cards.world, language, cards)) if change else None
+                editor = WorldCards(project, cards.world, language, cards).editor()
         except ProjectDataError as error:
             raise AppError(error.key, status_code=422, **error.params) from error
         editor.created = created
         return editor
+
+    def add_card_routes(prefix: str, source: Callable[[Slug], CardSource]) -> None:
+        """The routes that read and write the cards of a world, or of a campaign's copy of its world."""
+
+        @router.get(prefix + "/{owner}")
+        def show_editor(owner: Slug) -> WorldEditor:
+            return run(source(owner))
+
+        @router.put(prefix + "/{owner}/lore")
+        def save_lore(owner: Slug, form: LoreForm) -> WorldEditor:
+            return run(source(owner), lambda cards: cards.save_lore(form))
+
+        @router.post(prefix + "/{owner}/locations", status_code=status.HTTP_201_CREATED)
+        def add_location(owner: Slug, form: NewLocation) -> WorldEditor:
+            return run(source(owner), lambda cards: cards.add_location(form))
+
+        @router.put(prefix + "/{owner}/locations/{location:path}")
+        def save_location(owner: Slug, location: LocationId, form: LocationForm) -> WorldEditor:
+            return run(source(owner), lambda cards: cards.save_location(location, form))
+
+        @router.post(prefix + "/{owner}/characters", status_code=status.HTTP_201_CREATED)
+        def add_character(owner: Slug, form: CharacterForm) -> WorldEditor:
+            return run(source(owner), lambda cards: cards.save_character(None, form))
+
+        @router.put(prefix + "/{owner}/characters/{character}")
+        def save_character(owner: Slug, character: Slug, form: CharacterForm) -> WorldEditor:
+            return run(source(owner), lambda cards: cards.save_character(character, form))
 
     @router.get("/api/editor/lore-template")
     def lore_template() -> LoreForm:
@@ -602,30 +647,9 @@ def editor_router(project: Project) -> APIRouter:
             entry = project.create_card(project.worlds_dir, WORLD_CARD, render_lore(form))
         except ProjectDataError as error:
             raise AppError(error.key, status_code=422, **error.params) from error
-        return run(entry.id)
+        return run(CardSource(entry.id))
 
-    @router.get(WORLDS + "/{world}")
-    def world_editor(world: Slug) -> WorldEditor:
-        return run(world)
-
-    @router.put(WORLDS + "/{world}/lore")
-    def save_lore(world: Slug, form: LoreForm) -> WorldEditor:
-        return run(world, lambda cards: cards.save_lore(form))
-
-    @router.post(WORLDS + "/{world}/locations", status_code=status.HTTP_201_CREATED)
-    def add_location(world: Slug, form: NewLocation) -> WorldEditor:
-        return run(world, lambda cards: cards.add_location(form))
-
-    @router.put(WORLDS + "/{world}/locations/{location:path}")
-    def save_location(world: Slug, location: LocationId, form: LocationForm) -> WorldEditor:
-        return run(world, lambda cards: cards.save_location(location, form))
-
-    @router.post(WORLDS + "/{world}/characters", status_code=status.HTTP_201_CREATED)
-    def add_character(world: Slug, form: CharacterForm) -> WorldEditor:
-        return run(world, lambda cards: cards.save_character(None, form))
-
-    @router.put(WORLDS + "/{world}/characters/{character}")
-    def save_character(world: Slug, character: Slug, form: CharacterForm) -> WorldEditor:
-        return run(world, lambda cards: cards.save_character(character, form))
+    add_card_routes(WORLDS, CardSource)
+    add_card_routes(CAMPAIGNS, lambda campaign: project.campaign(campaign).cards)
 
     return router

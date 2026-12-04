@@ -5,6 +5,8 @@ const fields = {
   worlds: byId("world"),
 };
 const campaignField = byId("campaign");
+// The world the World button edits while no campaign is selected.
+const templateWorld = byId("template-world");
 const campaignForm = byId("campaign-form");
 const campaignName = byId("campaign-name");
 const campaignSeason = byId("campaign-season");
@@ -27,6 +29,8 @@ const MOMENTS = ["alba", "mattina", "mezzogiorno", "pomeriggio", "sera", "notte"
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const listFormat = new Intl.ListFormat(locale);
 const state = {
+  // The player cleared the campaign with its ×.
+  noCampaign: false,
   library: null,
   sessions: [],
   scene: null,
@@ -231,16 +235,18 @@ async function withMemoryModel(action) {
 }
 
 function updateControls() {
-  for (const field of [...Object.values(fields), campaignField]) {
+  for (const field of Object.values(fields)) {
     field.disabled = busy() || !field.value;
   }
+  campaignField.disabled = busy() || !state.library?.campaigns.length;
+  renderCampaignChoice();
   campaignName.disabled = busy();
   campaignSeason.disabled = busy();
   byId("create-campaign").disabled = busy()
     || [campaignName, ...Object.values(fields)].some((field) => !field.value.trim());
   byId("open-new-campaign").disabled = busy();
   byId("edit-world").disabled = busy() || !fields.worlds.value;
-  byId("open-world-editor").disabled = busy() || !selectedCampaign();
+  byId("open-world-editor").disabled = busy() || !(selectedCampaign() || templateWorld.value);
   for (const { button } of Object.values(choices)) {
     button.disabled = busy() || !selectedCampaign();
   }
@@ -301,13 +307,18 @@ function fillField(field, entries) {
 
 function fillLibrary() {
   fillField(fields.worlds, state.library?.worlds ?? []);
+  fillField(templateWorld, state.library?.worlds ?? []);
 
-  const previousCampaign = campaignField.value || state.library?.last_campaign;
+  const previousCampaign = state.noCampaign ? "" : campaignField.value || state.library?.last_campaign;
   const campaigns = (state.library?.campaigns ?? []).map(
     ({ id, name, world }) => new Option(`${name} · ${labelFor("worlds", world)}`, id),
   );
-  campaignField.replaceChildren(...campaigns);
-  if ([...campaignField.options].some(({ value }) => value === previousCampaign)) campaignField.value = previousCampaign;
+  // Shown only after the × clears the campaign, never offered in the list.
+  const none = new Option(t("campaign.none"), "");
+  none.hidden = true;
+  campaignField.replaceChildren(none, ...campaigns);
+  const kept = [...campaignField.options].some(({ value }) => value === previousCampaign);
+  campaignField.value = kept ? previousCampaign : campaigns[0]?.value ?? "";
   placeCampaignForm();
   fillLocations();
 
@@ -318,6 +329,21 @@ function fillLibrary() {
   const hasMissingEntries = Object.values(fields).some((field) => !field.value);
   notice.textContent = library ? t("library.missing_cards") : t("library.unreadable");
   notice.hidden = !hasMissingEntries;
+}
+
+/**
+ * With a campaign the column offers whom to play, its characters and the Campaign window; without one, cleared with
+ * the ×, a world to edit with the World window.
+ */
+function renderCampaignChoice() {
+  const campaign = selectedCampaign();
+  byId("clear-campaign").hidden = !campaign;
+  byId("clear-campaign").disabled = busy();
+  byId("template-world-picker").hidden = Boolean(campaign);
+  templateWorld.disabled = busy() || !templateWorld.value;
+  byId("new-template-world").disabled = busy();
+  for (const id of ["played-picker", "open-people", "saved-section"]) byId(id).hidden = !campaign;
+  byId("open-world-editor").textContent = t(campaign ? "campaign.heading" : "common.world");
 }
 
 /** Without campaigns the form to create one stays in the column; otherwise it opens in its own window. */
@@ -1085,6 +1111,8 @@ function closeScene() {
 }
 
 function selectCampaign() {
+  // Clearing the campaign holds for this page only: the last campaign chosen is still the one remembered.
+  state.noCampaign = !campaignField.value;
   if (state.scene && state.scene.campaign !== campaignField.value) closeScene();
   fillLocations();
   renderSavedScenes();
@@ -1148,6 +1176,7 @@ function showScene(scene, { collapseTools = true, character = null } = {}) {
     || JSON.stringify(scene.character_exits ?? {}) !== JSON.stringify(previous?.character_exits ?? {});
   state.scene = scene;
   if (campaignField.value !== scene.campaign) {
+    state.noCampaign = false;
     campaignField.value = scene.campaign;
     fillLocations();
   }
@@ -1285,6 +1314,10 @@ const openChooser = setupChooser({
   },
 
   openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange, campaign.id),
+  editCard: (campaign, kind, entry, onClose) => openWorldEditor(
+    { campaign: { id: campaign.id, name: campaign.name } },
+    { tab: kind, card: entry?.id ?? null, newCard: !entry, onClose },
+  ),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign, {
   excluded: () => [selectedCampaign()?.played].filter(Boolean),
@@ -1543,23 +1576,56 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && messagePick && !document.querySelector("dialog[open]")) endMessagePick();
 });
 fields.worlds.addEventListener("change", updateControls);
+/** Follow a change to the cards of a campaign's copy of its world in the column and in its open scene. */
+function campaignCardsChanged(campaignId) {
+  fillLibrary();
+  const scene = state.scene;
+  if (scene?.campaign !== campaignId) return;
+  const characters = sceneCharacters(scene);
+  for (const id of characters) turns.forget(scene, id);
+  renderSceneCast(scene, characters, state.sidebarCharacter, scene);
+  if (state.sidebarCharacter) showSidebarCharacter(state.sidebarCharacter);
+  void loadLocationImage(scene);
+  if (byId("stop").hidden) renderScene();
+}
+
 const openWorldEditor = setupWorldEditor({
-  onChanged: async (world) => {
+  onChanged: async ({ world, campaign }) => {
     state.library = await api("/api/library");
-    fillLibrary();
-    if (world) fields.worlds.value = world;
+    if (campaign) {
+      campaignCardsChanged(campaign);
+    } else {
+      fillLibrary();
+      if (world) fields.worlds.value = world;
+      if (world) templateWorld.value = world;
+    }
     updateControls();
   },
   openImages: openGallery,
 });
-byId("new-world").addEventListener("click", () => openWorldEditor());
-byId("edit-world").addEventListener("click", () => {
-  if (fields.worlds.value) openWorldEditor(fields.worlds.value);
-});
-byId("open-world-editor").addEventListener("click", () => {
+
+/** The Campaign window of the selected campaign, at a tab and card; the World window of a world without one. */
+function openCampaignEditor(options = {}) {
   const campaign = selectedCampaign();
-  if (campaign) openWorldEditor(campaign.world);
+  if (campaign) return openWorldEditor({ campaign: { id: campaign.id, name: campaign.name } }, options);
+  if (templateWorld.value) return openWorldEditor({ world: templateWorld.value }, options);
+}
+
+byId("new-world").addEventListener("click", () => openWorldEditor());
+byId("new-template-world").addEventListener("click", () => openWorldEditor());
+byId("edit-world").addEventListener("click", () => {
+  if (fields.worlds.value) openWorldEditor({ world: fields.worlds.value });
 });
+byId("open-world-editor").addEventListener("click", () => openCampaignEditor());
+byId("edit-character-card").addEventListener("click", () => {
+  if (state.sidebarCharacter) openCampaignEditor({ tab: "characters", card: state.sidebarCharacter });
+});
+byId("clear-campaign").addEventListener("click", () => {
+  campaignField.value = "";
+  selectCampaign();
+  updateControls();
+});
+templateWorld.addEventListener("change", updateControls);
 for (const [kind, { button }] of Object.entries(choices)) {
   button.addEventListener("click", () => {
     const campaign = selectedCampaign();

@@ -1,6 +1,7 @@
 "use strict";
 
-// The World window: every card of a world as forms, one tab per step of the guided creation.
+// The World window: every card of a world as forms, one tab per step of the guided creation. The Campaign window is
+// the same window on a campaign's own copy of its world, with no guided creation.
 // The backend reads and writes the Markdown cards; this window only sends and receives fields.
 
 const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations"];
@@ -48,8 +49,15 @@ function setupWorldEditor({ onChanged, openImages }) {
   let changed = false;
   let working = false;
   let loreTemplate = null;
+  // The campaign whose copy of the world the window edits, with its name; null for a world.
+  let campaign = null;
+  // The cards created since the window opened, by kind.
+  let created = {};
+  let onClose = null;
 
-  const worldPath = () => `/api/editor/worlds/${encodeURIComponent(data.id)}`;
+  const worldPath = () => (campaign
+    ? `/api/editor/campaigns/${encodeURIComponent(campaign.id)}`
+    : `/api/editor/worlds/${encodeURIComponent(data.id)}`);
   const characters = () => data?.characters ?? [];
   const characterName = (id) => characters().find((entry) => entry.id === id)?.form.name ?? id;
   const locationName = (id) => data.locations.find((location) => location.id === id)?.form.name ?? id;
@@ -125,7 +133,10 @@ function setupWorldEditor({ onChanged, openImages }) {
       data = result;
       changed = true;
       dirty = false;
-      if (select) selected[select] = result.created ?? selected[select];
+      if (select && result.created) {
+        selected[select] = result.created;
+        created[select] = [...(created[select] ?? []), result.created];
+      }
       render();
     });
   }
@@ -162,7 +173,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     return select;
   }
 
-  const loadGallery = (kind, id) => api(galleryPath(data.id, kind, id)).catch(() => null);
+  const loadGallery = (kind, id) => api(castGalleryPath(data.id, campaign?.id, kind, id)).catch(() => null);
   const primaryImage = (gallery) => gallery?.images.find((entry) => entry.name === gallery.primary) ?? null;
 
   /** Show in image the thumbnail of a card's main image, hidden while it loads and when the card has none. */
@@ -188,7 +199,7 @@ function setupWorldEditor({ onChanged, openImages }) {
       image.hidden = !primary;
     };
     const button = withButton ? node("button", { type: "button", class: "secondary" }, t("common.portraits")) : null;
-    button?.addEventListener("click", () => openImages(data.id, kind, id, name, show));
+    button?.addEventListener("click", () => openImages(data.id, kind, id, name, show, campaign?.id ?? null));
     void gallery.then(show);
     return node("div", { class: "editor-images" }, image, button);
   }
@@ -205,7 +216,9 @@ function setupWorldEditor({ onChanged, openImages }) {
     const stepIndex = data ? EDITOR_TABS.indexOf(data.step === "done" ? EDITOR_TABS.at(-1) : data.step) : 0;
     const done = data?.step === "done";
     tabs.replaceChildren(...EDITOR_TABS.map((name, index) => {
-      const state = !data ? "" : done || index < stepIndex ? "done" : index === stepIndex ? "current" : "";
+      // A campaign's copy is played already: its tabs show no progress of the guided creation.
+      const guided = data && !campaign;
+      const state = !guided ? "" : done || index < stepIndex ? "done" : index === stepIndex ? "current" : "";
       const button = node("button", {
         type: "button", role: "tab", class: state, "aria-selected": String(name === tab), disabled: !data && name !== "world",
       }, t(`editor.tab_${name}`));
@@ -219,7 +232,8 @@ function setupWorldEditor({ onChanged, openImages }) {
   }
 
   function render() {
-    title.textContent = data ? t("editor.title", { name: data.lore.name }) : t("common.new_world");
+    title.textContent = campaign ? t("editor.campaign_title", { name: campaign.name })
+      : data ? t("editor.title", { name: data.lore.name }) : t("common.new_world");
     campaigns.hidden = !data?.campaigns.length;
     campaigns.textContent = data?.campaigns.length ? t("editor.campaigns", { names: data.campaigns.join(", ") }) : "";
     renderTabs();
@@ -232,7 +246,7 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   function nextStep() {
     const index = EDITOR_TABS.indexOf(tab);
-    if (!data) return null;
+    if (!data || campaign) return null;
     if (index === EDITOR_TABS.length - 1) {
       return data.step === "done" ? node("p", { class: "notice editor-ready" }, t("editor.ready")) : null;
     }
@@ -251,7 +265,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     if (!(kind in selected) || (selected[kind] !== null && !entries.some(({ id }) => id === selected[kind]))) {
       selected[kind] = entries[0]?.id ?? null;
     }
-    const items = entries.map((entry) => {
+    const items = entries.flatMap((entry, index) => {
       const button = node("button", {
         type: "button", class: "editor-item", "aria-current": String(entry.id === selected[kind]),
         style: entry.depth ? `padding-inline-start: ${0.6 + entry.depth * 1.1}rem` : null,
@@ -261,7 +275,8 @@ function setupWorldEditor({ onChanged, openImages }) {
         selected[kind] = entry.id;
         render();
       });
-      return button;
+      const startsGroup = entry.group && entry.group !== entries[index - 1]?.group;
+      return startsGroup ? [node("h3", { class: "editor-group" }, entry.group), button] : [button];
     });
     const create = newLabel ? node("button", { type: "button", class: "secondary" }, `+ ${newLabel}`) : null;
     create?.addEventListener("click", () => {
@@ -412,8 +427,13 @@ function setupWorldEditor({ onChanged, openImages }) {
     else save(() => api(`${worldPath()}/characters`, form), { select: "characters" });
   }
 
+  /** The characters of a list; in a campaign, those of the world first, then those created in the campaign. */
   function characterEntries(tabName) {
-    return characters().map(({ id, form }) => ({ id, name: form.name, checks: checksFor("characters", id, tabName) }));
+    const entries = characters().map(({ id, form, in_campaign: inCampaign }) => ({
+      id, name: form.name, checks: checksFor("characters", id, tabName),
+      group: campaign ? t(inCampaign ? "editor.group_campaign" : "editor.group_world") : null, inCampaign,
+    }));
+    return campaign ? [...entries.filter((entry) => !entry.inCampaign), ...entries.filter((entry) => entry.inCampaign)] : entries;
   }
 
   function charactersTab() {
@@ -664,18 +684,27 @@ function setupWorldEditor({ onChanged, openImages }) {
     if (!leave()) event.preventDefault();
   });
   dialog.addEventListener("close", () => {
-    if (changed) onChanged(data?.id ?? null);
+    if (changed) onChanged({ world: data?.id ?? null, campaign: campaign?.id ?? null });
+    onClose?.(created);
     changed = false;
+    onClose = null;
   });
 
   /**
-   * Open a world at the first step of the guided creation it has not completed, or at the given tab;
-   * newCard opens that tab on a new card. Without a world, create one.
+   * Open a world at the first step of the guided creation it has not completed, or at the given tab; without a
+   * world, create one. With a campaign, open its own copy of the world, at its setting or at the given tab.
+   * card opens that tab on a card, newCard on a new one; onClose receives the ids of the cards created, by kind.
    */
-  return async function open(world = null, { tab: startTab = null, newCard = false } = {}) {
+  return async function open(
+    { world = null, campaign: target = null } = {},
+    { tab: startTab = null, card = null, newCard = false, onClose: closed = null } = {},
+  ) {
     data = null;
     dirty = false;
     changed = false;
+    campaign = target;
+    created = {};
+    onClose = closed;
     tab = "world";
     for (const key of Object.keys(selected)) delete selected[key];
     error.hidden = true;
@@ -684,10 +713,11 @@ function setupWorldEditor({ onChanged, openImages }) {
     dialog.showModal();
     await work(t("common.loading"), async () => {
       loreTemplate ??= await api("/api/editor/lore-template");
-      if (world) {
-        data = await api(`/api/editor/worlds/${encodeURIComponent(world)}`);
+      if (campaign || world) {
+        data = await api(campaign ? worldPath() : `/api/editor/worlds/${encodeURIComponent(world)}`);
         tab = startTab ?? (data.step === "done" ? "world" : data.step);
         if (newCard) selected[tab] = null;
+        else if (card) selected[tab] = card;
       }
       render();
     });

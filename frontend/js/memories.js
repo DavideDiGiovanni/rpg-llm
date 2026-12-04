@@ -35,7 +35,7 @@ function setupMemories(onChanged) {
     error.textContent = view.error;
     error.hidden = !view.error;
     const panel = byId("character-panel");
-    for (const button of panel.querySelectorAll(".character-details button:not(#open-portraits)")) {
+    for (const button of panel.querySelectorAll(".character-details button:not(#open-portraits, #edit-character-card)")) {
       button.disabled = view.busy;
     }
   }

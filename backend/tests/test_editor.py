@@ -4,7 +4,7 @@ import pytest
 
 from app.core.models import CardSource
 from app.i18n import AppError
-from app.world.aliases import CardLink
+from app.world.aliases import CardLink, campaign_people, read_aliases
 from app.world.editor import (
     CardSection,
     CharacterForm,
@@ -42,28 +42,28 @@ def test_a_world_is_built_step_by_step(endpoints, project):
     assert (editor.id, editor.step) == ("terra-nuova", "world")
     assert "no_lore" in {check.key for check in editor.checks}
 
-    editor = endpoints["PUT /{world}/lore"]("terra-nuova", LoreForm(name="Terra Nuova", intro="Un mondo di isole."))
+    editor = endpoints["PUT /{owner}/lore"]("terra-nuova", LoreForm(name="Terra Nuova", intro="Un mondo di isole."))
     assert editor.step == "locations"
-    editor = endpoints["POST /{world}/locations"]("terra-nuova", NewLocation(name="Isola", description="Rocce."))
-    editor = endpoints["POST /{world}/locations"]("terra-nuova", NewLocation(
+    editor = endpoints["POST /{owner}/locations"]("terra-nuova", NewLocation(name="Isola", description="Rocce."))
+    editor = endpoints["POST /{owner}/locations"]("terra-nuova", NewLocation(
         name="Porto", parent="isola", playable=True, opening="Le barche rientrano.",
     ))
     assert editor.created == "isola/porto"
     assert project.location_opening(CardSource("terra-nuova"), "isola/porto") == "*Le barche rientrano.*"
     assert editor.step == "characters"
 
-    editor = endpoints["POST /{world}/characters"]("terra-nuova", CharacterForm(name="Mara"))
+    editor = endpoints["POST /{owner}/characters"]("terra-nuova", CharacterForm(name="Mara"))
     assert (editor.created, editor.step) == ("mara", "knowledge")
-    editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
+    editor = endpoints["PUT /{owner}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
         name="Mara", public=PublicForm(fame=[FameForm(place="isola", text="La pescatrice più brava.")]),
     ))
     # A character from elsewhere is complete without a home.
     assert editor.step == "done"
     assert not any(check.severity == "missing" for check in editor.checks if check.id == "mara")
-    editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
+    editor = endpoints["PUT /{owner}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
         name="Mara", public=PublicForm(home="isola/porto", fame=editor.characters[0].form.public.fame),
     ))
-    editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
+    editor = endpoints["PUT /{owner}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
         name="Mara", public=editor.characters[0].form.public,
         relations=[RelationForm(name="Sua madre", bond="madre", text="le manca.")],
     ))
@@ -71,8 +71,8 @@ def test_a_world_is_built_step_by_step(endpoints, project):
 
 
 def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
-    endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Locanda", parent="valdombra", playable=True))
-    endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+    endpoints["POST /{owner}/locations"](WORLD, NewLocation(name="Locanda", parent="valdombra", playable=True))
+    endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", CharacterForm(
         name="Lia", intro="Una guardia.", personality="Severa.", strengths="spada", weakness="si fida troppo", speech="frasi brevi",
         public=PublicForm(home="valdombra/locanda", fame=[
             FameForm(place="valdombra/locanda", text="Beve poco."),
@@ -98,7 +98,7 @@ def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
 
 
 def test_the_inner_life_is_written_in_the_front_matter(endpoints, project):
-    editor = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+    editor = endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", CharacterForm(
         name="Lia", ambition="Diventare capitano.", goals=["Trovare il ladro", "", "Pagare il fabbro"],
         fears="Deludere il padre.", commitments=["Di guardia alla porta fino all'alba"],
     ))
@@ -117,9 +117,9 @@ def test_the_inner_life_is_written_in_the_front_matter(endpoints, project):
 
 
 def test_the_inner_life_is_hinted(endpoints):
-    editor = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(name="Lia"))
+    editor = endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", CharacterForm(name="Lia"))
     assert "no_inner_life" in {check.key for check in editor.checks if check.id == "lia"}
-    editor = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+    editor = endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", CharacterForm(
         name="Lia", goals=["uno", "due", "tre", "quattro"],
     ))
     checks = {check.key for check in editor.checks if check.id == "lia"}
@@ -128,14 +128,14 @@ def test_the_inner_life_is_hinted(endpoints):
 
 def test_what_is_said_needs_a_place(endpoints):
     with pytest.raises(AppError) as error:
-        endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", CharacterForm(
+        endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", CharacterForm(
             name="Lia", public=PublicForm(home="valdombra", fame=[FameForm(text="Senza luogo.")]),
         ))
     assert error.value.key == "error.editor.place_required"
 
 
 def test_a_relation_writes_both_sides(endpoints, project):
-    editor = endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto", relations=[RelationForm(
+    editor = endpoints["POST /{owner}/characters"](WORLD, CharacterForm(name="Berto", relations=[RelationForm(
         target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide(bond="collega", text="lo sopporta."),
     )]))
 
@@ -146,30 +146,30 @@ def test_a_relation_writes_both_sides(endpoints, project):
     lia_form = next(view.form for view in editor.characters if view.id == "lia")
     assert lia_form.relations[0].reverse == RelationSide(bond="collega", text="la stima.")
 
-    endpoints["PUT /{world}/characters/{character}"](WORLD, "berto", CharacterForm(name="Berto", relations=[
+    endpoints["PUT /{owner}/characters/{character}"](WORLD, "berto", CharacterForm(name="Berto", relations=[
         RelationForm(target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide()),
     ]))
     assert "relations" not in project.card_path(CardSource(WORLD), "lia").read_text(encoding="utf-8")
 
 
 def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
-    endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto", relations=[
+    endpoints["POST /{owner}/characters"](WORLD, CharacterForm(name="Berto", relations=[
         RelationForm(target=lia_link(), bond="collega", text="la stima."),
     ]))
 
-    editor = endpoints["GET /{world}"](WORLD)
+    editor = endpoints["GET /{owner}"](WORLD)
 
     lia = next(view.form for view in editor.characters if view.id == "lia")
     assert lia.relations == [RelationForm(
         target=CardLink(kind="characters", id="berto"), name="Berto", reverse=RelationSide(bond="collega", text="la stima."),
     )]
     assert ("berto", "one_sided") in {(check.id, check.key) for check in editor.checks}
-    saved = endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia).characters[1].form
+    saved = endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", lia).characters[1].form
     assert not saved.sections
 
 
 def test_names_and_bonds_can_hold_commas_and_colons(endpoints):
-    editor = endpoints["POST /{world}/characters"](WORLD, CharacterForm(name="Berto, il fabbro", relations=[
+    editor = endpoints["POST /{owner}/characters"](WORLD, CharacterForm(name="Berto, il fabbro", relations=[
         RelationForm(target=lia_link(), bond="collega, amica", text="dice: «è brava»."),
     ]))
 
@@ -188,10 +188,10 @@ def test_an_unchanged_card_is_written_back_as_it_was(endpoints, project):
     )
     card.write_text(text, encoding="utf-8")
 
-    lia = next(view.form for view in endpoints["GET /{world}"](WORLD).characters if view.id == "lia")
+    lia = next(view.form for view in endpoints["GET /{owner}"](WORLD).characters if view.id == "lia")
     assert (lia.personality, lia.relations[0].name) == ("Severa.", "Sua madre")
     assert lia.sections == [CardSection(title="Passato", text="Ha servito il conte.")]
-    endpoints["PUT /{world}/characters/{character}"](WORLD, "lia", lia)
+    endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", lia)
 
     assert card.read_text(encoding="utf-8") == text
 
@@ -204,13 +204,13 @@ def test_fields_hold_plain_text(endpoints, project):
         encoding="utf-8",
     )
 
-    lore = endpoints["GET /{world}"](WORLD).lore
+    lore = endpoints["GET /{owner}"](WORLD).lore
     assert lore.intro == "Un mondo di valli."
     geography = next(section for section in lore.sections if section.title == "Geografia")
     assert geography.text == "Valdombra: una valle.\nColli: pascoli.\n\nIl fiume\n\nScorre a sud."
 
     geography.text += "\n\n# Non un titolo\nMa un elenco"
-    endpoints["PUT /{world}/lore"](WORLD, lore)
+    endpoints["PUT /{owner}/lore"](WORLD, lore)
     assert path.read_text(encoding="utf-8").startswith(
         "# Mondo\n\nUn mondo di valli.\n\n## Geografia\n\n- Valdombra: una valle.\n- Colli: pascoli.\n\n"
         "Il fiume\n\nScorre a sud.\n\n- Non un titolo\n- Ma un elenco\n"
@@ -219,10 +219,10 @@ def test_fields_hold_plain_text(endpoints, project):
 
 def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):
     folder = project.location_dir(CardSource(WORLD)) / "valdombra"
-    form = endpoints["GET /{world}"](WORLD).locations[0].form
+    form = endpoints["GET /{owner}"](WORLD).locations[0].form
     assert form.playable and form.opening
 
-    editor = endpoints["PUT /{world}/locations/{location:path}"](
+    editor = endpoints["PUT /{owner}/locations/{location:path}"](
         WORLD, "valdombra", form.model_copy(update={"playable": False}),
     )
 
@@ -230,7 +230,7 @@ def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):
     assert editor.locations[0].form == form.model_copy(update={"playable": False})
     assert "valdombra" not in [entry.id for entry in project.locations(CardSource(WORLD)) if entry.selectable]
 
-    editor = endpoints["PUT /{world}/locations/{location:path}"](WORLD, "valdombra", editor.locations[0].form.model_copy(
+    editor = endpoints["PUT /{owner}/locations/{location:path}"](WORLD, "valdombra", editor.locations[0].form.model_copy(
         update={"playable": True},
     ))
     assert editor.locations[0].form == form
@@ -244,12 +244,12 @@ def test_only_a_new_world_takes_the_sections_of_the_template(endpoints, project)
     assert template.intro_hint and all(section.fixed and section.hint for section in template.sections)
 
     sections = [LoreSection(title="Geografia", text="Colline e boschi."), LoreSection(title="Geography", text="Hills.")]
-    endpoints["PUT /{world}/lore"](WORLD, LoreForm(name="Mondo senza nome", intro="Un mondo.", sections=sections))
+    endpoints["PUT /{owner}/lore"](WORLD, LoreForm(name="Mondo senza nome", intro="Un mondo.", sections=sections))
     assert project.world_card(CardSource(WORLD)) == (
         "# Mondo senza nome\n\nUn mondo.\n\n## Geografia\n\nColline e boschi.\n\n## Geography\n\nHills."
     )
     # The card's own sections, whatever their language: the template guides only those with its titles.
-    lore = endpoints["GET /{world}"](WORLD).lore
+    lore = endpoints["GET /{owner}"](WORLD).lore
     assert [(section.title, section.fixed, bool(section.hint)) for section in lore.sections] == [
         ("Geografia", False, False), ("Geography", False, True),
     ]
@@ -258,16 +258,71 @@ def test_only_a_new_world_takes_the_sections_of_the_template(endpoints, project)
 @pytest.mark.parametrize(("name", "status"), [("Lia", 409), ("!!!", 422)])
 def test_a_card_needs_a_free_name(endpoints, name, status):
     with pytest.raises(AppError) as error:
-        endpoints["POST /{world}/characters"](WORLD, CharacterForm(name=name))
+        endpoints["POST /{owner}/characters"](WORLD, CharacterForm(name=name))
     assert error.value.status_code == status
 
 
 def test_a_location_is_created_inside_its_parent(endpoints, project):
-    editor = endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra", playable=True))
+    editor = endpoints["POST /{owner}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra", playable=True))
     assert editor.created == "valdombra/rocca-serra"
     assert project.location_opening(CardSource(WORLD), "valdombra/rocca-serra") == ""
     with pytest.raises(AppError) as error:
-        endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra"))
+        endpoints["POST /{owner}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra"))
     assert error.value.status_code == 409
     with pytest.raises(AppError):
-        endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Torre", parent="nessuna"))
+        endpoints["POST /{owner}/locations"](WORLD, NewLocation(name="Torre", parent="nessuna"))
+
+
+CAMPAIGN_ROUTE = "/api/editor/campaigns/{owner}"
+
+
+def test_a_campaign_edits_its_own_copy_of_the_world(endpoints, project, campaign):
+    editor = endpoints[f"GET {CAMPAIGN_ROUTE}"](campaign.id)
+    assert (editor.campaign, editor.step, editor.campaigns) == (campaign.id, "done", [])
+    assert not any(view.in_campaign for view in editor.characters)
+
+    lia = next(view.form for view in editor.characters if view.id == "lia")
+    endpoints[f"PUT {CAMPAIGN_ROUTE}/characters/{{character}}"](
+        campaign.id, "lia", lia.model_copy(update={"intro": "Ora vive al porto."}),
+    )
+    endpoints[f"PUT {CAMPAIGN_ROUTE}/lore"](campaign.id, LoreForm(name="Copia", intro="Solo in campagna."))
+    editor = endpoints[f"POST {CAMPAIGN_ROUTE}/characters"](campaign.id, CharacterForm(
+        name="Berto", relations=[RelationForm(target=lia_link(), bond="collega", reverse=RelationSide(bond="amica"))],
+    ))
+
+    assert editor.created == "berto"
+    assert [view.id for view in editor.characters if view.in_campaign] == ["berto"]
+    assert "Ora vive al porto." in project.card_path(campaign.cards, "lia").read_text(encoding="utf-8")
+    assert "character: berto" in project.card_path(campaign.cards, "lia").read_text(encoding="utf-8")
+    world_lia = project.card_path(CardSource(WORLD), "lia").read_text(encoding="utf-8")
+    assert "Ora vive al porto." not in world_lia and "berto" not in world_lia
+    assert not project.card_path(CardSource(WORLD), "berto").exists()
+    assert "Solo in campagna." not in project.world_card(CardSource(WORLD))
+    assert "Solo in campagna." in project.world_card(campaign.cards)
+
+
+def test_a_campaign_character_takes_no_id_of_the_world(endpoints, project, campaign):
+    (project.cast_dir(campaign.cards) / "lia" / "card.md").unlink()
+    (project.cast_dir(campaign.cards) / "lia").rmdir()
+
+    with pytest.raises(AppError) as error:
+        endpoints[f"POST {CAMPAIGN_ROUTE}/characters"](campaign.id, CharacterForm(name="Lia"))
+    assert error.value.status_code == 409
+
+
+def test_a_renamed_campaign_character_keeps_the_former_name_as_alias(endpoints, project, campaign):
+    lia = next(view.form for view in endpoints[f"GET {CAMPAIGN_ROUTE}"](campaign.id).characters if view.id == "lia")
+    endpoints[f"PUT {CAMPAIGN_ROUTE}/characters/{{character}}"](campaign.id, "lia", lia.model_copy(update={"name": "Lia Corvo"}))
+
+    archive = read_aliases(project, WORLD, campaign.id)
+    person = next(person for person in archive.people if person.card == lia_link())
+    assert [(alias.name, alias.status, alias.origin) for alias in person.names] == [("Lia", "approved", "manual")]
+    people = campaign_people(project, campaign.cards, archive)
+    assert next(view for view in people if view.card == lia_link()).aliases == ["Lia Corvo", "Lia"]
+
+
+def test_a_renamed_world_character_gets_no_alias(endpoints, project, campaign):
+    lia = next(view.form for view in endpoints["GET /{owner}"](WORLD).characters if view.id == "lia")
+    endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", lia.model_copy(update={"name": "Lia Corvo"}))
+
+    assert read_aliases(project, WORLD, campaign.id).people == []

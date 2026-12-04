@@ -8,13 +8,15 @@ function campaignLibraryPath(campaignId, kind, id) {
 /**
  * The window for choosing the location of a scene, the character to play or those to meet: a list the player
  * can reorder,
- * the full sheet of an entry and, for locations, the form that adds one to the campaign's world.
+ * the full sheet of an entry and, for locations, a temporary one or a new one in the campaign's world.
+ * editCard opens the Campaign window on an entry, or on a new location, and calls back with the cards created.
  */
-function setupChooser({ onEntries, openPortraits }) {
+function setupChooser({ onEntries, openPortraits, editCard }) {
   const dialog = byId("chooser-dialog");
   const list = byId("chooser-list");
   const sheet = byId("chooser-sheet");
   const custom = byId("chooser-custom");
+  const newLocation = byId("chooser-new-location");
   // Whom to play can also be the narrator, above the characters.
   const narrator = byId("chooser-narrator");
   const customForm = byId("chooser-custom-form");
@@ -37,11 +39,12 @@ function setupChooser({ onEntries, openPortraits }) {
 
   async function reloadList(revealId) {
     const entries = await latest("list", path());
-    if (!entries) return;
+    if (!entries) return null;
     if (kind === "locations") {
       onEntries(kind, campaign, entries.map(({ id, name, selectable }) => ({ id, name, selectable })));
     }
     renderList(entries, revealId);
+    return entries;
   }
 
   const plural = (count, key) => t(count === 1 ? `${key}.one` : `${key}.other`, { count });
@@ -171,6 +174,12 @@ function setupChooser({ onEntries, openPortraits }) {
     const name = document.createElement("strong");
     name.textContent = entry.name;
     text.append(name);
+    if (entry.in_campaign) {
+      const origin = document.createElement("span");
+      origin.className = "cast-origin";
+      origin.textContent = t("chooser.created_in_campaign");
+      text.append(origin);
+    }
     if (entry.intro) {
       const intro = document.createElement("span");
       intro.textContent = entry.intro;
@@ -310,6 +319,7 @@ function setupChooser({ onEntries, openPortraits }) {
   function showPart(part) {
     for (const element of [list, sheet, customForm]) element.hidden = element !== part;
     custom.hidden = part !== list || kind !== "locations";
+    newLocation.hidden = custom.hidden;
     narrator.hidden = part !== list || kind !== "played";
     dialog.scrollTop = 0;
   }
@@ -361,6 +371,23 @@ function setupChooser({ onEntries, openPortraits }) {
   });
   byId("chooser-portraits").addEventListener("click", () => {
     if (shown) openImages(shown);
+  });
+  byId("chooser-edit").addEventListener("click", () => {
+    const entry = shown;
+    if (!entry) return;
+    editCard(campaign, collection(), entry, () => {
+      if (shown?.id === entry.id) void showSheet(entry.id);
+      void load(reloadList, "");
+    });
+  });
+  byId("chooser-new-location-open").addEventListener("click", () => {
+    editCard(campaign, "locations", null, (created) => void load(async () => {
+      const id = created.locations?.at(-1);
+      const entries = await reloadList(id);
+      // A playable location created from here is the one chosen.
+      const entry = entries?.find((candidate) => candidate.id === id);
+      if (entry) choose(entry);
+    }, ""));
   });
   byId("chooser-choose").addEventListener("click", () => {
     if (shown) choose(shown);

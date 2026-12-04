@@ -357,6 +357,10 @@ class Project:
                 raise AppError("error.card.exists", status_code=409, name=name)
         return self.create_card(self.cast_dir(source), CARD_FILE, markdown)
 
+    def created_in_campaign(self, source: CardSource, slug: Slug) -> bool:
+        """Whether a campaign's card was created during play: its world has no card with that id."""
+        return source.campaign is not None and not self.card_path(CardSource(source.world), slug).exists()
+
     def location_dir(self, source: CardSource) -> Path:
         return self.source_dir(source) / LOCATIONS
 

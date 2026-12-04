@@ -343,6 +343,20 @@ button:disabled, select:disabled {
   padding-right: 2.6rem;
 }
 
+/* On a select the × sits left of the arrow. */
+.clearable-choice:has(.clear-choice:not([hidden])) > select {
+  padding-right: 4.4rem;
+}
+
+.clearable-choice > select + .clear-choice {
+  right: 2rem;
+}
+
+.template-world-picker {
+  display: grid;
+  gap: 0.4rem;
+}
+
 /* Nothing chosen: the action reads centered, as the other buttons of the column. */
 .clearable-choice .scene-choice-value[hidden] + .scene-choice-action {
   justify-self: center;
@@ -606,6 +620,12 @@ button:disabled, select:disabled {
 .cast-meetings {
   color: var(--accent);
   font-size: 0.8rem;
+}
+
+.cast-origin {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-style: italic;
 }
 
 .cast-sheet {
@@ -2371,6 +2391,20 @@ details[open] > summary.people-card-header::before {
 
 .editor-list .secondary {
   margin-top: 0.4rem;
+}
+
+/* The groups of a campaign's characters: from the world, created in the campaign. */
+.editor-group {
+  margin: 0.6rem 0 0.1rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.editor-group:first-child {
+  margin-top: 0;
 }
 
 .editor-item {

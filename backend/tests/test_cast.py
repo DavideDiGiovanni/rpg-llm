@@ -52,7 +52,8 @@ def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene,
     assert (lia.name, lia.scenes, lia.memories) == ("Lia", 1, 2)
     assert lia.intro.startswith("Lia è una guardia di Valdombra")
     assert lia.thumbnail == f"/api/campaigns/{campaign.id}/characters/lia/portraits/lia.png/thumbnail"
-    assert next(member for member in cast if member.id == "berto").scenes == 1
+    berto = next(member for member in cast if member.id == "berto")
+    assert (berto.scenes, berto.in_campaign, lia.in_campaign) == (1, True, False)
     assert endpoints["/api/campaigns/{campaign_id}/characters/{character}"](campaign.id, "berto").scenes == 1
 
 
