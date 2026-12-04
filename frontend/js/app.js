@@ -729,7 +729,7 @@ function addTurnTools(list) {
     ]),
     ...deletion,
   ]));
-  if (visibleMessage(user) && !user.direction && !user.out_of_game) {
+  if (visibleMessage(user) && !user.out_of_game) {
     const userItem = replyItem.previousElementSibling;
     userItem.append(tools([
       [t("common.edit"), () => editMessage(userItem, user.content, t("turn.save_and_regenerate"), (content) => regenerate(content))],
@@ -910,8 +910,8 @@ function saveReply(content) {
   changeScene("reply", { content }, t("turn.saving_reply"));
 }
 
-function visibleMessage({ role, opening_pass: openingPass, direction }) {
-  return Boolean(direction) || (!openingPass && (role === "assistant" || role === "user"));
+function visibleMessage({ role, opening_pass: openingPass }) {
+  return !openingPass && (role === "assistant" || role === "user");
 }
 
 function renderScene(visibleMessages = state.scene.messages) {
@@ -943,11 +943,9 @@ function renderScene(visibleMessages = state.scene.messages) {
     byId("message-pick").hidden = true;
   }
   renderQueuedEntrance();
-  const canEnter = !scene.closed && byId("stop").hidden && scene.messages.at(-1)?.role === "assistant";
-  // In a scene in turns the player can always pass their own turn.
-  byId("pass-turn").hidden = !canEnter && !(currentSeat(scene) === PLAYER_SEAT && byId("stop").hidden);
-  // In a scene in turns an entrance can also wait for the narrator's turn that answers the player's message.
-  const canBringIn = canEnter || (scene.mode === "turns" && !scene.closed && byId("stop").hidden);
+  byId("pass-turn").hidden = !(currentSeat(scene) === PLAYER_SEAT && byId("stop").hidden);
+  // An entrance can also wait for the narrator's turn that answers the player's message.
+  const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
   byId("turn-entrance").hidden = !canBringIn;
   byId("closed-notice").hidden = !scene.closed;
@@ -959,12 +957,6 @@ function renderScene(visibleMessages = state.scene.messages) {
     if (!visibleMessage(message)) continue;
     const { role, content } = message;
     const item = document.createElement("li");
-    if (message.direction) {
-      item.className = "direction-note";
-      item.textContent = t("stage.direction", { text: message.direction });
-      messages.append(item);
-      continue;
-    }
     if (message.passed) {
       const name = npcLabel(scene, message.author);
       item.className = "direction-note pass-note";
@@ -1210,8 +1202,8 @@ function startCampaignScene() {
     try {
       const scene = await api("/api/sessions", {
         campaign: campaign.id, player: playerField.value, characters: newCast.ids(),
-        ...locationSelection(state.newLocation), mode: byId("new-scene-mode").value,
-        player_present: byId("new-scene-mode").value !== "turns" || byId("new-scene-player").checked,
+        ...locationSelection(state.newLocation),
+        player_present: byId("new-scene-player").checked,
       });
       if (scene.custom_location) choose("locations", null);
       updateCampaign({ ...campaign, player: scene.player });
@@ -1266,12 +1258,10 @@ let queuedEntrance = [];
 function updateEntranceControls() {
   const scene = state.scene;
   const unavailable = busy() || !entrance.ids().length;
-  const awaitingReply = scene?.messages.at(-1)?.role !== "assistant";
-  // In a scene in turns the player's message waiting for a reply can still bring the entrance with the narrator's turn.
-  const waitingAllowed = scene?.mode === "turns";
-  byId("introduce-characters").disabled = unavailable || (awaitingReply && !waitingAllowed);
-  byId("queue-introduce-characters").disabled = unavailable || (awaitingReply && !waitingAllowed);
-  byId("mark-present-characters").disabled = unavailable || (awaitingReply && !waitingAllowed);
+  // A player's message waiting for a reply can still bring the entrance with the narrator's turn.
+  byId("introduce-characters").disabled = unavailable;
+  byId("queue-introduce-characters").disabled = unavailable;
+  byId("mark-present-characters").disabled = unavailable;
 }
 
 function renderQueuedEntrance() {
@@ -1309,7 +1299,7 @@ let messagePick = null;
 
 /** A message of the story told, the player's or the narrator's, that a choice in the chat can offer. */
 function storyMessage(message) {
-  return visibleMessage(message) && !message.direction && !message.out_of_game;
+  return visibleMessage(message) && !message.out_of_game;
 }
 
 /** A narrator reply that an NPC lives: from their entrance and before their exit. */
@@ -1452,7 +1442,7 @@ byId("introduce-characters").addEventListener("click", () => {
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
   closeEntrance();
-  if (scene.mode === "turns" && scene.messages.at(-1)?.role !== "assistant") {
+  if (scene.messages.at(-1)?.role !== "assistant") {
     // The narrator answers the player's waiting message now, bringing the newcomers in.
     queuedEntrance = [...new Set([...queuedEntrance, ...characters])];
     renderQueuedEntrance();
@@ -1683,28 +1673,20 @@ byId("message").addEventListener("keydown", (event) => {
   if (!event.repeat && !byId("send").disabled) byId("turn").requestSubmit();
 });
 
-/** Send the input box as a story turn, a passed turn ("pass") or an out-of-game message ("out_of_game"). */
+/** Send the input box as a story turn, pass the turn ("pass") or ask the narrator out of game ("out_of_game"). */
 function sendPlayerTurn(kind = "story") {
   const scene = state.scene;
   const message = byId("message");
   const draft = message.value;
   const content = draft.trim();
-  const passTurn = kind === "pass";
-  const outOfGame = kind === "out_of_game";
-  if (!scene || (!passTurn && !content)) return;
-  if (currentSeat(scene) !== null && !outOfGame) {
-    playPlayerTurn(scene, passTurn ? null : content);
+  if (!scene || (kind !== "pass" && !content)) return;
+  if (kind !== "out_of_game") {
+    // A passed turn leaves the text in the input box for the player's next turn.
+    playPlayerTurn(scene, kind === "pass" ? null : content);
     return;
   }
-  const entering = kind === "story" ? queuedEntrance : [];
-  const returning = entering.filter((character) => hasLeft(scene, character));
-  const turn = passTurn ? { pass_turn: true, content: content || undefined }
-    : { content, out_of_game: outOfGame, character_intros: entering };
-  const pending = passTurn
-    ? { role: "user", opening_pass: true, direction: content }
-    : { role: "user", content, out_of_game: outOfGame };
-  const progress = t(returning.length ? "cast.returning" : state.nearThreshold ? "turn.compacting"
-    : passTurn ? "turn.passing" : outOfGame ? "turn.answering_out_of_game" : "turn.replying");
+  const pending = { role: "user", content, out_of_game: true };
+  const progress = t(state.nearThreshold ? "turn.compacting" : "turn.answering_out_of_game");
   perform(progress, async () => {
     message.value = "";
     const path = `/api/sessions/${encodeURIComponent(scene.id)}`;
@@ -1715,9 +1697,8 @@ function sendPlayerTurn(kind = "story") {
     };
     let updated;
     try {
-      await analyzeBeforeReturning(scene, returning);
-      updated = await narrate(`${path}/turn`, { ...turn, expected_message_count: scene.messages.length },
-        [...scene.messages, pending], { discardOnStop: Boolean(entering.length) });
+      updated = await narrate(`${path}/out-of-game`, { content, expected_message_count: scene.messages.length },
+        [...scene.messages, pending]);
     } catch (error) {
       restoreDraft();
       if (!(error instanceof ApiError) || error.status !== 409) throw error;
@@ -1729,13 +1710,12 @@ function sendPlayerTurn(kind = "story") {
       restoreDraft();
       return;
     }
-    if (entering.length) queuedEntrance = [];
     state.drafts.delete(scene.id);
-    showReplyScene(updated, scene, entering[0]);
+    showReplyScene(updated, scene);
   });
 }
 
-/** In a scene in turns, record the player's message, or pass their turn when content is null. */
+/** Record the player's message, or pass their turn when content is null. */
 function playPlayerTurn(scene, content) {
   const path = `/api/sessions/${encodeURIComponent(scene.id)}/turns`;
   const expected = { expected_message_count: scene.messages.length };
@@ -1867,6 +1847,5 @@ const showModels = setupSettings((profile, contextLimit) => {
 setupLanguage();
 setupDataCollection();
 setupMemoryVoice();
-setupSceneMode();
 setupOptions({ showModels, showSaves });
 load();

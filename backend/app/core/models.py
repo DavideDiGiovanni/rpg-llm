@@ -13,7 +13,6 @@ LOCATION_ID_PATTERN = rf"^{LOCATION_SEGMENT}(?:/{LOCATION_SEGMENT})*$"
 LocationId = Annotated[str, StringConstraints(pattern=LOCATION_ID_PATTERN)]
 MessageIndex = Annotated[int, Field(ge=0, strict=True)]
 # How a scene is played: the narrator answers every turn, or the narrator and each NPC with a card take turns.
-SceneMode = Literal["narrator", "turns"]
 # How long the replies of the narrator and of the characters are.
 Verbosity = Literal["brief", "balanced", "descriptive"]
 # The seats of a round in a scene in turns, beside the NPCs' slugs, which cannot start with "@".
@@ -148,16 +147,13 @@ class SceneSelection(BaseModel):
     player: Slug | None = None
     # What happened in the story time before this scene, written by the player when the previous one ended.
     time_note: TimeNote = ""
-    mode: SceneMode = "narrator"
-    # In a scene in turns the player character may be absent at the opening and enter later; never saved with the scene.
+    # The player character may be absent at the opening and enter later; never saved with the scene.
     player_present: Annotated[bool, Field(exclude=True)] = True
 
     @model_validator(mode="after")
     def validate_location(self) -> Self:
         if (self.location is None) == (self.custom_location is None):
             raise ValueError("Indica un luogo del mondo oppure una scena temporanea.")
-        if not self.player_present and self.mode != "turns":
-            raise ValueError("Solo in una scena a turni il personaggio del giocatore può essere fuori scena.")
         return self
 
     @model_validator(mode="after")
@@ -176,14 +172,12 @@ class SceneSelection(BaseModel):
 class Message(BaseModel):
     role: Literal["user", "assistant"]
     content: str
-    # On a hidden user request to the narrator: a passed turn or a character entrance.
+    # On a hidden user request: a character's entrance or exit, or the request that opens a turn.
     opening_pass: bool = False
-    # On a story turn or hidden request that asks the narrator to bring NPCs in together in their reply.
+    # On a hidden request that asks the narrator to bring NPCs in together in their reply.
     character_intros: list[Slug] = Field(default_factory=list)
     # On a hidden user request that asks the narrator to have specific NPCs leave the scene.
     character_outros: list[Slug] = Field(default_factory=list)
-    # The player's out-of-game direction for a passed turn.
-    direction: str | None = None
     # On both messages of an out-of-game exchange between the player and the narrator.
     out_of_game: bool = False
     # The versions of the last narrator reply, while the player can still choose among them.
@@ -408,8 +402,6 @@ class Session(SessionSummary):
                 raise ValueError("Il punto di presenza del PNG deve indicare un messaggio della scena.")
         if any(end > len(self.messages) for end in self.character_exits.values()):
             raise ValueError("L'uscita del PNG deve indicare un messaggio della scena.")
-        if self.player_start is None and self.mode != "turns":
-            raise ValueError("Solo in una scena a turni il personaggio del giocatore può essere fuori scena.")
         start = self.player_start
         if start and (start >= len(self.messages) or self.messages[start].role != "user"):
             raise ValueError("Il personaggio del giocatore entra in scena con un suo messaggio.")

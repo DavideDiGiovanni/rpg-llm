@@ -5,15 +5,6 @@ setting.world: "# Lore del mondo"
 setting.location: "# Luogo della scena"
 location.placement: "Collocazione, dal più interno al più esterno: {names}."
 location.containing: "## Luoghi che contengono quello della scena"
-narrator.direction: |-
-  # Trama e direzione della campagna
-  È la storia che il giocatore vuole vivere in questa campagna. Orienta eventi, PNG e situazioni in quella direzione, introducendola gradualmente quando la scena lo permette. Non decidere per il personaggio del giocatore e non far sapere ai PNG ciò che non possono conoscere.
-narrator.main_npc: "# PNG principale"
-narrator.scene_npcs: "# PNG della scena"
-narrator.absent: |-
-  # PNG con una scheda assenti
-  {names}.
-  Non sono in questa scena: puoi nominarli e gli altri possono parlarne, ma non farli comparire, parlare né agire, nemmeno se il giocatore va a cercarli. Entrano soltanto quando il gioco li porta in scena.
 presence.rules: |-
   # Presenza e conoscenze dei personaggi
   Rispetta i punti di presenza anche quando ricostruisci gli eventi da un riepilogo. Un personaggio può conoscere fatti precedenti al suo arrivo se li conosceva già o ne è venuto a sapere in gioco. Usa la scheda, i ricordi e il punto di vista di ciascun personaggio soltanto per lui.
@@ -29,10 +20,6 @@ presence.from_reply: "- {name}: è presente dalla risposta che stai per scrivere
 presence.none: |-
   # Presenza dei personaggi
   Nessun personaggio assegnato. Interpreta il mondo e chi emerge dalla situazione.
-player.details: "# Personaggio del giocatore: dettagli osservabili"
-player.reputation: |-
-  # Reputazione del personaggio del giocatore
-  È ciò che si dice del personaggio del giocatore, luogo per luogo. Un PNG conosce una voce se vive nel luogo indicato o in uno al suo interno, ovunque si svolga la scena; le voci note ovunque le conoscono tutti. Gli altri al massimo ne hanno sentito parlare vagamente.
 moment.date: |-
   # Momento della storia
   {date}.
@@ -52,7 +39,6 @@ opening.request: |-
 
   {opening}
 opening.past: "# Apertura già avvenuta"
-opening.first_action: "Lascia al giocatore la prima azione, le sue parole, i suoi pensieri e le sue decisioni."
 opening.first_action_turns: "Non far parlare né agire i personaggi che giocano i propri turni: la prima azione, le parole e le decisioni sono loro."
 
 # Narrator requests
@@ -63,12 +49,8 @@ entrance.together: >-
   senza farli arrivare uno dopo l'altro.
 entrance.request: "Richiesta fuori gioco: fai entrare in scena {names}."
 exit.heading: "# Uscita dalla scena"
-autonomy.player: "Lascia al giocatore le azioni, le parole, le intenzioni e le reazioni del suo personaggio."
 autonomy.turns: "Non decidere azioni, parole, intenzioni o reazioni di chi gioca i propri turni."
 exit.request: "Richiesta fuori gioco: fai uscire di scena {name}."
-pass_turn.heading: "# Turno passato"
-pass_turn.request: "Il giocatore passa il turno."
-pass_turn.direction: "Indicazione del giocatore per questo tratto: {direction}"
 out_of_game.tag: "[Fuori gioco]"
 out_of_game.heading: "# Fuori gioco"
 out_of_game.reminder: "(Rispondi fuori gioco, come il master al tavolo: testo semplice, senza corsivo, una o due frasi, poi fermati.)"
@@ -125,17 +107,6 @@ summary.no_changes: "NESSUN CAMBIAMENTO"
 summary.unchanged: "I turni precedenti non hanno cambiato la situazione."
 summary.narrator: "narratore"
 
-# What the characters know of each other
-knowledge.heading: |-
-  # Cosa sanno l'uno dell'altro
-  Ciò che ogni personaggio sapeva degli altri prima di questa scena, oltre ai rapporti della sua scheda. Il resto della scheda di un PNG è segreto per gli altri finché non lo scoprono in gioco.
-knowledge.heard: "- {knower} sa di {known} soltanto ciò che si dice in giro: «{text}»"
-knowledge.unknown: "- {knower} non conosce la reputazione di {known}: ne sa solo ciò che dicono i rapporti della sua scheda, se ce ne sono, e ciò che vede o scopre in gioco."
-knowledge.everywhere: "ovunque"
-knowledge.player_known: "- {name} conosce la reputazione del personaggio del giocatore: {places}."
-knowledge.player_unknown: "- {name} non conosce la reputazione del personaggio del giocatore."
-knowledge.player: "Il personaggio del giocatore"
-
 # World state
 world.heading: |-
   # Stato del mondo
@@ -188,18 +159,6 @@ memories.none: "Nessun ricordo approvato."
 memories.notes: "# Appunti su {npc}"
 
 # Reply length, chosen with the Verbosity option
-length.narrator.brief: |-
-  Keep every reply brief: one or two short sentences, about 40 words in all; even significant actions or changes in the scene take at most four sentences. Answer a simple question directly. A line of dialogue is a complete reply when nothing else changes. Describe only a new fact, a relevant reaction, or a consequence: no light, sounds, smells or atmosphere unless they change what happens, and nothing already described.
-
-  Example of an ordinary exchange: the player asks «Dov’è la stalla?». The reply is simply «Dietro la locanda, in fondo al vicolo.»
-length.narrator.balanced: |-
-  For a simple question or routine action, respond in one to three short sentences total. Answer a simple question directly. A line of dialogue is a complete reply when nothing else changes. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Use more space for significant actions or changes in the scene.
-
-  Example of an ordinary exchange: the player asks «Dov’è la stalla?». The reply is simply «Dietro la locanda, in fondo al vicolo.»
-length.narrator.descriptive: |-
-  Write rich, descriptive replies. Even for a simple question or routine action, frame the answer with a sensory detail or a gesture of the NPC, in a few sentences. Describe places, people, sounds and atmosphere when the scene changes or someone new appears. Give significant actions or changes in the scene several paragraphs, with their details and the NPCs' reactions. Do not describe again what is already known, and keep the scene moving.
-
-  Example of an ordinary exchange: the player asks «Dov’è la stalla?». The reply is: *L'oste si asciuga le mani sul grembiule e indica con il mento la porta sul retro, da cui uno spiffero freddo porta odore di fieno.* «Dietro la locanda, in fondo al vicolo. Attento al fango, piove da stamattina.»
 length.narrator_turns.brief: "Keep every reply brief: one or two short sentences, about 40 words in all; even significant actions or changes in the scene take at most four sentences. Describe only a new fact, a relevant reaction, or a consequence: no light, sounds, smells or atmosphere unless they change what happens, and nothing already described."
 length.narrator_turns.balanced: "When little changes, one to three short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Use more space for significant actions or changes in the scene."
 length.narrator_turns.descriptive: "Write rich, descriptive replies. Even when little changes, frame the moment with a sensory detail or a reaction, in a few sentences. Describe places, people, sounds and atmosphere when the scene changes or someone new appears. Give significant actions or changes in the scene several paragraphs, with their details and the reactions of those present. Do not describe again what is already known, and keep the scene moving."

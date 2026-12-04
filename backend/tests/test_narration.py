@@ -12,9 +12,9 @@ from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive
 from app.scenes.context import compact_prefix, story_messages
 from app.scenes.prompting import out_of_game_answer
-from app.scenes.routes import PlayerTurn, Regeneration, ReplyEdit, VariantChoice
+from app.scenes.routes import OutOfGameTurn, Regeneration, ReplyEdit, VariantChoice
 from app.scenes.transcript import narrator_message_numbers, transcript_items
-from tests.conftest import all_routes, drain
+from tests.conftest import all_routes, drain, player_turn, start_player_turn
 
 
 class Narrator:
@@ -48,52 +48,17 @@ def saved(events):
     return Session.model_validate(events[-1]["session"])
 
 
+def say(project, routes, scene, content):
+    """The events of the narrator's reply to the player's turn."""
+    return player_turn(project, lambda path: routes[("POST", path)], scene.id, content)
+
+
 def test_reply_is_streamed_and_saved(project, make_scene):
     scene = make_scene([])
     routes = endpoints(project, Narrator("Lia alza la lanterna."))
-    events = drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto Lia.")))
+    events = say(project, routes, scene, "Saluto Lia.")
     assert "".join(event["text"] for event in events if "text" in event) == "Lia alza la lanterna."
     assert [message.content for message in saved(events).messages[-2:]] == ["Saluto Lia.", "Lia alza la lanterna."]
-
-
-def test_pass_turn_lets_the_scene_go_on_and_can_be_regenerated(project, make_scene, italian):
-    scene = make_scene([])
-
-    class OpeningNarrator:
-        requests = []
-
-        def chat(self, messages):
-            self.requests.append(messages)
-            return "*Lia solleva la lanterna e ti osserva.* «Chi va là?»"
-
-    provider = OpeningNarrator()
-    routes = endpoints(project, provider)
-    turn = routes[("POST", "/api/sessions/{session_id}/turn")]
-    result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True))))
-    assert result.messages[-2].opening_pass
-    assert result.messages[-2].content == "Il giocatore passa il turno."
-    assert result.messages[-1].content.startswith("*Lia solleva")
-    assert "# PNG principale\n# Lia" in provider.requests[0][0]["content"]
-    assert "# Turno passato" in provider.requests[0][0]["content"]
-    assert "non parla, non agisce" in provider.requests[0][0]["content"]
-    assert scene.messages[0].content in provider.requests[0][0]["content"]
-    result = saved(drain(turn(scene.id, PlayerTurn(pass_turn=True, content="Il re e la regina discutono."))))
-    assert len(result.messages) == len(scene.messages) + 4
-    assert result.messages[-2].direction == "Il re e la regina discutono."
-    direction = "Indicazione del giocatore per questo tratto: Il re e la regina discutono."
-    assert direction in provider.requests[1][0]["content"]
-
-    regenerate = routes[("POST", "/api/sessions/{session_id}/regenerate")]
-    count = len(result.messages)
-    result = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count))))
-    assert result.messages[-2].opening_pass
-    assert "# Turno passato" in provider.requests[2][0]["content"]
-    assert len(result.messages[-1].variants) == 2
-    edited = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, content="Saluto Lia."))))
-    assert not edited.messages[-2].opening_pass
-    assert edited.messages[-1].variants == []
-    assert "# Turno passato" not in provider.requests[3][0]["content"]
-    assert provider.requests[3][-1]["content"] == "Saluto Lia."
 
 
 def test_regenerate_keeps_the_versions_until_the_next_turn(project, make_scene):
@@ -108,7 +73,7 @@ def test_regenerate_keeps_the_versions_until_the_next_turn(project, make_scene):
     assert edited.messages[-1].variants == ["Prima risposta.", "Seconda risposta.", "Terza risposta."]
     chosen = routes[("PUT", "/api/sessions/{session_id}/variant")](scene.id, VariantChoice(expected_message_count=count, index=0))
     assert chosen.messages[-1].content == "Prima risposta."
-    turn = saved(drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Proseguo."))))
+    turn = saved(say(project, routes, scene, "Proseguo."))
     assert (turn.messages[-3].content, turn.messages[-3].variants) == ("Prima risposta.", [])
 
 
@@ -133,13 +98,13 @@ def test_analyzed_turn_cannot_be_redone(project, make_scene):
             scene.id, Regeneration(expected_message_count=len(scene.messages)),
         )
     assert error.value.status_code == 409
-    drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Proseguo.")))
+    say(project, routes, scene, "Proseguo.")
 
 
 def test_stopped_reply_keeps_the_written_text(project, make_scene):
     scene = make_scene([])
     routes = endpoints(project, Narrator("Lia alza la lanterna e guarda il ponte."))
-    response = routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto Lia."))
+    response = start_player_turn(project, lambda path: routes[("POST", path)], scene.id, "Saluto Lia.")
     routes[("POST", "/api/sessions/{session_id}/stop")](scene.id)
     events = drain(response)
     assert saved(events).messages[-1].content == "Lia"
@@ -154,9 +119,11 @@ def test_failed_reply_leaves_the_scene_unchanged(project, make_scene):
             raise ProviderError("error.ollama.interrupted")
 
     routes = endpoints(project, Broken())
-    events = drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto Lia.")))
+    events = say(project, routes, scene, "Saluto Lia.")
     assert events[-1] == {"error": "The Ollama reply stopped before the end."}
-    assert project.read(scene.id).messages == scene.messages
+    # The player's turn stays recorded, waiting for the narrator's.
+    messages = project.read(scene.id).messages
+    assert messages[:-1] == scene.messages and messages[-1].content == "Saluto Lia."
 
 
 def out_of_game_scene(project, make_scene):
@@ -184,10 +151,9 @@ def test_the_player_turn_ends_with_a_reminder_of_the_reply_length(project, make_
             return "*Lia annuisce.*"
 
     provider = Recorder()
-    turn = endpoints(project, provider)[("POST", "/api/sessions/{session_id}/turn")]
-    drain(turn(scene.id, PlayerTurn(content="Leggo al tavolo.")))
+    say(project, endpoints(project, provider), scene, "Leggo al tavolo.")
 
-    expected = "Leggo al tavolo."
+    expected = f"[{project.player_name(scene)}] Leggo al tavolo."
     if reminded:
         expected += "\n\n" + prompt_text(f"length.reminder.narrator.{verbosity}", "it")
     assert provider.requests[0][-1]["content"] == expected
@@ -205,15 +171,16 @@ def test_out_of_game_exchange_is_marked_for_the_narrator(project, make_scene, it
             return ["[Fuori gioco] Sì, Lia ti conosce di vista.", "*Lia annuisce.*"][len(self.requests) - 1]
 
     provider = Recorder()
-    turn = endpoints(project, provider)[("POST", "/api/sessions/{session_id}/turn")]
-    result = saved(drain(turn(scene.id, PlayerTurn(content="Lia mi conosce già?", out_of_game=True))))
+    routes = endpoints(project, provider)
+    ask = routes[("POST", "/api/sessions/{session_id}/out-of-game")]
+    result = saved(drain(ask(scene.id, OutOfGameTurn(content="Lia mi conosce già?"))))
     question, answer = result.messages[-2:]
     assert question.out_of_game and answer.out_of_game
     assert answer.content == "Sì, Lia ti conosce di vista."
     assert "# Fuori gioco" in provider.requests[0][0]["content"]
     assert provider.requests[0][-1]["content"].startswith("[Fuori gioco] Lia mi conosce già?\n\n(Rispondi fuori gioco")
 
-    result = saved(drain(turn(scene.id, PlayerTurn(content="Saluto Lia con un cenno."))))
+    result = saved(say(project, routes, scene, "Saluto Lia con un cenno."))
     assert not result.messages[-1].out_of_game
     assert "# Fuori gioco" not in provider.requests[1][0]["content"]
     assert [message["content"] for message in provider.requests[1][-3:-1]] == [
@@ -241,7 +208,10 @@ def test_summary_leaves_out_the_out_of_game_exchange(project, make_scene):
             return ChatResult(content="Il viandante entra nella locanda.", done_reason="stop")
 
     settings = Settings.read(project.settings_path)
-    compact_prefix(scene.messages, 0, len(scene.messages), "", settings, 200, lambda _profile: Summarizer())
+    compact_prefix(
+        scene.messages, 0, len(scene.messages), "", settings, 200, lambda _profile: Summarizer(),
+        project.scene_authors(scene),
+    )
     sent = "".join(message["content"] for request in requests for message in request)
     assert "Entro nella locanda." in sent
     assert "Lia mi conosce?" not in sent and "Sì, di vista." not in sent
@@ -269,7 +239,7 @@ def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene
     assert reply.variant_directions == ["", direction, ""]
     assert "# Regia" not in requests[1][0]["content"]
 
-    result = saved(drain(routes[("POST", "/api/sessions/{session_id}/turn")](scene.id, PlayerTurn(content="Saluto."))))
+    result = saved(say(project, routes, scene, "Saluto."))
     assert (result.messages[-3].variants, result.messages[-3].variant_directions) == ([], [])
 
 
@@ -277,7 +247,7 @@ def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene
 def test_out_of_game_marker_follows_the_language(language, tag):
     history = [Message(role="user", content="?", out_of_game=True)]
 
-    assert story_messages(history, language) == [{"role": "user", "content": f"{tag} ?"}]
+    assert story_messages(history, language, {}) == [{"role": "user", "content": f"{tag} ?"}]
     assert out_of_game_answer(f"{tag} Yes.") == "Yes."
 
 

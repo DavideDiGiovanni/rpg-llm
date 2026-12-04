@@ -32,7 +32,6 @@ from app.memories.archive import read_memories
 from app.scenes.context import (
     ContextUsage,
     context_usage,
-    model_content,
     needs_compaction,
     out_of_game_tag,
     prepare_turn,
@@ -62,25 +61,11 @@ MessageCount = MessageIndex
 TurnText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class PlayerTurn(BaseModel):
-    # The player's words, or the optional direction of a passed turn.
-    content: TurnText | None = None
-    expected_message_count: MessageCount | None = None
-    pass_turn: bool = False
-    out_of_game: bool = False
-    character_intros: list[Slug] = Field(default_factory=list)
+class OutOfGameTurn(BaseModel):
+    """A question or remark of the player to the narrator, outside the story."""
 
-    @model_validator(mode="after")
-    def check_turn(self) -> "PlayerTurn":
-        if not self.pass_turn and self.content is None:
-            raise ValueError("Scrivi un turno oppure cedilo al narratore.")
-        if self.pass_turn and self.out_of_game:
-            raise ValueError("Un turno passato non può essere fuori gioco.")
-        if self.character_intros and (self.pass_turn or self.out_of_game):
-            raise ValueError("Per far entrare un PNG dopo la tua azione, invia un turno di gioco.")
-        if len(set(self.character_intros)) != len(self.character_intros):
-            raise ValueError("Ogni PNG può comparire una sola volta.")
-        return self
+    content: TurnText
+    expected_message_count: MessageCount | None = None
 
 
 class SceneExit(BaseModel):
@@ -227,12 +212,6 @@ def scenes_router(
             raise AppError("error.scene.changed", status_code=409)
         return session
 
-    def turns_session(session_id: Slug, expected: int) -> Session:
-        session = open_session(session_id, expected)
-        if session.mode != "turns":
-            raise AppError("error.turns.not_turns", status_code=409)
-        return session
-
     def editable_session(session_id: Slug, expected: int) -> Session:
         session = open_session(session_id, expected)
         reason = last_turn_lock(project, session)
@@ -280,40 +259,29 @@ def scenes_router(
                     project, history, recorded, settings, entering=turn.character_intros, leaving=turn.character_outros,
                 )
                 request = text("turns.narrator") if turn.turn_request else ""
-                if authors is not None:
-                    # Those entering play right after this reply; only those leaving act in it.
-                    player = [authors[PLAYER_SEAT]] if history.player_in_scene else []
-                    system += "\n\n" + narrator_turns_section(project, language, [
-                        *player,
-                        *(authors[character] for character in history.present_characters()
-                          if character not in turn.character_outros),
-                    ])
+                # Those entering play right after this reply; only those leaving act in it.
+                player = [authors[PLAYER_SEAT]] if history.player_in_scene else []
+                system += "\n\n" + narrator_turns_section(project, language, [
+                    *player,
+                    *(authors[character] for character in history.present_characters()
+                      if character not in turn.character_outros),
+                ])
             if turn.character_outros:
                 names = [project.npc_name(history, character) for character in turn.character_outros]
-                system += f"\n\n{text('exit.heading')}\n{group_instructions(language, 'exit', names, turns=authors is not None)}"
+                system += f"\n\n{text('exit.heading')}\n{group_instructions(language, 'exit', names)}"
             elif turn.character_intros:
                 names = [project.npc_name(history, character) for character in turn.character_intros]
-                if authors is not None:
-                    immediate = turn.opening_pass and not turn.turn_request
-                    instructions = " ".join([
-                        text("turn_entrance.now" if immediate else "turn_entrance.after", names=names_text(language, names)),
-                        group_instructions(language, "turn_entrance", names),
-                    ])
-                else:
-                    prompt = "entrance" if turn.opening_pass else "entrance_after_player"
-                    instructions = group_instructions(language, prompt, names)
+                immediate = turn.opening_pass and not turn.turn_request
+                instructions = " ".join([
+                    text("turn_entrance.now" if immediate else "turn_entrance.after", names=names_text(language, names)),
+                    group_instructions(language, "turn_entrance", names),
+                ])
                 system += f"\n\n{text('entrance.heading')}\n{instructions}"
-            elif turn.opening_pass and not turn.turn_request:
-                system += f"\n\n{text('pass_turn.heading')}\n{prompt_rules('pass_turn', language)}"
-                if turn.direction:
-                    system += "\n" + text("pass_turn.direction", direction=turn.direction)
             elif turn.out_of_game:
                 system += f"\n\n{text('out_of_game.heading')}\n{prompt_rules('out_of_game', language, tag=out_of_game_tag(language))}"
             if direction:
                 system += "\n\n" + text("regenerate.direction", direction=direction)
-            if authors is None:
-                content = model_content(turn, language)
-            elif turn.turn_request:
+            if turn.turn_request:
                 content = request
             else:
                 content = "\n\n".join(part for part in (turn_content(turn, authors, language)[1], request) if part)
@@ -330,7 +298,7 @@ def scenes_router(
                 consolidate_scene(project, provider_factory, session_id, settings, len(history.messages))
             summary_log = partial(record_summary, project, session_id) if settings.memory_data_collection else None
             prepared = prepare_turn(
-                system, history, content, settings, provider_factory, recorded, summary_log, authors, present_from,
+                system, history, content, settings, provider_factory, authors, recorded, summary_log, present_from,
             )
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
         except BaseException:
@@ -365,35 +333,17 @@ def scenes_router(
 
         return StreamingResponse(lines(), media_type="application/x-ndjson")
 
-    @router.post("/api/sessions/{session_id}/turn")
-    def play_turn(session_id: Slug, turn: PlayerTurn) -> StreamingResponse:
+    @router.post("/api/sessions/{session_id}/out-of-game")
+    def ask_out_of_game(session_id: Slug, turn: OutOfGameTurn) -> StreamingResponse:
         claim = scene_turn(session_id)
         try:
             session = open_session(session_id, turn.expected_message_count)
-            if session.mode == "turns":
-                # In a scene in turns the input box sends its turns to the turn routes; only out of game comes here.
-                if not turn.out_of_game:
-                    raise AppError("error.turns.use_turn_routes", status_code=409)
-                if session.messages and session.messages[-1].role != "assistant":
-                    raise AppError("error.turns.awaiting_narrator", status_code=409)
-            if turn.pass_turn and (not session.messages or session.messages[-1].role != "assistant"):
-                raise AppError("error.turn.pass_unavailable", status_code=409)
-            if turn.character_intros:
-                validate_entrants(session, turn.character_intros)
+            if session.messages and session.messages[-1].role != "assistant":
+                raise AppError("error.turns.awaiting_narrator", status_code=409)
         except BaseException:
             end_turn(claim, session_id)
             raise
-
-        if turn.pass_turn:
-            content = prompt_text("pass_turn.request", read_settings().language)
-            message = Message(role="user", content=content, opening_pass=True, direction=turn.content)
-        else:
-            message = Message(
-                role="user", content=turn.content, out_of_game=turn.out_of_game, character_intros=turn.character_intros,
-            )
-            for character in turn.character_intros:
-                session.add_character(character, len(session.messages) + 1)
-        return narrate(claim, session_id, session, session, message)
+        return narrate(claim, session_id, session, session, Message(role="user", content=turn.content, out_of_game=True))
 
     @router.post("/api/sessions/{session_id}/characters", response_model=None)
     def add_scene_characters(session_id: Slug, request: SceneCharacters) -> Session | StreamingResponse:
@@ -438,8 +388,6 @@ def scenes_router(
             if character not in session.present_characters():
                 raise AppError("error.scene.character_absent", status_code=409)
             if request.own_turn:
-                if session.mode != "turns":
-                    raise AppError("error.turns.not_turns", status_code=409)
                 after_player = bool(session.messages) and session.messages[-1].role == "user"
                 turn = session.messages[-1] if after_player else Message(
                     role="user", content=prompt_text(
@@ -497,7 +445,7 @@ def scenes_router(
             claim.release()
             raise
         if request.content is not None:
-            message = message.model_copy(update={"content": request.content, "opening_pass": False, "direction": None})
+            message = message.model_copy(update={"content": request.content, "opening_pass": False})
         history = session.model_copy(update={"messages": session.messages[:-2]})
         author = session.messages[-1].author
         # An NPC turn in which the NPC left the scene, its exit recorded on that reply.
@@ -526,7 +474,7 @@ def scenes_router(
         """Play the turn of the narrator or of the NPC whose turn it is, or call the narrator now."""
         claim = scene_turn(session_id)
         try:
-            session = turns_session(session_id, request.expected_message_count)
+            session = open_session(session_id, request.expected_message_count)
             if request.narrator:
                 session.call_narrator()
             seat = session.current_seat()
@@ -583,7 +531,7 @@ def scenes_router(
     def move_scene_turn(session_id: Slug, request: TurnMove) -> Session:
         """Skip the current turn, bring the player's turn forward, or pass the player's turn, with no message."""
         with scene_turn(session_id):
-            session = turns_session(session_id, request.expected_message_count)
+            session = open_session(session_id, request.expected_message_count)
             players_turn = session.current_seat() == PLAYER_SEAT
             if players_turn != (request.action == "pass"):
                 raise AppError("error.turns.player_turn" if players_turn else "error.turns.not_player_turn", status_code=409)
@@ -602,7 +550,7 @@ def scenes_router(
     def play_player_turn(session_id: Slug, request: PlayerMessage) -> Session:
         """Record the player's turn; the reply comes with the turns that follow."""
         with scene_turn(session_id):
-            session = turns_session(session_id, request.expected_message_count)
+            session = open_session(session_id, request.expected_message_count)
             if session.current_seat() != PLAYER_SEAT:
                 raise AppError("error.turns.not_player_turn", status_code=409)
             if session.messages and session.messages[-1].role != "assistant":

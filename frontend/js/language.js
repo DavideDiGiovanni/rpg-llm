@@ -51,36 +51,6 @@ function setupMemoryVoice() {
   });
 }
 
-/** Set up the scene mode chosen when opening a scene, read from the settings and saved on every change. */
-function setupSceneMode() {
-  const selects = [byId("new-scene-mode"), byId("end-next-mode")];
-  let saved = "narrator";
-  const playerRows = [byId("new-scene-player-row"), byId("end-next-player-row")];
-  const show = (mode) => {
-    selects.forEach((select) => { select.value = mode; });
-    // Only in a scene in turns can the player character stay out of the scene at the opening.
-    playerRows.forEach((row) => { row.hidden = mode !== "turns"; });
-  };
-  api("/api/settings").then(({ settings }) => {
-    saved = settings.scene_mode;
-    show(saved);
-  }).catch(() => {});
-
-  for (const select of selects) {
-    select.addEventListener("change", async () => {
-      const mode = select.value;
-      show(mode);
-      try {
-        await api("/api/settings/scene-mode", { mode }, "PUT");
-        saved = mode;
-      } catch (failure) {
-        show(saved);
-        showError(failure);
-      }
-    });
-  }
-}
-
 /** Set up the language preference and reload the page once saved. */
 function setupLanguage() {
   const select = byId("language");

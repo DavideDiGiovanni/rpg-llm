@@ -10,8 +10,13 @@ from app.memories.archive import read_memories, save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, MemoryEvidence
 from app.memories.prompts import memory_instructions
 from app.scenes.context import ContextError, summarize
-from app.scenes.routes import PlayerTurn
-from tests.conftest import all_routes, drain
+from tests.conftest import all_routes, player_turn
+
+
+def post_routes(app):
+    """The endpoint of each POST path of the app."""
+    endpoints = {route.path: route.endpoint for route in all_routes(app) if "POST" in getattr(route, "methods", ())}
+    return endpoints.__getitem__
 
 
 TURN = " Le lanterne del ponte oscillano nel vento della sera e Lia controlla il registro." * 40
@@ -57,15 +62,12 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
 
     provider = GameProvider()
     app = create_app(project.root, lambda _profile: provider)
-    play = next(route.endpoint for route in all_routes(app) if getattr(route, "path", "").endswith("/turn"))
-    updated = Session.model_validate(drain(play(scene.id, PlayerTurn(content="Saluto Lia.")))[-1]["session"])
+    updated = Session.model_validate(player_turn(project, post_routes(app), scene.id, "Saluto Lia.")[-1]["session"])
 
     phases = list(dict.fromkeys(provider.tasks))
     assert phases == ["memories", "world", "summary", "game"], provider.tasks
     assert provider.memory_prompts
     assert all(prompt == memory_instructions("it") for prompt in provider.memory_prompts)
-    assert "Già registrato, da non ripetere" in provider.summary_requests[0]
-    assert "Lia ha chiesto il pedaggio al viandante" in provider.summary_requests[0]
     assert updated.compaction is not None
     assert read_memories(project, scene).analyzed_messages == len(scene.messages)
     assert world.read_world(project, scene).analyzed[scene.id] == len(scene.messages)
@@ -75,8 +77,7 @@ def test_short_scene_does_not_run_the_analyses(project, make_scene):
     scene = make_scene([("Parlo con Lia.", "*Lia risponde.*")])
     provider = GameProvider()
     app = create_app(project.root, lambda _profile: provider)
-    play = next(route.endpoint for route in all_routes(app) if getattr(route, "path", "").endswith("/turn"))
-    drain(play(scene.id, PlayerTurn(content="Saluto Lia.")))
+    player_turn(project, post_routes(app), scene.id, "Saluto Lia.")
     assert provider.tasks == ["game"]
 
 

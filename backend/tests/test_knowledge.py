@@ -1,5 +1,5 @@
 from app.core.models import CardSource
-from app.world.knowledge import knowledge_section, known_reputation, prior_knowledge, public_face
+from app.world.knowledge import known_reputation, prior_knowledge, public_face
 
 
 RUMOR = "Un forestiero che gira armato per la città: meglio stargli alla larga."
@@ -41,38 +41,6 @@ def test_who_lives_inside_the_area_knows_only_the_public_section(project):
     assert prior_knowledge(project, CardSource("mondo-senza-nome"), newcomer, ["corvo", "lia"]) == {}
 
 
-def test_the_narrator_learns_who_knows_whom(project, campaign, make_scene):
-    setup_world(project, campaign.cards)
-    scene = make_scene([])
-
-    section = knowledge_section(project, scene, ["lia", "corvo", "nuovo"], "it")
-
-    assert f"- Lia sa di Corvo soltanto ciò che si dice in giro: «{RUMOR}»" in section
-    assert "- Nuovo non conosce la reputazione di Corvo" in section
-    assert "- Il personaggio del giocatore non conosce la reputazione di Corvo" in section
-    assert "sicario" not in section
-    assert "di Lia" not in section and "di Nuovo" not in section
-
-
-def test_a_relationship_in_the_card_replaces_the_rumor(project, campaign, make_scene):
-    setup_world(project, campaign.cards)
-    add_card(project, "capo", (
-        "---\nhome: valdombra\nrelations:\n  - character: corvo\n    bond: sicario\n    feeling: lo paga bene.\n"
-        "---\n\n# Capo\n\nCapo, mandante."
-    ))
-    scene = make_scene([])
-
-    section = knowledge_section(project, scene, ["capo", "corvo"], "it")
-
-    assert "Capo" not in section.split("\n", 2)[2]
-
-
-def test_without_public_sections_the_narrator_gets_nothing(project, make_scene):
-    scene = make_scene([])
-
-    assert knowledge_section(project, scene, ["lia"], "it") == ""
-
-
 def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, campaign, make_scene):
     setup_world(project, campaign.cards)
     scene = make_scene([])
@@ -95,14 +63,6 @@ def test_the_player_reputation_reaches_only_who_lives_where_it_is_told(project, 
     )
     assert known_reputation(project, scene.cards, newcomer, scene.player) == "Un viandante dai modi gentili."
 
-    prompt = project.prompt(scene, "it")
-    assert "Ovunque: Un viandante dai modi gentili." in prompt
-    assert "Ovunque" not in prompt.split("# Personaggio del giocatore: dettagli osservabili")[1].split("# Reputazione")[0]
-    assert "Presso chi vive a Locanda del Ponte: Ha offerto da bere a tutti." in prompt
-    assert "Presso chi vive a Rocca perduta: Nessuno lo sa." in prompt
-    section = knowledge_section(project, scene, ["lia", "nuovo"], "it")
-    assert "- Lia conosce la reputazione del personaggio del giocatore: ovunque, Locanda del Ponte." in section
-    assert "- Nuovo conosce la reputazione del personaggio del giocatore: ovunque." in section
 
 
 def test_fame_can_differ_area_by_area(project):

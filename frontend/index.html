@@ -96,12 +96,7 @@
                 <ul class="selected-cast" hidden></ul>
                 <button class="secondary scene-choice" type="button" id="choose-character" aria-haspopup="dialog" disabled data-i18n="cast.add_character"></button>
               </div>
-              <label class="field-label" for="new-scene-mode" data-i18n="turns.mode"></label>
-              <select id="new-scene-mode">
-                <option value="narrator" data-i18n="turns.mode_narrator"></option>
-                <option value="turns" data-i18n="turns.mode_turns"></option>
-              </select>
-              <label class="end-option" id="new-scene-player-row" hidden><input type="checkbox" id="new-scene-player" checked> <span data-i18n="turns.player_present"></span></label>
+              <label class="end-option" id="new-scene-player-row"><input type="checkbox" id="new-scene-player" checked> <span data-i18n="turns.player_present"></span></label>
               <button class="primary" type="submit" id="start" disabled data-i18n="scenes.start"></button>
             </form>
           </details>
@@ -642,12 +637,7 @@
           <ul class="selected-cast" hidden></ul>
           <button class="secondary" id="end-choose-character" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
         </div>
-        <label class="field-label" for="end-next-mode" data-i18n="turns.mode"></label>
-        <select id="end-next-mode">
-          <option value="narrator" data-i18n="turns.mode_narrator"></option>
-          <option value="turns" data-i18n="turns.mode_turns"></option>
-        </select>
-        <label class="end-option" id="end-next-player-row" hidden><input type="checkbox" id="end-next-player" checked> <span data-i18n="turns.player_present"></span></label>
+        <label class="end-option" id="end-next-player-row"><input type="checkbox" id="end-next-player" checked> <span data-i18n="turns.player_present"></span></label>
         <div class="memory-actions">
           <button class="primary" id="end-open-next" type="button" data-i18n="end_scene.open_next"></button>
           <button class="secondary" id="end-not-now" type="button" data-i18n="end_scene.not_now"></button>

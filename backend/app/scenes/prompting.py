@@ -13,10 +13,8 @@ from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_chat
 from app.llm.tokens import estimate_tokens
-from app.memories.narrator import memory_context
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import ContextError, out_of_game_tag
-from app.world.knowledge import knowledge_section
 from app.world.offscreen import OffscreenAction
 from app.world.state import analyze_scene_world, world_context
 
@@ -37,31 +35,24 @@ def out_of_game_answer(text: str) -> str:
     return text if first.startswith("*") else first
 
 
-def group_instructions(language: Language, prompt: PromptName, names: list[str], *, turns: bool = False) -> str:
+def group_instructions(language: Language, prompt: PromptName, names: list[str]) -> str:
     """An entrance or exit prompt for the named NPCs, asking to present several of them together.
 
-    In a scene in turns the narrator leaves their own actions to everyone who plays their own turns; otherwise to the
-    player.
+    The narrator leaves their own actions to everyone who plays their own turns.
     """
     together = " " + prompt_text("entrance.together", language) if len(names) > 1 else ""
-    autonomy = prompt_text("autonomy.turns" if turns else "autonomy.player", language)
+    autonomy = prompt_text("autonomy.turns", language)
     return prompt_rules(prompt, language, names=names_text(language, names), together=together, autonomy=autonomy)
 
 
 def recorded_state(project: Project, session: Session, settings: Settings) -> str:
-    """What the narrator receives from the campaign: the world state and, unless the NPCs play their own turns, their
-    memories."""
-    sections = []
+    """What the narrator receives from the campaign: the world state. The NPCs' memories reach only their own turns."""
     budget = min(1024, settings.game.options.num_ctx // 10)
-    sources = [("world state", world_context)]
-    if session.mode != "turns":
-        sources.append(("memories", memory_context))
-    for name, build in sources:
-        try:
-            sections.append(build(project, session, budget, settings.language))
-        except (ProjectDataError, OSError) as error:
-            logger.warning("Could not load %s for scene %s. %s", name, session.id, error)
-    return "\n\n".join(section for section in sections if section)
+    try:
+        return world_context(project, session, budget, settings.language)
+    except (ProjectDataError, OSError) as error:
+        logger.warning("Could not load world state for scene %s. %s", session.id, error)
+        return ""
 
 
 def scene_prompt(
@@ -70,18 +61,7 @@ def scene_prompt(
 ) -> str:
     scene = project.prompt(
         session, settings.language, verbosity=settings.verbosity, entering=entering or (), leaving=leaving or ())
-    present = [
-        character for character in session.characters
-        if character not in session.character_exits or character in (leaving or ())
-    ]
-    knowledge = ""
-    # In a scene in turns what each NPC knows of the others reaches only its own turns.
-    if session.mode != "turns":
-        try:
-            knowledge = knowledge_section(project, session, present, settings.language)
-        except (ProjectDataError, OSError) as error:
-            logger.warning("Could not load what the characters know of each other for scene %s. %s", session.id, error)
-    return "\n\n".join(part for part in (scene, knowledge, recorded) if part)
+    return "\n\n".join(part for part in (scene, recorded) if part)
 
 
 def adapt_opening(
@@ -96,7 +76,7 @@ def adapt_opening(
     if actions:
         changes = json.dumps([action.model_dump() for action in actions], ensure_ascii=False)
         system += f"\n\n{text('opening.actions')}\n{changes}"
-    first_action = text("opening.first_action_turns" if session.mode == "turns" else "opening.first_action")
+    first_action = text("opening.first_action_turns")
     task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language, first_action=first_action)}"
     request = text("opening.request", location=location, opening=opening)
     messages: list[ChatMessage] = [

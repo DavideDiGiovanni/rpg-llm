@@ -13,8 +13,7 @@ from app.llm.settings_api import LanguageChoice, settings_router
 from app.main import create_app
 from app.memories.prompts import memory_instructions
 from app.memories.routes import memories_router
-from app.scenes.routes import PlayerTurn
-from tests.conftest import all_routes, drain
+from tests.conftest import all_routes, player_turn
 
 
 def test_catalogs_have_the_same_keys_in_the_same_order():
@@ -48,7 +47,7 @@ def test_error_detail_follows_the_interface_language(project):
 
 
 def narrator_rules(language):
-    return prompt_rules("roleplay", language, length=prompt_text("length.narrator.balanced", language))
+    return prompt_rules("roleplay_turns", language, length=prompt_text("length.narrator_turns.balanced", language))
 
 
 def test_options_language_selects_narration_and_memory_prompts(project, campaign):
@@ -79,14 +78,13 @@ def test_options_language_selects_narration_and_memory_prompts(project, campaign
     }
     choose_language = routes["PUT", "/api/settings/language"]
     create_scene = routes["POST", "/api/sessions"]
-    play = routes["POST", "/api/sessions/{session_id}/turn"]
     analyze = routes["POST", "/api/sessions/{session_id}/memories/analyze"]
     choose_language(LanguageChoice(language="en"))
     scene = create_scene(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
 
     for language in ("it", "en"):
         choose_language(LanguageChoice(language=language))
-        drain(play(scene.id, PlayerTurn(content="I greet Lia.")))
+        player_turn(project, lambda path: routes["POST", path], scene.id, "I greet Lia.")
         analyze(scene.id)
 
     opening, italian_turn, italian_memory, english_turn, english_memory = provider.prompts

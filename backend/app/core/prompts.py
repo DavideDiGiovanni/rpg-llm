@@ -15,8 +15,8 @@ PROMPTS_DIR = REPO_ROOT / "config" / "prompts"
 # The short pieces of the prompts, such as headings and one-line rules, by key.
 FRAGMENTS = "fragments.yaml"
 PromptName = Literal[
-    "roleplay", "roleplay_turns", "character_turn", "memory", "memory_style", "memory_first_person", "memory_style_first_person",
-    "scene_summary", "opening", "pass_turn", "out_of_game", "entrance", "entrance_after_player", "exit",
+    "roleplay_turns", "character_turn", "memory", "memory_style", "memory_first_person", "memory_style_first_person",
+    "scene_summary", "opening", "out_of_game", "exit",
     "narrator_turns", "turn_entrance", "turn_leaving", "world_update", "world_unify", "offscreen", "alias_links",
     "npc_draft", "profile", "memory_unify", "memory_rewrite", "memory_reorganize",
 ]
@@ -43,7 +43,7 @@ def prompt_text(key: str, language: Language, **params: object) -> str:
         raise MissingFile("error.storage.missing_file", path=f"{language}/{FRAGMENTS}") from error
     texts = fragments(path, modified)
     if key not in texts:
-        raise ProjectDataError("error.storage.missing_prompt", key=key, language=language)
+        raise ProjectDataError("error.storage.missing_prompt", name=key, language=language)
     return fill(texts[key], **params)
 
 

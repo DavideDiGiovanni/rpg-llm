@@ -5,13 +5,11 @@ The front matter of a card may name where the character lives, `home`, and what 
 else of the card. The player character's reputation works the same.
 """
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 from app.core.cards import Fame
-from app.core.models import CardSource, Session
-from app.core.prompts import prompt_text
+from app.core.models import CardSource
 from app.core.storage import MARKDOWN_LINK, CastKind, Project
-from app.i18n import Language
 
 
 @dataclass(frozen=True)
@@ -61,49 +59,3 @@ def prior_knowledge(project: Project, cards: CardSource, knower: PublicFace, oth
     """What the knower knew of each of the world's NPCs given by slug, by name, for those it knows."""
     faces = [public_face(project, cards, "characters", other) for other in others]
     return {face.name: text for face in faces if (text := known_text(knower, face))}
-
-
-def known_lines(knower: PublicFace, npcs: list[PublicFace]) -> list[tuple[PublicFace, str]]:
-    """Each NPC with a public section the knower has no relation with, and what it has heard of them, maybe nothing."""
-    return [
-        (known, known_text(knower, known)) for known in npcs
-        if known is not knower and known.fame and ("characters", known.slug) not in knower.relations
-    ]
-
-
-def knowledge_section(project: Project, session: Session, present: list[str], language: Language) -> str:
-    """For the narrator: what each person of the scene knows of the NPCs present who have a public section.
-
-    A pair already tied by the knower's relationships is left out: the narrator has that relationship in the card.
-    """
-    npcs = [public_face(project, session.cards, "characters", character) for character in present]
-    player = replace(public_face(project, session.cards, "players", session.player), name=prompt_text("knowledge.player", language))
-    lines = []
-    for knower in [*npcs, player]:
-        for known, text in known_lines(knower, npcs):
-            if text:
-                lines.append(prompt_text("knowledge.heard", language, knower=knower.name, known=known.name, text=text))
-            else:
-                lines.append(prompt_text("knowledge.unknown", language, knower=knower.name, known=known.name))
-    lines.extend(reputation_lines(project, session, npcs, player, language))
-    return "\n".join([prompt_text("knowledge.heading", language), *lines]) if lines else ""
-
-
-def reputation_lines(
-    project: Project, session: Session, npcs: list[PublicFace], player: PublicFace, language: Language,
-) -> list[str]:
-    """Which areas' reputation of the player character each NPC present has heard."""
-    if not player.fame:
-        return []
-    lines = []
-    for npc in npcs:
-        places = [
-            prompt_text("knowledge.everywhere", language) if entry.everywhere
-            else project.place_name(session.world, entry.place)
-            for entry in player.fame if hears(npc, entry)
-        ]
-        if places:
-            lines.append(prompt_text("knowledge.player_known", language, name=npc.name, places=", ".join(places)))
-        else:
-            lines.append(prompt_text("knowledge.player_unknown", language, name=npc.name))
-    return lines

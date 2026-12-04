@@ -7,9 +7,9 @@
 const NARRATOR_SEAT = "@narrator";
 const PLAYER_SEAT = "@player";
 
-/** Who plays now in a scene in turns: the narrator, the player or an NPC's id; null in a Narrator scene. */
+/** Who plays now: the narrator, the player or an NPC's id; null in a closed scene. */
 function currentSeat(scene) {
-  if (scene?.mode !== "turns" || !scene.turn_order || scene.closed) return null;
+  if (!scene?.turn_order || scene.closed) return null;
   return scene.turn_order[scene.turn_index];
 }
 

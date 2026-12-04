@@ -77,8 +77,8 @@ def model_content(message: Message, language: Language) -> str:
     return f"{out_of_game_tag(language)} {message.content}" if message.out_of_game else message.content
 
 
-# In a scene in turns, the name of each NPC and of the player character by seat (see Project.scene_authors).
-Authors = dict[str, str] | None
+# The name of each NPC and of the player character by seat (see Project.scene_authors).
+Authors = dict[str, str]
 
 
 def turn_author(message: Message, authors: dict[str, str]) -> str | None:
@@ -103,9 +103,7 @@ def turn_content(message: Message, authors: dict[str, str], language: Language) 
     return "user", f"[{label}] {message.content}"
 
 
-def story_messages(history: list[Message], language: Language, authors: Authors = None) -> list[ChatMessage]:
-    if authors is None:
-        return [{"role": message.role, "content": model_content(message, language)} for message in history]
+def story_messages(history: list[Message], language: Language, authors: Authors) -> list[ChatMessage]:
     messages: list[ChatMessage] = []
     for message in history:
         if message.turn_request:
@@ -119,7 +117,7 @@ def story_messages(history: list[Message], language: Language, authors: Authors 
 
 
 def game_messages(
-    system: str, history: list[Message], content: str | None, cut: int, summary: str | None, authors: Authors = None,
+    system: str, history: list[Message], content: str | None, cut: int, summary: str | None, authors: Authors,
     *, language: Language, present_from: int | None = None,
 ) -> list[ChatMessage]:
     """The messages of a request to the Game profile: the narrator's, or, with present_from, an NPC's turn.
@@ -138,14 +136,14 @@ def game_messages(
     messages: list[ChatMessage] = [{"role": "system", "content": system}, *story_messages(visible, language, authors)]
     if content is None:
         return messages
-    if authors is not None and messages[-1]["role"] == "user":
+    if messages[-1]["role"] == "user":
         messages[-1]["content"] += f"\n\n{content}"
     else:
         messages.append({"role": "user", "content": content})
     return messages
 
 
-def context_usage(system: str, session: Session, settings: Settings, authors: Authors = None) -> ContextUsage:
+def context_usage(system: str, session: Session, settings: Settings, authors: Authors) -> ContextUsage:
     previous = session.compaction
     cut = previous.compacted_messages if previous else 0
     messages = game_messages(
@@ -218,12 +216,7 @@ def summarize(
 
 
 def summary_unit(messages: list[Message], authors: Authors, language: Language) -> str:
-    """The messages of a turn as the summary receives them; in a scene in turns, with the author of each."""
-    if authors is None:
-        return "\n".join(
-            json.dumps(message.model_dump(include={"role", "content"}), ensure_ascii=False)
-            for message in messages if not message.out_of_game
-        )
+    """The messages of a turn as the summary receives them, with the author of each."""
     return "\n".join(
         json.dumps({
             "author": turn_author(message, authors) or prompt_text("summary.narrator", language), "content": message.content,
@@ -234,8 +227,8 @@ def summary_unit(messages: list[Message], authors: Authors, language: Language) 
 
 def compact_prefix(
     history: list[Message], start: int, stop: int, previous: str, settings: Settings, budget: int,
-    provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
-    authors: Authors = None,
+    provider_factory: Callable[[GameProfile], ChatProvider], authors: Authors, recorded: str = "",
+    log: SummaryLog | None = None,
 ) -> SceneCompaction:
     profile = settings.memory
     summary_of = partial(summarize, profile=profile, budget=budget, provider_factory=provider_factory,
@@ -303,7 +296,7 @@ def compaction_plans(
 
 
 def turn_usage(
-    system: str, session: Session, content: str, settings: Settings, authors: Authors = None,
+    system: str, session: Session, content: str, settings: Settings, authors: Authors,
     present_from: int | None = None,
 ) -> tuple[list[ChatMessage], int, int]:
     """The game messages of the next turn, their estimated tokens with the response reserve, and the threshold."""
@@ -317,7 +310,7 @@ def turn_usage(
 
 
 def needs_compaction(
-    system: str, session: Session, content: str, settings: Settings, authors: Authors = None,
+    system: str, session: Session, content: str, settings: Settings, authors: Authors,
     present_from: int | None = None,
 ) -> bool:
     _messages, used, threshold = turn_usage(system, session, content, settings, authors, present_from)
@@ -326,8 +319,8 @@ def needs_compaction(
 
 def prepare_turn(
     system: str, session: Session, content: str, settings: Settings,
-    provider_factory: Callable[[GameProfile], ChatProvider], recorded: str = "", log: SummaryLog | None = None,
-    authors: Authors = None, present_from: int | None = None,
+    provider_factory: Callable[[GameProfile], ChatProvider], authors: Authors, recorded: str = "",
+    log: SummaryLog | None = None, present_from: int | None = None,
 ) -> PreparedTurn:
     """Build the game messages, compacting older turns when they reach the threshold.
 
@@ -367,7 +360,7 @@ def prepare_turn(
                 return best
             try:
                 compacted = compact_prefix(
-                    history, start, cut, summary or "", settings, budget, provider_factory, recorded, log, authors,
+                    history, start, cut, summary or "", settings, budget, provider_factory, authors, recorded, log,
                 )
             except ProviderError:
                 if best or used <= context:

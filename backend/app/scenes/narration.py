@@ -35,13 +35,12 @@ def last_turn_lock(project: Project, session: Session) -> str | None:
 def deletion_start(session: Session) -> int:
     """The first message that deleting the last one removes with it.
 
-    A hidden request or an out-of-game question goes with its reply. In a Narrator scene a reply always goes with
-    the turn it answers, since every turn there has its reply.
+    A hidden request or an out-of-game question goes with its reply.
     """
     last = len(session.messages) - 1
     before = session.messages[last - 1] if last > 0 else None
     if session.messages[last].role == "assistant" and before is not None and before.role == "user" and (
-        session.mode != "turns" or before.opening_pass or before.out_of_game
+        before.opening_pass or before.out_of_game
     ):
         return last - 1
     return last

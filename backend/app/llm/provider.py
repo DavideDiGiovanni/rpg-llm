@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_serializer, model_validator
 
-from app.core.models import SceneMode, Slug, Verbosity
+from app.core.models import Slug, Verbosity
 from app.i18n import DEFAULT_LANGUAGE, AppError, Language
 
 
@@ -182,6 +182,10 @@ def default_memory_profile() -> GameProfile:
 MemoryVoice = Literal["third", "first"]
 
 
+# Settings of earlier versions, dropped when read: the scene mode left with the Narrator mode.
+RETIRED_SETTINGS = ("scene_mode",)
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -194,7 +198,6 @@ class Settings(BaseModel):
     language: Language = DEFAULT_LANGUAGE
     memory_data_collection: bool = False
     memory_voice: MemoryVoice = "third"
-    scene_mode: SceneMode = "narrator"
     verbosity: Verbosity = "balanced"
     last_campaign: Slug | None = None
     ollama_keep_alive: str | int = OLLAMA_KEEP_ALIVE
@@ -202,6 +205,13 @@ class Settings(BaseModel):
     @classmethod
     def read(cls, path: Path):
         return cls.from_file_contents(path.read_bytes())
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_retired(cls, data):
+        if isinstance(data, dict):
+            data = {key: value for key, value in data.items() if key not in RETIRED_SETTINGS}
+        return data
 
     @classmethod
     def from_file_contents(cls, contents: bytes):

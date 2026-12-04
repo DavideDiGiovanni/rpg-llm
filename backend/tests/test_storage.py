@@ -42,7 +42,7 @@ def test_narrator_reply_length_follows_the_verbosity_option(project, campaign, v
 
     prompt = project.prompt(scene, "it", verbosity=verbosity)
 
-    assert prompt_text(f"length.narrator.{verbosity}", "it") in prompt
+    assert prompt_text(f"length.narrator_turns.{verbosity}", "it") in prompt
     assert "{length}" not in prompt
 
 

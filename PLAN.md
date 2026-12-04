@@ -17,7 +17,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 
 The numbers refer to [Next phases](#next-phases).
 
-- **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
+- **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs), 31 (playable characters).
 - **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 24 (one open scene per campaign), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d), 30a (campaign copies of the NPC cards).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To verify in play:** the [narrator's limits](docs/design/game-rules.md), added on 2026-12-02: it stays around the scene's location, never plays an absent NPC with a card and adds supporting characters only when needed.
@@ -28,6 +28,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To verify in play:** the inner life of the NPCs (ambition, goals, fears, commitments), added on 2026-12-03, in the **World** window, in the draft of **New NPCs** and in the NPCs' turns.
 - **To verify in play:** the **Reply length** option in **Options → Models** (brief, balanced, descriptive), added on 2026-12-04: it picks the length rules of the narrator, in both modes, and of the characters' turns ([Saves and options](docs/design/saves-and-options.md#options)).
 - **To try in the browser:** the **Options** window and importing on another PC.
+- **To verify in play:** every scene in turns, after the removal of the **Narrator** mode on 2026-12-04 (31b).
 - **To try in the browser:** **No time skip** in the Time step of **End scene**, added on 2026-12-04: the next scene opens at the same moment, without **Meanwhile** ([Scenes and time](docs/design/scenes-and-time.md)).
 
 ## Next phases
@@ -57,7 +58,7 @@ The numbers refer to [Next phases](#next-phases).
 23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
 24. **Implemented, to try in the browser.** [One open scene per campaign](docs/design/scenes-and-time.md#end-scene-and-campaign-time): **New scene** waits until the open scene is closed, and **Pass time** shows only when all of them are, moving the date between scenes.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
-26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), a mode chosen when a scene opens: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
+26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), since 2026-12-04 the only way of playing: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
     - To design, from play on 2026-12-02, when an NPC passed on its own: the pass as a signal for automatic turns. When every NPC passes, the turn goes back to the narrator, who makes something happen, or to the player; when only some pass, the round goes on. A cap on consecutive turns without the player is still needed, because NPCs may not pass when they should.
 27. **Implemented, to be checked in play.** [What characters know of each other](docs/design/world-and-characters.md#what-characters-know-of-each-other): the public section of the cards, known to whoever lives where the character is known.
 28. **Implemented, to try in the browser.** [World window](docs/design/world-and-characters.md#world-window): building and editing a world from the page, as forms, with a guided creation that resumes from the first step not completed, and the player character's reputation place by place. Next: the model drafts each step, approved like the other proposals.
@@ -71,6 +72,14 @@ The numbers refer to [Next phases](#next-phases).
     2. **30b**: the **Characters** tab edits the campaign's cards with the forms of the **World** window, and marks the NPCs created in the campaign; the **Portraits** window shows these in their own group.
     3. **30c**: **Promote to world NPC** in the card of an NPC created in the campaign, with a confirmation: a copy of the card and its portraits becomes a world template, available to the campaigns created afterwards; the campaign keeps its card, memories and notes. Relations toward other NPCs created in the campaign become names without a card in the world's copy. Later: the same for player characters created in a campaign.
     4. **30d**: the draft of a new NPC knows every section of the world's NPC cards, the template's and the extra ones, with a short sample of each, plus an example card with neutral names in `config/templates/{en,it}/`; the draft in **End scene** shows a field for each extra section.
+31. **In progress.** Playable characters (decided on 2026-12-04): the player is no longer a kind of character. The player chooses whom to play among every character of the campaign, those created in play included, the narrator, or nobody to watch the others play; every character has memories, a profile and off-screen actions, and cards and memories can be edited at any time.
+    1. **31a, done.** **End scene** can keep the story time, so several scenes in a row share a moment.
+    2. **31b, done.** The **Narrator** mode is removed: every scene is played in turns; **Pass turn** no longer carries a direction.
+    3. **31c**: one kind of character: the player cards of `players/` join `characters/`, with a migration at startup for the world cards; the player seat (`@player`, `player_start`) and the player's special cases (reputation, analysis, aliases, off-screen actions) go. Archives with `players/` are no longer imported. Campaigns played before are not converted.
+    4. **31d**: the character played, chosen in the campaign column among every character, the narrator or nobody, saved in the campaign until changed or cleared, and fixed while a scene is open; **New scene** and **+ Characters** offer everyone else.
+    5. **31e**: playing the narrator: the player writes the narrator's turns; **Out of game** does nothing for now.
+    6. **31f**: **Interpret**, in the turn panel next to **Start with direction**: the player writes the current turn as that character; the other commands stay available, the input box opens with the focus and an empty message is not sent. The message reaches the models as any other turn and is marked "interpreted" only in the chat. **Out of game** reaches the turn panel when nobody is played.
+    7. **31g**: cards (absorbing 30b), memories and profiles of every character editable at any time.
 
 ## Consolidation
 

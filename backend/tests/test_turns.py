@@ -16,7 +16,6 @@ from app.scenes.context import game_messages
 from app.scenes.routes import (
     MessageDeletion,
     PlayerMessage,
-    PlayerTurn,
     Regeneration,
     SceneCharacters,
     SceneExit,
@@ -57,18 +56,8 @@ def berto(project):
 @pytest.fixture
 def turns_scene(project, campaign, berto):
     return project.create(SceneSelection(
-        campaign=campaign.id, location="valdombra", characters=["lia", berto], mode="turns",
+        campaign=campaign.id, location="valdombra", characters=["lia", berto],
     ))
-
-
-def test_scenes_without_a_mode_are_narrator_scenes(project, campaign):
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
-    stored = json.loads(project.scene_path(scene).read_text(encoding="utf-8"))
-    del stored["mode"], stored["turn_order"], stored["turn_index"]
-    loaded = Session.model_validate(stored)
-    assert loaded.mode == "narrator"
-    assert loaded.turn_order is None and loaded.current_seat() is None
-    assert project.scene_authors(loaded) is None
 
 
 def test_the_opening_is_the_narrators_first_turn(turns_scene, berto):
@@ -256,13 +245,6 @@ def test_a_message_waiting_for_the_narrator_blocks_a_second_one(project, turns_s
     assert move(scene.id, TurnMove(expected_message_count=2, action="pass")).current_seat() == "lia"
 
 
-def test_story_turns_of_a_scene_in_turns_go_through_the_turn_routes(project, turns_scene):
-    play_turn = routes(project)["/api/sessions/{session_id}/turn"]
-    with pytest.raises(AppError) as refused:
-        play_turn(turns_scene.id, PlayerTurn(content="Saluto.", expected_message_count=1))
-    assert refused.value.status_code == 409
-
-
 def test_a_regenerated_turn_can_leave_the_scene(project, turns_scene):
     players = Players("«Salve.»", "[ESCO] Mi avvio verso la porta.")
     endpoints = routes(project, players)
@@ -291,20 +273,6 @@ def test_regenerating_an_npc_turn_keeps_its_author_and_passes(project, turns_sce
     )
     assert "# Il tuo turno: sei Lia" in players.requests[-1][-1]["content"]
     assert updated.turn_index == scene.turn_index
-
-
-def test_narrator_scenes_reach_the_model_as_before():
-    history = [
-        Message(role="assistant", content="Apertura."),
-        Message(role="user", content="Il giocatore passa il turno.", opening_pass=True),
-        Message(role="assistant", content="La sala tace."),
-    ]
-    assert game_messages("Regole", history, "Saluto.", 0, None, language="it") == [
-        {"role": "system", "content": "Regole\n\n# Apertura già avvenuta\nApertura."},
-        {"role": "user", "content": "Il giocatore passa il turno."},
-        {"role": "assistant", "content": "La sala tace."},
-        {"role": "user", "content": "Saluto."},
-    ]
 
 
 def test_analyses_name_the_author_of_each_turn(project, turns_scene):
@@ -347,16 +315,6 @@ def test_deleting_the_players_waiting_message(project, turns_scene):
     updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=2))
 
     assert len(updated.messages) == 1 and updated.current_seat() == PLAYER_SEAT
-
-
-def test_deleting_in_a_narrator_scene_removes_the_whole_exchange(project, make_scene):
-    scene = make_scene([("Saluto Lia.", "Lia ricambia."), ("Chiedo la strada.", "Lia indica il ponte.")])
-    endpoints = routes(project)
-
-    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=5))
-
-    assert updated.messages == scene.messages[:3]
-    assert endpoints["/api/sessions/{session_id}/last-turn"](scene.id).deletable
 
 
 def test_an_npc_tells_its_own_exit_after_the_players_message(project, turns_scene, berto):
@@ -408,7 +366,7 @@ def test_deleting_a_narrated_exit_brings_the_character_back_without_moving_the_t
 
 
 def test_the_narrator_only_shows_an_entrance_and_the_newcomer_speaks_first(project, campaign, berto):
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"], mode="turns"))
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
     players = Players("*La porta si apre: entra Berto, il grembiule macchiato di farina.*")
     add = routes(project, players)["/api/sessions/{session_id}/characters"]
 
@@ -423,7 +381,7 @@ def test_the_narrator_only_shows_an_entrance_and_the_newcomer_speaks_first(proje
 
 
 def test_deleting_a_first_entrance_takes_the_newcomer_back_out(project, campaign, berto):
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"], mode="turns"))
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
     endpoints = routes(project, Players("*Entra Berto, scrollandosi la pioggia dal mantello.*"))
     drain(endpoints["/api/sessions/{session_id}/characters"](
         scene.id, SceneCharacters(characters=[berto], expected_message_count=1),
@@ -438,7 +396,7 @@ def test_deleting_a_first_entrance_takes_the_newcomer_back_out(project, campaign
 
 
 def test_an_npc_receives_nothing_from_before_its_entrance_nor_out_of_game(project, campaign, berto):
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"], mode="turns"))
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
     scene.messages += [
         Message(role="user", content="Confido un segreto a Lia."),
         Message(role="assistant", content="*Lia annuisce.*"),
@@ -566,27 +524,12 @@ def test_the_narrator_of_a_scene_in_turns_gets_only_a_portrait_of_each_npc(proje
 
 
 @pytest.mark.usefixtures("cards")
-def test_the_narrator_mode_keeps_the_full_card(project, campaign):
+def test_the_narrator_is_told_which_npcs_are_absent(project, campaign, berto):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
 
     prompt = project.prompt(scene, "it")
 
-    assert "Teme di deludere il padre." in prompt and "Lo crede un ladro." in prompt
-    assert (
-        "## Vita interiore\n\nAmbizione: Diventare capitano della guardia.\n\n"
-        "Obiettivi a breve:\n- Scoprire chi annacqua il vino"
-    ) in prompt
-
-
-@pytest.mark.usefixtures("cards")
-@pytest.mark.parametrize("mode", ["narrator", "turns"])
-def test_the_narrator_is_told_which_npcs_are_absent(project, campaign, berto, mode):
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", mode=mode))
-
-    prompt = project.prompt(scene, "it")
-
-    heading = "# Personaggi con una scheda assenti" if mode == "turns" else "# PNG con una scheda assenti"
-    assert f"{heading}\nBerto.\n" in prompt
+    assert "# Personaggi con una scheda assenti\nBerto.\n" in prompt
 
 
 def play_two_turns(project, scene, *replies):
@@ -649,7 +592,7 @@ def test_shared_memories_and_campaign_relationships_go_with_the_person(project, 
 @pytest.mark.usefixtures("cards")
 def test_the_player_character_can_enter_the_scene_later(project, campaign, berto):
     scene = project.create(SceneSelection(
-        campaign=campaign.id, location="valdombra", characters=["lia", berto], mode="turns", player_present=False,
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], player_present=False,
     ))
     assert scene.player_start is None and PLAYER_SEAT not in scene.turn_order
     player = project.player_name(scene)
@@ -681,7 +624,7 @@ def test_the_player_character_can_enter_the_scene_later(project, campaign, berto
 @pytest.mark.usefixtures("cards")
 def test_a_turn_can_be_skipped_while_the_player_character_is_out_of_the_scene(project, campaign, berto):
     scene = project.create(SceneSelection(
-        campaign=campaign.id, location="valdombra", characters=["lia", berto], mode="turns", player_present=False,
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], player_present=False,
     ))
     seats = scene.turn_order
     move = routes(project)["/api/sessions/{session_id}/turns/move"]
@@ -690,7 +633,7 @@ def test_a_turn_can_be_skipped_while_the_player_character_is_out_of_the_scene(pr
 
 
 def test_a_scene_with_the_narrator_alone_starts_on_the_narrator(project, campaign):
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", mode="turns", player_present=False))
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", player_present=False))
     assert scene.current_seat() == NARRATOR_SEAT
 
     stored = json.loads(project.scene_path(scene).read_text(encoding="utf-8"))

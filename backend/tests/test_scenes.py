@@ -17,7 +17,6 @@ from app.core.models import (
     Session,
     TimeAdvance,
 )
-from app.core.prompts import prompt_text
 from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
@@ -26,10 +25,10 @@ from app.memories.analysis import analysis_messages
 from app.memories.archive import read_memories
 from app.memories.routes import memories_router
 from app.paths import FRONTEND_DIR
-from app.scenes.routes import PlayerTurn, Regeneration, SceneCharacters, SceneExit
+from app.scenes.routes import PlayerMessage, Regeneration, SceneCharacters, SceneExit
 from app.world.knowledge import known_reputation, public_face
 from app.world.state import ManualFact, read_world, world_messages
-from tests.conftest import all_routes, drain
+from tests.conftest import all_routes, drain, player_turn
 
 
 pytestmark = pytest.mark.usefixtures("italian")
@@ -158,7 +157,7 @@ def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     add = endpoints["/api/sessions/{session_id}/characters"]
     present = add(scene.id, SceneCharacters(characters=["berto", "ugo"], start=0, expected_message_count=1))
     assert present.character_starts == {"lia": 0, "berto": 0, "ugo": 0}
-    drain(endpoints["/api/sessions/{session_id}/turn"](scene.id, PlayerTurn(content="Saluto tutti.")))
+    player_turn(project, endpoints.__getitem__, scene.id, "Saluto tutti.")
 
     updated = Session.model_validate(drain(add(scene.id, SceneCharacters(
         characters=["mara", "nilo"], expected_message_count=3,
@@ -169,46 +168,6 @@ def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     system = narrator.requests[-1][0]["content"]
     assert "Fai entrare in scena adesso Mara e Nilo." in system and "Presentali insieme" in system
     assert "Mara: finora assente, deve entrare in scena nella prossima risposta." in system
-
-
-def test_entrance_after_player_action_is_part_of_one_retryable_story_turn(project, make_scene):
-    scene = make_scene([])
-    project.create_cast_card(scene.cards, "characters", "# Berto\n\nIl locandiere.")
-
-    class Narrator:
-        requests = []
-
-        def chat_with_usage(self, messages):
-            self.requests.append(messages)
-            return ChatResult(content="La porta si apre e Berto entra.", done_reason="stop")
-
-    narrator = Narrator()
-    endpoints = routes(project, narrator)
-    play = endpoints["/api/sessions/{session_id}/turn"]
-    count = len(scene.messages)
-    request = PlayerTurn(content="Apro il libro.", character_intros=["berto"], expected_message_count=count)
-
-    canceled = play(scene.id, request)
-    endpoints["/api/sessions/{session_id}/stop"](scene.id)
-    assert all("session" not in event for event in drain(canceled))
-    assert project.read(scene.id) == scene
-
-    updated = Session.model_validate(drain(play(scene.id, request))[-1]["session"])
-    assert updated == project.read(scene.id)
-    assert len(updated.messages) == count + 2
-    assert updated.messages[-2].in_story and updated.messages[-2].character_intros == ["berto"]
-    assert updated.character_starts == {"lia": 0, "berto": count + 1}
-    system = narrator.requests[-1][0]["content"]
-    assert "Rispondi prima all'azione del giocatore" in system and "fai entrare in scena Berto." in system
-    assert narrator.requests[-1][-1] == {"role": "user", "content": "Apro il libro."}
-
-    regenerated = Session.model_validate(drain(endpoints["/api/sessions/{session_id}/regenerate"](
-        scene.id, Regeneration(expected_message_count=count + 2, content="Poso il libro sul tavolo."),
-    ))[-1]["session"])
-    assert regenerated.character_starts == updated.character_starts
-    assert regenerated.messages[-2].character_intros == ["berto"]
-    assert regenerated.messages[-2].content == "Poso il libro sul tavolo."
-    assert "fai entrare in scena Berto." in narrator.requests[-1][0]["content"]
 
 
 def test_exit_stops_memories_and_allows_a_return_once_analyzed(project, make_scene):
@@ -328,7 +287,7 @@ def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(projec
     assert updated.messages[-2].opening_pass and updated.messages[-2].character_intros == ["berto"]
     assert updated.messages[-1].content == "Berto compare sulla soglia."
     system = narrator.requests[-1][0]["content"]
-    assert "Fai entrare in scena adesso Berto." in system and "Lascia al giocatore le azioni" in system
+    assert "Fai entrare in scena adesso Berto." in system
 
     with pytest.raises(AppError) as changed:
         regenerate(scene.id, Regeneration(expected_message_count=count + 2, content="Faccio entrare Berto."))
@@ -401,7 +360,9 @@ def test_closed_scene_refuses_turns(project, make_scene):
     ended = endpoints["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni"))
     assert ended.session.closed
     with pytest.raises(AppError) as error:
-        endpoints["/api/sessions/{session_id}/turn"](scene.id, PlayerTurn(content="Saluto Lia."))
+        endpoints["/api/sessions/{session_id}/turns/player"](
+            scene.id, PlayerMessage(content="Saluto Lia.", expected_message_count=len(scene.messages)),
+        )
     assert error.value.status_code == 409
     with pytest.raises(AppError) as error:
         endpoints["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni"))
@@ -513,12 +474,12 @@ def test_static_scripts_are_revalidated_on_every_load():
 
 def test_player_reputation_reaches_the_narrator_and_the_memory_analysis(project, campaign):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
-    assert "# Reputazione del personaggio del giocatore" not in project.prompt(scene, "it")
     reputation = "A corte tutti sanno che è il consigliere del re."
+    assert reputation not in project.prompt(scene, "it")
     card = project.card_path(scene.cards, "players", scene.player)
     card.write_text(f"---\nreputation:\n  - place: everywhere\n    text: {reputation}\n---\n\n{card.read_text()}")
     prompt = project.prompt(scene, "it")
-    assert f"{prompt_text('player.reputation', 'it')}\n\nOvunque: {reputation}" in prompt
+    assert reputation in prompt
     lia = public_face(project, scene.cards, "characters", "lia")
     messages = analysis_messages(
         scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it", player_name="Viandante",

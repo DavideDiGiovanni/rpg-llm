@@ -359,10 +359,8 @@ class Project:
         card = self.card_path(session.cards, "players", session.player)
         return self.display_name(card) if card.is_file() else session.player
 
-    def scene_authors(self, session: SessionSummary) -> dict[str, str] | None:
-        """In a scene in turns, the name of each NPC of the scene and of the player character, by seat."""
-        if session.mode != "turns":
-            return None
+    def scene_authors(self, session: SessionSummary) -> dict[str, str]:
+        """The name of each NPC of the scene and of the player character, by seat."""
         names = {character: self.npc_name(session, character) for character in session.characters}
         return {**names, PLAYER_SEAT: self.player_name(session)}
 
@@ -639,32 +637,24 @@ class Project:
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, verbosity: Verbosity = "balanced",
         entering: Collection[Slug] = (), leaving: Collection[Slug] = (),
     ) -> str:
-        """The narrator's prompt. In a scene in turns the player character is one of the characters who play their
-        own turns, and the narrator knows each of them only by a short portrait."""
+        """The narrator's prompt. The player character is one of the characters who play their own turns, and the
+        narrator knows each of them only by a short portrait."""
         text = partial(prompt_text, language=language)
-        turns = session.mode == "turns"
-        length = text(f"length.{'narrator_turns' if turns else 'narrator'}.{verbosity}")
-        sections = [prompt_rules("roleplay_turns" if turns else "roleplay", language, length=length),
-                    *self.setting_sections(session, language)]
+        length = text(f"length.narrator_turns.{verbosity}")
+        sections = [prompt_rules("roleplay_turns", language, length=length), *self.setting_sections(session, language)]
         if direction := self.campaign(session.campaign).direction:
-            sections.append(f"{text('turns.direction_heading' if turns else 'narrator.direction')}\n\n{direction}")
+            sections.append(f"{text('turns.direction_heading')}\n\n{direction}")
         present = [
             character for character in session.characters
             if character not in session.character_exits or character in leaving
         ]
-        if turns:
-            heading = text("turns.characters")
-        else:
-            heading = text("narrator.main_npc" if len(present) == 1 else "narrator.scene_npcs")
+        heading = text("turns.characters")
         presence = []
-        if turns and session.player_in_scene:
+        if session.player_in_scene:
             sections.append(f"{heading}\n{self.portrait(session, 'players', session.player, language)}")
             presence.append(self.presence_line(session, self.player_name(session), session.player_start, language))
         for character in session.characters:
-            if turns:
-                sheet = self.portrait(session, "characters", character, language)
-            else:
-                sheet = self.card(session.cards, "characters", character, language)
+            sheet = self.portrait(session, "characters", character, language)
             name = FIRST_HEADING.search(sheet)
             name = name[1].strip() if name else character
             if character not in present:
@@ -685,15 +675,10 @@ class Project:
             sections.append(text("presence.none"))
         cast = self.cast(session.cards, "characters")
         absent = [entry.name for entry in cast if entry.id not in session.characters]
-        if turns:
-            if not session.player_in_scene:
-                absent.insert(0, self.player_name(session))
-            if absent:
-                sections.append(text("turns.absent", names=", ".join(absent)))
-        else:
-            if absent:
-                sections.append(text("narrator.absent", names=", ".join(absent)))
-            sections.extend(self.player_sections(session, language))
+        if not session.player_in_scene:
+            absent.insert(0, self.player_name(session))
+        if absent:
+            sections.append(text("turns.absent", names=", ".join(absent)))
         if moment := self.moment_section(session, language):
             sections.append(moment)
         return "\n\n".join(sections)
@@ -721,16 +706,6 @@ class Project:
             location = self.location_context(session.world, session.location, language)
         text = partial(prompt_text, language=language)
         return [f"{text('setting.world')}\n{world}", f"{text('setting.location')}\n{location}"]
-
-    def player_sections(self, session: Session, language: Language) -> list[str]:
-        """The player character's observable details and what is said of them, as a Narrator scene receives them."""
-        # The title is library metadata, which may identify an otherwise unknown player.
-        player = without_title(self.card_body(session.cards, "players", session.player))
-        text = partial(prompt_text, language=language)
-        sections = [f"{text('player.details')}\n{player}"]
-        if fame := self.card_data(session.cards, "players", session.player).reputation:
-            sections.append(f"{text('player.reputation')}\n\n{self.fame_text(session.world, fame, language)}")
-        return sections
 
     @staticmethod
     def moment_section(session: SessionSummary, language: Language) -> str:
@@ -795,8 +770,7 @@ class Project:
             opening = adapt_opening(session, opening)
         if opening:
             session.messages.append(Message(role="assistant", content=opening))
-        if session.mode == "turns":
-            session.start_turns()
+        session.start_turns()
         return session
 
     def summaries(self) -> list[SessionSummary]:

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from app.i18n import AppError
@@ -46,6 +48,15 @@ def test_saving_the_reply_length(routes):
     routes["PUT", ""](SettingsSnapshot.model_validate(changed.model_dump(mode="json")))
 
     assert routes["GET", ""]().settings.verbosity == "brief"
+
+
+def test_the_retired_scene_mode_is_dropped(project, routes):
+    settings = json.loads(project.settings_path.read_text(encoding="utf-8"))
+    project.settings_path.write_text(json.dumps({**settings, "scene_mode": "turns"}), encoding="utf-8")
+
+    routes["PUT", "/last-campaign"](CampaignChoice(campaign="valdombra"))
+
+    assert "scene_mode" not in json.loads(project.settings_path.read_text(encoding="utf-8"))
 
 
 def test_saving_the_last_campaign(routes):

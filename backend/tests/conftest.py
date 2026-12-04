@@ -5,11 +5,12 @@ from shutil import copy, copytree
 
 import pytest
 
-from app.core.models import CampaignRequest, Message, SceneSelection, Session
+from app.core.models import PLAYER_SEAT, CampaignRequest, Message, SceneSelection, Session
 from app.core.storage import Project
 from app.llm import provider
 from app.llm.provider import ChatResult
 from app.paths import REPO_ROOT
+from app.scenes.routes import PlayerMessage, TurnMove, TurnPlay
 
 
 REPOSITORY = REPO_ROOT
@@ -34,6 +35,27 @@ def drain(response):
     async def collect():
         return [json.loads(line) async for line in response.body_iterator]
     return asyncio.run(collect())
+
+
+def start_player_turn(project, route, scene_id, content):
+    """The player takes the turn, writes content and calls the narrator: the streamed reply of the narrator.
+
+    route gives the endpoint of a POST path.
+    """
+    scene = project.read(scene_id)
+    expected = len(scene.messages)
+    if scene.current_seat() != PLAYER_SEAT:
+        route("/api/sessions/{session_id}/turns/move")(scene_id, TurnMove(expected_message_count=expected, action="take"))
+    route("/api/sessions/{session_id}/turns/player")(
+        scene_id, PlayerMessage(expected_message_count=expected, content=content),
+    )
+    play = route("/api/sessions/{session_id}/turns/play")
+    return play(scene_id, TurnPlay(expected_message_count=expected + 1, narrator=True))
+
+
+def player_turn(project, route, scene_id, content):
+    """The events of the narrator's reply to the player's content (see start_player_turn)."""
+    return drain(start_player_turn(project, route, scene_id, content))
 
 
 NO_REPETITIONS = {"repetitions": []}
