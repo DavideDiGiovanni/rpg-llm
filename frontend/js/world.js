@@ -1,5 +1,15 @@
 "use strict";
 
+/** The approved version in force for each character and place, characters first, by name. */
+function factsInForce(facts) {
+  const inForce = new Map();
+  for (const fact of facts) {
+    if (fact.status === "approved") inForce.set(`${fact.kind}|${fact.subject.toLowerCase()}`, fact);
+  }
+  return [...inForce.values()].sort((a, b) => (a.kind !== "character") - (b.kind !== "character")
+    || a.subject.localeCompare(b.subject, locale));
+}
+
 function setupWorld(onChanged) {
   const status = byId("world-status");
   const error = byId("world-error");
@@ -13,15 +23,6 @@ function setupWorld(onChanged) {
     updateStatus,
     fallbackError: t("world.update_failed"),
   });
-
-  function factsInForce(facts) {
-    const inForce = new Map();
-    for (const fact of facts) {
-      if (fact.status === "approved") inForce.set(`${fact.kind}|${fact.subject.toLowerCase()}`, fact);
-    }
-    return [...inForce.values()].sort((a, b) => (a.kind !== "character") - (b.kind !== "character")
-      || a.subject.localeCompare(b.subject, locale));
-  }
 
   function evidenceNote(view, evidence, fallback) {
     if (!evidence) return fallback;
@@ -44,7 +45,7 @@ function setupWorld(onChanged) {
       note: [
         recordedDayLabel(event),
         KNOWN_BY[event.known_by],
-        event.origin === "offscreen" ? t("world.offscreen_note") : evidenceNote(view, event.evidence),
+        event.origin === "offscreen" ? t("world.offscreen_note") : evidenceNote(view, event.evidence, t("common.written_by_hand")),
       ].filter(Boolean).join(" · "),
       actions: [[t("common.undo"), () => undo(view, "events", event)]],
     });

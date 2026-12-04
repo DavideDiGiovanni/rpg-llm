@@ -1,5 +1,6 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, datetime
 from functools import partial
@@ -8,7 +9,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -21,7 +22,7 @@ from pydantic import (
     ValidationError,
 )
 
-from app.core.models import MAX_SCENE_NPCS, ProjectDataError, Session, SessionSummary, Slug
+from app.core.models import MAX_SCENE_NPCS, Campaign, CardSource, ProjectDataError, Session, Slug
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.schemas import MarkdownText, ProposalReview
 from app.core.storage import Project, write_atomically
@@ -75,17 +76,20 @@ class WorldEvent(BaseModel):
     text: str
     proposed_text: str | None = None
     known_by: KnownBy
-    # Off-screen events happened between scenes: they have no transcript evidence.
+    # Off-screen events happened between scenes, and events written by hand need none: they have no transcript evidence.
     evidence: WorldEvidence | None
-    origin: Literal["scene", "offscreen"] = "scene"
+    origin: Literal["scene", "offscreen", "manual"] = "scene"
     status: Status = "pending"
     # The ordinal day is kept for older archives and clients.
     day: PositiveInt | None = None
     story_date: StoryDate | None = None
 
+    @property
+    def date(self) -> StoryDate | None:
+        return self.story_date or (StoryDate(day=self.day) if self.day else None)
+
     def date_label(self, language: Language) -> str:
-        date = self.story_date or (StoryDate(day=self.day) if self.day else None)
-        return story_date_text(language, date, include_moment=False) if date else ""
+        return story_date_text(language, self.date, include_moment=False) if self.date else ""
 
 
 class WorldFact(BaseModel):
@@ -145,6 +149,28 @@ class ManualFact(BaseModel):
     text: FactText
 
 
+class ManualEvent(BaseModel):
+    text: EventText
+    known_by: KnownBy
+    story_date: StoryDate
+
+
+class EventChange(BaseModel):
+    """A change by hand to an event of a campaign, approved or still pending."""
+
+    text: EventText
+    story_date: StoryDate | None = None
+    expected_text: str | None = None
+
+
+class CampaignWorld(BaseModel):
+    """The world state of a campaign, read without a scene, with the date events written by hand start from."""
+
+    events: list[WorldEvent]
+    facts: list[WorldFact]
+    today: StoryDate
+
+
 Quote = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=STORED_QUOTE_LENGTH)]
 MessageNumber = Annotated[int, Field(strict=True, gt=0)]
 
@@ -186,16 +212,16 @@ WORLD_SCHEMA = WorldAnalysis.model_json_schema()
 UNIFY_SCHEMA = EventUnification.model_json_schema()
 
 
-def campaign_dir(project: Project, session: SessionSummary) -> Path:
-    path = project.campaign_dir(session.world, session.campaign).resolve()
-    if not path.is_relative_to(project.root):
+def campaign_dir(project: Project, source: CardSource) -> Path:
+    path = project.source_dir(source).resolve()
+    if source.campaign is None or not path.is_relative_to(project.root):
         raise ProjectDataError("error.world.outside_project")
     return path
 
 
-def read_campaign_world(project: Project, world: Slug, campaign: Slug) -> WorldArchive:
+def read_world(project: Project, source: CardSource) -> WorldArchive:
     """The world state of a campaign, empty before the first analysis."""
-    path = project.campaign_dir(world, campaign) / WORLD_STATE_FILE
+    path = campaign_dir(project, source) / WORLD_STATE_FILE
     try:
         return WorldArchive.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -204,8 +230,9 @@ def read_campaign_world(project: Project, world: Slug, campaign: Slug) -> WorldA
         raise ProjectDataError("error.world.unreadable") from error
 
 
-def read_world(project: Project, session: Session) -> WorldArchive:
-    archive = read_campaign_world(project, session.world, session.campaign)
+def read_scene_world(project: Project, session: Session) -> WorldArchive:
+    """The world state of the scene's campaign, refused when it has analyzed turns the scene no longer has."""
+    archive = read_world(project, session.cards)
     if archive.analyzed.get(session.id, 0) > len(session.messages):
         raise ProjectDataError("error.world.ahead_of_scene")
     return archive
@@ -239,9 +266,9 @@ def world_markdown(facts: list[WorldFact], events: list[WorldEvent], language: L
     return "\n".join(lines)
 
 
-def save_world(project: Project, session: SessionSummary, archive: WorldArchive) -> None:
+def save_world(project: Project, source: CardSource, archive: WorldArchive) -> None:
     """Save the archive and regenerate world_state.md, in the interface language, from what is approved."""
-    folder = campaign_dir(project, session)
+    folder = campaign_dir(project, source)
     write_atomically(project.root, folder / WORLD_STATE_FILE, (archive.model_dump_json(indent=2) + "\n").encode("utf-8"))
     page = archive_markdown(archive, interface_language(project.settings_path))
     write_atomically(project.root, folder / WORLD_STATE_PAGE, f"{GENERATED_NOTICE}\n\n{page}\n".encode())
@@ -270,7 +297,7 @@ def world_context(project: Project, session: Session, budget: int, language: Lan
     then those about the locations containing the scene's location, then the approved events, recent first,
     then the other facts. The text keeps the order of world_state.md.
     """
-    archive = read_world(project, session)
+    archive = read_scene_world(project, session)
     facts = facts_in_force(archive)
     events = [event for event in archive.events if event.status == "approved"]
     location, *containing = project.scene_location_names(session)
@@ -368,6 +395,33 @@ def identifier(*parts: str) -> str:
     return sha256(json.dumps([" ".join(part.casefold().split()) for part in parts]).encode("utf-8")).hexdigest()
 
 
+def place_event(events: list[WorldEvent], event: WorldEvent) -> None:
+    """Put an event, new or with a new date, before the first one of a later day: the archive stays chronological."""
+    events[:] = [other for other in events if other is not event]
+    date = event.date
+    index = next((
+        index for index, other in enumerate(events)
+        if date is not None and other.date is not None and other.date.ordinal > date.ordinal
+    ), len(events))
+    events.insert(index, event)
+
+
+def add_manual_fact(archive: WorldArchive, edit: ManualFact) -> None:
+    """A fact written by hand: a new version in force at once."""
+    now = datetime.now(UTC)
+    archive.facts.append(WorldFact(
+        id=identifier(edit.kind, edit.subject, edit.text, now.isoformat()), kind=edit.kind,
+        subject=edit.subject, text=edit.text, origin="manual", status="approved", created_at=now,
+    ))
+
+
+def find_item[T: (WorldEvent, WorldFact)](collection: list[T], item_id: Slug) -> T:
+    item = next((candidate for candidate in collection if candidate.id == item_id), None)
+    if item is None:
+        raise AppError("error.world.entry_not_found", status_code=404)
+    return item
+
+
 def world_updates(
     analysis: WorldAnalysis, session: Session, archive: WorldArchive, start: int, end: int,
 ) -> tuple[list[WorldEvent], list[WorldFact], list[dict[str, Any]]]:
@@ -435,7 +489,7 @@ def unify_events(
     When the model fails, the events stay as the analysis produced them.
     """
     with WORLD_LOCK:
-        archive = read_world(project, session)
+        archive = read_scene_world(project, session)
     unification = ask_repetitions(
         project, provider_factory, profile, archive.events, new_ids, prompt_rules("world_unify", language), {},
         UNIFY_SCHEMA, EventUnification, {"task": "world-unify", "session": session.id}, collecting=collecting,
@@ -445,7 +499,7 @@ def unify_events(
     items = unification.items
     outcomes: list[dict[str, Any]] = []
     with WORLD_LOCK:
-        latest = read_world(project, session)
+        latest = read_scene_world(project, session)
         by_id = {event.id: event for event in latest.events}
         reasons = check_repetitions(unification.reply.repetitions, len(items), unification.first_new)
         for repetition, reason in zip(unification.reply.repetitions, reasons):
@@ -462,7 +516,7 @@ def unify_events(
                 reason = "The event changed in the meantime."
             outcomes.append({"numbers": numbers, "outcome": "rejected", "reason": reason})
         if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-            save_world(project, session, latest)
+            save_world(project, session.cards, latest)
     record_analysis(project, {**unification.record, "proposals": outcomes}, collecting=collecting)
     duplicates = [outcome["id"] for outcome in outcomes if outcome["outcome"] == "accepted"]
     if collecting:
@@ -487,7 +541,7 @@ def analyze_scene_world(
     session = project.read(session_id)
     with CLAIMS.claim(("world-analysis", session_id), session.campaign, "error.world.update_running"):
         with WORLD_LOCK:
-            archive = read_world(project, session)
+            archive = read_scene_world(project, session)
         messages = session.messages[:message_limit]
         stop = max((index + 1 for index, message in enumerate(messages) if message.role == "assistant"), default=0)
         checkpoint = archive.analyzed.get(session_id, 0)
@@ -506,7 +560,7 @@ def analyze_scene_world(
                 )
             with WORLD_LOCK:
                 latest = project.read(session_id)
-                archive = read_world(project, latest)
+                archive = read_scene_world(project, latest)
                 if latest.messages[:stop] != session.messages[:stop] or archive.analyzed.get(session_id, 0) != start:
                     raise AppError("error.world.scene_changed", status_code=409)
                 pending = {fact.id for fact in archive.facts if fact.status == "pending"}
@@ -516,17 +570,18 @@ def analyze_scene_world(
                 if collecting:
                     superseded = [fact.id for fact in archive.facts if fact.id in pending and fact.status == "dismissed"]
                     record_app_dismissals(project, session, superseded, "superseded")
-                archive.events.extend(events)
+                for event in events:
+                    place_event(archive.events, event)
                 archive.facts.extend(facts)
                 archive.analyzed[session_id] = end
-                save_world(project, session, archive)
+                save_world(project, session.cards, archive)
             added.update(event.id for event in events)
             rejected += sum(item["outcome"] == "rejected" for item in outcomes)
         rejected += unify_events(
             project, session, added, profile, provider_factory, language=language, collecting=collecting,
         )
         with WORLD_LOCK:
-            archive = read_world(project, session)
+            archive = read_scene_world(project, session)
         return world_view(archive, session, rejected)
 
 
@@ -539,11 +594,11 @@ def world_router(
     @router.get("")
     def get_world(session_id: Slug) -> WorldState:
         session = project.read(session_id)
-        return world_view(read_world(project, session), session)
+        return world_view(read_scene_world(project, session), session)
 
     @router.get("/markdown")
     def get_world_markdown(session_id: Slug) -> MarkdownText:
-        archive = read_world(project, project.read(session_id))
+        archive = read_scene_world(project, project.read(session_id))
         return MarkdownText(markdown=archive_markdown(archive, read_settings().language))
 
     @router.post("/analyze")
@@ -554,18 +609,12 @@ def world_router(
             collecting=settings.memory_data_collection,
         )
 
-    def find_item[T: (WorldEvent, WorldFact)](collection: list[T], item_id: Slug) -> T:
-        item = next((candidate for candidate in collection if candidate.id == item_id), None)
-        if item is None:
-            raise AppError("error.world.entry_not_found", status_code=404)
-        return item
-
     def review[T: (WorldEvent, WorldFact)](
         session_id: Slug, items: Callable[[WorldArchive], list[T]], item_id: Slug, decision: ProposalReview,
     ) -> WorldState:
         with WORLD_LOCK:
             session = project.read(session_id)
-            archive = read_world(project, session)
+            archive = read_scene_world(project, session)
             collection = items(archive)
             item = find_item(collection, item_id)
             status = decision.status
@@ -580,7 +629,7 @@ def world_router(
                 if status == "approved" and isinstance(item, WorldFact):
                     collection.remove(item)
                     collection.append(item)
-                save_world(project, session, archive)
+                save_world(project, session.cards, archive)
                 if item.origin != "offscreen" and read_settings().memory_data_collection:
                     append_review(
                         project, session=session.id, character=None, entry_id=item.id, by="tester",
@@ -593,7 +642,7 @@ def world_router(
     ) -> WorldState:
         with WORLD_LOCK:
             session = project.read(session_id)
-            archive = read_world(project, session)
+            archive = read_scene_world(project, session)
             item = find_item(items(archive), item_id)
             if item.status != "pending":
                 raise AppError("error.proposal.not_pending", status_code=409)
@@ -603,7 +652,7 @@ def world_router(
                 if item.proposed_text is None:
                     item.proposed_text = item.text
                 item.text = edit.text
-                save_world(project, session, archive)
+                save_world(project, session.cards, archive)
             return world_view(archive, session)
 
     @router.put("/events/{event_id}")
@@ -626,13 +675,99 @@ def world_router(
     def edit_fact(session_id: Slug, edit: ManualFact) -> WorldState:
         with WORLD_LOCK:
             session = project.read(session_id)
-            archive = read_world(project, session)
-            now = datetime.now(UTC)
-            archive.facts.append(WorldFact(
-                id=identifier(edit.kind, edit.subject, edit.text, now.isoformat()), kind=edit.kind,
-                subject=edit.subject, text=edit.text, origin="manual", status="approved", created_at=now,
-            ))
-            save_world(project, session, archive)
+            archive = read_scene_world(project, session)
+            add_manual_fact(archive, edit)
+            save_world(project, session.cards, archive)
             return world_view(archive, session)
+
+    return router
+
+
+def campaign_world_router(project: Project, read_settings: Callable[[], Settings]) -> APIRouter:
+    """The world state of a campaign, with or without a scene: facts and events changed, added and deleted by hand.
+
+    Reviewing the proposals stays in the scene's World panel.
+    """
+    router = APIRouter(prefix="/api/campaigns/{campaign_id}/world")
+
+    @contextmanager
+    def campaign_world(campaign_id: Slug) -> Iterator[tuple[Campaign, WorldArchive]]:
+        with WORLD_LOCK:
+            campaign = project.campaign(campaign_id)
+            yield campaign, read_world(project, campaign.cards)
+
+    def view(campaign: Campaign, archive: WorldArchive) -> CampaignWorld:
+        return CampaignWorld(events=archive.events, facts=archive.facts, today=project.today(campaign))
+
+    def saved(campaign: Campaign, archive: WorldArchive) -> CampaignWorld:
+        save_world(project, campaign.cards, archive)
+        return view(campaign, archive)
+
+    @router.get("")
+    def get_world(campaign_id: Slug) -> CampaignWorld:
+        with campaign_world(campaign_id) as (campaign, archive):
+            return view(campaign, archive)
+
+    @router.post("/facts/manual", status_code=status.HTTP_201_CREATED)
+    def add_fact(campaign_id: Slug, edit: ManualFact) -> CampaignWorld:
+        with campaign_world(campaign_id) as (campaign, archive):
+            add_manual_fact(archive, edit)
+            return saved(campaign, archive)
+
+    @router.delete("/facts")
+    def delete_facts(campaign_id: Slug, kind: FactKind, subject: str) -> CampaignWorld:
+        """Delete every version of what is true about a character or a place."""
+        with campaign_world(campaign_id) as (campaign, archive):
+            kept = [fact for fact in archive.facts if (fact.kind, fact.subject.casefold()) != (kind, subject.casefold())]
+            if len(kept) == len(archive.facts):
+                raise AppError("error.world.entry_not_found", status_code=404)
+            archive.facts = kept
+            return saved(campaign, archive)
+
+    @router.post("/events/manual", status_code=status.HTTP_201_CREATED)
+    def add_event(campaign_id: Slug, edit: ManualEvent) -> CampaignWorld:
+        with campaign_world(campaign_id) as (campaign, archive):
+            now = datetime.now(UTC).isoformat()
+            place_event(archive.events, WorldEvent(
+                id=identifier("manual", edit.text, now), text=edit.text, known_by=edit.known_by, evidence=None,
+                origin="manual", status="approved", day=edit.story_date.ordinal, story_date=edit.story_date,
+            ))
+            return saved(campaign, archive)
+
+    @router.patch("/events/{event_id}")
+    def change_event(campaign_id: Slug, event_id: Slug, edit: EventChange) -> CampaignWorld:
+        with campaign_world(campaign_id) as (campaign, archive):
+            event = find_item(archive.events, event_id)
+            if event.status == "dismissed":
+                raise AppError("error.proposal.dismissed", status_code=409)
+            if edit.expected_text is not None and event.text not in (edit.expected_text, edit.text):
+                raise AppError("error.proposal.changed", status_code=409)
+            rewritten = event.text != edit.text
+            redated = edit.story_date is not None and edit.story_date != event.story_date
+            if rewritten:
+                if event.origin != "manual":
+                    event.proposed_text = event.proposed_text or event.text
+                event.text = edit.text
+            if redated:
+                event.story_date, event.day = edit.story_date, edit.story_date.ordinal
+                place_event(archive.events, event)
+            if not (rewritten or redated):
+                return view(campaign, archive)
+            state = saved(campaign, archive)
+            # An approved analysis proposal corrected later: its review is written again with the new text.
+            if rewritten and event.status == "approved" and event.origin == "scene" and event.evidence is not None and (
+                read_settings().memory_data_collection
+            ):
+                append_review(
+                    project, session=event.evidence.session, character=None, entry_id=event.id, by="tester",
+                    decision="approved", task="world", model_text=event.proposed_text or event.text, text=event.text,
+                )
+            return state
+
+    @router.delete("/events/{event_id}")
+    def delete_event(campaign_id: Slug, event_id: Slug) -> CampaignWorld:
+        with campaign_world(campaign_id) as (campaign, archive):
+            archive.events.remove(find_item(archive.events, event_id))
+            return saved(campaign, archive)
 
     return router

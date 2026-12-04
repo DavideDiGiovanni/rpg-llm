@@ -8,7 +8,6 @@ from pydantic import BaseModel
 from app.core.models import Campaign, Slug, scene_character
 from app.core.schemas import MarkdownText
 from app.core.storage import Project
-from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.memories.archive import (
@@ -160,13 +159,8 @@ def campaign_memories_router(project: Project, read_settings: Callable[[], Setti
                 raise AppError("error.portrait.owner_not_found", status_code=404)
             yield campaign, read_archive(project, campaign.cards, character)
 
-    def today(campaign: Campaign) -> StoryDate:
-        """The date of the open scene, else the campaign's: memories fade by it, and those added by hand take it."""
-        scene = project.open_scene(campaign.id)
-        return scene.date if scene and scene.date else campaign.date
-
     def view(campaign: Campaign, archive: MemoryArchive) -> MemoryState:
-        return archive_view(archive, today(campaign))
+        return archive_view(archive, project.today(campaign))
 
     def saved(campaign: Campaign, character: Slug, archive: MemoryArchive) -> MemoryState:
         save_archive(project, campaign.cards, character, archive)
@@ -220,7 +214,7 @@ def campaign_memories_router(project: Project, read_settings: Callable[[], Setti
                 scene = project.read(memory.session)
                 if scene.campaign != campaign.id:
                     raise AppError("error.scene.not_found", status_code=404)
-            add_memory(archive, manual_memory(memory, character, scene, today(campaign)))
+            add_memory(archive, manual_memory(memory, character, scene, project.today(campaign)))
             return saved(campaign, character, archive)
 
     @router.post("/profile/manual", status_code=status.HTTP_201_CREATED)

@@ -7,7 +7,7 @@ from app.core.models import MissingFile, SceneClosed, SceneSelection, TimeAdvanc
 from app.main import create_app
 from app.memories.archive import read_scene_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryEvidence
-from app.world.state import WorldEvent, WorldEvidence, read_world, save_world
+from app.world.state import WorldEvent, WorldEvidence, read_scene_world, save_world
 from tests.conftest import all_routes
 
 
@@ -28,13 +28,13 @@ def record_entries(project, scene, status):
         status=status,
     ))
     save_archive(project, scene.cards, scene.character, archive)
-    world = read_world(project, scene)
+    world = read_scene_world(project, scene)
     world.analyzed[scene.id] = number
     world.events.append(WorldEvent(
         id=f"event-{status}-{scene.id}", text="Lia guarda la mappa.", known_by="present",
         evidence=WorldEvidence(session=scene.id, message_number=number, quote=quote), status=status,
     ))
-    save_world(project, scene, world)
+    save_world(project, scene.cards, world)
 
 
 def test_removing_an_open_scene_keeps_approved_state_and_manual_saves(project, campaign, make_scene):
@@ -61,7 +61,7 @@ def test_removing_an_open_scene_keeps_approved_state_and_manual_saves(project, c
     assert (trash / scene_file.name).is_file()
     assert (trash / "checkpoints" / autosave.id / SCENE_FILE).is_file()
     archive = read_scene_archive(project, other)
-    world = read_world(project, other)
+    world = read_scene_world(project, other)
     assert scene.id not in archive.analyzed and scene.id not in world.analyzed
     assert [(entry.session, entry.status) for entry in archive.entries] == [
         (other.id, "pending"), (scene.id, "approved"),
@@ -103,4 +103,4 @@ def test_failed_scene_move_restores_autosave_and_pending_proposals(project, camp
     assert project.read(scene.id) == scene
     assert list_checkpoints(project, campaign) == [autosave]
     assert [entry.status for entry in read_scene_archive(project, scene).entries] == ["pending"]
-    assert [event.status for event in read_world(project, scene).events] == ["pending"]
+    assert [event.status for event in read_scene_world(project, scene).events] == ["pending"]

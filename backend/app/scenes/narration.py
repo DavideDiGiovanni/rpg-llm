@@ -8,7 +8,7 @@ from app.core.models import NARRATOR_SEAT, Message, Session, Slug
 from app.core.storage import Project
 from app.llm.provider import ChatResult, ProviderError
 from app.memories.archive import read_memories
-from app.world.state import read_world
+from app.world.state import read_scene_world
 
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ def last_turn_lock(project: Project, session: Session) -> str | None:
         return "error.turn.compacted"
     if any(read_memories(project, session, character).analyzed_messages > reply for character in session.characters):
         return "error.turn.memories_analyzed"
-    if read_world(project, session).analyzed.get(session.id, 0) > reply:
+    if read_scene_world(project, session).analyzed.get(session.id, 0) > reply:
         return "error.turn.world_analyzed"
     return None
 
@@ -75,7 +75,7 @@ def deletion_lock(project: Project, session: Session) -> str | None:
         return "error.turn.compacted"
     if any(read_memories(project, session, character).analyzed_messages > start for character in session.characters):
         return "error.turn.memories_analyzed"
-    if read_world(project, session).analyzed.get(session.id, 0) > start:
+    if read_scene_world(project, session).analyzed.get(session.id, 0) > start:
         return "error.turn.world_analyzed"
     return None
 

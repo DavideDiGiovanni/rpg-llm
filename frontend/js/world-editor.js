@@ -49,13 +49,16 @@ function setupWorldEditor({ onChanged, openImages }) {
   let changed = false;
   let working = false;
   let loreTemplate = null;
-  // The campaign whose copy of the world the window edits, with its name; null for a world.
+  // The campaign whose copy of the world the window edits, as the library lists it; null for a world.
   let campaign = null;
   // The cards created since the window opened, by kind.
   let created = {};
   // The memories of each character, read since the window opened, and the memory or profile form open in the tab.
   const memoryStates = new Map();
   let memoryForm = null;
+  // The campaign's world state, read when the Campaign tab is first shown, and the fact or event form open in it.
+  let worldState = null;
+  let worldForm = null;
   let onClose = null;
 
   const worldPath = () => (campaign
@@ -218,8 +221,8 @@ function setupWorldEditor({ onChanged, openImages }) {
   function renderTabs() {
     const stepIndex = data ? EDITOR_TABS.indexOf(data.step === "done" ? EDITOR_TABS.at(-1) : data.step) : 0;
     const done = data?.step === "done";
-    // The memories belong to a campaign: the World window has none.
-    const names = campaign ? [...EDITOR_TABS, "memories"] : EDITOR_TABS;
+    // The campaign's own data and the memories belong to a campaign: the World window has neither.
+    const names = campaign ? ["campaign", ...EDITOR_TABS, "memories"] : EDITOR_TABS;
     tabs.replaceChildren(...names.map((name, index) => {
       // A campaign's copy is played already: its tabs show no progress of the guided creation.
       const guided = data && !campaign;
@@ -242,7 +245,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     campaigns.hidden = !data?.campaigns.length;
     campaigns.textContent = data?.campaigns.length ? t("editor.campaigns", { names: data.campaigns.join(", ") }) : "";
     renderTabs();
-    const view = { world: worldTab, locations: locationsTab, characters: charactersTab, knowledge: knowledgeTab,
+    const view = { campaign: campaignTab, world: worldTab, locations: locationsTab, characters: charactersTab, knowledge: knowledgeTab,
       relations: relationsTab, memories: memoriesTab }[tab]();
     panel.replaceChildren(...[view, nextStep()].filter(Boolean));
     for (const element of panel.querySelectorAll("textarea")) grow(element);
@@ -680,6 +683,171 @@ function setupWorldEditor({ onChanged, openImages }) {
     return row;
   }
 
+  // Campaign
+
+  const campaignWorldPath = (part = "") => `/api/campaigns/${encodeURIComponent(campaign.id)}/world${part ? `/${part}` : ""}`;
+
+  function campaignTab() {
+    return node("div", {}, campaignForm(), worldStateView());
+  }
+
+  /** The campaign's name and direction, which the narrator always receives. */
+  function campaignForm() {
+    const name = input(campaign.name, { required: true, maxlength: 80 });
+    const direction = textarea(campaign.direction, 4, { maxlength: 4000, placeholder: t("campaign.direction_hint") });
+    return formElement(() => {
+      void work(t("campaign.saving"), async () => {
+        campaign = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}`, {
+          name: name.value.trim(), direction: direction.value.trim(),
+        }, "PUT");
+        changed = true;
+        render();
+      });
+    },
+    field(t("campaign.name"), name),
+    field(t("campaign.direction"), direction, t("campaign.direction_note")),
+    actions(submitButton(t("common.save"))));
+  }
+
+  function changeWorld(request) {
+    void work(t("editor.saving"), async () => {
+      worldState = await request();
+      worldForm = null;
+      changed = true;
+      render();
+    });
+  }
+
+  function openWorldForm(kind, item = null) {
+    if (!leave()) return;
+    worldForm = { kind, item };
+    render();
+    panel.querySelector(".editor-world-state form textarea")?.focus();
+  }
+
+  function cancelWorldForm() {
+    const cancel = node("button", { type: "button", class: "secondary" }, t("common.cancel"));
+    cancel.addEventListener("click", () => {
+      if (!leave()) return;
+      worldForm = null;
+      render();
+    });
+    return cancel;
+  }
+
+  function originNote({ origin, evidence }) {
+    if (origin === "offscreen") return t("common.offscreen");
+    if (!evidence) return t("common.written_by_hand");
+    return t("world.evidence_in_scene", {
+      scene: sceneLabel(evidence.session), number: evidence.message_number, quote: evidence.quote,
+    });
+  }
+
+  function factItem(fact) {
+    const remove = () => {
+      if (!window.confirm(t("world.delete_fact_confirm", { subject: fact.subject }))) return;
+      const query = new URLSearchParams({ kind: fact.kind, subject: fact.subject });
+      changeWorld(deleteRequest(campaignWorldPath(`facts?${query}`)));
+    };
+    return panelItem({
+      title: fact.subject, text: fact.text, note: originNote(fact),
+      actions: [[t("common.edit"), () => openWorldForm("fact", fact)], [t("common.delete"), remove]],
+    });
+  }
+
+  function eventItem(event) {
+    const remove = () => {
+      if (window.confirm(t("world.delete_event_confirm"))) {
+        changeWorld(deleteRequest(campaignWorldPath(`events/${encodeURIComponent(event.id)}`)));
+      }
+    };
+    return panelItem({
+      text: event.text,
+      note: [recordedDayLabel(event), KNOWN_BY[event.known_by], originNote(event)].filter(Boolean).join(" · "),
+      actions: [[t("common.edit"), () => openWorldForm("event", event)], [t("common.delete"), remove]],
+    });
+  }
+
+  /** The world state of the campaign: the facts in force and the approved events, by date. */
+  function worldStateView() {
+    if (!worldState) {
+      void api(campaignWorldPath()).then((loaded) => {
+        worldState = loaded;
+        if (tab === "campaign" && !dirty) render();
+      }, (failure) => {
+        error.textContent = failure instanceof ApiError ? failure.message : t("world.update_failed");
+        error.hidden = false;
+      });
+      return node("p", { class: "notice" }, t("world.loading"));
+    }
+    const { facts, events } = worldState;
+    const pending = [...facts, ...events].filter(({ status }) => status === "pending").length;
+    const inForce = factsInForce(facts);
+    const position = (event) => {
+      const date = event.story_date ?? (event.day ? storyDateAt(event.day - 1) : null);
+      return date ? storyDayIndex(date) : -1;
+    };
+    const approved = events.filter(({ status }) => status === "approved").sort((a, b) => position(a) - position(b));
+    const addFact = node("button", { type: "button", class: "secondary" }, `+ ${t("world.add_fact")}`);
+    addFact.addEventListener("click", () => openWorldForm("fact"));
+    const addEvent = node("button", { type: "button", class: "secondary" }, `+ ${t("world.add_event")}`);
+    addEvent.addEventListener("click", () => openWorldForm("event"));
+    const form = worldForm && (worldForm.kind === "fact" ? factForm : eventForm)(worldForm.item);
+    return node("div", { class: "editor-world-state" },
+      node("h3", {}, t("world.state")),
+      pending ? node("p", { class: "notice" }, t("world.pending_in_scene", { count: pending })) : null,
+      form ?? actions(addFact, addEvent),
+      memorySection(t("common.characters"), inForce.filter(({ kind }) => kind === "character").map(factItem)),
+      memorySection(t("world.locations"), inForce.filter(({ kind }) => kind === "location").map(factItem)),
+      memorySection(t("world.events"), approved.map(eventItem)),
+      inForce.length || approved.length ? null : node("p", { class: "notice" }, t("world.empty")));
+  }
+
+  /** A fact written by hand, new or as a new version of the one in force for its character or place. */
+  function factForm(fact) {
+    const kind = node("select", { disabled: Boolean(fact) },
+      new Option(t("common.character"), "character"), new Option(t("common.location"), "location"));
+    kind.value = fact?.kind ?? "character";
+    const subject = input(fact?.subject, { required: true, maxlength: 80, readonly: Boolean(fact) });
+    const text = textarea(fact?.text, 4, { required: true, minlength: 8, maxlength: 800 });
+    return formElement(() => changeWorld(() => api(campaignWorldPath("facts/manual"), {
+      kind: kind.value, subject: subject.value.trim(), text: text.value.trim(),
+    })),
+    node("h3", {}, t(fact ? "world.edit_fact" : "world.add_fact")),
+    field(t("world.entry"), kind),
+    field(t("common.name"), subject),
+    field(t("world.situation"), text),
+    actions(submitButton(t("common.save")), cancelWorldForm()));
+  }
+
+  /** An event written by hand, or a change to the text and date of one, on any date. */
+  function eventForm(event) {
+    const start = event?.story_date ?? (event?.day ? storyDateAt(event.day - 1) : null) ?? worldState.today;
+    const text = textarea(event?.text, 3, { required: true, minlength: 8, maxlength: 500 });
+    const year = node("input", { type: "number", min: 1, step: 1, required: true, ".value": start.year,
+      "aria-label": t("world.year") });
+    const season = node("select", { "aria-label": t("world.season") },
+      SEASONS.map((value) => new Option(t(`season.${value}`), value)));
+    season.value = start.season;
+    const day = node("input", { type: "number", min: 1, max: DAYS_PER_SEASON, step: 1, required: true,
+      ".value": start.day, "aria-label": t("world.day") });
+    const knownBy = node("select", {}, Object.entries(KNOWN_BY).map(([code, label]) => new Option(label, code)));
+    return formElement(() => {
+      const storyDate = {
+        year: Number(year.value), season: season.value, day: Number(day.value), moment: start.moment ?? "mattina",
+      };
+      const body = { text: text.value.trim(), story_date: storyDate };
+      changeWorld(event
+        ? () => api(campaignWorldPath(`events/${encodeURIComponent(event.id)}`), { ...body, expected_text: event.text }, "PATCH")
+        : () => api(campaignWorldPath("events/manual"), { ...body, known_by: knownBy.value }));
+    },
+    node("h3", {}, t(event ? "world.edit_event" : "world.add_event")),
+    field(t("world.event"), text),
+    node("div", { class: "editor-field" }, node("span", {}, t("world.date")), node("div", { class: "editor-date" }, day, season, year)),
+    event ? null : field(t("world.known_by"), knownBy),
+    actions(submitButton(t("common.save")), cancelWorldForm()));
+  }
+
   // Memories
 
   const memoriesPath = (id, part = "") => `/api/campaigns/${encodeURIComponent(campaign.id)}/characters/`
@@ -877,6 +1045,8 @@ function setupWorldEditor({ onChanged, openImages }) {
     created = {};
     memoryStates.clear();
     memoryForm = null;
+    worldState = null;
+    worldForm = null;
     onClose = closed;
     tab = "world";
     for (const key of Object.keys(selected)) delete selected[key];
@@ -888,7 +1058,7 @@ function setupWorldEditor({ onChanged, openImages }) {
       loreTemplate ??= await api("/api/editor/lore-template");
       if (campaign || world) {
         data = await api(campaign ? worldPath() : `/api/editor/worlds/${encodeURIComponent(world)}`);
-        tab = startTab ?? (data.step === "done" ? "world" : data.step);
+        tab = startTab ?? (campaign ? "campaign" : data.step === "done" ? "world" : data.step);
         if (newCard) selected[tab] = null;
         else if (card) selected[tab] = card;
       }

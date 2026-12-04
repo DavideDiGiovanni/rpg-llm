@@ -71,13 +71,13 @@ def remember(project, scene, identifier, message_number):
 
 
 def record_event(project, scene, identifier, message_number):
-    archive = world.read_world(project, scene)
+    archive = world.read_scene_world(project, scene)
     archive.events.append(world.WorldEvent(
         id=identifier, text=f"Evento {identifier}", known_by="public", status="approved",
         evidence=world.WorldEvidence(session=scene.id, message_number=message_number, quote="Lia osserva il ponte"),
     ))
     archive.analyzed[scene.id] = message_number
-    world.save_world(project, scene, archive)
+    world.save_world(project, scene.cards, archive)
 
 
 def test_checkpoint_copies_the_campaign_state(project, make_scene):
@@ -124,7 +124,7 @@ def test_load_continues_from_the_checkpoint_in_a_new_campaign(project, campaign,
     assert [entry.id for entry in archive.entries] == ["saluto"]
     assert archive.entries[0].session == resumed.id
     assert archive.analyzed == {resumed.id: 2}
-    state = world.read_world(project, resumed)
+    state = world.read_scene_world(project, resumed)
     assert [event.id for event in state.events] == ["arrivo"]
     assert state.events[0].evidence.session == resumed.id and state.analyzed == {resumed.id: 2}
 

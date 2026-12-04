@@ -37,7 +37,7 @@ from app.world.aliases import (
     save_aliases,
 )
 from app.world.editor import EDITOR_LOCK, CharacterForm, FameForm, PublicForm, RelationForm, WorldCards
-from app.world.state import WORLD_LOCK, facts_in_force, read_world
+from app.world.state import WORLD_LOCK, facts_in_force, read_scene_world
 
 
 # The messages kept before the first mention and after the last one, so that an entrance before the name is seen.
@@ -153,7 +153,7 @@ def cardless_owner(people: list[PersonView], subject: str) -> PersonView | None:
 def npc_candidates(project: Project, session: Session) -> list[NpcCandidate]:
     """The characters of the world state, with an approved fact from this scene, who have no card and are no extras."""
     with WORLD_LOCK:
-        world = read_world(project, session)
+        world = read_scene_world(project, session)
     archive = read_aliases(project, session.world, session.campaign)
     owners = alias_owners(campaign_people(project, session.cards, archive))
     from_scene = {
@@ -217,7 +217,7 @@ def draft_messages(
 ) -> list[ChatMessage]:
     pattern = alias_pattern(keys)
     with WORLD_LOCK:
-        events = read_world(project, session).events
+        events = read_scene_world(project, session).events
     try:
         location = " › ".join(project.scene_location_names(session))
     except FileNotFoundError:

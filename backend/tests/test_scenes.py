@@ -27,7 +27,7 @@ from app.memories.routes import memories_router
 from app.paths import FRONTEND_DIR
 from app.scenes.routes import Regeneration, SceneCharacters, SceneExit, TurnMessage
 from app.world.knowledge import prior_knowledge, public_face
-from app.world.state import ManualFact, read_world, world_messages
+from app.world.state import ManualFact, read_scene_world, world_messages
 from tests.conftest import all_routes, drain, player_turn
 
 
@@ -67,7 +67,7 @@ def test_custom_location_lives_in_the_scene_and_its_checkpoint(project, campaign
     summary, = project.summaries()
     assert summary.custom_location == selection.custom_location
     stored = project.read(scene.id)
-    analysis = world_messages(project, stored, read_world(project, stored), 0, 1, language="it")
+    analysis = world_messages(project, stored, read_scene_world(project, stored), 0, 1, language="it")
     assert json.loads(analysis[-1]["content"])["scene_location"] == custom["name"]
     checkpoint, = list_checkpoints(project, campaign)
     loaded = load_checkpoint(project, campaign, checkpoint.id)
@@ -295,7 +295,7 @@ def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(projec
     assert updated.messages[-2].character_intros == ["berto"]
     assert read_memories(project, updated, "lia").analyzed_messages == count
     assert read_memories(project, updated, "berto").analyzed_messages == 0
-    assert read_world(project, updated).analyzed[scene.id] == count
+    assert read_scene_world(project, updated).analyzed[scene.id] == count
 
     updated.compaction = SceneCompaction(summary="Berto è arrivato dopo una conversazione con Lia.", compacted_messages=count + 2)
     project.save(updated)

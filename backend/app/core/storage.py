@@ -715,6 +715,11 @@ class Project:
             if scene.campaign == campaign_id and not scene.closed and scene.id != closing
         ), None)
 
+    def today(self, campaign: Campaign) -> StoryDate:
+        """The date of the campaign's open scene, else the campaign's own."""
+        scene = self.open_scene(campaign.id)
+        return scene.date if scene and scene.date else campaign.date
+
     def check_no_open_scene(self, campaign_id: Slug, closing: Slug | None = None) -> None:
         """Refuse a new scene while the campaign has an open one, other than the one being closed."""
         scene = self.open_scene(campaign_id, closing)

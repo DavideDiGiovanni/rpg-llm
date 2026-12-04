@@ -30,7 +30,8 @@ from app.world.state import (
     WorldFact,
     facts_in_force,
     identifier,
-    read_world,
+    place_event,
+    read_scene_world,
     save_world,
     supersede_pending,
 )
@@ -97,7 +98,7 @@ def offscreen_messages(
 ) -> tuple[list[ChatMessage], list[str]]:
     """Build the request and return the names of the characters who may act."""
     until = campaign.date
-    world = read_world(project, session)
+    world = read_scene_world(project, session)
     facts = facts_in_force(world)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
@@ -170,14 +171,14 @@ def apply_offscreen(
     day = date.ordinal
     now = datetime.now(UTC)
     with WORLD_LOCK:
-        world = read_world(project, session)
+        world = read_scene_world(project, session)
         known = {event.id for event in world.events}
         facts = {fact.id for fact in world.facts}
         added = 0
         for action in plan.actions:
             event_id = identifier("fuori scena", action.text, str(day))
             if event_id not in known:
-                world.events.append(WorldEvent(
+                place_event(world.events, WorldEvent(
                     id=event_id, text=action.text, known_by=action.known_by, evidence=None, origin="offscreen",
                     status="approved", day=day, story_date=date,
                 ))
@@ -191,7 +192,7 @@ def apply_offscreen(
                     subject=action.who, text=action.situation, origin="offscreen", status="approved", created_at=now,
                 ))
                 facts.add(fact_id)
-        save_world(project, session, world)
+        save_world(project, session.cards, world)
 
     by_name = action_actors(project, session)
     remembered = 0

@@ -4,7 +4,7 @@
 
 - A campaign has a name, unique within its world, and an optional **plot or direction**: a text of the player, up to 4,000 characters, on the story they want to live, such as "the king has been poisoned and my character wants to find out who did it". Both are chosen in the campaign form and saved in `campaign.json` (`name`, `direction`).
 - The narrator always receives the direction, after the world lore and the scene's location, as a section «Trama e direzione della campagna» that asks it to steer events and NPCs gradually that way, without deciding for the character the player plays and without letting NPCs know what they cannot know. The NPCs' own turns and the Memory model do not receive it.
-- The **Campaign** section, at the top of the **Saves** tab of the **Options** window, edits the name and the plot or direction of the selected campaign, saved together with **Save**; an empty field removes the direction.
+- The **Campaign** tab of the [Campaign window](world-and-characters.md#world-window), opened by **Campaign** in the campaign column, edits the name and the plot or direction of the selected campaign, saved together with **Save** (`PUT /api/campaigns/<campaign>`); an empty field removes the direction. Until phase 31h3 the form was in the **Saves** tab of **Options**.
 
 - The selected campaign is saved as `last_campaign` in `config/settings.json` whenever it changes, and the page starts from it. The browser reopens its last scene only if it belongs to that campaign.
 
@@ -24,7 +24,7 @@
 - The ⚙ button in the chat header opens the **Options** window, reachable also with the scene column hidden and without an open scene. The window has three tabs:
   - **General**: the language for the interface and the narration and memory prompts, described in [Language](#language);
   - **Models**: the **Game** and **Memory** profiles, the compaction threshold and the **Reply length** (`verbosity` in `config/settings.json`: `brief`, `balanced`, the default, or `descriptive`). The choice fills the `{length}` placeholder of `roleplay_turns.md` and `character_turn.md` with the `length.narrator_turns.*` or `length.character.*` fragment, so it applies to every scene from the next reply. With **Brief** or **Descriptive**, the turn request also recalls the length with a `length.reminder.*` fragment, because a 12b–26b model forgets rules placed far up in a long prompt: the narrator's after the player's message, a character's at the end of the line that asks for its turn, since as a separate last line it made local models answer with their name label, like a transcript line. **Balanced** adds none. A name label at the start of a character's reply, copied from the transcript, is removed with the turn markers;
-  - **Saves**: the sections **Campaign**, described in [Campaign](#campaign), **Game**, described in [Saves](#saves), **Export and import** and **Delete campaign**, all referring to the selected campaign.
+  - **Saves**: the sections **Game**, described in [Saves](#saves), **Export and import** and **Delete campaign**, all referring to the selected campaign. The campaign's name and direction are edited in the **Campaign** window ([Campaign](#campaign)).
 
 ### Language
 

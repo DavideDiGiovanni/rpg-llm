@@ -22,7 +22,7 @@ from app.world.aliases import (
     plain,
     read_aliases,
 )
-from app.world.state import facts_in_force, read_campaign_world
+from app.world.state import facts_in_force, read_world
 
 
 PersonStatus = Literal["met", "named", "hidden"]
@@ -140,7 +140,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
 
 def world_situations(project: Project, campaign: Campaign, owners: dict[str, PersonView]) -> dict[str, str]:
     """Where each person is and in what condition, from the Personaggi section of the world state."""
-    world = read_campaign_world(project, campaign.world, campaign.id)
+    world = read_world(project, campaign.cards)
     situations: dict[str, str] = {}
     for fact in facts_in_force(world):
         owner = owners.get(name_key(fact.subject))

@@ -71,7 +71,7 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
     assert updated.compaction is not None
     # The analyses reach the player's turn, which comes before the narrator's.
     assert read_memories(project, updated).analyzed_messages == len(scene.messages) + 2
-    assert world.read_world(project, updated).analyzed[scene.id] == len(scene.messages) + 2
+    assert world.read_scene_world(project, updated).analyzed[scene.id] == len(scene.messages) + 2
 
 
 def test_short_scene_does_not_run_the_analyses(project, make_scene):

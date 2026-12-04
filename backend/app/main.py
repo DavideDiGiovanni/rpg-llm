@@ -43,7 +43,7 @@ from app.world.editor import editor_router
 from app.world.npcs import npcs_router
 from app.world.offscreen import offscreen_router
 from app.world.people import people_router
-from app.world.state import world_router
+from app.world.state import campaign_world_router, world_router
 
 
 # The browser checks the page and its scripts on every load, so an update never mixes old and new files.
@@ -127,6 +127,7 @@ def create_app(
     app.include_router(rewrites_router(project, read_settings, provider_factory))
     app.include_router(reorganize_router(project, read_settings, provider_factory))
     app.include_router(world_router(project, read_settings, provider_factory))
+    app.include_router(campaign_world_router(project, read_settings))
     app.include_router(memories_router(project, read_settings, provider_factory))
     app.include_router(campaign_memories_router(project, read_settings))
     app.include_router(offscreen_router(project, read_settings, provider_factory))

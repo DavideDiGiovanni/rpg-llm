@@ -1315,7 +1315,7 @@ const openChooser = setupChooser({
 
   openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange, campaign.id),
   editCard: (campaign, kind, entry, onClose) => openWorldEditor(
-    { campaign: { id: campaign.id, name: campaign.name } },
+    { campaign },
     { tab: kind, card: entry?.id ?? null, newCard: !entry, onClose },
   ),
 });
@@ -1594,6 +1594,7 @@ const openWorldEditor = setupWorldEditor({
     state.library = await api("/api/library");
     if (campaign) {
       campaignCardsChanged(campaign);
+      if (state.scene?.campaign === campaign) showWorld(state.scene, { refresh: true });
     } else {
       fillLibrary();
       if (world) fields.worlds.value = world;
@@ -1607,7 +1608,7 @@ const openWorldEditor = setupWorldEditor({
 /** The Campaign window of the selected campaign, at a tab and card; the World window of a world without one. */
 function openCampaignEditor(options = {}) {
   const campaign = selectedCampaign();
-  if (campaign) return openWorldEditor({ campaign: { id: campaign.id, name: campaign.name } }, options);
+  if (campaign) return openWorldEditor({ campaign }, options);
   if (templateWorld.value) return openWorldEditor({ world: templateWorld.value }, options);
 }
 
@@ -1711,11 +1712,6 @@ const showSaves = setupSaves({
     fillLibrary();
     showScene(loaded.session);
   }),
-  onChanged: (campaign) => {
-    const campaigns = state.library.campaigns;
-    campaigns[campaigns.findIndex(({ id }) => id === campaign.id)] = campaign;
-    fillLibrary();
-  },
   onImported: (result) => reloadCampaigns(result.campaigns[0]?.id),
   onDeleted: (campaign) => {
     if (state.scene?.campaign === campaign.id) closeScene();

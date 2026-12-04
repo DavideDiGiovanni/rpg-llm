@@ -9,7 +9,7 @@ from app.llm.provider import Settings
 from app.world.aliases import AliasName, CardLink, Person, read_aliases, save_aliases
 from app.world.editor import CharacterForm, RelationForm
 from app.world.npcs import NpcCreation, NpcSubject, create_npc, draft_npc, npc_candidates, npcs_router
-from app.world.state import WorldEvidence, WorldFact, read_world, save_world
+from app.world.state import WorldEvidence, WorldFact, read_scene_world, save_world
 from tests.conftest import REPOSITORY, JsonProvider
 
 
@@ -35,13 +35,13 @@ def sheet(home=None, area="unknown"):
 
 def add_fact(project, scene, subject, *, session=None, status="approved"):
     with_evidence = WorldEvidence(session=session or scene.id, message_number=OPENING + 8, quote="sale le scale")
-    world = read_world(project, scene)
+    world = read_scene_world(project, scene)
     world.facts.append(WorldFact(
         id=f"fact-{subject.lower()}-{len(world.facts)}", kind="character", subject=subject,
         text=f"{subject} si è ritirata al piano di sopra.", evidence=with_evidence, origin="model", status=status,
         created_at=datetime.now(UTC),
     ))
-    save_world(project, scene, world)
+    save_world(project, scene.cards, world)
 
 
 def draft_reply(entrance_number=OPENING + 2, exit_quote="Marta sale le scale"):

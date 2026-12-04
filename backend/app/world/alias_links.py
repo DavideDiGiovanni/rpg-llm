@@ -36,7 +36,7 @@ from app.world.aliases import (
     read_aliases,
     save_aliases,
 )
-from app.world.state import facts_in_force, read_campaign_world
+from app.world.state import facts_in_force, read_world
 
 
 MEMORIES_PER_NAME = 6
@@ -122,7 +122,7 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
             if version.person:
                 cited = [memory_id for memory_id in version.memories if memory_id in texts]
                 mention(version.person, Mention(who=npc, text=version.text, memories=cited))
-    for fact in facts_in_force(read_campaign_world(project, campaign.world, campaign.id)):
+    for fact in facts_in_force(read_world(project, campaign.cards)):
         if fact.kind == "character":
             mention(fact.subject, Mention(who="world_state", text=fact.text))
     return names

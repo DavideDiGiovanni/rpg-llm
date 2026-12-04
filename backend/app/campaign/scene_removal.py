@@ -12,12 +12,12 @@ from app.core.models import SceneClosed, Session, Slug
 from app.core.storage import Project, write_atomically
 from app.core.tasks import whole_campaign
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, memory_dir, read_scene_archive
-from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, read_world
+from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, read_scene_world
 
 
 def archive_updates(project: Project, scene: Session) -> Iterator[tuple[Path, BaseModel]]:
     """Remove unreviewed transcript proposals while preserving approved continuity."""
-    world = read_world(project, scene)
+    world = read_scene_world(project, scene)
     changed = world.analyzed.pop(scene.id, None) is not None
     for proposals in (world.events, world.facts):
         kept = [proposal for proposal in proposals if not (

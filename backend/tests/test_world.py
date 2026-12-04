@@ -185,7 +185,7 @@ def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, 
     state = edit(scene.id, original.id, edit_body(text=f"  {final_text}  "))
     edited = original.model_copy(update={"text": final_text, "proposed_text": original.text})
     assert getattr(state, collection_name) == [edited]
-    assert getattr(world.read_world(project, scene), collection_name) == [edited]
+    assert getattr(world.read_scene_world(project, scene), collection_name) == [edited]
     assert final_text not in endpoints["GET /markdown"](scene.id).markdown
 
     for status in ("approved", "dismissed"):
@@ -195,7 +195,7 @@ def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, 
     with pytest.raises(AppError) as changed:
         edit(scene.id, original.id, edit_body(text=original.text, expected_text=original.text))
     assert (changed.value.key, changed.value.status_code) == ("error.proposal.changed", 409)
-    assert getattr(world.read_world(project, scene), collection_name) == [edited]
+    assert getattr(world.read_scene_world(project, scene), collection_name) == [edited]
 
     state = review(scene.id, original.id, world.WorldReview(status="approved", expected_text=final_text))
     assert getattr(state, collection_name) == [edited.model_copy(update={"status": "approved"})]
@@ -208,7 +208,7 @@ def test_edit_pending_world_proposal_before_approval(project, make_scene, kind, 
         with pytest.raises(AppError) as closed:
             edit(scene.id, original.id, edit_body(text="Altra correzione della proposta."))
         assert (closed.value.key, closed.value.status_code) == ("error.proposal.not_pending", 409)
-        saved = getattr(world.read_world(project, scene), collection_name)[0]
+        saved = getattr(world.read_scene_world(project, scene), collection_name)[0]
         assert (saved.text, saved.status) == (final_text, status)
 
 
@@ -236,7 +236,7 @@ def fact(identifier, subject, text):
 
 def test_approving_an_event_keeps_its_place(project, make_scene):
     scene = make_scene([WAREHOUSE])
-    world.save_world(project, scene, world.WorldArchive(events=[event("e1", "Prima"), event("e2", "Poi")]))
+    world.save_world(project, scene.cards, world.WorldArchive(events=[event("e1", "Prima"), event("e2", "Poi")]))
     endpoints = routes(project, WorldProvider(lambda sources: analysis()))
     endpoints["PUT /events/{event_id}"](scene.id, "e2", ProposalReview(status="approved"))
     state = endpoints["PUT /events/{event_id}"](scene.id, "e1", ProposalReview(status="approved"))
@@ -247,7 +247,7 @@ def test_context_prefers_the_facts_about_the_scene(project, make_scene):
     scene = make_scene([WAREHOUSE])
     distant = [fact(f"f{index}", f"Persona{index} Lontana", "Vive lontano dal ponte e non scrive da mesi. " * 6)
                for index in range(8)]
-    world.save_world(project, scene, world.WorldArchive(
+    world.save_world(project, scene.cards, world.WorldArchive(
         facts=[*distant, fact("lia", "Lia", "Lia custodisce la mappa.")],
         events=[event("e1", "Il consiglio ha chiuso il mercato", "approved")],
     ))
@@ -263,7 +263,7 @@ def test_world_context_includes_the_location_and_all_cast_members(project, campa
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=characters))
     place = fact("place", "Valdombra", "Il ponte è interrotto.").model_copy(update={"kind": "location"})
     distant = [fact(f"f{index}", f"Persona{index}", "Vive lontano dal ponte. " * 18) for index in range(10)]
-    world.save_world(project, scene, world.WorldArchive(facts=[
+    world.save_world(project, scene.cards, world.WorldArchive(facts=[
         *distant, place, fact("lia", "Lia", "Lia custodisce la mappa."), fact("berto", "Berto", "Berto ha la chiave."),
     ]))
     context = world.world_context(project, scene, 135, "it")
@@ -280,7 +280,7 @@ def test_world_context_follows_with_the_locations_containing_the_scene(project, 
     scene = project.create(SceneSelection(campaign=campaign.id, location="valcrest/castello"))
     city = fact("city", "Valcrest", "Le porte sono chiuse.").model_copy(update={"kind": "location"})
     distant = [fact(f"f{index}", f"Persona{index}", "Vive lontano dal ponte. " * 18) for index in range(10)]
-    world.save_world(project, scene, world.WorldArchive(facts=[*distant, city]))
+    world.save_world(project, scene.cards, world.WorldArchive(facts=[*distant, city]))
     context = world.world_context(project, scene, 135, "it")
     assert "Le porte sono chiuse." in context
     assert "Persona0" not in context
@@ -293,9 +293,9 @@ def test_manual_fact_and_undo(project, make_scene):
     second = world.ManualFact(kind="character", subject="lia", text="Lia è a casa, in via del Forno.")
     endpoints["POST /facts/manual"](scene.id, first)
     state = endpoints["POST /facts/manual"](scene.id, second)
-    assert [fact.text for fact in world.facts_in_force(world.read_world(project, scene))] == [second.text]
+    assert [fact.text for fact in world.facts_in_force(world.read_scene_world(project, scene))] == [second.text]
     endpoints["PUT /facts/{fact_id}"](scene.id, state.facts[-1].id, ProposalReview(status="pending"))
-    assert [fact.text for fact in world.facts_in_force(world.read_world(project, scene))] == [first.text]
+    assert [fact.text for fact in world.facts_in_force(world.read_scene_world(project, scene))] == [first.text]
 
 
 def test_long_scene_is_saved_batch_by_batch(project, make_scene):
@@ -354,11 +354,11 @@ def test_markdown_endpoint_matches_the_file(project, make_scene):
 
 def test_new_event_repeating_an_earlier_one_is_dismissed(project, make_scene):
     scene = make_scene([WAREHOUSE])
-    archive = world.read_world(project, scene)
+    archive = world.read_scene_world(project, scene)
     archive.events.append(world.WorldEvent(
         id="consegna", text="Milo ha consegnato a Lia una mappa in segreto", known_by="secret", evidence=None, status="approved",
     ))
-    world.save_world(project, scene, archive)
+    world.save_world(project, scene.cards, archive)
     endpoints = routes(project, WorldProvider(
         lambda sources: analysis(events=[{"text": "Milo ha dato a Lia una mappa in privato", "known_by": "secret",
                                           "message_number": 3, "quote": "Nel magazzino Lia riceve"}]),
@@ -375,7 +375,7 @@ def test_new_event_repeating_an_earlier_one_is_dismissed(project, make_scene):
 @pytest.mark.parametrize("edited_index", [0, 1])
 def test_world_deduplication_ignores_comparisons_changed_by_an_edit(project, make_scene, monkeypatch, edited_index):
     scene = make_scene([WAREHOUSE])
-    world.save_world(project, scene, world.WorldArchive(events=[event("e1", "Lia ha ricevuto una mappa.")]))
+    world.save_world(project, scene.cards, world.WorldArchive(events=[event("e1", "Lia ha ricevuto una mappa.")]))
     provider = WorldProvider(
         lambda sources: analysis(events=[{"text": "Milo ha dato una mappa a Lia", "known_by": "secret",
                                           "message_number": 3, "quote": "Nel magazzino Lia riceve"}]),
@@ -387,7 +387,7 @@ def test_world_deduplication_ignores_comparisons_changed_by_an_edit(project, mak
 
     def edit_while_comparing(messages, schema):
         if "first_new" in json.loads(messages[1]["content"]):
-            compared = world.read_world(project, scene).events[edited_index]
+            compared = world.read_scene_world(project, scene).events[edited_index]
             endpoints["PATCH /events/{event_id}"](scene.id, compared.id, world.WorldEventEdit(text=revised_text))
         return structured_chat(messages, schema)
 
