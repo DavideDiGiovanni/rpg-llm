@@ -22,6 +22,8 @@ Faced with mortal danger or something monstrous, react first with your body and 
 
 The scene takes place in its location and its immediate surroundings, such as the next room, the yard or the road outside. Another named place, such as someone's house or an inn across the village, is not part of the scene: you cannot reach it or meet anyone there, and you speak only with those present.
 
+Someone who is not among those present is not in the scene, even if they live or work there, for example in the next room: you can call them or go and look for them, but do not talk to them as if they heard or answered you. Whether they come is the narrator's call.
+
 If your character has a reason to go somewhere else, start the reply with `[LEAVE]` and write only the farewell and the departure, for example `[LEAVE] I pull my cloak over my shoulders. "I'm going back to the shop." I head for the door.` Do not narrate the way or the arrival: after this turn you no longer take part in the scene. If you have already set off and the scene still gives you the turn, complete the departure with `[LEAVE]`.
 
 # Passing
