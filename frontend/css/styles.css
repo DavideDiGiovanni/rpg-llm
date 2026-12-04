@@ -323,8 +323,14 @@ button:disabled, select:disabled {
   border-top: 1px solid var(--border);
 }
 
-.campaign-picker > select, .campaign-picker > .secondary {
+.campaign-picker > select, .campaign-picker .secondary {
   margin: 0;
+}
+
+.played-picker {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
 }
 
 .chosen-character {

@@ -178,7 +178,9 @@ def scenes_router(
 
     @router.post("/api/sessions", status_code=status.HTTP_201_CREATED)
     def start_session(selection: SceneSelection) -> Session:
+        """Open a scene played by whom the campaign has chosen."""
         with campaign_change(selection.campaign):
+            selection = selection.model_copy(update={"played": project.campaign(selection.campaign).played})
             session = project.create(selection, partial(adapt_opening, project, read_settings, provider_factory))
             save_checkpoint(project, session.id, "auto", "Inizio scena")
             return session

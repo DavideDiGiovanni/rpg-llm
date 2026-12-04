@@ -30,6 +30,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To try in the browser:** the **Options** window and importing on another PC.
 - **To verify in play:** every scene in turns, after the removal of the **Narrator** mode on 2026-12-04 (31b).
 - **To try in the browser:** one kind of character (31c, 2026-12-04): the worlds' player cards moved among the characters at startup, a new campaign without a character, **Your character** in **New scene** among the campaign's characters, the character played with memories, profile and off-screen actions.
+- **To try in the browser:** **Your character** in the campaign column (31d, 2026-12-04): the choice kept in the campaign, disabled while a scene is open, **Play nobody** and a scene played by nobody with **Start** on every seat, the choice in **Next scene**.
 - **To try in the browser:** **No time skip** in the Time step of **End scene**, added on 2026-12-04: the next scene opens at the same moment, without **Meanwhile** ([Scenes and time](docs/design/scenes-and-time.md)).
 
 ## Next phases
@@ -77,8 +78,8 @@ The numbers refer to [Next phases](#next-phases).
     1. **31a, done.** **End scene** can keep the story time, so several scenes in a row share a moment.
     2. **31b, done.** The **Narrator** mode is removed: every scene is played in turns; **Pass turn** no longer carries a direction.
     3. **31c, done.** [One kind of character](docs/design/world-and-characters.md#playable-characters): the player cards of `players/` join `characters/`, with a migration at startup for the world cards (text under the appearance heading, a free id on a clash, `player:` relations become `character:`); the player seat (`@player`, `player_start`) and the player's special cases (reputation, analysis, aliases, off-screen actions) go, and the character played is a seat in `characters` whose turns are `user` messages with `author`. The campaign keeps `played`; **New scene** chooses it among the campaign's characters until 31d. **Pass turn** is a skip. Archives with `players/` are no longer imported. Campaigns played before are not converted.
-    4. **31d**: the character played, chosen in the campaign column among every character, the narrator or nobody, saved in the campaign until changed or cleared, and fixed while a scene is open; **New scene** and **+ Characters** offer everyone else.
-    5. **31e**: playing the narrator: the player writes the narrator's turns; **Out of game** does nothing for now.
+    4. **31d, done.** [Your character](docs/design/interface.md) in the campaign column, among every character of the campaign or nobody, saved in the campaign at once (`PUT /api/campaigns/{id}/played`) until changed or cleared, and fixed while a scene is open; the **Next scene** step of **End scene** can change it too. **New scene** takes it from the campaign and its cast leaves it out; without a character every seat plays with **Start**. The narrator will be the seat `@narrator`, refused until 31e.
+    5. **31e**: playing the narrator: the player writes the narrator's turns, the opening included (the backend already opens such a scene empty on the narrator's turn); **Out of game** does nothing for now.
     6. **31f**: **Interpret**, in the turn panel next to **Start with direction**: the player writes the current turn as that character; the other commands stay available, the input box opens with the focus and an empty message is not sent. The message reaches the models as any other turn and is marked "interpreted" only in the chat. **Out of game** reaches the turn panel when nobody is played.
     7. **31g**: cards (absorbing 30b), memories and profiles of every character editable at any time.
 

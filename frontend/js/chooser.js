@@ -427,6 +427,10 @@ function setupCastPicker(container, openChooser, campaign, { excluded = () => []
       members = [...entries];
       render();
     },
+    remove(id) {
+      members = members.filter((member) => member.id !== id);
+      render();
+    },
     setDisabled(value) {
       disabled = value;
       add.disabled = value;

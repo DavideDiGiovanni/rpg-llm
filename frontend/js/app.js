@@ -6,7 +6,6 @@ const fields = {
 };
 const campaignField = byId("campaign");
 const campaignForm = byId("campaign-form");
-const playedField = byId("chosen-player");
 const campaignName = byId("campaign-name");
 const campaignSeason = byId("campaign-season");
 const mobile = matchMedia("(max-width: 45rem)");
@@ -244,6 +243,11 @@ function updateControls() {
   for (const { button } of Object.values(choices)) {
     button.disabled = busy() || !selectedCampaign();
   }
+  // Whom to play changes only between scenes.
+  const playedLocked = hasOpenScene(state.sessions, campaignField.value);
+  byId("choose-player").disabled ||= playedLocked;
+  byId("play-nobody").disabled = byId("choose-player").disabled;
+  byId("played-locked").hidden = !selectedCampaign() || !playedLocked;
   newCast.setDisabled(busy() || !selectedCampaign());
   entrance.setDisabled(busy());
   byId("entrance-toggle").disabled = busy();
@@ -251,7 +255,7 @@ function updateControls() {
   byId("cancel-queued-entrance").disabled = busy();
   updateEntranceControls();
   byId("exit-scene-character").disabled = busy() || !state.sidebarCharacter || hasLeft(state.scene, state.sidebarCharacter);
-  byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playedField.value;
+  byId("start").disabled = busy() || !state.newLocation || !campaignField.value;
   byId("end-scene").disabled = busy();
   byId("remove-scene").disabled = busy();
   byId("pass-time").disabled = busy();
@@ -328,7 +332,7 @@ function placeCampaignForm() {
 // What the new scene form shows for each choice made in the chooser window.
 const choices = {
   played: {
-    field: playedField, button: byId("choose-player"),
+    button: byId("choose-player"),
     choose: "common.choose_your_character", change: "scenes.change_player",
   },
   locations: {
@@ -338,9 +342,8 @@ const choices = {
 };
 
 function choose(kind, entry) {
-  const { field, button, choose: chooseKey, change: changeKey } = choices[kind];
-  if (field) field.value = entry?.id ?? "";
-  else state.newLocation = entry;
+  const { button, choose: chooseKey, change: changeKey } = choices[kind];
+  if (kind === "locations") state.newLocation = entry;
   button.querySelector(".scene-choice-value").hidden = !entry;
   button.querySelector(".scene-choice-name").textContent = entry?.name ?? "";
   button.querySelector(".scene-choice-action").textContent = t(entry ? changeKey : chooseKey);
@@ -352,13 +355,30 @@ function choose(kind, entry) {
   updateControls();
 }
 
-/** Start from the character played last in the campaign, with its thumbnail once the list arrives. */
-function choosePlayedOf(campaign, playedId = campaign.played) {
+/** Show whom the campaign plays, with the thumbnail once the campaign's characters arrive. */
+function showPlayed(campaign) {
+  const playedId = campaign.played;
   choose("played", worldList(campaign.world, "characters").find(({ id }) => id === playedId) ?? null);
+  byId("play-nobody").hidden = !playedId;
+  byId("new-scene-player-row").hidden = !playedId;
+  if (!playedId) return;
   void api(`/api/campaigns/${encodeURIComponent(campaign.id)}/characters`).then((characters) => {
-    const character = characters.find(({ id }) => id === playedField.value);
-    if (character && selectedCampaign()?.id === campaign.id) choose("played", character);
+    const character = characters.find(({ id }) => id === playedId);
+    if (character && selectedCampaign()?.played === playedId) choose("played", character);
   }).catch(() => {});
+}
+
+/** Save whom the selected campaign plays from the next scene on: a character, or nobody. */
+function choosePlayed(entry) {
+  const campaign = selectedCampaign();
+  if (!campaign) return;
+  void perform("", async () => {
+    const updated = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/played`, { played: entry?.id ?? null }, "PUT");
+    updateCampaign(updated);
+    // The character played is never among those to meet.
+    newCast.remove(updated.played);
+    if (selectedCampaign()?.id === updated.id) showPlayed(updated);
+  });
 }
 
 /** A small round portrait, or the initial of the name when there is none. */
@@ -435,7 +455,7 @@ function characterPortraitChanged(world, character) {
     if (byId("stop").hidden) renderScene();
   }
   const campaign = selectedCampaign();
-  if (campaign?.world === world && playedField.value === character) choosePlayedOf(campaign, character);
+  if (campaign?.world === world && campaign.played === character) showPlayed(campaign);
 }
 
 /** Show the new scene form for the selected campaign, keeping a valid location choice. */
@@ -452,7 +472,7 @@ function fillLocations() {
     ? state.newLocation
     : worldList(campaign?.world, "locations").find(({ id, selectable }) => selectable && id === state.newLocation?.id);
   choose("locations", kept ?? null);
-  if (campaign) choosePlayedOf(campaign);
+  if (campaign) showPlayed(campaign);
 }
 
 function renderConnection(profile, contextLimit) {
@@ -928,7 +948,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     byId("message-pick").hidden = true;
   }
   renderQueuedEntrance();
-  byId("pass-turn").hidden = !(currentSeat(scene) === scene.played && byId("stop").hidden);
+  byId("pass-turn").hidden = !(userWrites(scene, currentSeat(scene)) && byId("stop").hidden);
   // An entrance can also wait for the narrator's turn that answers the player's message.
   const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
@@ -995,7 +1015,7 @@ let chosenCharacter = false;
 function followTurn(scene) {
   const seat = currentSeat(scene);
   if (seat === null) return;
-  const npcTurn = seat !== NARRATOR_SEAT && seat !== scene.played;
+  const npcTurn = seat !== NARRATOR_SEAT && !userWrites(scene, seat);
   const turn = `${scene.id}/${scene.turn_index}/${seat}`;
   if (turn !== followedTurn) {
     followedTurn = turn;
@@ -1003,7 +1023,7 @@ function followTurn(scene) {
     if (npcTurn && seat !== state.sidebarCharacter) showSidebarCharacter(seat);
     if (npcTurn) byId("character-panel").open = true;
     // On the player's turn the input box is ready for typing; on a phone the keyboard would cover the chat.
-    if (seat === scene.played && !mobile.matches) byId("message").focus({ preventScroll: true });
+    if (userWrites(scene, seat) && !mobile.matches) byId("message").focus({ preventScroll: true });
   }
   byId("character-panel").hidden = !state.sidebarCharacter || (!npcTurn && !chosenCharacter);
 }
@@ -1183,12 +1203,11 @@ function startCampaignScene() {
     veil.hidden = false;
     try {
       const scene = await api("/api/sessions", {
-        campaign: campaign.id, played: playedField.value, characters: newCast.ids(),
+        campaign: campaign.id, characters: newCast.ids(),
         ...locationSelection(state.newLocation),
         played_present: byId("new-scene-player").checked,
       });
       if (scene.custom_location) choose("locations", null);
-      updateCampaign({ ...campaign, played: scene.played });
       showScene(scene);
     } finally {
       veil.hidden = true;
@@ -1229,7 +1248,7 @@ const openChooser = setupChooser({
   openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange, campaign.id),
 });
 const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign, {
-  excluded: () => (playedField.value ? [playedField.value] : []),
+  excluded: () => [selectedCampaign()?.played].filter(Boolean),
 });
 const entranceDialog = byId("entrance-dialog");
 const presentCharacters = () => sceneCharacters(state.scene).filter((id) => !hasLeft(state.scene, id));
@@ -1516,11 +1535,10 @@ byId("open-world-editor").addEventListener("click", () => {
 for (const [kind, { button }] of Object.entries(choices)) {
   button.addEventListener("click", () => {
     const campaign = selectedCampaign();
-    // The character played is never among those to meet.
-    const taken = kind === "played" ? newCast.ids() : [];
-    if (campaign) openChooser(kind, campaign, (entry) => choose(kind, entry), taken);
+    if (campaign) openChooser(kind, campaign, kind === "played" ? choosePlayed : (entry) => choose(kind, entry));
   });
 }
+byId("play-nobody").addEventListener("click", () => choosePlayed(null));
 function updateCampaign(campaign) {
   state.library.campaigns = state.library.campaigns.map((entry) => (entry.id === campaign.id ? campaign : entry));
 }
@@ -1543,7 +1561,7 @@ const openEndScene = setupEndScene({
   onOpened: (scene) => {
     const campaign = { ...state.library.campaigns.find(({ id }) => id === scene.campaign), played: scene.played };
     updateCampaign(campaign);
-    if (selectedCampaign()?.id === campaign.id) choosePlayedOf(campaign);
+    if (selectedCampaign()?.id === campaign.id) showPlayed(campaign);
     showScene(scene);
   },
   onDone: (scene) => {

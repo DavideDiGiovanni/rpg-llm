@@ -12,6 +12,11 @@ function currentSeat(scene) {
   return scene.turn_order[scene.turn_index];
 }
 
+/** Whether the player writes this seat's turn in the input box: the seat of whom they play. */
+function userWrites(scene, seat) {
+  return seat !== null && seat === scene.played;
+}
+
 /** The narrator's picture, beside its turns and in the side column. */
 const NARRATOR_IMAGE = "/static/assets/narrator.jpg";
 
@@ -61,7 +66,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
   function renderPortrait(scene, seat) {
     const figure = byId("turn-portrait");
     // On the turn of another character the side column shows the character's whole panel instead.
-    figure.hidden = seat !== NARRATOR_SEAT && seat !== scene.played;
+    figure.hidden = seat !== NARRATOR_SEAT && !userWrites(scene, seat);
     if (figure.hidden) return;
     const [image, name] = seat === NARRATOR_SEAT ? [NARRATOR_IMAGE, t("stage.narrator")]
       : [portrait(scene, seat), label(scene, seat)];
@@ -77,7 +82,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
   function render(scene) {
     const seat = currentSeat(scene);
     renderPortrait(scene, seat);
-    const shown = seat !== null && seat !== scene.played;
+    const shown = seat !== null && !userWrites(scene, seat);
     panel.hidden = !shown;
     if (!shown) return false;
     const who = byId("turn-panel-who");

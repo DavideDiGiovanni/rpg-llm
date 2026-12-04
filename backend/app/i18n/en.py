@@ -103,6 +103,8 @@ MESSAGES = {
     "error.campaign.name_taken": "This world already has a campaign called \"{name}\".",
     "error.campaign.busy": "Another operation is in progress for this campaign.",
     "error.campaign.operation_running": "An operation on this campaign is in progress: try again when it ends.",
+    "error.campaign.played_scene_open": "Close the open scene of this campaign before choosing whom to play.",
+    "error.campaign.narrator_not_yet": "Playing the narrator is not available yet.",
     # Scenes and turns: storage.py, main.py, narration.py.
     "error.time.same_day_moment": "On the same day the moment must come later: it is now {moment}.",
     "error.time.date_changed": "The campaign date has changed. Go back to Time and choose the interval again.",
@@ -323,6 +325,9 @@ MESSAGES = {
     "campaign.saving": "Saving the campaign…",
     "campaign.create": "Create campaign",
     "campaign.creating": "Creating the campaign…",
+    "campaign.play_nobody": "Play nobody",
+    "campaign.nobody_played": "Nobody: you watch the others play",
+    "campaign.played_locked": "You can change it once the open scene ends.",
     # scenes
     "scenes.sidebar_label": "Scene management",
     "scenes.title": "Scenes",

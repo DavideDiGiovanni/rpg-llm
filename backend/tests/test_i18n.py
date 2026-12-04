@@ -5,6 +5,7 @@ from typing import get_args
 import pytest
 import yaml
 
+from app.campaign.routes import PlayedChoice
 from app.core.models import SceneSelection
 from app.core.prompts import FRAGMENTS, PROMPTS_DIR, PromptName, prompt_rules, prompt_text
 from app.i18n import CATALOGS, PLACEHOLDER, AppError, translate
@@ -80,7 +81,8 @@ def test_options_language_selects_narration_and_memory_prompts(project, campaign
     create_scene = routes["POST", "/api/sessions"]
     analyze = routes["POST", "/api/sessions/{session_id}/memories/analyze"]
     choose_language(LanguageChoice(language="en"))
-    scene = create_scene(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="viandante"))
+    routes["PUT", "/api/campaigns/{campaign_id}/played"](campaign.id, PlayedChoice(played="viandante"))
+    scene = create_scene(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
 
     for language in ("it", "en"):
         choose_language(LanguageChoice(language=language))

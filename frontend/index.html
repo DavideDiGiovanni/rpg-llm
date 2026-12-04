@@ -39,6 +39,18 @@
             <h2 id="campaign-heading" data-i18n="campaign.heading"></h2>
             <div class="campaign-picker" id="campaign-picker" hidden>
               <select id="campaign" aria-labelledby="campaign-heading" disabled></select>
+              <div class="played-picker" role="group" aria-labelledby="played-label">
+                <span class="field-label" id="played-label" data-i18n="common.your_character"></span>
+                <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
+                  <span class="scene-choice-value" hidden>
+                    <img class="character-thumb" alt="" hidden>
+                    <span class="scene-choice-name"></span>
+                  </span>
+                  <span class="scene-choice-action" data-i18n="common.choose_your_character"></span>
+                </button>
+                <button class="secondary" type="button" id="play-nobody" hidden data-i18n="campaign.play_nobody"></button>
+                <p class="notice" id="played-locked" hidden data-i18n="campaign.played_locked"></p>
+              </div>
               <button class="secondary" type="button" id="open-people" data-i18n="common.characters"></button>
               <button class="secondary" type="button" id="open-world-editor" data-i18n="common.world"></button>
               <button class="secondary" type="button" id="open-new-campaign" data-i18n="campaign.new"></button>
@@ -73,15 +85,6 @@
           <details class="sidebar-section" id="new-scene-section" open hidden>
             <summary><h2 id="new-heading" data-i18n="scenes.new_scene"></h2></summary>
             <form id="new-scene">
-              <span class="field-label" data-i18n="common.your_character"></span>
-              <input type="hidden" id="chosen-player" name="played">
-              <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
-                <span class="scene-choice-value" hidden>
-                  <img class="character-thumb" alt="" hidden>
-                  <span class="scene-choice-name"></span>
-                </span>
-                <span class="scene-choice-action" data-i18n="common.choose_your_character"></span>
-              </button>
               <span class="field-label" data-i18n="common.location"></span>
               <button class="secondary scene-choice" type="button" id="choose-location" aria-haspopup="dialog" disabled>
                 <span class="scene-choice-value" hidden><span class="scene-choice-name"></span></span>
@@ -625,6 +628,7 @@
           <span id="end-player-name"></span>
         </div>
         <button class="secondary" id="end-choose-player" type="button" data-i18n="common.choose_your_character"></button>
+        <button class="secondary" id="end-play-nobody" type="button" hidden data-i18n="campaign.play_nobody"></button>
         <span class="field-label" data-i18n="common.location"></span>
         <p class="chosen-character" id="end-location-name"></p>
         <button class="secondary" id="end-choose-location" type="button" data-i18n="common.choose_location"></button>

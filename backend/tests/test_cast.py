@@ -3,11 +3,14 @@ from PIL import Image
 
 from app.campaign.cast import NewLocationOrder, NewOrder, cast_router
 from app.campaign.portraits import portraits_router
-from app.core.models import CardSource, ProjectDataError, SceneSelection, TimeAdvance
+from app.campaign.routes import PlayedChoice
+from app.core.models import NARRATOR_SEAT, CardSource, ProjectDataError, SceneSelection, TimeAdvance
 from app.core.storage import intro
 from app.i18n import AppError
+from app.main import create_app
 from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
+from tests.conftest import all_routes as conftest_routes
 
 
 pytestmark = pytest.mark.usefixtures("italian")
@@ -166,19 +169,59 @@ def test_order_must_list_every_entry_once(project):
     assert [entry.id for entry in order("mondo-senza-nome", NewOrder(ids=["viandante", "lia"]))] == ["viandante", "lia"]
 
 
-def test_each_scene_chooses_whom_to_play_and_the_campaign_remembers_it(project, campaign):
-    assert project.campaign(campaign.id).played is None
+def app_routes(project):
+    return {
+        (next(iter(route.methods)), route.path): route.endpoint
+        for route in conftest_routes(create_app(project.root)) if hasattr(route, "methods")
+    }
+
+
+def test_the_campaign_keeps_whom_to_play_until_changed_and_not_while_a_scene_is_open(project, campaign, make_scene):
+    choose = app_routes(project)[("PUT", "/api/campaigns/{campaign_id}/played")]
     project.create_cast_card(CardSource("mondo-senza-nome"), "# Ada\n\nUna mercante di Pianbosco.")
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="ada"))
-    assert (scene.played, scene.characters, scene.character) == ("ada", ["lia", "ada"], "lia")
+    assert project.campaign(campaign.id).played is None
+    assert choose(campaign.id, PlayedChoice(played="ada")).played == "ada"
     assert project.campaign(campaign.id).played == "ada"
+    for played, status in (("nessuno", 404), (NARRATOR_SEAT, 422)):
+        with pytest.raises(AppError) as error:
+            choose(campaign.id, PlayedChoice(played=played))
+        assert error.value.status_code == status
+    make_scene([])
+    with pytest.raises(AppError) as error:
+        choose(campaign.id, PlayedChoice(played=None))
+    assert error.value.status_code == 409
+    assert project.campaign(campaign.id).played == "ada"
+
+
+def test_a_new_scene_is_played_by_whom_the_campaign_chose(project, campaign, monkeypatch):
+    monkeypatch.setattr("app.scenes.routes.adapt_opening", lambda *arguments: arguments[-1])
+    endpoints = app_routes(project)
+    start = endpoints[("POST", "/api/sessions")]
+    endpoints[("PUT", "/api/campaigns/{campaign_id}/played")](campaign.id, PlayedChoice(played="viandante"))
+    scene = start(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="lia"))
+    assert (scene.played, scene.characters) == ("viandante", ["lia", "viandante"])
     project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
+    endpoints[("PUT", "/api/campaigns/{campaign_id}/played")](campaign.id, PlayedChoice(played=None))
+    nobody = start(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+    assert (nobody.played, nobody.characters) == (None, ["lia"])
+    project.end_scene(nobody.id, TimeAdvance(kind="stesso_giorno", moment="notte"))
     with pytest.raises(AppError) as error:
         project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="lia"))
     assert error.value.status_code == 422
-    nobody = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
-    assert (nobody.played, nobody.characters) == (None, ["lia"])
-    assert project.campaign(campaign.id).played is None
+
+
+def test_a_scene_played_as_the_narrator_opens_without_a_presentation(project, campaign, monkeypatch):
+    # Playing the narrator is refused until it is enabled.
+    monkeypatch.setattr(project, "check_played", lambda *_arguments: None)
+
+    def adapt_opening(_session, _opening):
+        raise AssertionError("the narrator played presents the scene")
+
+    scene = project.create(
+        SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"], played=NARRATOR_SEAT),
+        adapt_opening,
+    )
+    assert (scene.messages, scene.characters, scene.current_seat()) == ([], ["lia"], NARRATOR_SEAT)
 
 
 def test_locations_have_galleries_whose_folder_is_not_a_location(project, campaign):

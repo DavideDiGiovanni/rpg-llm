@@ -14,6 +14,7 @@ from app.core.models import (
     Campaign,
     CampaignChange,
     CampaignRequest,
+    PlayedSeat,
     SceneClosed,
     SceneSelection,
     Session,
@@ -65,6 +66,10 @@ class EndSceneProgress(TimeProgress):
 
 class OffscreenSetting(BaseModel):
     enabled: bool
+
+
+class PlayedChoice(BaseModel):
+    played: PlayedSeat | None
 
 
 def time_files(project: Project, session: Session, actions: list[OffscreenAction]) -> list[Path]:
@@ -128,6 +133,19 @@ def campaigns_router(
         with campaign_change(campaign_id):
             campaign = project.campaign(campaign_id)
             campaign.offscreen = setting.enabled
+            project.save_campaign(campaign)
+            return campaign
+
+    @router.put("/api/campaigns/{campaign_id}/played")
+    def set_campaign_played(campaign_id: Slug, choice: PlayedChoice) -> Campaign:
+        """Choose whom to play in the next scenes; the choice waits while a scene of the campaign is open."""
+        with campaign_change(campaign_id):
+            campaign = project.campaign(campaign_id)
+            if project.open_scene(campaign.id) is not None:
+                raise AppError("error.campaign.played_scene_open", status_code=409)
+            project.copy_world_cards(campaign)
+            project.check_played(campaign, choice.played)
+            campaign.played = choice.played
             project.save_campaign(campaign)
             return campaign
 

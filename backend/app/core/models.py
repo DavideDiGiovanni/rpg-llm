@@ -16,6 +16,8 @@ MessageIndex = Annotated[int, Field(ge=0, strict=True)]
 Verbosity = Literal["brief", "balanced", "descriptive"]
 # The narrator's seat in a round, beside the characters' slugs, which cannot start with "@".
 NARRATOR_SEAT = "@narrator"
+# Whom the player plays: a character, or the narrator by their seat.
+PlayedSeat = Slug | Literal["@narrator"]
 # The characters who can take part in a scene, the one played included and counting those who left: the world
 # analysis reports on all of them.
 MAX_SCENE_NPCS = 10
@@ -120,8 +122,8 @@ class Campaign(CampaignRequest):
     # Whether the model proposes what the NPCs do off screen when story time passes.
     offscreen: bool = True
     origin: CampaignOrigin | None = None
-    # The character the player plays, kept for the next scene; None to play nobody.
-    played: Slug | None = None
+    # Whom the player plays, kept for the next scenes until changed; None to play nobody.
+    played: PlayedSeat | None = None
 
     def weather(self, date: StoryDate) -> DailyWeather:
         return daily_weather(self.weather_seed or self.id, date)
@@ -142,8 +144,8 @@ class SceneSelection(BaseModel):
     custom_location: CustomLocation | None = None
     character: Slug | None = None
     characters: list[Slug] = Field(default_factory=list)
-    # The character the player plays in the scene, one of characters once present; None to play nobody.
-    played: Slug | None = None
+    # Whom the player plays in the scene, one of characters once present; None to play nobody.
+    played: PlayedSeat | None = None
     # What happened in the story time before this scene, written by the player when the previous one ended.
     time_note: TimeNote = ""
     # The character played may be absent at the opening and enter later; never saved with the scene.
@@ -333,14 +335,15 @@ class Session(SessionSummary):
                 self.turn_index -= 1
             self.turn_index %= len(self.turn_order)
 
-    def start_turns(self) -> None:
+    def start_turns(self, opened: bool = True) -> None:
         """The first order: the narrator, then the characters present in the order they entered the scene.
 
-        The opening is the narrator's first turn, so the next one plays, again the narrator when nobody else is there.
+        The opening is the narrator's first turn, so the next one plays, again the narrator when nobody else is there;
+        a scene not opened yet starts from the narrator.
         """
         present = sorted(self.present_characters(), key=lambda character: self.character_starts[character])
         self.turn_order = [NARRATOR_SEAT, *present]
-        self.turn_index = 1 % len(self.turn_order)
+        self.turn_index = (1 if opened else 0) % len(self.turn_order)
 
     def current_seat(self) -> str | None:
         """Who plays now in a scene in turns, or None in a Narrator scene."""

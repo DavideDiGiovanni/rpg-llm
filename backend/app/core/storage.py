@@ -25,6 +25,7 @@ from app.core.cards import (
 )
 from app.core.models import (
     LOCATION_ID_PATTERN,
+    NARRATOR_SEAT,
     SLUG_PATTERN,
     Campaign,
     CampaignRequest,
@@ -37,6 +38,7 @@ from app.core.models import (
     LocationLabel,
     Message,
     MissingFile,
+    PlayedSeat,
     ProjectDataError,
     SceneClosed,
     SceneSelection,
@@ -698,18 +700,29 @@ class Project:
         self.copy_world_cards(campaign)
         session = self.prepare_scene(selection, campaign, adapt_opening)
         self.save(session)
-        if campaign.played != session.played:
-            campaign.played = session.played
-            self.save_campaign(campaign)
         return session
+
+    def open_scene(self, campaign_id: Slug, closing: Slug | None = None) -> SessionSummary | None:
+        """The open scene of the campaign, other than the one being closed."""
+        return next((
+            scene for scene in self.summaries()
+            if scene.campaign == campaign_id and not scene.closed and scene.id != closing
+        ), None)
 
     def check_no_open_scene(self, campaign_id: Slug, closing: Slug | None = None) -> None:
         """Refuse a new scene while the campaign has an open one, other than the one being closed."""
-        for scene in self.summaries():
-            if scene.campaign == campaign_id and not scene.closed and scene.id != closing:
-                names = [self.npc_name(scene, character) for character in scene.characters]
-                title = " · ".join([*names, self.scene_location_name(scene)])
-                raise SceneStillOpen("error.scene.still_open", scene=title)
+        scene = self.open_scene(campaign_id, closing)
+        if scene is not None:
+            names = [self.npc_name(scene, character) for character in scene.characters]
+            title = " · ".join([*names, self.scene_location_name(scene)])
+            raise SceneStillOpen("error.scene.still_open", scene=title)
+
+    def check_played(self, campaign: Campaign, played: PlayedSeat | None) -> None:
+        """Refuse to play a character without a card in the campaign; the narrator cannot be played yet."""
+        if played == NARRATOR_SEAT:
+            raise AppError("error.campaign.narrator_not_yet", status_code=422)
+        if played is not None:
+            self.read_card(campaign.cards, played)
 
     def prepare_scene(
         self, selection: SceneSelection, campaign: Campaign, adapt_opening: Callable[[Session, str], str] | None = None,
@@ -724,9 +737,10 @@ class Project:
                 raise MissingFile("error.storage.missing_file", path=f"{selection.location}/{LOCATION_OPENING}")
         if selection.played in selection.characters:
             raise AppError("error.scene.played_in_cast", status_code=422)
-        played = [selection.played] if selection.played is not None else []
+        self.check_played(campaign, selection.played)
+        played = [selection.played] if selection.played not in (None, NARRATOR_SEAT) else []
         check_scene_size(len(selection.characters) + len(played))
-        for character in [*selection.characters, *played]:
+        for character in selection.characters:
             self.read_card(campaign.cards, character)
         session = Session(
             **selection.model_dump(exclude={"characters", "character"}),
@@ -739,6 +753,10 @@ class Project:
             updated_at=datetime.now(UTC),
             messages=[],
         )
+        if selection.played == NARRATOR_SEAT:
+            # Whoever plays the narrator presents the scene in its first turn.
+            session.start_turns(opened=False)
+            return session
         if adapt_opening is not None:
             opening = adapt_opening(session, opening)
         if opening:
