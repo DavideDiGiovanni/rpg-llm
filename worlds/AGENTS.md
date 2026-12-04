@@ -5,8 +5,8 @@ characters, tied together by what they know of each other and by their relations
 world from scratch or bring an existing one up to date with the current card format.
 
 The app reads these files as they are, so the structure and the exact keys below matter.
-Write the cards' text in the world's language. The data the app reads from the cards of NPCs and player
-characters is a YAML front matter with English keys, the same in every language.
+Write the cards' text in the world's language. The data the app reads from the characters' cards is a YAML
+front matter with English keys, the same in every language.
 
 ## Before you start
 
@@ -34,15 +34,15 @@ worlds/<world>/
     opening.disabled.md        # the opening of a location no longer playable, kept by the app: leave it alone
     <sub-location>/...
   locations/order.json         # optional: the order of the locations in the app, as a list of ids
-  characters/<id>/card.md      # the NPCs (template: character.md)
-  players/<id>/card.md         # the player characters (template: player.md)
-  players/<id>/private.md      # optional: the player's private notes on the character, kept out of every prompt
+  characters/<id>/card.md      # the characters, any of whom the player can play (template: character.md)
   maps/                        # optional: the world's maps, managed by the user
   campaigns/                   # created by the app while playing: never edit it
 ```
 
-- The NPC cards are templates: each campaign copies them when it starts and plays its own copies. Changing a
-  world's NPC does not change the campaigns already started, only the ones created afterwards.
+- The character cards are templates: each campaign copies them when it starts and plays its own copies.
+  Changing a world's character does not change the campaigns already started, only the ones created afterwards.
+- There is no separate player card: the player chooses whom to play among the characters, so write the
+  character meant for the player as a full card like the others.
 
 - Folder names are ids: lowercase letters, digits and hyphens, no accents or spaces (`castello-reale`).
   `images` is reserved for the images, so never use it as a location id.
@@ -72,16 +72,13 @@ the window drops those marks at the first save.
   A nested location states only its position inside its parent: the parents' cards reach the narrator too.
 - **`opening.md`**: one short italic paragraph in the third person, with no specific NPC, describing what
   is happening as a scene there starts.
-- **An NPC's `card.md`**: the NPC is played from this card, by the narrator or, in a scene in turns, by
-  itself. There the narrator sees only the line of presentation, `## Aspetto`, `strengths`, `weakness` and
+- **A character's `card.md`**: the character is played from this card, in its own turns, by a model or by the
+  player. The narrator sees only the line of presentation, `## Aspetto`, `strengths`, `weakness` and
   what is said of it where the scene is: write in `## Aspetto` whether it carries a weapon. The front matter
   holds its data (below); the body holds the `#` title, a line of presentation, `## Aspetto` and `## Carattere`.
   Everything except `home` and `reputation` is secret to the other characters: secrets belong in
   `## Carattere`, and what drives the NPC in its inner life (below). The two headings are recognized in the app's languages (`## Appearance` and
   `## Personality` in English); other `##` sections are kept as notes.
-- **A player character's `card.md`**: only what others can observe of the player character. The player decides
-  everything else. Its front matter takes only `home`, how the player character knows the NPCs of the place
-  before play, and `reputation`, such as «everyone at court knows he is the king's counselor» in the castle.
 
 ## The front matter
 
@@ -108,7 +105,7 @@ relations:
   - character: eleonora
     bond: moglie
     feeling: amore consolidato, con una tensione tra legge e misericordia.
-  - player: lasher
+  - character: lasher
     bond: consigliere
     feeling: ne ascolta il giudizio più di quello di chiunque altro.
   - name: Sua madre
@@ -127,8 +124,7 @@ relations:
   and fears are lasting; goals and commitments are what the NPC is busy with when the campaign starts, with
   whom and by when. The narrator of a scene in turns never sees them.
 - A place is a location id, its path under `locations/` (`borgo/locanda`), or `everywhere` in `reputation`.
-  A person is the id of their card: `character:` for an NPC, `player:` for a player character, and `name:`
-  with the plain name for a person without a card.
+  A person is the id of their card with `character:`, or `name:` with the plain name for a person without a card.
 - YAML: a value containing `: ` or starting with a quote, `[`, `{`, `#`, `*`, `&`, `!` or `-` goes between
   double quotes (`text: "Lo dicono tutti: è onesto."`). For text over several paragraphs, write `text: |`
   and indent the paragraphs below it.
@@ -176,8 +172,10 @@ The app works out who knows whom from these keys; no model decides it.
   and `Debolezza:` / `Modo di parlare:` paragraphs, are converted by the app when it starts, keeping a copy
   in `.local/migrations/`. Let the app convert them rather than doing it by hand, then check the result:
   a place it could not resolve stays as written and the World window flags it.
-- A `reputation.md` next to a player character's `card.md` is an older format the app no longer reads: move its
-  text into the card's `reputation` and delete the file once the user agrees.
+- A `players/` folder holds player character cards in an older format: the app moves them into `characters/`
+  when it starts, and the relations written with `player:` become `character:`. Then bring those cards to the
+  character template. A `reputation.md` next to a card is an older format the app no longer reads: move its text
+  into the card's `reputation` and delete the file once the user agrees.
 - Keep every existing fact. Rewrite only for format or when the user asks; if two cards contradict each
   other, point it out and ask which one holds.
 - New characters or locations follow the from-scratch steps and must fit what already exists.
@@ -188,7 +186,7 @@ The app works out who knows whom from these keys; no model decides it.
 
 - Every front matter is valid YAML between two `---` lines at the very top of the card.
 - Every `home` and `place` is an existing location id, or `everywhere` for a `place`.
-- Every `character:` and `player:` is the id of an existing card.
+- Every `character:` is the id of an existing card.
 - Each pair with a relationship has been considered from both sides.
 - No `reputation` entry reveals a secret written elsewhere in the card.
 - Every playable location has `opening.md`, and the nesting matches the geography in `world.md`.

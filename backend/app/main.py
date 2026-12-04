@@ -15,7 +15,7 @@ from app.campaign.checkpoints import checkpoints_router
 from app.campaign.portraits import portraits_router
 from app.campaign.routes import campaigns_router
 from app.campaign.transfer import transfer_router
-from app.core.legacy import migrate_card_data, migrate_worlds
+from app.core.legacy import migrate_card_data, migrate_player_cards, migrate_worlds
 from app.core.models import Campaign, LibraryEntry, WorldEntry
 from app.core.storage import Project
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
@@ -86,6 +86,7 @@ def create_app(
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         # At startup, not on import: importing app.main must not touch the worlds of the repository.
         migrate_worlds(project.root)
+        migrate_player_cards(project, interface_language(project.settings_path))
         migrate_card_data(project)
         for campaign in project.campaigns():
             project.copy_world_cards(campaign)
@@ -104,7 +105,6 @@ def create_app(
 
     provider_factory = provider_factory or project_provider
     app.include_router(portraits_router(project, "characters"))
-    app.include_router(portraits_router(project, "players"))
     app.include_router(portraits_router(project, "characters", "campaigns"))
     app.include_router(portraits_router(project, "locations"))
     app.include_router(settings_router(project, chatgpt_auth))

@@ -14,7 +14,7 @@ Propose only the sections that the new memories really change, at most four, giv
   which the NPC knows them; if they have no name, tie them to a person who has one, in the form "role of Name",
   such as "Lia's father" or "Berto's wife". Never write "my father" or "her mother" and do not use
   long descriptions: the tie to the NPC goes in the text, as in "I trust my father".
-  The words player, user and narrator are not people.
+  The words user and narrator are not people.
   In bond write the state of the tie as the NPC sees it, in one to three words, such as "friend",
   "girlfriend", "rival" or "master". The bond in force is the one in profile_in_force, else the one of the
   relationship in the base card: copy it, and change it only when the memories show an explicit turn, such as

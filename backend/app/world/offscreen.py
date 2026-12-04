@@ -20,7 +20,7 @@ from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, current_profile, read_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryText
 from app.scenes.transcript import message_label
-from app.world.aliases import name_key, player_alias_keys, read_aliases
+from app.world.aliases import name_key
 from app.world.state import (
     RECENT_EVENTS,
     WORLD_FACT_LENGTH,
@@ -82,7 +82,7 @@ def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
     campaign_cast = project.campaign_dir(session.world, session.campaign) / "characters"
     # Every NPC has a card in the campaign: only those with memories or notes have been part of it.
     slugs.update(path.parent.name for name in (MEMORY_FILE, NPC_NOTES) for path in campaign_cast.glob(f"*/{name}"))
-    paths = {slug: project.card_path(session.cards, "characters", slug) for slug in sorted(slugs)}
+    paths = {slug: project.card_path(session.cards, slug) for slug in sorted(slugs)}
     return {slug: project.display_name(path) for slug, path in paths.items() if path.is_file()}
 
 
@@ -99,15 +99,13 @@ def offscreen_messages(
     until = campaign.date
     world = read_world(project, session)
     facts = facts_in_force(world)
-    player_name = project.display_name(project.card_path(session.cards, "players", session.player))
-    player_keys = player_alias_keys(read_aliases(project, session.world, session.campaign), session.player, player_name)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
         archive = read_archive(project, session, character=slug)
         profile = [version.text for version in current_profile(archive) if version.person is None]
-        sheet = without_title(project.card(session.cards, "characters", slug, language))
+        sheet = without_title(project.card(session.cards, slug, language))
         characters.append({"name": name, "card": sheet, "who_they_are_now": profile[0] if profile else ""})
-    listed = {name_key(character["name"]) for character in characters} | player_keys
+    listed = {name_key(character["name"]) for character in characters}
     characters += [
         {"name": fact.subject, "situation": fact.text}
         for fact in facts if fact.kind == "character" and name_key(fact.subject) not in listed
@@ -122,8 +120,6 @@ def offscreen_messages(
             {"role": message_label(message, authors=project.scene_authors(session)), "content": message.content}
             for message in session.messages[-SCENE_ENDING_MESSAGES:] if message.in_story
         ],
-        "player_character_name": player_name,
-        "player_character": without_title(project.card(session.cards, "players", session.player, language)),
         "since": story_date_text(language, since),
         "until": story_date_text(language, until),
         "days_passed": until.ordinal - since.ordinal,

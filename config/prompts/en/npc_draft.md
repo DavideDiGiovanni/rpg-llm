@@ -27,8 +27,7 @@ them.
     Whoever lives in that location or in one inside it knows it.
   - relations: only stable ties, such as family or work, with people the sources connect to the character. In
     name the person's name, in bond the tie in the singular in one or two words without article, such as father,
-    and in feeling what they feel for that person. The player character, given in player_character_name, does
-    not appear in relations.
+    and in feeling what they feel for that person.
 - aliases: the other names the transcript uses for the character, such as "the innkeeper's daughter",
   without name and without names that also refer to other people.
 - entrance: the first message in which the character is present in the scene, even before being named,

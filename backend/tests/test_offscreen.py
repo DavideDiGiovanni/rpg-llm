@@ -54,10 +54,10 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
     request = provider.requests[1]
     assert request["max_actions"] == 8
     assert request["player_note"] == "Il viandante dorme."
-    assert request["player_character_name"] == "Viandante"
-    assert request["player_character"].startswith("Un mantello cerato")
-    assert [character["name"] for character in request["characters"]] == ["Lia"]
-    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] == ["Lia"]
+    assert "player_character" not in request
+    # The character played acts off screen like the others.
+    assert [character["name"] for character in request["characters"]] == ["Lia", "Viandante"]
+    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] == ["Lia", "Viandante"]
     assert (request["since"], request["until"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
 
 

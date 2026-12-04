@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
 from app.core.models import CardSource, ProjectDataError, Slug
 from app.core.names import name_key, plain
-from app.core.storage import CastKind, Project, read_text, write_atomically
+from app.core.storage import Project, read_text, write_atomically
 
 
 ALIAS_FILE = "aliases.json"
@@ -35,7 +35,8 @@ class AliasName(BaseModel):
 
 
 class CardLink(BaseModel):
-    kind: CastKind
+    # Only characters have cards among people; the kind keeps the links and the person ids readable.
+    kind: Literal["characters"] = "characters"
     id: Slug
 
 
@@ -98,28 +99,18 @@ def unique_names(names: list[str]) -> list[str]:
     return list(keys.values())
 
 
-def player_alias_keys(archive: AliasArchive, player: Slug, official_name: str) -> set[str]:
-    card = CardLink(kind="players", id=player)
-    return {name_key(official_name)} | {
-        name_key(alias.name)
-        for person in archive.people if person.card == card
-        for alias in person.names if alias.status == "approved"
-    }
-
-
 def campaign_people(project: Project, cards: CardSource, archive: AliasArchive) -> list[PersonView]:
-    """Every card of the world, player characters first, then the people without a card."""
+    """Every card of the world, then the people without a card."""
     stored = {card_person_id(person.card): person for person in archive.people if person.card}
     people: list[PersonView] = []
-    for kind in ("players", "characters"):
-        for entry in project.cast(cards, kind):
-            card = CardLink(kind=kind, id=entry.id)
-            person = stored.pop(card_person_id(card), Person(id=card_person_id(card), card=card))
-            approved = [alias.name for alias in person.names if alias.status == "approved"]
-            people.append(PersonView(
-                id=person.id, name=entry.name, card=card, aliases=unique_names([entry.name, *approved]),
-                names=person.names,
-            ))
+    for entry in project.cast(cards):
+        card = CardLink(id=entry.id)
+        person = stored.pop(card_person_id(card), Person(id=card_person_id(card), card=card))
+        approved = [alias.name for alias in person.names if alias.status == "approved"]
+        people.append(PersonView(
+            id=person.id, name=entry.name, card=card, aliases=unique_names([entry.name, *approved]),
+            names=person.names,
+        ))
     # People whose card was removed from the world stay with their names.
     for person in [*stored.values(), *(person for person in archive.people if person.card is None)]:
         approved = unique_names([alias.name for alias in person.names if alias.status == "approved"])
@@ -152,21 +143,18 @@ def alias_pattern(keys: list[str]) -> re.Pattern[str] | None:
     return re.compile(rf"\b(?:{'|'.join(alternatives)})\b") if alternatives else None
 
 
-def present_aliases(people: list[PersonView], texts: list[str], player: Slug, npc: Slug | None) -> list[str]:
-    """The alias keys of the people in the scene.
-
-    The player character is always present, because the narrator addresses them in the second person;
-    the others are present when one of their aliases appears in the texts. The scene's NPC is left out,
-    because it appears in nearly every memory of its own.
+def present_aliases(people: list[PersonView], texts: list[str], npc: Slug | None) -> list[str]:
+    """The alias keys of the people in the scene: those whose aliases appear in the texts. The scene's NPC is left
+    out, because it appears in nearly every memory of its own.
     """
     scene_text = plain(" ".join(texts))
     keys: list[str] = []
-    own_card = CardLink(kind="characters", id=npc) if npc else None
+    own_card = CardLink(id=npc) if npc else None
     for person in people:
         if own_card is not None and person.card == own_card:
             continue
         person_keys = [name_key(alias) for alias in person.aliases]
         pattern = alias_pattern(person_keys)
-        if person.card == CardLink(kind="players", id=player) or (pattern and pattern.search(scene_text)):
+        if pattern and pattern.search(scene_text):
             keys += person_keys
     return keys

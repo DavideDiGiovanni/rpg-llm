@@ -12,7 +12,6 @@ from app.world.editor import (
     LoreForm,
     LoreSection,
     NewLocation,
-    PlayerForm,
     PublicForm,
     RelationForm,
     RelationSide,
@@ -59,7 +58,7 @@ def test_a_world_is_built_step_by_step(endpoints, project):
         name="Mara", public=PublicForm(fame=[FameForm(place="isola", text="La pescatrice più brava.")]),
     ))
     # A character from elsewhere is complete without a home.
-    assert editor.step == "players"
+    assert editor.step == "done"
     assert not any(check.severity == "missing" for check in editor.checks if check.id == "mara")
     editor = endpoints["PUT /{world}/characters/{character}"]("terra-nuova", "mara", CharacterForm(
         name="Mara", public=PublicForm(home="isola/porto", fame=editor.characters[0].form.public.fame),
@@ -68,8 +67,6 @@ def test_a_world_is_built_step_by_step(endpoints, project):
         name="Mara", public=editor.characters[0].form.public,
         relations=[RelationForm(name="Sua madre", bond="madre", text="le manca.")],
     ))
-    assert editor.step == "players"
-    editor = endpoints["POST /{world}/players"]("terra-nuova", PlayerForm(name="Tom", public=PublicForm(home="isola/porto")))
     assert editor.step == "done"
 
 
@@ -84,20 +81,20 @@ def test_the_card_data_is_written_in_the_front_matter(endpoints, project):
         ]),
     ))
 
-    card = project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
+    card = project.card_path(CardSource(WORLD), "lia").read_text(encoding="utf-8")
     # A new heading is in the interface language: English without settings.
     assert card == (
         "---\nhome: valdombra/locanda\nreputation:\n  - place: valdombra/locanda\n    text: Beve poco.\n"
         "  - place: valdombra\n    text: Una guardia onesta.\n  - place: everywhere\n    text: Porta una spada antica.\n"
         "strengths: spada\nweakness: si fida troppo\nspeech: frasi brevi\n---\n\n# Lia\n\nUna guardia.\n\n## Personality\n\nSevera.\n"
     )
-    face = public_face(project, CardSource(WORLD), "characters", "lia")
+    face = public_face(project, CardSource(WORLD), "lia")
     assert face.home == "valdombra/locanda"
     assert [(entry.place, entry.everywhere, entry.text) for entry in face.fame] == [
         ("valdombra/locanda", False, "Beve poco."), ("valdombra", False, "Una guardia onesta."),
         ("everywhere", True, "Porta una spada antica."),
     ]
-    assert "Punti di forza: spada\n\nPunti di debolezza: si fida troppo" in project.card(CardSource(WORLD), "characters", "lia", "it")
+    assert "Punti di forza: spada\n\nPunti di debolezza: si fida troppo" in project.card(CardSource(WORLD), "lia", "it")
 
 
 def test_the_inner_life_is_written_in_the_front_matter(endpoints, project):
@@ -106,7 +103,7 @@ def test_the_inner_life_is_written_in_the_front_matter(endpoints, project):
         fears="Deludere il padre.", commitments=["Di guardia alla porta fino all'alba"],
     ))
 
-    card = project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
+    card = project.card_path(CardSource(WORLD), "lia").read_text(encoding="utf-8")
     assert (
         "ambition: Diventare capitano.\ngoals:\n  - Trovare il ladro\n  - Pagare il fabbro\n"
         "fears: Deludere il padre.\ncommitments:\n  - Di guardia alla porta fino all'alba\n"
@@ -142,7 +139,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
         target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide(bond="collega", text="lo sopporta."),
     )]))
 
-    lia = project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
+    lia = project.card_path(CardSource(WORLD), "lia").read_text(encoding="utf-8")
     assert "relations:\n  - character: berto\n    bond: collega\n    feeling: lo sopporta.\n" in lia
     berto = next(view.form for view in editor.characters if view.id == "berto")
     assert berto.relations[0].reverse == RelationSide(bond="collega", text="lo sopporta.")
@@ -152,7 +149,7 @@ def test_a_relation_writes_both_sides(endpoints, project):
     endpoints["PUT /{world}/characters/{character}"](WORLD, "berto", CharacterForm(name="Berto", relations=[
         RelationForm(target=lia_link(), bond="collega", text="la stima.", reverse=RelationSide()),
     ]))
-    assert "relations" not in project.card_path(CardSource(WORLD), "characters", "lia").read_text(encoding="utf-8")
+    assert "relations" not in project.card_path(CardSource(WORLD), "lia").read_text(encoding="utf-8")
 
 
 def test_an_answer_without_a_line_appears_as_a_row_to_fill(endpoints):
@@ -183,7 +180,7 @@ def test_names_and_bonds_can_hold_commas_and_colons(endpoints):
 
 
 def test_an_unchanged_card_is_written_back_as_it_was(endpoints, project):
-    card = project.card_path(CardSource(WORLD), "characters", "lia")
+    card = project.card_path(CardSource(WORLD), "lia")
     text = (
         "---\nstrengths: \"\"\nweakness: si fida troppo\nrelations:\n  - name: Sua madre\n    bond: madre\n"
         "    feeling: le manca.\nmood: allegra\n---\n\n"
@@ -218,30 +215,6 @@ def test_fields_hold_plain_text(endpoints, project):
         "# Mondo\n\nUn mondo di valli.\n\n## Geografia\n\n- Valdombra: una valle.\n- Colli: pascoli.\n\n"
         "Il fiume\n\nScorre a sud.\n\n- Non un titolo\n- Ma un elenco\n"
     )
-
-
-def test_the_reputation_is_written_in_the_player_card(endpoints, project):
-    endpoints["PUT /{world}/players/{player}"](WORLD, "viandante", PlayerForm(
-        name="Viandante", description="Un mantello grigio.", private_notes="È il figlio del conte.",
-        public=PublicForm(fame=[
-            FameForm(place="valdombra", text="Ha salvato un bambino."),
-            FameForm(everywhere=True, text="Viaggia sempre solo."),
-        ]),
-    ))
-
-    card = project.card_path(CardSource(WORLD), "players", "viandante")
-    assert card.read_text(encoding="utf-8") == (
-        "---\nreputation:\n  - place: valdombra\n    text: Ha salvato un bambino.\n"
-        "  - place: everywhere\n    text: Viaggia sempre solo.\n---\n\n# Viandante\n\nUn mantello grigio.\n"
-    )
-    assert card.with_name("private.md").read_text(encoding="utf-8") == "È il figlio del conte.\n"
-    player = endpoints["GET /{world}"](WORLD).players[0].form
-    assert player.public.fame == [
-        FameForm(place="valdombra", text="Ha salvato un bambino."), FameForm(everywhere=True, text="Viaggia sempre solo."),
-    ]
-
-    endpoints["PUT /{world}/players/{player}"](WORLD, "viandante", PlayerForm(name="Viandante"))
-    assert card.read_text(encoding="utf-8") == "# Viandante\n" and not card.with_name("private.md").exists()
 
 
 def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):

@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.campaign.checkpoints import numbered_name
-from app.core.legacy import LEGACY_WORLDS, migrate_world_cards, modern_card, modern_path
+from app.core.legacy import LEGACY_PLAYERS, LEGACY_WORLDS, migrate_world_cards, modern_card, modern_path
 from app.core.models import SLUG_PATTERN, Campaign, Session, Slug
 from app.core.storage import CAMPAIGN_FILE, CAMPAIGNS, SCENES, WORLD_CARD, WORLDS, Project, slugify, write_atomically
 from app.core.tasks import whole_campaign
@@ -120,7 +120,11 @@ def archive_members(archive: ZipFile) -> tuple[Slug, ArchiveFiles, bool]:
         total += info.file_size
         if total > MAX_IMPORT_BYTES:
             raise TransferError(TOO_LARGE)
-        files[PurePosixPath(*(modern_path(parts[2:]) if root == LEGACY_WORLDS else parts[2:]))] = info
+        relative = PurePosixPath(*(modern_path(parts[2:]) if root == LEGACY_WORLDS else parts[2:]))
+        # Player cards come from before every character could be played: neither worlds nor campaigns are converted.
+        if relative.parts[0] == LEGACY_PLAYERS or (relative.parts[0] == CAMPAIGNS and relative.parts[2:3] == (LEGACY_PLAYERS,)):
+            raise TransferError("error.import.player_cards")
+        files[relative] = info
     if world is None:
         raise TransferError("error.import.empty")
     if PurePosixPath(WORLD_CARD) not in files:

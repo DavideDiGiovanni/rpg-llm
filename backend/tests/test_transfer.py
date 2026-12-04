@@ -35,10 +35,10 @@ def zip_file(tmp_path, files):
 def test_campaign_export_holds_the_world_and_only_that_campaign(project, campaign, make_scene):
     scene = make_scene([])
     checkpoint = save_checkpoint(project, scene.id, "manual", "Inizio")
-    other = project.create_campaign(CampaignRequest(name="Altra", world=WORLD, player="viandante"))
+    other = project.create_campaign(CampaignRequest(name="Altra", world=WORLD))
     archive = names(export_archive(project, WORLD, [campaign.id]))
     root = f"worlds/{WORLD}"
-    assert {f"{root}/world.md", f"{root}/characters/lia/card.md", f"{root}/players/viandante/card.md",
+    assert {f"{root}/world.md", f"{root}/characters/lia/card.md", f"{root}/characters/viandante/card.md",
             f"{root}/locations/valdombra/opening.md"} <= archive
     assert f"{root}/campaigns/{campaign.id}/scenes/{scene.id}.json" in archive
     assert f"{root}/campaigns/{campaign.id}/checkpoints/{checkpoint.id}/checkpoint.json" in archive
@@ -46,7 +46,7 @@ def test_campaign_export_holds_the_world_and_only_that_campaign(project, campaig
 
 
 def test_world_export_holds_every_campaign(project, campaign):
-    other = project.create_campaign(CampaignRequest(name="Altra", world=WORLD, player="viandante"))
+    other = project.create_campaign(CampaignRequest(name="Altra", world=WORLD))
     archive = names(export_archive(project, WORLD, [campaign.id, other.id]))
     assert {f"worlds/{WORLD}/campaigns/{entry.id}/campaign.json" for entry in (campaign, other)} <= archive
 
@@ -63,7 +63,7 @@ def test_import_into_another_project_restores_world_and_campaign(project, campai
 
 def test_campaign_archive_preserves_calendar_and_weather(project, tmp_path):
     original = project.create_campaign(CampaignRequest(
-        name="Inverno", world=WORLD, player="viandante", start_season="inverno",
+        name="Inverno", world=WORLD, start_season="inverno",
     ))
     selection = SceneSelection(campaign=original.id, location="valdombra", character="lia")
     scene = project.create(selection)
@@ -95,7 +95,7 @@ def test_campaign_archive_preserves_calendar_and_weather(project, tmp_path):
 
 
 def test_campaign_archive_and_checkpoint_preserve_cast_entry_points(project, campaign, make_scene, tmp_path):
-    project.create_cast_card(CardSource(WORLD), "characters", "# Berto\n\nCustode del ponte.")
+    project.create_cast_card(CardSource(WORLD), "# Berto\n\nCustode del ponte.")
     scene = make_scene([("Aspetto Berto.", "*Berto si avvicina a Lia.*")])
     scene.add_character("berto", 2)
     project.save(scene)
@@ -106,8 +106,8 @@ def test_campaign_archive_and_checkpoint_preserve_cast_entry_points(project, cam
     imported = target.read(scene.id)
     resumed = load_checkpoint(target, target.campaign(campaign.id), checkpoint.id).session
     for restored in (imported, resumed):
-        assert restored.character == "lia" and restored.characters == ["lia", "berto"]
-        assert restored.character_starts == {"lia": 0, "berto": 2}
+        assert restored.character == "lia" and restored.characters == ["lia", "viandante", "berto"]
+        assert restored.character_starts == {"lia": 0, "viandante": 0, "berto": 2}
         assert restored.messages[restored.character_starts["berto"]].content == "*Berto si avvicina a Lia.*"
 
 
@@ -127,7 +127,7 @@ def test_import_keeps_existing_files_and_campaigns(project, campaign, tmp_path):
 def test_import_numbers_a_taken_campaign_name(project, campaign, tmp_path):
     target = other_project(tmp_path)
     import_archive(target, export_archive(project, WORLD, []))
-    target.create_campaign(CampaignRequest(name="Prova", world=WORLD, player="viandante"))
+    target.create_campaign(CampaignRequest(name="Prova", world=WORLD))
     result = import_archive(target, export_archive(project, WORLD, [campaign.id]))
     assert [entry.name for entry in result.campaigns] == ["Prova (2)"]
     assert target.campaign(campaign.id).name == "Prova (2)"
@@ -140,6 +140,10 @@ def test_import_numbers_a_taken_campaign_name(project, campaign, tmp_path):
     {"altro/a/world.md": "# A"},
     {"worlds/a/locations/x/card.md": "# X"},
     {"worlds/a/world.md": "# A", "worlds/a/campaigns/c1/scenes/s.json": "{}"},
+    # Player cards come from before every character could be played.
+    {"worlds/a/world.md": "# A", "worlds/a/players/ada/card.md": "# Ada"},
+    {"worlds/a/world.md": "# A", "worlds/a/campaigns/c1/players/ada/card.md": "# Ada"},
+    {"mondi/a/lore.md": "# A", "mondi/a/giocatori/ada/player.md": "# Ada"},
 ])
 def test_import_refuses_unsafe_or_incomplete_archives(project, tmp_path, files):
     with pytest.raises(TransferError):

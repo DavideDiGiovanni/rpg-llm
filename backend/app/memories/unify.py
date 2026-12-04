@@ -1,4 +1,3 @@
-import re
 from collections.abc import Callable
 from typing import Any
 
@@ -14,14 +13,13 @@ from app.memories.checks import plain_source
 from app.memories.models import MemoryEntry, MemoryRepetition, MemoryUnification
 from app.memories.prompts import memory_style
 from app.training.collection import append_review
-from app.world.aliases import name_key
 
 
 UNIFY_SCHEMA = MemoryUnification.model_json_schema()
 
 def repetition_problem(
     repetition: MemoryRepetition, original: MemoryEntry, target: MemoryEntry,
-    proposal: MemoryEntry | None, earlier_entry: MemoryEntry | None, unused_players: re.Pattern[str] | None,
+    proposal: MemoryEntry | None, earlier_entry: MemoryEntry | None,
 ) -> str | None:
     """The reason not to apply a repetition to the entries as they are now, or None.
 
@@ -42,13 +40,6 @@ def repetition_problem(
     if (earlier_entry.status == "pending" and earlier_entry.session != proposal.session
             and (proposal.evidence or proposal.message_numbers)):
         return "The pending proposals have evidence in different scenes."
-    if unused_players:
-        old_names = set(unused_players.findall(name_key(
-            f"{proposal.text} {proposal.source} {earlier_entry.text} {earlier_entry.source}",
-        )))
-        new_names = set(unused_players.findall(name_key(f"{repetition.text} {repetition.source}")))
-        if new_names - old_names:
-            return "The integration introduces another player character."
     return None
 
 
@@ -67,8 +58,7 @@ def take_traits(entry: MemoryEntry, entries: list[MemoryEntry]) -> None:
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], character: Slug | None = None,
-    *, player_name: str, language: Language, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
-    voice: MemoryVoice = "third",
+    *, language: Language, collecting: bool = False, voice: MemoryVoice = "third",
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
@@ -89,7 +79,7 @@ def unify_memories(
     unification = ask_repetitions(
         project, provider_factory, profile, archive.entries, new_ids,
         f"{prompt_rules('memory_unify', language)}\n{memory_style(language, voice)}",
-        {"npc": npc, "player_character": player_name},
+        {"npc": npc},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc, "character": character},
         describe=describe, collecting=collecting,
     )
@@ -107,7 +97,7 @@ def unify_memories(
             if reason is None:
                 original, target = items[repetition.new - 1], items[repetition.earlier - 1]
                 proposal, earlier_entry = by_id.get(original.id), by_id.get(target.id)
-                reason = repetition_problem(repetition, original, target, proposal, earlier_entry, unused_players)
+                reason = repetition_problem(repetition, original, target, proposal, earlier_entry)
             if reason:
                 outcomes.append({"numbers": [repetition.new, repetition.earlier], "outcome": "rejected", "reason": reason})
                 continue

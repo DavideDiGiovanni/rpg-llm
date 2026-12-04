@@ -55,9 +55,6 @@
                 <button class="secondary" type="button" id="new-world" data-i18n="common.new_world"></button>
                 <button class="secondary" type="button" id="edit-world" data-i18n="editor.edit_world"></button>
               </div>
-              <label for="player" data-i18n="common.your_character"></label>
-              <select id="player" name="player" required disabled></select>
-              <button class="secondary" type="button" id="new-player" data-i18n="common.new_player"></button>
               <label for="campaign-season" data-i18n="campaign.starting_season"></label>
               <select id="campaign-season" name="start_season">
                 <option value="primavera" data-i18n="season_name.primavera"></option>
@@ -77,7 +74,7 @@
             <summary><h2 id="new-heading" data-i18n="scenes.new_scene"></h2></summary>
             <form id="new-scene">
               <span class="field-label" data-i18n="common.your_character"></span>
-              <input type="hidden" id="chosen-player" name="player">
+              <input type="hidden" id="chosen-player" name="played">
               <button class="secondary scene-choice" type="button" id="choose-player" aria-haspopup="dialog" disabled>
                 <span class="scene-choice-value" hidden>
                   <img class="character-thumb" alt="" hidden>

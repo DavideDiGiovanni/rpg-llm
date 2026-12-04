@@ -36,7 +36,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   // The cards drafted for the new NPCs, by subject, and the NPCs created during this window.
   let npcDrafts = new Map();
   let createdNpcs = new Set();
-  const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign, { onChange: saveNextCast });
+  const nextCast = setupCastPicker(byId("end-scene-cast"), choose, campaign, {
+    excluded: () => (draft?.next?.played ? [draft.next.played] : []), onChange: saveNextCast,
+  });
 
   function persist() {
     try {
@@ -128,7 +130,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     error.hidden = false;
   }
 
-  /** The locations, NPCs ("characters") or player characters ("players") of the scene's world. */
+  /** The locations ("locations") or characters ("characters") of the scene's world. */
   function worldEntries(kind) {
     return library().worlds.find(({ id: world }) => world === scene.world)?.[kind] ?? [];
   }
@@ -480,9 +482,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     persist();
   }
 
-  function setNextPlayer(hero) {
-    draft.next.player = hero.id;
-    showPick("end-player", hero);
+  function setNextPlayed(character) {
+    draft.next.played = character.id;
+    showPick("end-player", character);
     persist();
   }
 
@@ -494,10 +496,12 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function showNext() {
     const request = ++defaultLocationRequest;
-    draft.next ??= { location: null, player: scene.player, cast: sceneCharacters(scene) };
+    draft.next ??= {
+      location: null, played: scene.played, cast: sceneCharacters(scene).filter((id) => id !== scene.played),
+    };
     setNextLocation(draft.next.location);
     nextCast.set(draft.next.cast.map((character) => worldEntry("characters", character)));
-    setNextPlayer(worldEntry("players", draft.next.player));
+    setNextPlayed(worldEntry("characters", draft.next.played));
     if (scene.location && !draft.next.location) {
       void api(campaignLibraryPath(scene.campaign, "locations", scene.location)).then((place) => {
         if (request === defaultLocationRequest && dialog.open && draft.step === "next" && !draft.next.location && place.selectable) {
@@ -702,17 +706,17 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   byId("end-offscreen-ignore").addEventListener("click", () => reviewOffscreen(true));
   byId("end-offscreen-confirm").addEventListener("click", () => reviewOffscreen(false));
   byId("end-open-next").addEventListener("click", () => {
-    const { location, player, cast } = draft.next;
+    const { location, played, cast } = draft.next;
     finish({
       campaign: scene.campaign,
-      player,
+      played,
       ...locationSelection(location),
       characters: cast,
       time_note: acceptedActions().length ? "" : draft.time.note.trim(),
-      player_present: byId("end-next-player").checked,
+      played_present: byId("end-next-player").checked,
     });
   });
-  byId("end-choose-player").addEventListener("click", () => choose("players", campaign(), setNextPlayer));
+  byId("end-choose-player").addEventListener("click", () => choose("played", campaign(), setNextPlayed, nextCast.ids()));
   byId("end-choose-location").addEventListener("click", () => choose("locations", campaign(), setNextLocation));
   byId("end-not-now").addEventListener("click", () => finish());
   dialog.addEventListener("cancel", (event) => {

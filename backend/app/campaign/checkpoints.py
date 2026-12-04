@@ -12,7 +12,7 @@ from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, NonNegativeInt, StringConstraints, ValidationError
 
 from app.core.models import Campaign, CampaignName, CampaignOrigin, MissingFile, ProjectDataError, Session, Slug
-from app.core.storage import CAMPAIGN_FILE, CAST, GALLERY_FOLDER, SCENES, Project, read_text, write_atomically
+from app.core.storage import CAMPAIGN_FILE, CHARACTERS, GALLERY_FOLDER, SCENES, Project, read_text, write_atomically
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.i18n import AppError
@@ -92,9 +92,8 @@ def save_checkpoint(project: Project, session_id: Slug, kind: Literal["manual", 
             for filename in (CAMPAIGN_FILE, *WORLD_FILES):
                 if (source / filename).is_file():
                     copy2(source / filename, folder / filename)
-            for kind in CAST:
-                if (source / kind).is_dir():
-                    copytree(source / kind, folder / kind, ignore=WITHOUT_PORTRAITS)
+            if (source / CHARACTERS).is_dir():
+                copytree(source / CHARACTERS, folder / CHARACTERS, ignore=WITHOUT_PORTRAITS)
             write_atomically(project.root, folder / SCENE_FILE, session.model_dump_json(indent=2).encode("utf-8") + b"\n")
             # Written last so a partial checkpoint never appears in the list.
             write_checkpoint(project, folder, checkpoint)
@@ -173,8 +172,6 @@ def copy_campaign_state(project: Project, source: Path, target: Path, ids: dict[
         world = WorldArchive.model_validate_json(read_text(source / WORLD_STATE_FILE))
         remap_world(world, ids)
         write_json(project, target / WORLD_STATE_FILE, world)
-    if (source / "players").is_dir():
-        copytree(source / "players", target / "players")
     if (source / NPC_FOLDER).is_dir():
         copytree(source / NPC_FOLDER, target / NPC_FOLDER)
         for path in (target / NPC_FOLDER).glob(f"*/{MEMORY_FILE}"):
@@ -185,13 +182,12 @@ def copy_campaign_state(project: Project, source: Path, target: Path, ids: dict[
 
 def copy_portraits(origin: Path, target: Path) -> None:
     """Give the people of a loaded campaign the portraits they have in the campaign it comes from."""
-    for kind in CAST:
-        for folder in sorted((target / kind).glob("*/")):
-            source = origin / kind / folder.name
-            if (source / GALLERY_FOLDER).is_dir():
-                copytree(source / GALLERY_FOLDER, folder / GALLERY_FOLDER, dirs_exist_ok=True)
-            if (source / PORTRAITS_FILE).is_file():
-                copy2(source / PORTRAITS_FILE, folder / PORTRAITS_FILE)
+    for folder in sorted((target / CHARACTERS).glob("*/")):
+        source = origin / CHARACTERS / folder.name
+        if (source / GALLERY_FOLDER).is_dir():
+            copytree(source / GALLERY_FOLDER, folder / GALLERY_FOLDER, dirs_exist_ok=True)
+        if (source / PORTRAITS_FILE).is_file():
+            copy2(source / PORTRAITS_FILE, folder / PORTRAITS_FILE)
 
 
 def loaded_name(project: Project, origin: Campaign) -> str:

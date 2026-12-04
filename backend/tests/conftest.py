@@ -5,12 +5,12 @@ from shutil import copy, copytree
 
 import pytest
 
-from app.core.models import PLAYER_SEAT, CampaignRequest, Message, SceneSelection, Session
+from app.core.models import CampaignRequest, Message, SceneSelection, Session
 from app.core.storage import Project
 from app.llm import provider
 from app.llm.provider import ChatResult
 from app.paths import REPO_ROOT
-from app.scenes.routes import PlayerMessage, TurnMove, TurnPlay
+from app.scenes.routes import TurnMessage, TurnMove, TurnPlay
 
 
 REPOSITORY = REPO_ROOT
@@ -38,16 +38,16 @@ def drain(response):
 
 
 def start_player_turn(project, route, scene_id, content):
-    """The player takes the turn, writes content and calls the narrator: the streamed reply of the narrator.
+    """The character played takes the turn, writes content and calls the narrator: the streamed reply of the narrator.
 
     route gives the endpoint of a POST path.
     """
     scene = project.read(scene_id)
     expected = len(scene.messages)
-    if scene.current_seat() != PLAYER_SEAT:
+    if scene.current_seat() != scene.played:
         route("/api/sessions/{session_id}/turns/move")(scene_id, TurnMove(expected_message_count=expected, action="take"))
-    route("/api/sessions/{session_id}/turns/player")(
-        scene_id, PlayerMessage(expected_message_count=expected, content=content),
+    route("/api/sessions/{session_id}/turns/write")(
+        scene_id, TurnMessage(expected_message_count=expected, content=content),
     )
     play = route("/api/sessions/{session_id}/turns/play")
     return play(scene_id, TurnPlay(expected_message_count=expected + 1, narrator=True))
@@ -123,7 +123,7 @@ def italian(project):
 
 @pytest.fixture
 def campaign(project):
-    return project.create_campaign(CampaignRequest(name="Prova", world="mondo-senza-nome", player="viandante"))
+    return project.create_campaign(CampaignRequest(name="Prova", world="mondo-senza-nome"))
 
 
 @pytest.fixture
@@ -137,9 +137,13 @@ def make_scene(project, campaign):
         if any(scene.campaign == current.id and scene.date == current.date for scene in project.summaries()):
             current.date = current.date.advance(1, current.date.moment)
             project.save_campaign(current)
-        scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+        scene = project.create(
+            SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="viandante"),
+        )
         for player, narrator in turns:
-            scene.messages += [Message(role="user", content=player), Message(role="assistant", content=narrator)]
+            scene.messages += [
+                Message(role="user", content=player, author="viandante"), Message(role="assistant", content=narrator),
+            ]
         project.save(scene)
         return scene
     return make
@@ -149,9 +153,9 @@ def make_scene(project, campaign):
 def dialogue():
     return Session(
         id="check", campaign="c", world="mondo-senza-nome", location="valdombra", character="lia",
-        player="viandante", updated_at="2026-01-01T00:00:00Z",
+        played="viandante", updated_at="2026-01-01T00:00:00Z",
         messages=[
-            Message(role="user", content="Chiedo un consiglio."),
+            Message(role="user", content="Chiedo un consiglio.", author="viandante"),
             Message(role="assistant", content=(
                 "*Lia ti guarda.*\n\n«Segui il sentiero lungo il canale,» *dice Lia.*\n\n"
                 "«Io prenderò il traghetto,» *aggiunge Berto.*"

@@ -1,4 +1,4 @@
-"""The structured data of the cards of NPCs and player characters, in a YAML front matter with English keys.
+"""The structured data of the characters' cards, in a YAML front matter with English keys.
 
 A card is a Markdown file. Its front matter, between two `---` lines at the top, holds what the app reads: where the
 character lives, what is said of it area by area, its strengths and weaknesses, its way of speaking, its inner life
@@ -41,27 +41,18 @@ class Fame(BaseModel):
 
 
 class Relation(BaseModel):
-    """What the character feels for a person: an NPC, a player character, or a person without a card."""
+    """What the character feels for a person: a character with a card, or a person without one."""
 
     character: Slug | None = None
-    player: Slug | None = None
     name: Text = ""
     bond: Text = ""
     feeling: Text = ""
 
     @model_validator(mode="after")
     def check_person(self) -> "Relation":
-        if sum(bool(value) for value in (self.character, self.player, self.name)) != 1:
-            raise ValueError("a relation names exactly one of character, player and name")
+        if bool(self.character) == bool(self.name):
+            raise ValueError("a relation names either a character or a name")
         return self
-
-    @property
-    def card(self) -> tuple[Literal["characters", "players"], str] | None:
-        if self.character:
-            return "characters", self.character
-        if self.player:
-            return "players", self.player
-        return None
 
 
 class CardData(BaseModel):

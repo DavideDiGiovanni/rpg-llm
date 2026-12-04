@@ -22,7 +22,7 @@ def routes(project):
 
 @pytest.fixture
 def portrait(project):
-    folder = project.cast_dir(CardSource("mondo-senza-nome"), "characters") / "lia" / "images"
+    folder = project.cast_dir(CardSource("mondo-senza-nome")) / "lia" / "images"
     folder.mkdir()
     Image.new("RGB", (800, 600), "red").save(folder / "lia.png")
     return folder / "lia.png"
@@ -35,7 +35,7 @@ def test_intro_is_the_first_paragraph_after_the_title():
 
 def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene, portrait):
     scene = make_scene([("Saluto Lia.", "*Lia annuisce.*")])
-    project.create_cast_card(scene.cards, "characters", "# Berto\n\nCustode del ponte.")
+    project.create_cast_card(scene.cards, "# Berto\n\nCustode del ponte.")
     scene.add_character("berto", 2)
     project.save(scene)
     save_archive(project, scene, MemoryArchive(entries=[
@@ -163,20 +163,22 @@ def test_order_must_list_every_entry_once(project):
     with pytest.raises(AppError) as error:
         order("mondo-senza-nome", NewOrder(ids=["lia", "lia"]))
     assert error.value.status_code == 422
-    assert [entry.id for entry in order("mondo-senza-nome", NewOrder(ids=["lia"]))] == ["lia"]
+    assert [entry.id for entry in order("mondo-senza-nome", NewOrder(ids=["viandante", "lia"]))] == ["viandante", "lia"]
 
 
-def test_each_scene_chooses_its_player_and_the_campaign_remembers_it(project, campaign):
-    project.create_cast_card(CardSource("mondo-senza-nome"), "players", "# Ada\n\nUna mercante di Pianbosco.")
-    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", player="ada"))
-    assert scene.player == "ada"
-    assert project.campaign(campaign.id).player == "ada"
+def test_each_scene_chooses_whom_to_play_and_the_campaign_remembers_it(project, campaign):
+    assert project.campaign(campaign.id).played is None
+    project.create_cast_card(CardSource("mondo-senza-nome"), "# Ada\n\nUna mercante di Pianbosco.")
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="ada"))
+    assert (scene.played, scene.characters, scene.character) == ("ada", ["lia", "ada"], "lia")
+    assert project.campaign(campaign.id).played == "ada"
     project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
-    assert project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia")).player == "ada"
-    heroes = all_routes(project)[("GET", "/api/campaigns/{campaign_id}/players")](campaign.id)
-    assert [(hero.id, hero.scenes) for hero in heroes] == [("ada", 2), ("viandante", 0)]
-    sheet = all_routes(project)[("GET", "/api/campaigns/{campaign_id}/players/{player}")](campaign.id, "ada")
-    assert (sheet.intro, sheet.gallery.images) == ("Una mercante di Pianbosco.", [])
+    with pytest.raises(AppError) as error:
+        project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="lia"))
+    assert error.value.status_code == 422
+    nobody = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+    assert (nobody.played, nobody.characters) == (None, ["lia"])
+    assert project.campaign(campaign.id).played is None
 
 
 def test_locations_have_galleries_whose_folder_is_not_a_location(project, campaign):

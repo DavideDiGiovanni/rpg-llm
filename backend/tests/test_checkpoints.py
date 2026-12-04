@@ -162,7 +162,7 @@ def test_a_campaign_is_edited_and_steered(project, campaign, make_scene):
     assert "# Trama e direzione della campagna\n" in project.prompt(project.read(scene.id), "it")
     assert "Il re è stato avvelenato." in project.prompt(project.read(scene.id), "it")
 
-    project.create_campaign(CampaignRequest(name="Altra", world=campaign.world, player="viandante"))
+    project.create_campaign(CampaignRequest(name="Altra", world=campaign.world))
     with pytest.raises(AppError) as error:
         change(campaign.id, CampaignChange(name="Altra", direction=""))
     assert error.value.key == "error.campaign.name_taken"

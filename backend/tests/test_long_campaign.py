@@ -118,7 +118,7 @@ def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
 
 
 def test_multi_character_context_keeps_memories_distinct_under_one_budget(project, campaign):
-    project.create_cast_card(campaign.cards, "characters", "# Berto\n\nIl custode del ponte.")
+    project.create_cast_card(campaign.cards, "# Berto\n\nIl custode del ponte.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia", "berto"]))
     save_archive(project, scene, MemoryArchive(entries=[
         *[entry(f"f{index}", f"Il mercato ha aperto alle sei per il giorno {index}", scene) for index in range(40)],

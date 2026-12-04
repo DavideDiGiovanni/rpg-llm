@@ -119,15 +119,15 @@ def profile_version_id(person: str | None, text: str, origin: str, bond: str | N
 
 def card_bonds(project: Project, cards: CardSource, character: Slug) -> dict[str, str]:
     """The bonds of the NPC's card, by the name of each person."""
-    relations = project.card_data(cards, "characters", character).relations
+    relations = project.card_data(cards, character).relations
     return {project.person_name(cards, relation): relation.bond for relation in relations if relation.bond}
 
 
 def bonds_in_use(project: Project, cards: CardSource, archive: MemoryArchive) -> list[str]:
     """The bonds of every NPC card and of the NPC's profile, so that the model writes them the same way."""
     bonds = {
-        relation.bond for entry in project.cast(cards, "characters")
-        for relation in project.card_data(cards, "characters", entry.id).relations if relation.bond
+        relation.bond for entry in project.cast(cards)
+        for relation in project.card_data(cards, entry.id).relations if relation.bond
     }
     bonds.update(version.bond for version in archive.profile if version.bond)
     return sorted(bonds, key=str.casefold)
@@ -208,7 +208,7 @@ def profiles_router(
     router = APIRouter(prefix="/api/sessions/{session_id}/memories/profile")
 
     def npc_of(session: Session, character: Slug, language: Language) -> tuple[str, str]:
-        sheet = without_title(project.card(session.cards, "characters", character, language))
+        sheet = without_title(project.card(session.cards, character, language))
         return project.npc_name(session, character), sheet
 
     def find_version(archive: MemoryArchive, version_id: Slug) -> ProfileVersion:
@@ -237,8 +237,8 @@ def profiles_router(
             npc, sheet = npc_of(session, character, settings.language)
             profile = settings.memory
             people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
-            knower = public_face(project, session.cards, "characters", character)
-            others = [entry.id for entry in project.cast(session.cards, "characters") if entry.id != character]
+            knower = public_face(project, session.cards, character)
+            others = [entry.id for entry in project.cast(session.cards) if entry.id != character]
             messages, memory_ids = profile_messages(
                 npc, sheet, archive, settings.language, settings.memory_voice, people,
                 prior_knowledge(project, session.cards, knower, others), bonds_in_use(project, session.cards, archive),

@@ -21,7 +21,7 @@ commitments:
   # Promesse, incarichi e appuntamenti in corso, con chi e per quando; togli la chiave se non ce ne sono.
   - <un impegno>
 relations:
-  # Una voce per persona: character per un PNG, player per un personaggio giocante, name per chi non ha scheda.
+  # Una voce per persona: character per chi ha una scheda, name per chi non ce l'ha.
   - character: <id del PNG>
     bond: <legame al singolare, in una o due parole senza articolo, come padre>
     feeling: <cosa prova per questa persona>

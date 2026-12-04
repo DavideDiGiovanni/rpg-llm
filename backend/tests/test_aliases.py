@@ -84,24 +84,24 @@ def test_an_alias_that_is_an_everyday_word_needs_its_article(text, found):
 def test_names_matching_an_alias_are_linked_without_the_model(project, campaign, scene):
     state = routes(project, NoModel())[("GET", "")](campaign.id)
     assert state.unlinked == ["Milo Ferri"]
-    assert [person.name for person in state.people] == ["Viandante", "Lia"]
+    assert [person.name for person in state.people] == ["Lia", "Viandante"]
 
 
 def test_proposals_link_names_after_approval(project, campaign, scene):
     provider = link_provider([
-        {"names": ["Milo Ferri"], "person": 1, "memories": [1], "reason": "Milo Ferri è il nome del viandante."},
+        {"names": ["Milo Ferri"], "person": 2, "memories": [1], "reason": "Milo Ferri è il nome del viandante."},
     ])
     endpoints = routes(project, provider)
     state = endpoints[("POST", "/link")](campaign.id, LinkRequest())
     request = provider.requests[0]
     assert [name["name"] for name in request["names_to_link"]] == ["Milo Ferri"]
     assert request["memories"][0]["text"].startswith("Milo Ferri ha restituito")
-    viandante = state.people[0]
+    viandante = state.people[1]
     assert [(alias.name, alias.status) for alias in viandante.names] == [("Milo Ferri", "pending")]
     assert viandante.names[0].memories == ["Milo Ferri ha restituito a Lia un lasciapassare smarrito"]
     state = endpoints[("PUT", "/names/{name_id}")](
         campaign.id, viandante.names[0].id, ProposalReview(status="approved"))
-    assert state.people[0].aliases == ["Viandante", "Milo Ferri"]
+    assert state.people[1].aliases == ["Viandante", "Milo Ferri"]
     assert state.unlinked == []
 
 
@@ -115,14 +115,14 @@ def test_the_end_of_scene_asks_only_about_new_names(project, campaign, scene):
 
 
 def test_a_dismissed_name_proposed_again_can_be_reviewed(project, campaign, scene):
-    link = {"names": ["Milo Ferri"], "person": 1, "memories": [1], "reason": "Milo Ferri è il nome del viandante."}
+    link = {"names": ["Milo Ferri"], "person": 2, "memories": [1], "reason": "Milo Ferri è il nome del viandante."}
     endpoints = routes(project, link_provider([link]))
-    proposal = endpoints[("POST", "/link")](campaign.id, LinkRequest()).people[0].names[0]
+    proposal = endpoints[("POST", "/link")](campaign.id, LinkRequest()).people[1].names[0]
     endpoints[("PUT", "/names/{name_id}")](campaign.id, proposal.id, ProposalReview(status="dismissed"))
     state = endpoints[("POST", "/link")](campaign.id, LinkRequest(all=True))
-    assert [(alias.name, alias.status) for alias in state.people[0].names] == [("Milo Ferri", "pending")]
+    assert [(alias.name, alias.status) for alias in state.people[1].names] == [("Milo Ferri", "pending")]
     state = endpoints[("PUT", "/names/{name_id}")](campaign.id, proposal.id, ProposalReview(status="approved"))
-    assert state.people[0].aliases == ["Viandante", "Milo Ferri"]
+    assert state.people[1].aliases == ["Viandante", "Milo Ferri"]
 
 
 @pytest.mark.parametrize("link", [
@@ -140,8 +140,8 @@ def test_invalid_proposals_are_rejected(project, campaign, scene, link):
 def test_names_by_hand_merges_and_conflicts(project, campaign, scene):
     endpoints = routes(project, NoModel())
     add = endpoints[("POST", "/people/{person_id}/names")]
-    state = add(campaign.id, "players-viandante", NewAlias(name="Faggio"))
-    assert state.people[0].aliases == ["Viandante", "Faggio"]
+    state = add(campaign.id, "characters-viandante", NewAlias(name="Faggio"))
+    assert state.people[1].aliases == ["Viandante", "Faggio"]
     with pytest.raises(AppError) as conflict:
         add(campaign.id, "characters-lia", NewAlias(name="il faggio"))
     assert conflict.value.status_code == 409
@@ -150,14 +150,14 @@ def test_names_by_hand_merges_and_conflicts(project, campaign, scene):
     archive.people.append(stranger)
     alias_path(project, campaign.world, campaign.id).write_text(archive.model_dump_json())
     add(campaign.id, "stranger", NewAlias(name="Milo Ferri"))
-    state = endpoints[("POST", "/people/{person_id}/merge")](campaign.id, "stranger", MergeRequest(into="players-viandante"))
-    assert state.people[0].aliases == ["Viandante", "Faggio", "Milo Ferri"]
+    state = endpoints[("POST", "/people/{person_id}/merge")](campaign.id, "stranger", MergeRequest(into="characters-viandante"))
+    assert state.people[1].aliases == ["Viandante", "Faggio", "Milo Ferri"]
     assert len(state.people) == 2
-    faggio = state.people[0].names[0]
-    state = endpoints[("DELETE", "/people/{person_id}/names/{name_id}")](campaign.id, "players-viandante", faggio.id)
-    assert state.people[0].aliases == ["Viandante", "Milo Ferri"]
+    faggio = state.people[1].names[0]
+    state = endpoints[("DELETE", "/people/{person_id}/names/{name_id}")](campaign.id, "characters-viandante", faggio.id)
+    assert state.people[1].aliases == ["Viandante", "Milo Ferri"]
     with pytest.raises(AppError):
-        endpoints[("POST", "/people/{person_id}/merge")](campaign.id, "characters-lia", MergeRequest(into="players-viandante"))
+        endpoints[("POST", "/people/{person_id}/merge")](campaign.id, "characters-lia", MergeRequest(into="characters-viandante"))
 
 
 def test_memories_with_an_alias_of_the_player_are_pertinent(project, campaign, make_scene):
@@ -175,13 +175,13 @@ def test_other_people_are_present_through_any_of_their_aliases(project, campaign
     make_scene([("Saluto Lia.", "*Lia osserva il ponte.*")])
     routes(project, NoModel())[("POST", "/people/{person_id}/names")](campaign.id, "characters-lia", NewAlias(name="la guardia"))
     people = campaign_people(project, campaign.cards, read_aliases(project, campaign.world, campaign.id))
-    assert present_aliases(people, ["Parlo con la guardia."], "viandante", "nessuno") == ["viandante", "lia", "guardia"]
-    assert present_aliases(people, ["Parlo con la guardia."], "viandante", "lia") == ["viandante"]
+    assert present_aliases(people, ["Parlo con la guardia."], "nessuno") == ["lia", "guardia"]
+    assert present_aliases(people, ["Parlo con la guardia e il viandante."], "lia") == ["viandante"]
 
 
 def test_checkpoints_keep_the_aliases(project, campaign, scene):
-    routes(project, NoModel())[("POST", "/people/{person_id}/names")](campaign.id, "players-viandante", NewAlias(name="Faggio"))
+    routes(project, NoModel())[("POST", "/people/{person_id}/names")](campaign.id, "characters-viandante", NewAlias(name="Faggio"))
     checkpoint = save_checkpoint(project, scene.id, "manual", "Con gli alias")
     loaded = load_checkpoint(project, campaign, checkpoint.id).campaign
     people = campaign_people(project, loaded.cards, read_aliases(project, loaded.world, loaded.id))
-    assert people[0].aliases == ["Viandante", "Faggio"]
+    assert people[1].aliases == ["Viandante", "Faggio"]

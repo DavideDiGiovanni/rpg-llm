@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StringConstraint
 from app.core.cards import EVERYWHERE
 from app.core.models import MessageIndex, ProjectDataError, Session, Slug, check_scene_size
 from app.core.prompts import prompt_rules
-from app.core.storage import CAST, Project
+from app.core.storage import Project
 from app.core.tasks import CLAIMS
 from app.i18n import AppError, Language
 from app.llm.memory_log import append_memory_log
@@ -224,7 +224,7 @@ def draft_messages(
         location = session.location or ""
     sources = {
         "world": project.world_card(session.world),
-        "existing_names": [card.name for kind in CAST for card in project.cast(session.cards, kind)],
+        "existing_names": [card.name for card in project.cast(session.cards)],
         "subject": candidate.subject,
         "situation": candidate.situation,
         "events": [
@@ -236,7 +236,6 @@ def draft_messages(
             {"id": folder.id, "name": " › ".join(project.location_names(session.world, folder.id))}
             for folder in project.location_folders(session.world)
         ],
-        "player_character_name": project.player_name(session),
         "transcript": transcript_items(session, start, end, authors=project.scene_authors(session)),
     }
     return json_request(prompt_rules("npc_draft", language), sources)
@@ -292,9 +291,8 @@ def draft_form(project: Project, session: Session, sheet: DraftSheet) -> Charact
         for entry in sheet.fame if entry.area == EVERYWHERE or entry.area in places
     ]
     titles: dict[str, list[CardLink]] = {}
-    for kind in CAST:
-        for card in project.cast(session.cards, kind):
-            titles.setdefault(name_key(card.name), []).append(CardLink(kind=kind, id=card.id))
+    for card in project.cast(session.cards):
+        titles.setdefault(name_key(card.name), []).append(CardLink(id=card.id))
     relations = []
     for relation in sheet.relations:
         cards = titles.get(name_key(relation.name), [])
@@ -353,11 +351,11 @@ def create_npc(project: Project, session: Session, request: NpcCreation) -> NpcC
         try:
             cards = WorldCards(project, session.world, interface_language(project.settings_path), session.cards)
             cards.validate_public(request.form.public)
-            markdown = cards.render_character(cards.card_path("characters", None, request.form.name), request.form)
-            entry = project.create_cast_card(session.cards, "characters", markdown.strip())
+            markdown = cards.render_character(cards.card_path(None, request.form.name), request.form)
+            entry = project.create_cast_card(session.cards, markdown.strip())
         except ProjectDataError as error:
             raise AppError(error.key, status_code=422, **error.params) from error
-        card = CardLink(kind="characters", id=entry.id)
+        card = CardLink(id=entry.id)
         link_card(archive, people, card, entry.name, [candidate.subject, *request.aliases])
         save_aliases(project, session.world, session.campaign, archive)
     session.add_character(entry.id, request.start)

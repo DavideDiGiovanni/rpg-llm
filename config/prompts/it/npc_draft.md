@@ -25,8 +25,7 @@ le fonti tacciono, completa con dettagli sobri e coerenti, senza contraddirle.
     Lo sa chi vive in quel luogo o in uno al suo interno.
   - relations: soltanto legami stabili, come famiglia o lavoro, con persone che le fonti collegano al
     personaggio. In name il nome della persona, in bond il legame al singolare in una o due parole senza
-    articolo, come padre, e in feeling che cosa prova per lei. Il personaggio del giocatore, indicato in
-    player_character_name, non compare in relations.
+    articolo, come padre, e in feeling che cosa prova per lei.
 - aliases: gli altri nomi con cui la trascrizione indica il personaggio, come «la figlia del locandiere»,
   senza name e senza nomi che indicano anche altre persone.
 - entrance: il primo messaggio in cui il personaggio è presente nella scena, anche prima di essere nominato,

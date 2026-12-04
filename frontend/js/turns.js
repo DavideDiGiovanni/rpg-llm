@@ -1,13 +1,12 @@
 "use strict";
 
 /**
- * Scenes in turns: who plays now, the NPCs' thumbnails beside their turns, and the turn panel that takes the place
- * of the input box on the turn of the narrator or of an NPC.
+ * Scenes in turns: who plays now, the characters' thumbnails beside their turns, and the turn panel that takes the
+ * place of the input box on the turn of the narrator or of a character the player does not play.
  */
 const NARRATOR_SEAT = "@narrator";
-const PLAYER_SEAT = "@player";
 
-/** Who plays now: the narrator, the player or an NPC's id; null in a closed scene. */
+/** Who plays now: the narrator or a character's id; null in a closed scene. */
 function currentSeat(scene) {
   if (!scene?.turn_order || scene.closed) return null;
   return scene.turn_order[scene.turn_index];
@@ -17,18 +16,18 @@ function currentSeat(scene) {
 const NARRATOR_IMAGE = "/static/assets/narrator.jpg";
 
 /**
- * label(scene, kind, id) gives the name of an NPC ("characters") or player character ("players"), and
- * avatar(thumbnail, name) a round portrait; onImage runs when a portrait arrives, to draw it again.
+ * label(scene, id) gives the name of a character of the scene, and avatar(thumbnail, name) a round portrait;
+ * onImage runs when a portrait arrives, to draw it again.
  */
 function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
   const panel = byId("turn-panel");
-  // The gallery of each character by campaign, kind and id, or null without one; a pending request holds a promise.
+  // The gallery of each character by campaign and id, or null without one; a pending request holds a promise.
   const galleries = new Map();
 
-  function gallery(scene, kind, id) {
-    const key = `${scene.campaign}/${kind}/${id}`;
+  function gallery(scene, id) {
+    const key = `${scene.campaign}/${id}`;
     if (!galleries.has(key)) {
-      galleries.set(key, api(castGalleryPath(scene.world, scene.campaign, kind, id)).catch(() => null).then((loaded) => {
+      galleries.set(key, api(castGalleryPath(scene.world, scene.campaign, "characters", id)).catch(() => null).then((loaded) => {
         galleries.set(key, loaded);
         if (loaded?.primary) onImage();
       }));
@@ -37,29 +36,35 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     return value instanceof Promise ? null : value;
   }
 
-  function thumbnail(scene, kind, id) {
-    const primary = gallery(scene, kind, id)?.primary;
-    return primary ? `${castGalleryPath(scene.world, scene.campaign, kind, id)}/${encodeURIComponent(primary)}/thumbnail` : null;
+  /** Forget the gallery of a character, after its images changed. */
+  function forget(scene, id) {
+    galleries.delete(`${scene.campaign}/${id}`);
   }
 
-  function portrait(scene, kind, id) {
-    const loaded = gallery(scene, kind, id);
+  function thumbnail(scene, id) {
+    const primary = gallery(scene, id)?.primary;
+    return primary ? `${castGalleryPath(scene.world, scene.campaign, "characters", id)}/${encodeURIComponent(primary)}/thumbnail` : null;
+  }
+
+  function portrait(scene, id) {
+    const loaded = gallery(scene, id);
     return loaded?.images.find(({ name }) => name === loaded.primary)?.url ?? null;
   }
 
-  /** The speaker line of an NPC's turn: its thumbnail and name. */
+  /** The speaker line of a character's turn: its thumbnail and name. */
   function authorAvatar(scene, character) {
-    return avatar(thumbnail(scene, "characters", character), label(scene, "characters", character));
+    return avatar(thumbnail(scene, character), label(scene, character));
   }
 
-  /** The picture and name of the narrator or of the player while they play, where an NPC's panel would be. */
+  /** The picture and name of the narrator or of the character played on their turn, where a character's panel
+   * would be. */
   function renderPortrait(scene, seat) {
     const figure = byId("turn-portrait");
-    // On an NPC's turn the side column shows the NPC's whole panel instead.
-    figure.hidden = seat !== NARRATOR_SEAT && seat !== PLAYER_SEAT;
+    // On the turn of another character the side column shows the character's whole panel instead.
+    figure.hidden = seat !== NARRATOR_SEAT && seat !== scene.played;
     if (figure.hidden) return;
     const [image, name] = seat === NARRATOR_SEAT ? [NARRATOR_IMAGE, t("stage.narrator")]
-      : [portrait(scene, "players", scene.player), label(scene, "players", scene.player)];
+      : [portrait(scene, seat), label(scene, seat)];
     const element = byId("turn-portrait-image");
     if (image && element.getAttribute("src") !== image) element.src = image;
     element.hidden = !image;
@@ -67,29 +72,32 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     byId("turn-portrait-name").textContent = t("turns.whose_turn", { name });
   }
 
-  /** Show the panel on the narrator's or an NPC's turn; return whether it takes the place of the input box. */
+  /** Show the panel on the turn of the narrator or of a character the player does not play; return whether it
+   * takes the place of the input box. */
   function render(scene) {
     const seat = currentSeat(scene);
     renderPortrait(scene, seat);
-    const shown = seat !== null && seat !== PLAYER_SEAT;
+    const shown = seat !== null && seat !== scene.played;
     panel.hidden = !shown;
     if (!shown) return false;
     const who = byId("turn-panel-who");
     if (seat === NARRATOR_SEAT) {
       who.replaceChildren(avatar(NARRATOR_IMAGE, t("stage.narrator")), t("turns.whose_turn", { name: t("stage.narrator") }));
     } else {
-      const name = label(scene, "characters", seat);
+      const name = label(scene, seat);
       who.replaceChildren(authorAvatar(scene, seat), t("turns.whose_turn", { name }));
     }
     byId("turn-narrator").hidden = seat === NARRATOR_SEAT;
-    // Only the narrator is left once every character, the player's included, has left the scene.
+    // Only the narrator is left once every character has left the scene.
     byId("turn-everyone-left").hidden = scene.turn_order.some((other) => other !== NARRATOR_SEAT);
     // A direction written for one seat does not carry over to the next.
     if (seat !== directionSeat) closeDirection();
     directionSeat = seat;
     directionField.placeholder = t(seat === NARRATOR_SEAT ? "turns.direction_placeholder" : "turns.direction_placeholder_character");
-    // A player character out of the scene takes the turn to enter it.
-    byId("turn-take").textContent = t(scene.player_start === null ? "turns.enter_scene" : "turns.take_turn");
+    // The character played, out of the scene, takes the turn to enter it.
+    byId("turn-take").hidden = !scene.played;
+    const outside = scene.played && (!scene.characters.includes(scene.played) || hasLeft(scene, scene.played));
+    byId("turn-take").textContent = t(outside ? "turns.enter_scene" : "turns.take_turn");
     return true;
   }
 
@@ -145,5 +153,5 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage }) {
     if (!event.repeat && !button.hidden && !button.disabled) button.click();
   });
 
-  return { render, setDisabled, authorAvatar };
+  return { render, setDisabled, authorAvatar, forget };
 }

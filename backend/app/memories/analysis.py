@@ -1,4 +1,3 @@
-import re
 from collections.abc import Callable, Collection, Iterator
 from copy import deepcopy
 from functools import partial
@@ -13,11 +12,10 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderErr
 from app.llm.structured import UNREADABLE_ANALYSIS, generate_with_output_retry, json_request
 from app.llm.tokens import estimate_tokens
 from app.memories.batches import MEMORY_CARRY_MESSAGES, RECENT_MEMORY_LIMIT, BatchResult, MemoryLog
-from app.memories.checks import HeuristicMemory, UnsupportedMemory, UnverifiedMemory, validate_proposal
+from app.memories.checks import UnsupportedMemory, UnverifiedMemory, validate_proposal
 from app.memories.models import MemoryAnalysis, MemoryEntry, MemoryState, memory_id
 from app.scenes.context import cut_points
 from app.scenes.transcript import narrator_message_numbers, transcript_items
-from app.world.aliases import name_key
 
 
 # The memories asked of each batch, one per episode; replies with a few more are still read.
@@ -31,9 +29,8 @@ ANALYSIS_SCHEMA = MemoryAnalysis.model_json_schema()
 
 def analysis_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
-    *, instructions: str, language: Language, player_name: str, location: str = "", others: list[str] | None = None,
-    npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
-    authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
+    *, instructions: str, language: Language, location: str = "", others: list[str] | None = None,
+    npc_intro: str = "", exit_message: int | None = None, authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
     transcript = transcript_items(session, carry, end, authors=authors)
     known_text = [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]]
@@ -41,8 +38,6 @@ def analysis_messages(
         "npc": npc,
         "who_the_npc_is": npc_intro,
         **({"exits_at_message": exit_message} if exit_message and start < exit_message <= end else {}),
-        "player_character": player_name,
-        **({"player_reputation": player_reputation} if player_reputation else {}),
         "scene_location": location,
         "other_npcs_present": others or [],
         **({"scene_in_turns": prompt_text("memory.turns_note", language, npc=npc)} if authors else {}),
@@ -58,10 +53,10 @@ def analysis_messages(
 def analyze(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
-    *, instructions: str, language: Language, player_name: str, location: str, others: list[str] | None = None,
+    *, instructions: str, language: Language, location: str, others: list[str] | None = None,
     joined_at: int = 0,
-    unused_players: re.Pattern[str] | None = None, npc_intro: str = "", exit_message: int | None = None,
-    player_reputation: str = "", collecting: bool = False, authors: dict[str, str] | None = None,
+    npc_intro: str = "", exit_message: int | None = None,
+    collecting: bool = False, authors: dict[str, str] | None = None,
     prior_knowledge: dict[str, str] | None = None,
 ) -> Iterator[BatchResult]:
     """Analyze the unreviewed turns batch by batch, yielding each result so it can be saved at once."""
@@ -74,10 +69,8 @@ def analyze(
     carry = max(joined_at, start - MEMORY_CARRY_MESSAGES)
     batch_end = start
     request = partial(
-        analysis_messages, session, npc, instructions=instructions, language=language, player_name=player_name,
-        location=location,
-        others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
-        authors=authors, prior_knowledge=prior_knowledge,
+        analysis_messages, session, npc, instructions=instructions, language=language, location=location,
+        others=others, npc_intro=npc_intro, exit_message=exit_message, authors=authors, prior_knowledge=prior_knowledge,
     )
     for end in boundaries:
         if end <= start:
@@ -87,7 +80,7 @@ def analyze(
         if estimate_tokens(messages) > min(MAX_BATCH_TOKENS, max_prompt) and batch_end > start:
             batch = extract(
                 profile, provider_factory, session, npc, request(known, start, batch_end, carry), start, batch_end,
-                carry, known_ids, log, language=language, unused_players=unused_players, collecting=collecting,
+                carry, known_ids, log, language=language, collecting=collecting,
             )
             additions.extend(batch.additions)
             yield batch
@@ -103,14 +96,14 @@ def analyze(
     known = known_entries[-RECENT_MEMORY_LIMIT:] + additions[-RECENT_MEMORY_LIMIT:]
     yield extract(
         profile, provider_factory, session, npc, request(known, start, batch_end, carry), start, batch_end, carry,
-        known_ids, log, language=language, unused_players=unused_players, collecting=collecting,
+        known_ids, log, language=language, collecting=collecting,
     )
 
 
 def extract(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider], session: Session, npc: str,
     messages: list[ChatMessage], start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog,
-    *, language: Language, unused_players: re.Pattern[str] | None = None, collecting: bool = False,
+    *, language: Language, collecting: bool = False,
 ) -> BatchResult:
     numbers = narrator_message_numbers(session, start, end)
     if not numbers:
@@ -124,8 +117,7 @@ def extract(
         log({"messages": [start + 1, end], "context_from": carry + 1, **record})
 
     entries, rejections = verified_entries(
-        profile, provider_factory, messages, schema, session, npc, start, end, batch_log, 1, unused_players=unused_players,
-        collecting=collecting, known_ids=known_ids,
+        profile, provider_factory, messages, schema, session, npc, start, end, batch_log, 1, collecting=collecting, known_ids=known_ids,
     )
     if not entries and rejections:
         issue = next((error for error in rejections if not isinstance(error, UnsupportedMemory)), rejections[0])
@@ -133,7 +125,7 @@ def extract(
         retry = [{"role": "system", "content": messages[0]["content"] + correction}, messages[1]]
         entries, remaining = verified_entries(
             profile, provider_factory, retry, schema, session, npc, start, end, batch_log, 2,
-            unused_players=unused_players, collecting=collecting, known_ids=known_ids,
+            collecting=collecting, known_ids=known_ids,
         )
         if entries or remaining:
             rejections = remaining
@@ -149,7 +141,7 @@ def verified_entries(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
     messages: list[ChatMessage], schema: dict,
     session: Session, npc: str, start: int, end: int, log: MemoryLog, attempt: int,
-    *, unused_players: re.Pattern[str] | None = None, collecting: bool = False, known_ids: Collection[str] = (),
+    *, collecting: bool = False, known_ids: Collection[str] = (),
 ) -> tuple[list[MemoryEntry], list[UnverifiedMemory]]:
     """Return the proposals whose evidence checks out and the errors of those rejected.
 
@@ -174,13 +166,6 @@ def verified_entries(
             outcome: dict[str, Any] = {"id": memory_id(proposal.text), "text": proposal.text}
             try:
                 flags = []
-                if unused_players and unused_players.search(name_key(f"{proposal.text} {proposal.source}")):
-                    unused = HeuristicMemory(
-                        "The memory names another player character absent from the scene.", check="unused_player",
-                    )
-                    if not collecting:
-                        raise unused
-                    flags.append(unused.check)
                 entry = validate_proposal(proposal, session, npc, start, end, collecting=collecting)
                 if entry.flagged_by:
                     flags.append(entry.flagged_by)

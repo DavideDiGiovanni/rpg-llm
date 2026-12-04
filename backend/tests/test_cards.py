@@ -13,7 +13,7 @@ def endpoints(project):
 def test_every_language_has_the_same_templates():
     templates = REPOSITORY / "config" / "templates"
     names = {language: sorted(path.name for path in (templates / language).iterdir()) for language in CATALOGS}
-    assert names["en"] == names["it"] == sorted(f"{name}.md" for name in ("world", "location", "opening", "character", "player"))
+    assert names["en"] == names["it"] == sorted(f"{name}.md" for name in ("world", "location", "opening", "character"))
     for language in CATALOGS:
         body = (templates / language / "character.md").read_text(encoding="utf-8")
         assert f"\n## {translate(language, 'card.appearance')}\n" in body

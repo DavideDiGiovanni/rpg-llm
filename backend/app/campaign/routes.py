@@ -194,7 +194,7 @@ def campaigns_router(
                     project.close_scene(session)
                     if next_session is not None:
                         project.save(next_session)
-                        arrived.player = next_session.player
+                        arrived.played = next_session.played
                     project.save_campaign(arrived)
                     if next_session is not None:
                         checkpoint(next_session, "Inizio scena")

@@ -6,7 +6,8 @@ function campaignLibraryPath(campaignId, kind, id) {
 }
 
 /**
- * The window for choosing the location of a scene or the NPC to meet: a list the player can reorder,
+ * The window for choosing the location of a scene, the character to play or those to meet: a list the player
+ * can reorder,
  * the full sheet of an entry and, for locations, the form that adds one to the campaign's world.
  */
 function setupChooser({ onEntries, openPortraits }) {
@@ -57,16 +58,6 @@ function setupChooser({ onEntries, openPortraits }) {
           : `### ${version.person}\n\n${version.text}`)).join("\n\n"));
       },
     },
-    players: {
-      title: t("common.choose_your_character"),
-      order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/players/order`,
-      status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_played")),
-      fill(entry) {
-        showPortraits(entry.gallery);
-        renderMarkdown(byId("sheet-text"), entry.sheet);
-        showExtra("", "");
-      },
-    },
     locations: {
       title: t("common.choose_location"),
       order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/locations/order`,
@@ -80,8 +71,14 @@ function setupChooser({ onEntries, openPortraits }) {
     },
   };
 
+  // The character to play is chosen among the same characters as those to meet.
+  kinds.played = { ...kinds.characters, title: t("common.choose_your_character"), collection: "characters" };
+
+  /** The collection of the kind shown: characters, or locations. */
+  const collection = () => kinds[kind].collection ?? kind;
+
   function path(id) {
-    return campaignLibraryPath(campaign.id, kind, id);
+    return campaignLibraryPath(campaign.id, collection(), id);
   }
 
   async function load(action, message) {
@@ -129,7 +126,7 @@ function setupChooser({ onEntries, openPortraits }) {
   }
 
   function openImages(entry) {
-    openPortraits(campaign, kind, entry, () => {
+    openPortraits(campaign, collection(), entry, () => {
       if (shown?.id === entry.id) void showSheet(entry.id);
       void load(reloadList, "");
     });

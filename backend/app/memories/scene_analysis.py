@@ -11,13 +11,13 @@ from app.llm.provider import ChatProvider, GameProfile, MemoryVoice
 from app.memories.analysis import analyze
 from app.memories.archive import ARCHIVE_LOCK, read_archive, read_memories, save_archive, scene_view
 from app.memories.batches import MemoryLog
-from app.memories.checks import plain_source, unused_player_names
+from app.memories.checks import plain_source
 from app.memories.models import MemoryAnalysisResult
 from app.memories.prompts import memory_instructions
 from app.memories.recall import recall
 from app.memories.unify import unify_memories
 from app.training.collection import append_proposals, instructions_hash
-from app.world.knowledge import known_reputation, prior_knowledge, public_face
+from app.world.knowledge import prior_knowledge, public_face
 
 
 def analysis_stop(session: Session, character: Slug, joined_at: int, message_limit: int | None) -> int:
@@ -82,7 +82,6 @@ def analyze_scene_memories(
         if stop <= max(joined_at, state.analyzed_messages):
             return MemoryAnalysisResult(**state.model_dump())
         npc = project.npc_name(session, character)
-        player_name = project.player_name(session)
         try:
             location = " › ".join(project.scene_location_names(session))
         except FileNotFoundError:
@@ -93,9 +92,8 @@ def analyze_scene_memories(
             and session.character_exits.get(other, stop) > joined_at
         ]
         others = [project.npc_name(session, other) for other in other_characters]
-        knower = public_face(project, session.cards, "characters", character)
+        knower = public_face(project, session.cards, character)
         instructions = memory_instructions(language, voice)
-        unused_players = unused_player_names(project, session, player_name, joined_at, stop, state.entries)
 
         authors = project.scene_authors(session)
         if authors is not None:
@@ -106,11 +104,9 @@ def analyze_scene_memories(
         rejected = 0
         added: set[str] = set()
         shared = {
-            "instructions": instructions, "player_name": player_name, "location": location, "others": others,
-            "joined_at": joined_at, "unused_players": unused_players,
+            "instructions": instructions, "location": location, "others": others, "joined_at": joined_at,
             "exit_message": session.character_exits.get(character),
-            "player_reputation": known_reputation(project, session.cards, knower, session.player),
-            "npc_intro": intro(without_title(project.card_body(session.cards, "characters", character))),
+            "npc_intro": intro(without_title(project.card_body(session.cards, character))),
             "authors": authors,
             "prior_knowledge": prior_knowledge(project, session.cards, knower, other_characters),
         }
@@ -141,7 +137,7 @@ def analyze_scene_memories(
             rejected += batch.rejected
         rejected += unify_memories(
             project, latest, npc, added, profile, provider_factory, character,
-            player_name=player_name, language=language, unused_players=unused_players, collecting=collecting,
+            language=language, collecting=collecting,
             voice=voice,
         )
         with ARCHIVE_LOCK:

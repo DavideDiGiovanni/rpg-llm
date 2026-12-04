@@ -113,7 +113,7 @@ def campaign_names(project: Project, campaign: Campaign) -> CampaignNames:
     npc_folder = project.campaign_dir(campaign.world, campaign.id) / "characters"
     for path in sorted(npc_folder.glob(f"*/{MEMORY_FILE}")):
         slug = path.parent.name
-        card = project.card_path(campaign.cards, "characters", slug)
+        card = project.card_path(campaign.cards, slug)
         npc = project.display_name(card) if card.is_file() else slug
         archive = campaign_archive(project, campaign.world, campaign.id, slug)
         texts = {entry.id: entry.text for entry in archive.entries if entry.status == "approved"}
@@ -153,14 +153,13 @@ def link_messages(
     def presentation(person: PersonView) -> str:
         if person.card is None:
             return ""
-        return intro(without_title(project.card_body(cards, person.card.kind, person.card.id)))
+        return intro(without_title(project.card_body(cards, person.card.id)))
 
     sources = {
         "people": [
             {
                 "number": number, "name": person.name, "aliases": person.aliases,
-                "card": {"players": "player_character", "characters": "npc"}.get(
-                    person.card.kind if person.card else "", "none"),
+                "card": "character" if person.card else "none",
                 "introduction": presentation(person),
             }
             for number, person in enumerate(people, start=1)

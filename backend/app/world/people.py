@@ -55,7 +55,8 @@ class CampaignPerson(BaseModel):
 
 
 class CampaignPeople(BaseModel):
-    player: str | None
+    # The person of the character the player plays in the campaign.
+    played: str | None
     people: list[CampaignPerson]
     relations: list[Relation]
 
@@ -65,19 +66,18 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     people = campaign_people(project, campaign.cards, archive)
     owners = alias_owners(people)
     scenes = [project.read(summary.id) for summary in project.summaries() if summary.campaign == campaign.id]
-    met_cards = {("players", campaign.player)}
-    for scene in scenes:
-        met_cards.add(("players", scene.player))
-        met_cards.update(("characters", character) for character in scene.characters)
-    card_owners = {(person.card.kind, person.card.id): person for person in people if person.card}
+    met_cards = {character for scene in scenes for character in scene.characters}
+    if campaign.played is not None:
+        met_cards.add(campaign.played)
+    card_owners = {person.card.id: person for person in people if person.card}
 
     relations: dict[tuple[str, str], Relation] = {}
     other_relations: dict[str, list[str]] = {}
     for person in people:
-        if person.card is None or person.card.kind != "characters":
+        if person.card is None:
             continue
-        for found in project.card_data(campaign.cards, "characters", person.card.id).relations:
-            target = card_owners.get(found.card) if found.card else owners.get(name_key(found.name))
+        for found in project.card_data(campaign.cards, person.card.id).relations:
+            target = card_owners.get(found.character) if found.character else owners.get(name_key(found.name))
             if not found.feeling or target is None:
                 other_relations.setdefault(person.id, []).append(project.relation_line(campaign.cards, found))
                 continue
@@ -89,7 +89,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     unlinked: dict[str, CampaignPerson] = {}
     npc_folder = project.campaign_dir(campaign.world, campaign.id) / "characters"
     for path in sorted(npc_folder.glob(f"*/{MEMORY_FILE}")):
-        source = card_owners.get(("characters", path.parent.name))
+        source = card_owners.get(path.parent.name)
         if source is None:
             continue
         memory_archive = campaign_archive(project, campaign.world, campaign.id, path.parent.name)
@@ -121,7 +121,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
     situations = world_situations(project, campaign, owners)
     result: list[CampaignPerson] = []
     for person in people:
-        if person.card and (person.card.kind, person.card.id) in met_cards:
+        if person.card and person.card.id in met_cards:
             status: PersonStatus = "met"
         else:
             pattern = alias_pattern([name_key(alias) for alias in person.aliases])
@@ -133,7 +133,7 @@ def people_view(project: Project, campaign: Campaign) -> CampaignPeople:
         ))
     result += unlinked.values()
     return CampaignPeople(
-        player=next((person.id for person in people if person.card == CardLink(kind="players", id=campaign.player)), None),
+        played=next((person.id for person in people if person.card and person.card.id == campaign.played), None),
         people=result, relations=list(relations.values()),
     )
 
@@ -150,9 +150,9 @@ def world_situations(project: Project, campaign: Campaign, owners: dict[str, Per
 
 
 def portrait(project: Project, cards: CardSource, card: CardLink | None) -> str | None:
-    if card is None or not project.card_path(cards, card.kind, card.id).is_file():
+    if card is None or not project.card_path(cards, card.id).is_file():
         return None
-    owner = card_owner(project, cards, card.kind, card.id)
+    owner = card_owner(project, cards, card.id)
     gallery = read_gallery(gallery_folder(project, owner), owner)
     return thumbnail_url(owner, gallery.primary) if gallery.primary else None
 

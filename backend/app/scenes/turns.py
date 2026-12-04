@@ -9,7 +9,7 @@ from app.core.cards import Relation
 from app.core.models import ProjectDataError, Session, Slug, Verbosity
 from app.core.names import name_key, plain
 from app.core.prompts import prompt_rules, prompt_text
-from app.core.storage import CastKind, Project, without_title
+from app.core.storage import Project, without_title
 from app.i18n import Language
 from app.llm.provider import Settings
 from app.llm.tokens import text_tokens
@@ -52,15 +52,6 @@ def narrator_turns_section(project: Project, language: Language, names: list[str
     return section
 
 
-def present_people(session: Session) -> list[tuple[CastKind, Slug]]:
-    """The characters who play their own turns and are in the scene: the player character, when present, is one of
-    them like any other."""
-    people: list[tuple[CastKind, Slug]] = [("characters", character) for character in session.present_characters()]
-    if session.player_in_scene:
-        people.append(("players", session.player))
-    return people
-
-
 def character_system(project: Project, session: Session, settings: Settings) -> str:
     """The part of an NPC's prompt shared by every NPC of the scene: rules, setting, who is present, how they look
     and the moment.
@@ -68,12 +59,12 @@ def character_system(project: Project, session: Session, settings: Settings) -> 
     It holds nothing of a single NPC, so the transcript that follows it is read again from the model's cache.
     """
     text = partial(prompt_text, language=settings.language)
-    people = present_people(session)
-    names = [person_name(project, session, kind, slug) for kind, slug in people]
+    people = session.present_characters()
+    names = [project.npc_name(session, slug) for slug in people]
     presence = "\n".join([text("turns.present"), *(text("turns.character", name=name) for name in names)])
     looks = [
-        f"## {name}\n{look}" for name, (kind, slug) in zip(names, people, strict=True)
-        if (look := project.appearance(session, kind, slug))
+        f"## {name}\n{look}" for name, slug in zip(names, people, strict=True)
+        if (look := project.appearance(session, slug))
     ]
     sections = [
         prompt_rules("character_turn", settings.language, length=text(f"length.character.{settings.verbosity}")),
@@ -87,10 +78,6 @@ def character_system(project: Project, session: Session, settings: Settings) -> 
     return "\n\n".join(sections)
 
 
-def person_name(project: Project, session: Session, kind: CastKind, slug: Slug) -> str:
-    return project.npc_name(session, slug) if kind == "characters" else project.player_name(session)
-
-
 @dataclass(frozen=True)
 class KnownSources:
     """What an NPC brings into a scene about the others: its campaign relationships, its card's, its memories."""
@@ -102,7 +89,7 @@ class KnownSources:
 
 
 def person_block(
-    project: Project, session: Session, knower: PublicFace, kind: CastKind, slug: Slug, known: KnownSources,
+    project: Project, session: Session, knower: PublicFace, slug: Slug, known: KnownSources,
     language: Language,
 ) -> tuple[str, set[Slug]]:
     """What the NPC knows of one person present, and the ids of the profile sections and memories it used.
@@ -110,14 +97,11 @@ def person_block(
     The relationship is the campaign's, then the card's, else what the NPC has heard; then the memories that name the
     person, pinned first and then the most recent.
     """
-    name = person_name(project, session, kind, slug)
-    aliases = next(
-        (person.aliases for person in known.people if person.card and (person.card.kind, person.card.id) == (kind, slug)),
-        [name],
-    )
+    name = project.npc_name(session, slug)
+    aliases = next((person.aliases for person in known.people if person.card and person.card.id == slug), [name])
     keys = {name_key(alias) for alias in aliases}
     lines, used = [f"## {name}"], set()
-    relation = next((relation for relation in known.relations if relation.card == (kind, slug)), None)
+    relation = next((relation for relation in known.relations if relation.character == slug), None)
     if version := next((version for version in known.profile if name_key(version.person or "") in keys), None):
         lines.append(prompt_text("turns.relation", language, text=version.text))
         used.add(version.id)
@@ -126,7 +110,7 @@ def person_block(
             lines.append(prompt_text("turns.bond", language, bond=bond))
     elif relation:
         lines.append(prompt_text("turns.relation", language, text=project.relation_line(session.cards, relation)))
-    elif heard := known_text(knower, public_face(project, session.cards, kind, slug)):
+    elif heard := known_text(knower, public_face(project, session.cards, slug)):
         lines.append(prompt_text("turns.heard", language, text=heard))
     else:
         lines.append(prompt_text("turns.unknown", language))
@@ -144,15 +128,15 @@ def who_is_here(project: Project, session: Session, character: Slug, language: L
     archive = read_archive(project, session, character)
     known = KnownSources(
         profile=[version for version in current_profile(archive) if version.person is not None],
-        relations=project.card_data(session.cards, "characters", character).relations,
+        relations=project.card_data(session.cards, character).relations,
         memories=[entry for entry in archive.entries if entry.status == "approved" and not faded(entry, session.date)],
         people=campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign)),
     )
-    knower = public_face(project, session.cards, "characters", character)
-    others = [person for person in present_people(session) if person != ("characters", character)]
+    knower = public_face(project, session.cards, character)
+    others = [slug for slug in session.present_characters() if slug != character]
     blocks, used = [], set()
-    for kind, slug in others:
-        block, ids = person_block(project, session, knower, kind, slug, known, language)
+    for slug in others:
+        block, ids = person_block(project, session, knower, slug, known, language)
         blocks.append(block)
         used |= ids
     if any(entry.voice == "first" for entry in known.memories if entry.id in used):
@@ -190,7 +174,7 @@ def character_turn(
     name = project.npc_name(session, character)
     sections = [
         prompt_text("turns.yours", language, name=name),
-        without_title(project.card(session.cards, "characters", character, language)),
+        without_title(project.card(session.cards, character, language)),
     ]
     if memories:
         sections.append(memories)

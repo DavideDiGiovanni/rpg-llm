@@ -1,7 +1,7 @@
 """The world editor: every card of a world as a form, written back in the format of the templates.
 
 The cards stay Markdown files that the app reads and anyone can edit by hand. The editor reads the front matter of
-NPCs and player characters and the sections of every body into fields, and writes the fields back. Sections it does not
+the characters and the sections of every body into fields, and writes the fields back. Sections it does not
 know are kept as extra sections, keys of the front matter it does not know as they are.
 The fields hold plain text: one line per list item and a blank line between paragraphs, with no Markdown marks.
 """
@@ -32,11 +32,9 @@ from app.core.models import CardSource, LocationId, ProjectDataError, Slug
 from app.core.names import name_key
 from app.core.storage import (
     CARD_FILE,
-    CAST,
     LOCATION_OPENING,
     ORDER_FILE,
     WORLD_CARD,
-    CastKind,
     Project,
     read_text,
     slugify,
@@ -47,8 +45,6 @@ from app.llm.settings_api import interface_language
 from app.world.aliases import CardLink
 
 
-# The player's own notes on the player character, kept out of every prompt.
-PRIVATE_NOTES = "private.md"
 # The opening of a location that is no longer playable, kept for when it is playable again.
 SUSPENDED_OPENING = "opening.disabled.md"
 LIST_ITEM = re.compile(r"^[-*+][ \t]+")
@@ -63,7 +59,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40000)
 Line = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
 # Short-term goals an NPC pursues at once; more are hinted at, not refused.
 MAX_GOALS = 3
-Step = Literal["world", "locations", "characters", "knowledge", "players", "done"]
+Step = Literal["world", "locations", "characters", "knowledge", "done"]
 
 
 class FameForm(BaseModel):
@@ -75,7 +71,7 @@ class FameForm(BaseModel):
 
 
 class PublicForm(BaseModel):
-    """The public section of an NPC or a player character: where it lives and what is said of it, area by area."""
+    """The public section of a character: where it lives and what is said of it, area by area."""
 
     home: LocationId | None = None
     fame: list[FameForm] = Field(default_factory=list)
@@ -92,7 +88,7 @@ class RelationForm(RelationSide):
     target: CardLink | None = None
     name: Line = ""
     # What an NPC target feels in return, from its own card: empty when it has no line about this character.
-    # None for a player character or a person without a card, and on save to leave the target's card as it is.
+    # None for a person without a card, and on save to leave the target's card as it is.
     reverse: RelationSide | None = None
 
 
@@ -117,16 +113,6 @@ class CharacterForm(BaseModel):
     relations: list[RelationForm] = Field(default_factory=list)
     # The card's sections the editor has no field for.
     sections: list[CardSection] = Field(default_factory=list)
-
-
-class PlayerForm(BaseModel):
-    name: Name
-    # What others can observe of the player character.
-    description: Text = ""
-    # Where the player character lives and its reputation.
-    public: PublicForm = Field(default_factory=PublicForm)
-    # The player's own notes, such as background and hidden goals: never sent to a model.
-    private_notes: Text = ""
 
 
 class LocationForm(BaseModel):
@@ -160,7 +146,7 @@ class LoreForm(BaseModel):
 class EditorCheck(BaseModel):
     """Something to fix or complete in a card: an error breaks a link, a missing part leaves the world less alive."""
 
-    kind: Literal["world", "locations", "characters", "players"]
+    kind: Literal["world", "locations", "characters"]
     id: str
     severity: Literal["error", "missing", "hint"]
     key: str
@@ -170,11 +156,6 @@ class EditorCheck(BaseModel):
 class CharacterView(BaseModel):
     id: Slug
     form: CharacterForm
-
-
-class PlayerView(BaseModel):
-    id: Slug
-    form: PlayerForm
 
 
 class LocationView(BaseModel):
@@ -188,7 +169,6 @@ class WorldEditor(BaseModel):
     lore: LoreForm
     locations: list[LocationView]
     characters: list[CharacterView]
-    players: list[PlayerView]
     checks: list[EditorCheck]
     # The first step of the guided creation the world has not completed.
     step: Step
@@ -263,22 +243,17 @@ class WorldCards:
         self.language = language
         project.world_card(world)
         self.folders = {folder.id: folder for folder in project.location_folders(world)}
-        self.titles: dict[tuple[str, str], str] = {
-            (kind, entry.id): entry.name for kind in CAST for entry in project.cast(self.cards, kind)
-        }
+        self.titles: dict[str, str] = {entry.id: entry.name for entry in project.cast(self.cards)}
         keys: dict[str, list[CardLink]] = {}
-        for (kind, slug), title in self.titles.items():
-            keys.setdefault(name_key(title), []).append(CardLink(kind=kind, id=slug))
+        for slug, title in self.titles.items():
+            keys.setdefault(name_key(title), []).append(CardLink(id=slug))
         # The card a name without a link belongs to, when only one card has that title.
         self.cards_by_name = {key: links[0] for key, links in keys.items() if len(links) == 1}
 
     # Reading
 
-    def read_card(self, kind: CastKind, slug: Slug) -> Card:
-        return self.project.read_card(self.cards, kind, slug)
-
     def read_character(self, slug: Slug, issues: Issues) -> CharacterForm:
-        return self.character_form(slug, self.read_card("characters", slug), issues)
+        return self.character_form(slug, self.project.read_card(self.cards, slug), issues)
 
     def character_form(self, slug: str, card: Card, issues: Issues) -> CharacterForm:
         """An NPC's card as a form."""
@@ -289,7 +264,7 @@ class WorldCards:
             weakness=one_line(data.weakness), speech=one_line(data.speech), ambition=one_line(data.ambition),
             goals=[one_line(goal) for goal in data.goals], fears=one_line(data.fears),
             commitments=[one_line(commitment) for commitment in data.commitments],
-            public=self.public_form("characters", slug, data, issues),
+            public=self.public_form(slug, data, issues),
             relations=[self.relation_row(relation) for relation in data.relations],
         )
         fields: dict[str, list[str]] = {"appearance": [], "personality": []}
@@ -303,15 +278,14 @@ class WorldCards:
         return form
 
     def relation_row(self, relation: Relation) -> RelationForm:
-        if relation.card is None:
+        slug = relation.character
+        if slug is None:
             return RelationForm(name=relation.name, bond=relation.bond, text=relation.feeling)
-        kind, slug = relation.card
         return RelationForm(
-            target=CardLink(kind=kind, id=slug), name=self.titles.get(relation.card, slug), bond=relation.bond,
-            text=relation.feeling,
+            target=CardLink(id=slug), name=self.titles.get(slug, slug), bond=relation.bond, text=relation.feeling,
         )
 
-    def public_form(self, kind: CastKind, slug: str, data: CardData, issues: Issues) -> PublicForm:
+    def public_form(self, slug: str, data: CardData, issues: Issues) -> PublicForm:
         """Where the character lives and what is said of it; a place that is no location of the world is an error."""
         unknown = [data.home] if data.home and data.home not in self.folders else []
         fame = []
@@ -321,20 +295,8 @@ class WorldCards:
             place = entry.place if entry.place in self.folders else None
             fame.append(FameForm(place=place, everywhere=entry.everywhere, text=plain_text(entry.text)))
         for value in unknown:
-            issues.append(EditorCheck(kind=kind, id=slug, severity="error", key="unknown_place", params={"place": value}))
+            issues.append(EditorCheck(kind="characters", id=slug, severity="error", key="unknown_place", params={"place": value}))
         return PublicForm(home=data.home if data.home in self.folders else None, fame=fame)
-
-    def read_player(self, slug: Slug, issues: Issues) -> PlayerForm:
-        path = self.project.card_path(self.cards, "players", slug)
-        card = self.read_card("players", slug)
-        title, intro, sections = split_card(card.body)
-        description = [intro, *(f"## {heading}\n\n{text}" for heading, text in sections)]
-        notes = path.with_name(PRIVATE_NOTES)
-        return PlayerForm(
-            name=title or slug, description=plain_text(joined(*description)),
-            public=self.public_form("players", slug, card.data, issues),
-            private_notes=plain_text(read_text(notes)) if notes.is_file() else "",
-        )
 
     def read_location(self, location: LocationId) -> LocationForm:
         folder = self.project.location_dir(self.world) / location
@@ -372,16 +334,11 @@ class WorldCards:
         ]
         characters = [
             CharacterView(id=entry.id, form=self.read_character(entry.id, issues))
-            for entry in self.project.cast(self.cards, "characters")
+            for entry in self.project.cast(self.cards)
         ]
         self.add_reverse_relations(characters)
-        players = [
-            PlayerView(id=entry.id, form=self.read_player(entry.id, issues))
-            for entry in self.project.cast(self.cards, "players")
-        ]
         editor = WorldEditor(
-            id=self.world, lore=lore, locations=locations,
-            characters=characters, players=players, checks=[], step="done",
+            id=self.world, lore=lore, locations=locations, characters=characters, checks=[], step="done",
             campaigns=[campaign.name for campaign in self.project.campaigns() if campaign.world == self.world],
         )
         editor.checks = [*issues, *self.checks(editor)]
@@ -394,14 +351,14 @@ class WorldCards:
         lines: dict[tuple[str, str], RelationForm] = {}
         for character in characters:
             for row in character.form.relations:
-                if row.target and row.target.kind == "characters" and row.target.id in by_id:
+                if row.target and row.target.id in by_id:
                     lines.setdefault((character.id, row.target.id), row)
         for (source, target), row in lines.items():
             answer = lines.get((target, source))
             row.reverse = RelationSide(bond=answer.bond, text=answer.text) if answer else RelationSide()
             if answer is None and target != source:
                 by_id[target].form.relations.append(RelationForm(
-                    target=CardLink(kind="characters", id=source), name=by_id[source].form.name,
+                    target=CardLink(id=source), name=by_id[source].form.name,
                     reverse=RelationSide(bond=row.bond, text=row.text),
                 ))
 
@@ -437,24 +394,22 @@ class WorldCards:
             if len(form.goals) > MAX_GOALS:
                 add("characters", character.id, "hint", "many_goals")
             for row in form.relations:
-                if row.target and (row.target.kind, row.target.id) not in self.titles:
+                if row.target and row.target.id not in self.titles:
                     add("characters", character.id, "error", "broken_link", name=row.name)
                 elif row.reverse is not None and (row.bond or row.text) and not (row.reverse.bond or row.reverse.text):
-                    add("characters", character.id, "hint", "one_sided", name=self.titles[row.target.kind, row.target.id])
-        if not editor.players:
-            add("world", self.world, "missing", "no_players")
+                    add("characters", character.id, "hint", "one_sided", name=self.titles[row.target.id])
         return checks
 
     # Writing
 
-    def card_path(self, kind: CastKind, slug: Slug | None, name: str) -> Path:
+    def card_path(self, slug: Slug | None, name: str) -> Path:
         """The card to write: an existing one, or where a new card with that name will go."""
-        if slug is not None and (kind, slug) not in self.titles:
+        if slug is not None and slug not in self.titles:
             raise AppError("error.editor.unknown_card", status_code=404, card=slug)
         slug = slug or slugify(name)
         if not slug:
             raise AppError("error.card.invalid_name", status_code=422)
-        return self.project.card_path(self.cards, kind, slug)
+        return self.project.card_path(self.cards, slug)
 
     def existing_card(self, path: Path) -> Card:
         return parse_card(read_text(path), path.name) if path.is_file() else Card()
@@ -468,10 +423,9 @@ class WorldCards:
         bond, feeling = row.bond, one_line(row.text)
         if row.target is None:
             return Relation(name=row.name, bond=bond, feeling=feeling)
-        if (row.target.kind, row.target.id) not in self.titles:
+        if row.target.id not in self.titles:
             raise AppError("error.editor.unknown_card", status_code=422, card=row.target.id)
-        person = {"character": row.target.id} if row.target.kind == "characters" else {"player": row.target.id}
-        return Relation(**person, bond=bond, feeling=feeling)
+        return Relation(character=row.target.id, bond=bond, feeling=feeling)
 
     def public_data(self, public: PublicForm) -> dict:
         reputation = [
@@ -498,27 +452,17 @@ class WorldCards:
         })
         return render_card(Card(data=data, body=joined(*blocks)), NPC_KEYS)
 
-    def render_player(self, card: Path, form: PlayerForm) -> str:
-        data = self.existing_card(card).data.model_copy(update=self.public_data(form.public))
-        return render_card(Card(data=data, body=joined(f"# {form.name}", card_text(form.description))))
-
     def write(self, path: Path, text: str) -> None:
         write_atomically(self.project.root, path, f"{text.strip()}\n".encode())
 
-    def write_or_remove(self, path: Path, text: str) -> None:
-        if text:
-            self.write(path, text)
-        else:
-            path.unlink(missing_ok=True)
-
     def save_character(self, slug: Slug | None, form: CharacterForm) -> Slug:
         self.validate_public(form.public)
-        card = self.card_path("characters", slug, form.name)
+        card = self.card_path(slug, form.name)
         markdown = self.render_character(card, form)
         others = {}
-        this = CardLink(kind="characters", id=card.parent.name)
+        this = CardLink(id=card.parent.name)
         for row in form.relations:
-            if row.reverse is None or row.target is None or row.target.kind != "characters":
+            if row.reverse is None or row.target is None:
                 continue
             if row.target == this:
                 raise AppError("error.editor.self_relation", status_code=422)
@@ -529,27 +473,15 @@ class WorldCards:
             slug = self.project.create_card(card.parent.parent, card.name, markdown.strip()).id
         else:
             self.write(card, markdown)
-        self.titles["characters", slug] = form.name
+        self.titles[slug] = form.name
         for other_slug, other in others.items():
-            path = self.project.card_path(self.cards, "characters", other_slug)
+            path = self.project.card_path(self.cards, other_slug)
             self.write(path, self.render_character(path, other))
         return slug
 
     def validate_public(self, public: PublicForm) -> None:
         if any(not entry.everywhere and entry.place is None and entry.text for entry in public.fame):
             raise AppError("error.editor.place_required", status_code=422)
-
-    def save_player(self, slug: Slug | None, form: PlayerForm) -> Slug:
-        self.validate_public(form.public)
-        card = self.card_path("players", slug, form.name)
-        markdown = self.render_player(card, form)
-        if slug is None:
-            slug = self.project.create_card(card.parent.parent, card.name, markdown.strip()).id
-            card = self.project.card_path(self.cards, "players", slug)
-        else:
-            self.write(card, markdown)
-        self.write_or_remove(card.with_name(PRIVATE_NOTES), card_text(form.private_notes))
-        return slug
 
     def save_location(self, location: LocationId, form: LocationForm) -> None:
         if location not in self.folders:
@@ -642,8 +574,6 @@ def guided_step(editor: WorldEditor) -> Step:
         return "characters"
     if any(not any(entry.text for entry in form.public.fame) for form in characters):
         return "knowledge"
-    if not editor.players:
-        return "players"
     return "done"
 
 
@@ -697,13 +627,5 @@ def editor_router(project: Project) -> APIRouter:
     @router.put(WORLDS + "/{world}/characters/{character}")
     def save_character(world: Slug, character: Slug, form: CharacterForm) -> WorldEditor:
         return run(world, lambda cards: cards.save_character(character, form))
-
-    @router.post(WORLDS + "/{world}/players", status_code=status.HTTP_201_CREATED)
-    def add_player(world: Slug, form: PlayerForm) -> WorldEditor:
-        return run(world, lambda cards: cards.save_player(None, form))
-
-    @router.put(WORLDS + "/{world}/players/{player}")
-    def save_player(world: Slug, player: Slug, form: PlayerForm) -> WorldEditor:
-        return run(world, lambda cards: cards.save_player(player, form))
 
     return router

@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.core.models import PLAYER_SEAT, Message, PromptCalibration, SceneCompaction, Session
+from app.core.models import Message, PromptCalibration, SceneCompaction, Session
 from app.core.prompts import prompt_rules, prompt_text
 from app.i18n import AppError, Language
 from app.llm.provider import (
@@ -77,24 +77,20 @@ def model_content(message: Message, language: Language) -> str:
     return f"{out_of_game_tag(language)} {message.content}" if message.out_of_game else message.content
 
 
-# The name of each NPC and of the player character by seat (see Project.scene_authors).
+# The name of each character of the scene by seat (see Project.scene_authors).
 Authors = dict[str, str]
 
 
 def turn_author(message: Message, authors: dict[str, str]) -> str | None:
-    """Who wrote a message of a scene in turns: an NPC or the player character, or None for the narrator."""
-    if message.author:
-        return authors.get(message.author, message.author)
-    if message.role == "user" and not (message.opening_pass or message.out_of_game):
-        return authors[PLAYER_SEAT]
-    return None
+    """Who wrote a message of a scene in turns: a character, or None for the narrator."""
+    return authors.get(message.author, message.author) if message.author else None
 
 
 def turn_content(message: Message, authors: dict[str, str], language: Language) -> tuple[str, str]:
     """The role and text a model receives for a message of a scene in turns.
 
-    Every model reads the same transcript: the turns of the NPCs and of the player are labelled with their name and
-    arrive as the other side of the conversation, the narrator's replies as its own.
+    Every model reads the same transcript: the turns of the characters, the one played included, are labelled with
+    their name and arrive as the other side of the conversation, the narrator's replies as its own.
     """
     author = turn_author(message, authors)
     if author is None:

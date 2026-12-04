@@ -124,14 +124,14 @@ def test_creating_the_npc_links_its_names_and_brings_it_into_the_scene(project, 
         expected_message_count=len(scene.messages),
     ))
     assert created.character == "marta"
-    assert project.card_path(scene.cards, "characters", "marta").read_text(encoding="utf-8") == (
+    assert project.card_path(scene.cards, "marta").read_text(encoding="utf-8") == (
         "---\nstrengths: \"\"\nweakness: \"\"\nrelations:\n  - character: lia\n    bond: amica\n"
         "    feeling: la ammira.\n---\n\n"
         "# Marta\n\nFiglia del locandiere.\n"
     )
-    assert not project.card_path(CardSource(scene.world), "characters", "marta").exists()
+    assert not project.card_path(CardSource(scene.world), "marta").exists()
     session = project.read(scene.id)
-    assert session.characters == ["lia", "marta"]
+    assert session.characters == ["lia", "viandante", "marta"]
     assert (session.character_starts["marta"], session.character_exits["marta"]) == (OPENING + 3, OPENING + 8)
     person = next(person for person in read_aliases(project, scene.world, scene.campaign).people if person.id == "senza-scheda")
     assert person.card.id == "marta"
@@ -146,4 +146,4 @@ def test_the_npc_needs_a_valid_entrance_and_exit(project, scene, start, exit):
     )
     with pytest.raises(AppError):
         create_npc(project, scene, request)
-    assert not project.card_path(scene.cards, "characters", "marta").exists()
+    assert not project.card_path(scene.cards, "marta").exists()

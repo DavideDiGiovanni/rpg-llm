@@ -109,16 +109,16 @@ def test_english_quote_that_excludes_the_npc_is_not_evidence(dialogue, negation)
         validate_proposal(proposal(dialogue.messages[1].content), dialogue, "Lia", 0, 2)
 
 
-def test_analysis_identifies_the_player_character_and_labels_roles(project, dialogue):
+def test_analysis_labels_each_turn_with_its_author(project, dialogue):
     instructions = prompt_rules("memory", "it")
     messages = analysis_messages(
-        dialogue, "Lia", [], 0, 2, 0, instructions=instructions, language="it", player_name="Lasher", location="Ponte › Valdombra",
-        others=["Berto"],
+        dialogue, "Lia", [], 0, 2, 0, instructions=instructions, language="it", location="Ponte › Valdombra",
+        others=["Viandante"], authors={"viandante": "Viandante"},
     )
     sources = json.loads(messages[1]["content"])
-    assert sources["npc"] == "Lia" and sources["player_character"] == "Lasher"
-    assert sources["scene_location"] == "Ponte › Valdombra" and sources["other_npcs_present"] == ["Berto"]
-    assert [message["role"] for message in sources["new_messages"]] == ["player", "narrator"]
+    assert sources["npc"] == "Lia" and "player_character" not in sources
+    assert sources["scene_location"] == "Ponte › Valdombra" and sources["other_npcs_present"] == ["Viandante"]
+    assert [message["role"] for message in sources["new_messages"]] == ["Viandante", "narrator"]
 
 
 def reply(*proposals):
@@ -138,7 +138,7 @@ def test_rejected_batch_gets_a_second_attempt_with_the_error(dialogue):
             text = "Lia ti ha dato un consiglio" if len(requests) == 1 else "Lia ha consigliato il sentiero del canale"
             return ChatResult(content=reply((2, "Segui il sentiero lungo il canale", text)), done_reason="stop")
 
-    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", language="it", player_name="Ada")
+    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", language="it")
     batch = extract(
         default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", messages, 0, 2, 0, set(), records.append,
         language="it",
@@ -232,7 +232,7 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
 
 
 def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
-    project.create_cast_card(campaign.cards, "characters", "# Berto\n\nIl custode del ponte.")
+    project.create_cast_card(campaign.cards, "# Berto\n\nIl custode del ponte.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
     scene.messages = [
         Message(role="assistant", content="Lia trova una chiave nel fango."),
@@ -319,27 +319,6 @@ def test_source_copied_from_the_narration_becomes_firsthand(project, make_scene,
     answer["proposals"][0]["source"] = source
     analyze, _review = endpoints(project, FakeProvider(lambda _: json.dumps(answer)))
     assert [entry.source for entry in analyze(scene.id, character="lia").entries] == ["experienced firsthand"]
-
-
-def test_extraction_retries_a_player_name_from_an_unused_card(project, make_scene):
-    scene = make_scene([("Le offro una chiave.", "Lia ti guarda mentre le offri la chiave.")])
-    player_card = project.card_path(scene.cards, "players", "lasher")
-    player_card.parent.mkdir()
-    player_card.write_text("# Lasher\n")
-    scene.player = "lasher"
-    project.save(scene)
-
-    class Provider:
-        def structured_chat(self, messages, schema):
-            sources = json.loads(messages[1]["content"])
-            assert sources["player_character"] == "Lasher"
-            retry = "An attempt produced this error" in messages[0]["content"]
-            name = "Lasher" if retry else "Viandante"
-            content = reply((3, scene.messages[2].content, f"{name} ha offerto una chiave a Lia"))
-            return ChatResult(content=content, done_reason="stop")
-
-    analyze, _review = endpoints(project, Provider())
-    assert [entry.text for entry in analyze(scene.id).entries] == ["Lasher ha offerto una chiave a Lia"]
 
 
 def test_extraction_allows_a_quote_from_the_named_speaker_into_the_next_paragraph(project, make_scene):

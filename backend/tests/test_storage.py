@@ -8,7 +8,7 @@ from app.i18n import AppError
 pytestmark = pytest.mark.usefixtures("italian")
 def test_worlds_list_their_locations_and_people(project):
     assert [
-        (world.name, [entry.name for entry in world.locations + world.characters + world.players])
+        (world.name, [entry.name for entry in world.locations + world.characters])
         for world in project.worlds()
     ] == [("Mondo senza nome", ["Valdombra", "Lia", "Viandante"])]
 
@@ -26,9 +26,9 @@ def test_campaign_round_trip(project, campaign):
     assert project.campaigns() == [campaign]
 
 
-def test_scene_takes_world_and_player_from_campaign(project, campaign):
+def test_scene_takes_world_from_campaign(project, campaign):
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
-    assert (scene.world, scene.player) == ("mondo-senza-nome", "viandante")
+    assert (scene.world, scene.played) == ("mondo-senza-nome", None)
     assert scene.messages[0].role == "assistant"
     prompt = project.prompt(scene, "it")
     assert "# Lore del mondo\n# Mondo senza nome" in prompt

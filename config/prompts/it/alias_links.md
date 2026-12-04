@@ -8,7 +8,7 @@ Per ogni gruppo di nomi che indicano la stessa persona proponi un collegamento i
 - names: i nomi da collegare, scritti come in names_to_link.
 - memories: i numeri dei ricordi che provano il collegamento, fino a 10.
 - reason: in una frase di al massimo 400 caratteri, perché i nomi indicano quella persona.
-Il personaggio del giocatore è spesso indicato con una descrizione, come «il viandante», oppure con il nome
+Un personaggio è spesso indicato con una descrizione, come «il viandante», oppure con il nome
 che ha dichiarato. Collega un nome soltanto quando almeno un ricordo lo prova: rapporti e stato del mondo aiutano a
 capire, ma la prova è un ricordo. Nel dubbio lascia fuori il nome. Ogni nome compare al massimo in un collegamento.
 Se non trovi collegamenti, restituisci {"links":[]}.

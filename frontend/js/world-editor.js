@@ -3,7 +3,7 @@
 // The World window: every card of a world as forms, one tab per step of the guided creation.
 // The backend reads and writes the Markdown cards; this window only sends and receives fields.
 
-const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations", "players"];
+const EDITOR_TABS = ["world", "locations", "characters", "knowledge", "relations"];
 // The tab where each check of an NPC shows; the checks of the other cards show on their own tab.
 const CHARACTER_CHECK_TABS = {
   no_strengths: "characters", no_weakness: "characters", no_speech: "characters",
@@ -11,7 +11,7 @@ const CHARACTER_CHECK_TABS = {
   no_public_text: "knowledge", unknown_place: "knowledge",
   one_sided: "relations", broken_link: "relations",
 };
-const WORLD_CHECK_TABS = { no_lore: "world", no_playable: "locations", no_characters: "characters", no_players: "players" };
+const WORLD_CHECK_TABS = { no_lore: "world", no_playable: "locations", no_characters: "characters" };
 const EVERYWHERE = "*";
 
 /** An element with attributes, properties (prefixed with a dot, such as ".value") and children. */
@@ -51,7 +51,6 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   const worldPath = () => `/api/editor/worlds/${encodeURIComponent(data.id)}`;
   const characters = () => data?.characters ?? [];
-  const players = () => data?.players ?? [];
   const characterName = (id) => characters().find((entry) => entry.id === id)?.form.name ?? id;
   const locationName = (id) => data.locations.find((location) => location.id === id)?.form.name ?? id;
 
@@ -67,9 +66,7 @@ function setupWorldEditor({ onChanged, openImages }) {
   /** The people who know what is said in an area: who lives there or in a location inside it, but the card itself. */
   function peopleLivingIn(area, self) {
     const inside = (home) => home && (home === area || home.startsWith(`${area}/`));
-    const others = (kind, entries) => entries.filter(({ id, form }) => !(self.kind === kind && self.id === id)
-      && inside(form.public.home)).map(({ form }) => form.name);
-    return [...others("characters", characters()), ...others("players", players())];
+    return characters().filter(({ id, form }) => self.id !== id && inside(form.public.home)).map(({ form }) => form.name);
   }
 
   function knowersText(area, self) {
@@ -227,7 +224,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     campaigns.textContent = data?.campaigns.length ? t("editor.campaigns", { names: data.campaigns.join(", ") }) : "";
     renderTabs();
     const view = { world: worldTab, locations: locationsTab, characters: charactersTab, knowledge: knowledgeTab,
-      relations: relationsTab, players: playersTab }[tab]();
+      relations: relationsTab }[tab]();
     panel.replaceChildren(...[view, nextStep()].filter(Boolean));
     for (const element of panel.querySelectorAll("textarea")) grow(element);
     dirty = false;
@@ -515,7 +512,7 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   /**
    * Where a character lives and what is said of it, area by area: whoever lives in an area, or in a location
-   * inside it, knows what is said there. The same fields serve NPCs and player characters.
+   * inside it, knows what is said there.
    */
   function fameFields(public_, self) {
     const home = locationSelect(public_.home);
@@ -532,8 +529,8 @@ function setupWorldEditor({ onChanged, openImages }) {
       dirty = true;
     });
     const element = node("div", { class: "editor-public" },
-      field(t("editor.home"), home, t(self.kind === "players" ? "editor.player_home_hint" : "editor.home_hint")),
-      node("span", { class: "field-label" }, t(self.kind === "players" ? "editor.reputation" : "editor.fame")),
+      field(t("editor.home"), home, t("editor.home_hint")),
+      node("span", { class: "field-label" }, t("editor.fame")),
       node("p", { class: "notice" }, t("editor.fame_hint")),
       entries, add);
     const value = () => ({
@@ -609,7 +606,6 @@ function setupWorldEditor({ onChanged, openImages }) {
       new Option(t("editor.choose_person"), ""),
       node("optgroup", { label: t("common.characters") }, characters().filter((entry) => entry.id !== id)
         .map((entry) => new Option(entry.form.name, `characters:${entry.id}`))),
-      node("optgroup", { label: t("editor.players") }, players().map((entry) => new Option(entry.form.name, `players:${entry.id}`))),
       node("optgroup", { label: t("editor.others") }, new Option(t("editor.other_person"), "other")));
     person.value = relation.target ? targetKey(relation.target) : relation.name ? "other" : "";
     const otherName = input(relation.target ? "" : relation.name, { placeholder: t("editor.other_person_hint"), maxlength: 200 });
@@ -657,35 +653,6 @@ function setupWorldEditor({ onChanged, openImages }) {
       };
     };
     return row;
-  }
-
-  // Players
-
-  function playersTab() {
-    const entries = players().map(({ id, form }) => ({ id, name: form.name, checks: checksFor("players", id, "players") }));
-    return node("div", {}, checkList(checksFor("world", data.id, "players")),
-      split("players", entries, t("common.new_player"), playerForm));
-  }
-
-  function playerForm(id) {
-    const form = players().find((entry) => entry.id === id)?.form
-      ?? { name: "", description: "", public: { home: null, fame: [] }, private_notes: "" };
-    const name = input(form.name, { required: true, maxlength: 200 });
-    const description = textarea(form.description, 6);
-    const publicFields = fameFields(form.public, { kind: "players", id });
-    const privateNotes = textarea(form.private_notes, 4);
-    return formElement(() => {
-      const body = { name: name.value, description: description.value, public: publicFields.value(), private_notes: privateNotes.value };
-      if (id) save(() => api(`${worldPath()}/players/${encodeURIComponent(id)}`, body, "PUT"));
-      else save(() => api(`${worldPath()}/players`, body), { select: "players" });
-    },
-    id ? imagesBlock("players", id, form.name) : null,
-    checkList(id ? checksFor("players", id, "players") : []),
-    field(t("common.name"), name),
-    field(t("editor.player_description"), description, t("editor.player_description_hint")),
-    publicFields.element,
-    field(t("editor.private_notes"), privateNotes, t("editor.private_notes_hint")),
-    actions(submitButton(id ? t("common.save") : t("editor.create"))));
   }
 
   // Window

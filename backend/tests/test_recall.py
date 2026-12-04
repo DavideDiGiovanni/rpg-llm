@@ -62,7 +62,7 @@ def test_the_npc_recalls_its_presence_in_the_first_person(project, make_scene):
     assert system["content"].startswith("Sei il personaggio indicato in you_are")
     sources = json.loads(user["content"])
     assert sources["you_are"] == "Lia"
-    assert {message["role"] for message in sources["scene"]} == {"narrator", "player (Viandante)"}
+    assert {message["role"] for message in sources["scene"]} == {"narrator", "Viandante"}
     assert [message["message_number"] for message in sources["scene"]] == list(range(1, len(scene.messages) + 1))
     numbers = provider.schemas[0]["$defs"]["RecalledMemory"]["properties"]["message"]["enum"]
     assert numbers == list(range(1, len(scene.messages) + 1))

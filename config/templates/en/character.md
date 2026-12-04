@@ -21,7 +21,7 @@ commitments:
   # Promises, tasks and appointments in progress, with whom and by when; remove the key if there are none.
   - <a commitment>
 relations:
-  # One entry per person: character for an NPC, player for a player character, name for someone without a card.
+  # One entry per person: character for someone with a card, name for someone without one.
   - character: <id of the NPC>
     bond: <the bond in the singular, in one or two words without article, such as father>
     feeling: <what they feel for this person>

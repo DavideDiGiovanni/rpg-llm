@@ -13,7 +13,7 @@ Proponi soltanto le sezioni che i ricordi nuovi cambiano davvero, al massimo qua
   cui il PNG la conosce; se non ha un nome, legala a una persona che ce l'ha, nella forma «ruolo di Nome»,
   come «padre di Lia» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare
   descrizioni lunghe: il legame con il PNG va nel testo, come «Mi fido di mio padre».
-  Le parole giocatore, user e narratore non sono persone.
+  Le parole user e narratore non sono persone.
   In bond scrivi lo stato del legame visto dal PNG, in una-tre parole, come «amica», «fidanzata», «rivale»
   o «maestro». Il legame in vigore è quello di profile_in_force, altrimenti quello della relazione nella
   scheda di base: ricopialo, e cambialo solo quando i ricordi mostrano una svolta esplicita, come una

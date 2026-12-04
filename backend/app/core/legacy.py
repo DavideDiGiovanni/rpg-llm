@@ -1,7 +1,8 @@
 """The older formats of the worlds, converted on disk at startup and on import.
 
-The Italian layout of the folders, used before the English names, and the Italian sections of the cards, which held
-their data before it moved into a front matter.
+The Italian layout of the folders, used before the English names; the Italian sections of the cards, which held
+their data before it moved into a front matter; the player characters' cards in players/, before every character
+could be played.
 """
 
 import logging
@@ -10,15 +11,26 @@ import re
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from shutil import copy2, rmtree
+from shutil import copy2, move, rmtree
 
-from app.core.cards import EVERYWHERE, FRONT_MATTER, Card, CardData, Fame, Relation, render_card, split_card
+from app.core.cards import (
+    EVERYWHERE,
+    FIRST_HEADING,
+    FRONT_MATTER,
+    Card,
+    CardData,
+    Fame,
+    Relation,
+    body_field,
+    render_card,
+    split_card,
+)
 from app.core.models import SLUG_PATTERN, CardSource
 from app.core.names import name_key
 from app.core.storage import (
     CAMPAIGNS,
     CARD_FILE,
-    CAST,
+    CHARACTERS,
     LOCATIONS,
     MARKDOWN_LINK,
     ORDER_FILE,
@@ -27,15 +39,18 @@ from app.core.storage import (
     Project,
     write_atomically,
 )
+from app.i18n import Language, translate
 
 
 LEGACY_WORLDS = "mondi"
+# The player characters' cards before they joined the other characters.
+LEGACY_PLAYERS = "players"
 TOP_FOLDERS = {
-    "lore.md": "world.md", "luoghi": LOCATIONS, "personaggi": "characters", "giocatori": "players",
+    "lore.md": "world.md", "luoghi": LOCATIONS, "personaggi": CHARACTERS, "giocatori": LEGACY_PLAYERS,
     "mappe": "maps", "campagne": CAMPAIGNS,
 }
 # The old card file of each folder of cards.
-CARDS = {LOCATIONS: "luogo.md", "characters": "character.md", "players": "player.md"}
+CARDS = {LOCATIONS: "luogo.md", CHARACTERS: "character.md", LEGACY_PLAYERS: "player.md"}
 CAMPAIGN_FILES = {
     "campagna.json": "campaign.json", "alias.json": "aliases.json", "stato.json": "world_state.json",
     "stato.md": "world_state.md", "scena.json": "scene.json", "scene": "scenes",
@@ -51,6 +66,8 @@ OLD_FAME = re.compile(r"^Noto a:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 OLD_LABEL = re.compile(r"^(Debolezza|Modo di parlare):[ \t]*(.*)$", re.DOTALL)
 OLD_EVERYWHERE = "ovunque"
 WHOLE_LINK = re.compile(r"^\[([^\]\n]+)\]\(([^)\n]*)\)$")
+# A relation toward a player character in a card's front matter, as the app wrote it.
+PLAYER_RELATION = re.compile(r"^(\s*(?:-\s+)?)player:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 # Where the cards are copied before their conversion, under the repository.
 CARD_BACKUPS = Path(".local") / "migrations"
 logger = logging.getLogger(__name__)
@@ -139,10 +156,9 @@ class OldCards:
         self.project = project
         self.world = world
         self.folders = project.location_folders(world)
-        titles: dict[str, list[tuple[str, str]]] = {}
-        for kind in CAST:
-            for entry in project.cast(CardSource(world), kind):
-                titles.setdefault(name_key(entry.name), []).append((kind, entry.id))
+        titles: dict[str, list[str]] = {}
+        for entry in project.cast(CardSource(world)):
+            titles.setdefault(name_key(entry.name), []).append(entry.id)
         # The card a name without a link belongs to, when only one card has that title.
         self.by_title = {key: cards[0] for key, cards in titles.items() if len(cards) == 1}
 
@@ -236,11 +252,10 @@ class OldCards:
         if link := WHOLE_LINK.match(value):
             base = posixpath.join(path.parent.parent.name, path.parent.name)
             parts = posixpath.normpath(posixpath.join(base, link[2])).split("/")
-            if len(parts) == 3 and parts[0] in CAST and parts[2] == CARD_FILE and re.fullmatch(SLUG_PATTERN, parts[1]):
-                card = parts[0], parts[1]
-        if card is None:
-            return {"name": name}
-        return {"character": card[1]} if card[0] == "characters" else {"player": card[1]}
+            if (len(parts) == 3 and parts[0] in (CHARACTERS, LEGACY_PLAYERS) and parts[2] == CARD_FILE
+                    and re.fullmatch(SLUG_PATTERN, parts[1])):
+                card = parts[1]
+        return {"name": name} if card is None else {"character": card}
 
 
 def migrate_world_cards(project: Project, world: str, backup: Path | None = None) -> None:
@@ -249,21 +264,20 @@ def migrate_world_cards(project: Project, world: str, backup: Path | None = None
     With backup, each card is first copied there, under the world's name.
     """
     old = OldCards(project, world)
-    for kind in CAST:
-        for path in sorted(project.cast_dir(CardSource(world), kind).glob(f"*/{CARD_FILE}")):
-            try:
-                card = old.convert(path, path.read_text(encoding="utf-8"))
-            except UnicodeDecodeError:
-                logger.warning("Not converting %s: it is not UTF-8.", path)
-                continue
-            if card is None:
-                continue
-            if backup is not None:
-                copy = backup / world / kind / path.parent.name / CARD_FILE
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                copy2(path, copy)
-            write_atomically(project.root, path, render_card(card).encode())
-            logger.info("Moved the data of %s into its front matter.", path)
+    for path in sorted(project.cast_dir(CardSource(world)).glob(f"*/{CARD_FILE}")):
+        try:
+            card = old.convert(path, path.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            logger.warning("Not converting %s: it is not UTF-8.", path)
+            continue
+        if card is None:
+            continue
+        if backup is not None:
+            copy = backup / world / CHARACTERS / path.parent.name / CARD_FILE
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy2(path, copy)
+        write_atomically(project.root, path, render_card(card).encode())
+        logger.info("Moved the data of %s into its front matter.", path)
 
 
 def migrate_card_data(project: Project) -> None:
@@ -271,3 +285,70 @@ def migrate_card_data(project: Project) -> None:
     backup = project.root / CARD_BACKUPS / datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     for world_card in sorted(project.worlds_dir.glob(f"*/{WORLD_CARD}")):
         migrate_world_cards(project, world_card.parent.name, backup)
+
+
+def free_id(folder: Path, slug: str) -> str:
+    """The slug, or the first slug-2, slug-3… that names no entry of the folder."""
+    candidate, number = slug, 1
+    while (folder / candidate).exists():
+        number += 1
+        candidate = f"{slug}-{number}"
+    return candidate
+
+
+def characters_front_matter(front_matter: str, moved: dict[str, str]) -> str:
+    """The front matter with each relation toward a player character naming the character with its new id."""
+    return PLAYER_RELATION.sub(lambda found: f"{found[1]}character: {moved.get(found[2], found[2])}", front_matter)
+
+
+def observable_card(text: str, heading: str) -> str:
+    """A player card, which held only what others observe, with its text under the appearance heading of a
+    character's card; unchanged when it already has one."""
+    match = FRONT_MATTER.match(text)
+    start = match.end() if match else 0
+    title = FIRST_HEADING.search(text, start)
+    _, intro, sections = split_card(text[start:])
+    if title is None or not intro or any(body_field(name) == "appearance" for name, _text in sections):
+        return text
+    return f"{text[:title.end()].rstrip()}\n\n## {heading}\n\n{text[title.end():].lstrip()}"
+
+
+def migrate_player_cards(project: Project, language: Language) -> None:
+    """Move the player characters' cards of every world into characters/, with their images.
+
+    A card whose id another character already has takes a free one; its text goes under the appearance heading in
+    the language. The relations toward them, written with player in the front matter of the world's cards, name
+    them as characters. The campaigns are not converted.
+    """
+    for players in sorted(project.worlds_dir.glob(f"*/{LEGACY_PLAYERS}")):
+        if not players.is_dir() or players.is_symlink():
+            continue
+        characters = players.with_name(CHARACTERS)
+        characters.mkdir(exist_ok=True)
+        moved: dict[str, str] = {}
+        for folder in sorted(players.iterdir()):
+            if not folder.is_dir() or folder.is_symlink():
+                continue
+            slug = free_id(characters, folder.name)
+            move(folder, characters / slug)
+            moved[folder.name] = slug
+            card = characters / slug / CARD_FILE
+            if card.is_file():
+                text = card.read_text(encoding="utf-8")
+                observable = observable_card(text, translate(language, "card.appearance"))
+                if observable != text:
+                    write_atomically(project.root, card, observable.encode())
+            logger.info("Moved the player card %s to %s.", folder, characters / slug)
+        (players / ORDER_FILE).unlink(missing_ok=True)
+        for path in sorted(characters.glob(f"*/{CARD_FILE}")):
+            text = path.read_text(encoding="utf-8")
+            match = FRONT_MATTER.match(text)
+            if match is None:
+                continue
+            data = characters_front_matter(match[0], moved)
+            if data != match[0]:
+                write_atomically(project.root, path, (data + text[match.end():]).encode())
+        if any(players.iterdir()):
+            logger.warning("Not removing %s: it still holds files.", players)
+        else:
+            players.rmdir()

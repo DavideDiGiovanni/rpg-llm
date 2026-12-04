@@ -319,7 +319,6 @@ def world_messages(
     facts = facts_in_force(archive)
     carry = max(0, start - CARRY_MESSAGES)
     sources = {
-        "player_character": project.player_name(session),
         "scene_location": " › ".join(project.scene_location_names(session)),
         "in_force": {
             f"{kind}s": {fact.subject: fact.text for fact in facts if fact.kind == kind} for kind in FACT_KINDS

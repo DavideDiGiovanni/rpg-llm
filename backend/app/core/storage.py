@@ -25,7 +25,6 @@ from app.core.cards import (
 )
 from app.core.models import (
     LOCATION_ID_PATTERN,
-    PLAYER_SEAT,
     SLUG_PATTERN,
     Campaign,
     CampaignRequest,
@@ -60,18 +59,17 @@ MARKDOWN_LINK = re.compile(r"\[([^\]\n]+)\]\([^)\n]*\)")
 HEADING_MARKS = re.compile(r"^#{1,6}(?=[ \t])", re.MULTILINE)
 WORLDS = "worlds"
 WORLD_CARD = "world.md"
-# The card of a character, a player character or a location: its kind comes from the folder it is in.
+# The card of a character or a location: its kind comes from the folder it is in.
 CARD_FILE = "card.md"
-# The people of a world: the NPCs and the player characters, each kind in the folder of the same name.
-CastKind = Literal["characters", "players"]
-CAST: tuple[CastKind, ...] = ("characters", "players")
+# The people of a world, any of whom the player can play.
+CHARACTERS = "characters"
 LOCATIONS = "locations"
 CAMPAIGNS = "campaigns"
 SCENES = "scenes"
 # The player's own notes on an NPC in a campaign.
 NPC_NOTES = "notes.md"
 LOCATION_OPENING = "opening.md"
-# The folder of an NPC's, a player character's or a location's images: never the id of a location inside it.
+# The folder of a character's or a location's images: never the id of a location inside it.
 GALLERY_FOLDER = "images"
 CAMPAIGN_FILE = "campaign.json"
 # The order chosen by the player for the entries of a folder, as a list of their ids.
@@ -179,8 +177,7 @@ class Project:
             WorldEntry(
                 **world.model_dump(),
                 locations=self.locations(world.id),
-                characters=self.cast(CardSource(world.id), "characters"),
-                players=self.cast(CardSource(world.id), "players"),
+                characters=self.cast(CardSource(world.id)),
             )
             for world in self.entries(self.worlds_dir, WORLD_CARD)
         ]
@@ -192,32 +189,22 @@ class Project:
     def world_card(self, world: Slug) -> str:
         return read_text(self.worlds_dir / world / WORLD_CARD)
 
-    def cast_dir(self, source: CardSource, kind: CastKind) -> Path:
+    def cast_dir(self, source: CardSource) -> Path:
         if source.campaign is None:
-            return self.worlds_dir / source.world / kind
-        return self.campaign_dir(source.world, source.campaign) / kind
+            return self.worlds_dir / source.world / CHARACTERS
+        return self.campaign_dir(source.world, source.campaign) / CHARACTERS
 
-    def card_path(self, source: CardSource, kind: CastKind, slug: Slug) -> Path:
-        """The card in the source; a campaign without its own card of a player character reads the world's."""
-        path = self.cast_dir(source, kind) / slug / CARD_FILE
-        if kind == "players" and source.campaign is not None and not path.is_file():
-            return self.card_path(CardSource(source.world), kind, slug)
-        return path
+    def card_path(self, source: CardSource, slug: Slug) -> Path:
+        return self.cast_dir(source) / slug / CARD_FILE
 
-    def cast(self, source: CardSource, kind: CastKind) -> list[LibraryEntry]:
-        entries = self.entries(self.cast_dir(source, kind), CARD_FILE)
-        if kind == "players" and source.campaign is not None:
-            world_dir = self.cast_dir(CardSource(source.world), kind)
-            own = {entry.id for entry in entries}
-            world = [entry for entry in self.entries(world_dir, CARD_FILE) if entry.id not in own]
-            return self._ordered_entries(world_dir, [*world, *entries])
-        return entries
+    def cast(self, source: CardSource) -> list[LibraryEntry]:
+        return self.entries(self.cast_dir(source), CARD_FILE)
 
     def copy_world_cards(self, campaign: Campaign) -> list[Slug]:
         """Copy into the campaign the world's NPC cards it has no card for, and the world's order of them when
         the campaign has none. Return the ids of the cards copied."""
-        world_dir = self.cast_dir(CardSource(campaign.world), "characters")
-        campaign_dir = self.cast_dir(campaign.cards, "characters")
+        world_dir = self.cast_dir(CardSource(campaign.world))
+        campaign_dir = self.cast_dir(campaign.cards)
         copied = []
         for path in sorted(world_dir.glob(f"*/{CARD_FILE}")):
             target = campaign_dir / path.parent.name / CARD_FILE
@@ -232,25 +219,25 @@ class Project:
         return copied
 
     def campaign_cast(self, campaign: Campaign) -> list[LibraryEntry]:
-        """The campaign's NPCs, after copying those the world added since it last read them."""
+        """The campaign's characters, after copying those the world added since it last read them."""
         self.copy_world_cards(campaign)
-        return self.cast(campaign.cards, "characters")
+        return self.cast(campaign.cards)
 
-    def read_card(self, source: CardSource, kind: CastKind, slug: Slug) -> Card:
-        return parse_card(read_text(self.card_path(source, kind, slug)), f"{kind}/{slug}/{CARD_FILE}")
+    def read_card(self, source: CardSource, slug: Slug) -> Card:
+        return parse_card(read_text(self.card_path(source, slug)), f"{CHARACTERS}/{slug}/{CARD_FILE}")
 
-    def card_data(self, source: CardSource, kind: CastKind, slug: Slug) -> CardData:
-        """The data of an NPC's or a player character's card, empty when the card does not exist."""
-        path = self.card_path(source, kind, slug)
-        return self.read_card(source, kind, slug).data if path.is_file() else CardData()
+    def card_data(self, source: CardSource, slug: Slug) -> CardData:
+        """The data of a character's card, empty when the card does not exist."""
+        path = self.card_path(source, slug)
+        return self.read_card(source, slug).data if path.is_file() else CardData()
 
-    def card_body(self, source: CardSource, kind: CastKind, slug: Slug) -> str:
+    def card_body(self, source: CardSource, slug: Slug) -> str:
         """The card's Markdown from its title, with each link reduced to its text: models need the names."""
-        return MARKDOWN_LINK.sub(r"\1", self.read_card(source, kind, slug).body)
+        return MARKDOWN_LINK.sub(r"\1", self.read_card(source, slug).body)
 
-    def card(self, source: CardSource, kind: CastKind, slug: Slug, language: Language) -> str:
+    def card(self, source: CardSource, slug: Slug, language: Language) -> str:
         """The whole card as text, its data written with labels in the language for the models and the page."""
-        card = self.read_card(source, kind, slug)
+        card = self.read_card(source, slug)
         return "\n\n".join(
             block for block in (MARKDOWN_LINK.sub(r"\1", card.body), self.data_text(source, card.data, language)) if block
         )
@@ -295,10 +282,10 @@ class Project:
 
     def person_name(self, source: CardSource, relation: Relation) -> str:
         """The name of the person of a relation: the title of its card, or the name the card writes."""
-        if relation.card is None:
+        if relation.character is None:
             return relation.name
-        path = self.card_path(source, *relation.card)
-        return self.display_name(path) if path.is_file() else relation.card[1]
+        path = self.card_path(source, relation.character)
+        return self.display_name(path) if path.is_file() else relation.character
 
     def place_name(self, world: Slug, place: str) -> str:
         """The name of a location by its id; a place that is no location id stays as the card writes it."""
@@ -315,11 +302,11 @@ class Project:
             paragraphs.append(f"{where}: {MARKDOWN_LINK.sub(r'\1', entry.text)}")
         return "\n\n".join(paragraphs)
 
-    def portrait(self, session: SessionSummary, kind: CastKind, slug: Slug, language: Language) -> str:
+    def portrait(self, session: SessionSummary, slug: Slug, language: Language) -> str:
         """What the narrator knows of a character who plays their own turns: who they are, their appearance,
         strengths and weaknesses, and what is said of them where the scene is. Personality, speech and relations stay
         their own."""
-        card = self.read_card(session.cards, kind, slug)
+        card = self.read_card(session.cards, slug)
         title, intro, sections = split_card(MARKDOWN_LINK.sub(r"\1", card.body))
         blocks = [f"# {title or slug}", intro]
         blocks += [f"## {heading}\n\n{text}" for heading, text in sections if text and body_field(heading) == "appearance"]
@@ -333,15 +320,11 @@ class Project:
             blocks.append(self.fame_text(session.world, local, language))
         return "\n\n".join(block for block in blocks if block)
 
-    def appearance(self, session: SessionSummary, kind: CastKind, slug: Slug) -> str:
-        """What anyone can see of a character: the appearance sections of their card. A player card without one is
-        all observable details."""
-        card = self.read_card(session.cards, kind, slug)
-        _, intro, sections = split_card(MARKDOWN_LINK.sub(r"\1", card.body))
-        looks = [text for heading, text in sections if text and body_field(heading) == "appearance"]
-        if not looks and kind == "players":
-            return intro
-        return "\n\n".join(looks)
+    def appearance(self, session: SessionSummary, slug: Slug) -> str:
+        """What anyone can see of a character: the appearance sections of their card."""
+        card = self.read_card(session.cards, slug)
+        _, _intro, sections = split_card(MARKDOWN_LINK.sub(r"\1", card.body))
+        return "\n\n".join(text for heading, text in sections if text and body_field(heading) == "appearance")
 
     @staticmethod
     def scene_inside(session: SessionSummary, area: str) -> bool:
@@ -353,25 +336,21 @@ class Project:
         character = character or session.character
         if character is None:
             raise AppError("error.scene.no_character", status_code=404)
-        return self.display_name(self.card_path(session.cards, "characters", character))
-
-    def player_name(self, session: SessionSummary) -> str:
-        card = self.card_path(session.cards, "players", session.player)
-        return self.display_name(card) if card.is_file() else session.player
+        return self.display_name(self.card_path(session.cards, character))
 
     def scene_authors(self, session: SessionSummary) -> dict[str, str]:
-        """The name of each NPC of the scene and of the player character, by seat."""
-        names = {character: self.npc_name(session, character) for character in session.characters}
-        return {**names, PLAYER_SEAT: self.player_name(session)}
+        """The name of each character of the scene, and of the character played before they enter, by seat."""
+        seats = [*session.characters, *([session.played] if session.played not in (None, *session.characters) else [])]
+        return {character: self.npc_name(session, character) for character in seats}
 
-    def create_cast_card(self, source: CardSource, kind: CastKind, markdown: str) -> LibraryEntry:
+    def create_cast_card(self, source: CardSource, markdown: str) -> LibraryEntry:
         """Write a new card in the source; a campaign's card takes no id that a world card already has."""
         self.world_card(source.world)
         if source.campaign is not None:
             name, slug = self.card_name(markdown, CARD_FILE)
-            if self.card_path(CardSource(source.world), kind, slug).exists():
+            if self.card_path(CardSource(source.world), slug).exists():
                 raise AppError("error.card.exists", status_code=409, name=name)
-        return self.create_card(self.cast_dir(source, kind), CARD_FILE, markdown)
+        return self.create_card(self.cast_dir(source), CARD_FILE, markdown)
 
     def location_dir(self, world: Slug) -> Path:
         return self.worlds_dir / world / LOCATIONS
@@ -557,7 +536,6 @@ class Project:
 
     def create_campaign(self, request: CampaignRequest) -> Campaign:
         self.world_card(request.world)
-        self.read_card(CardSource(request.world), "players", request.player)
         self.check_campaign_name(request.world, request.name)
         campaign_id = uuid4().hex
         campaign = Campaign(
@@ -604,7 +582,7 @@ class Project:
         character = character or session.character
         if character is None:
             raise AppError("error.scene.no_character", status_code=404)
-        return self.campaign_dir(session.world, session.campaign) / "characters" / character
+        return self.campaign_dir(session.world, session.campaign) / CHARACTERS / character
 
     def npc_notes(self, session: SessionSummary, character: Slug | None = None) -> str | None:
         try:
@@ -614,10 +592,10 @@ class Project:
 
     def character_notes(self, session: Session, character: Slug | None, language: Language) -> CharacterNotes:
         character = self.npc_campaign_dir(session, character).name
-        sheet = self.card(session.cards, "characters", character, language)
+        sheet = self.card(session.cards, character, language)
         return CharacterNotes(sheet=without_title(sheet), memories=self.npc_notes(session, character))
 
-    def template_path(self, name: Literal["world", "location", "opening", "character", "player"], language: Language) -> Path:
+    def template_path(self, name: Literal["world", "location", "opening", "character"], language: Language) -> Path:
         return self.config_dir / "templates" / language / f"{name}.md"
 
     def scene_location_name(self, session: SessionSummary) -> str:
@@ -637,8 +615,8 @@ class Project:
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, verbosity: Verbosity = "balanced",
         entering: Collection[Slug] = (), leaving: Collection[Slug] = (),
     ) -> str:
-        """The narrator's prompt. The player character is one of the characters who play their own turns, and the
-        narrator knows each of them only by a short portrait."""
+        """The narrator's prompt. The characters play their own turns, the one played included, and the narrator
+        knows each of them only by a short portrait."""
         text = partial(prompt_text, language=language)
         length = text(f"length.narrator_turns.{verbosity}")
         sections = [prompt_rules("roleplay_turns", language, length=length), *self.setting_sections(session, language)]
@@ -650,11 +628,8 @@ class Project:
         ]
         heading = text("turns.characters")
         presence = []
-        if session.player_in_scene:
-            sections.append(f"{heading}\n{self.portrait(session, 'players', session.player, language)}")
-            presence.append(self.presence_line(session, self.player_name(session), session.player_start, language))
         for character in session.characters:
-            sheet = self.portrait(session, "characters", character, language)
+            sheet = self.portrait(session, character, language)
             name = FIRST_HEADING.search(sheet)
             name = name[1].strip() if name else character
             if character not in present:
@@ -673,10 +648,8 @@ class Project:
             sections.append("\n".join([text("presence.rules"), *presence]))
         else:
             sections.append(text("presence.none"))
-        cast = self.cast(session.cards, "characters")
+        cast = self.cast(session.cards)
         absent = [entry.name for entry in cast if entry.id not in session.characters]
-        if not session.player_in_scene:
-            absent.insert(0, self.player_name(session))
         if absent:
             sections.append(text("turns.absent", names=", ".join(absent)))
         if moment := self.moment_section(session, language):
@@ -725,8 +698,8 @@ class Project:
         self.copy_world_cards(campaign)
         session = self.prepare_scene(selection, campaign, adapt_opening)
         self.save(session)
-        if campaign.player != session.player:
-            campaign.player = session.player
+        if campaign.played != session.played:
+            campaign.played = session.played
             self.save_campaign(campaign)
         return session
 
@@ -749,22 +722,22 @@ class Project:
             opening = self.location_opening(campaign.world, selection.location)
             if opening is None:
                 raise MissingFile("error.storage.missing_file", path=f"{selection.location}/{LOCATION_OPENING}")
-        check_scene_size(len(selection.characters))
-        for character in selection.characters:
-            self.read_card(campaign.cards, "characters", character)
-        player = selection.player or campaign.player
-        self.read_card(campaign.cards, "players", player)
+        if selection.played in selection.characters:
+            raise AppError("error.scene.played_in_cast", status_code=422)
+        played = [selection.played] if selection.played is not None else []
+        check_scene_size(len(selection.characters) + len(played))
+        for character in [*selection.characters, *played]:
+            self.read_card(campaign.cards, character)
         session = Session(
-            **selection.model_dump(exclude={"player"}),
+            **selection.model_dump(exclude={"characters", "character"}),
+            characters=[*selection.characters, *(played if selection.played_present else [])],
             world=campaign.world,
-            player=player,
             date=campaign.date,
             started_on=campaign.date,
             weather=campaign.weather(campaign.date),
             id=uuid4().hex,
             updated_at=datetime.now(UTC),
             messages=[],
-            player_start=0 if selection.player_present else None,
         )
         if adapt_opening is not None:
             opening = adapt_opening(session, opening)

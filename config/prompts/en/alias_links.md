@@ -8,7 +8,7 @@ For each group of names referring to the same person, propose a link in links:
 - names: the names to link, written as in names_to_link.
 - memories: the numbers of the memories that prove the link, up to 10.
 - reason: in a sentence of at most 400 characters, why the names refer to that person.
-The player character is often referred to by a description, such as "the wanderer", or by the name
+A character is often referred to by a description, such as "the wanderer", or by the name
 they gave. Link a name only when at least one memory proves it: relationships and world state help to
 understand, but the proof is a memory. When in doubt, leave the name out. Each name appears in at most one link.
 If you find no links, return {"links":[]}.

@@ -3,7 +3,7 @@
 ## Campaign
 
 - A campaign has a name, unique within its world, and an optional **plot or direction**: a text of the player, up to 4,000 characters, on the story they want to live, such as "the king has been poisoned and my character wants to find out who did it". Both are chosen in the campaign form and saved in `campaign.json` (`name`, `direction`).
-- The narrator always receives the direction, after the world lore and the scene's location, as a section «Trama e direzione della campagna» that asks it to steer events and NPCs gradually that way, without deciding for the player character and without letting NPCs know what they cannot know. The NPCs' own turns and the Memory model do not receive it.
+- The narrator always receives the direction, after the world lore and the scene's location, as a section «Trama e direzione della campagna» that asks it to steer events and NPCs gradually that way, without deciding for the character the player plays and without letting NPCs know what they cannot know. The NPCs' own turns and the Memory model do not receive it.
 - The **Campaign** section, at the top of the **Saves** tab of the **Options** window, edits the name and the plot or direction of the selected campaign, saved together with **Save**; an empty field removes the direction.
 
 - The selected campaign is saved as `last_campaign` in `config/settings.json` whenever it changes, and the page starts from it. The browser reopens its last scene only if it belongs to that campaign.
@@ -38,7 +38,7 @@
 - **Export campaign** downloads a `.zip` file with the campaign's world and only the selected campaign; **Export world** downloads the same world with all its campaigns. The file takes the name of the campaign or the world.
 - The archive has the project structure, `worlds/<world>/…`, so it can also be opened by hand and a later export reproduces the same structure. The zip keeps the portraits as they are, while a JSON file would have to encode them in base64.
 - The `campaign.json` file exports the starting season, the current date and the seed used to reproduce the daily weather. The scene dates, the steps of the time skips and the save dates travel in the respective campaign files.
-- The world goes in whole: lore, locations, maps, NPCs with their portraits, player characters with `private.md`, and the `order.json` files. The next scene, the off-screen actions and the graph can involve any NPC of the world. Each campaign goes in with its complete folder, saves included. Thumbnails are left out, because the server regenerates them.
+- The world goes in whole: lore, locations, maps, characters with their portraits, and the `order.json` files. An archive with a `players/` folder, from before every character could be played, is refused. The next scene, the off-screen actions and the graph can involve any character of the world. Each campaign goes in with its complete folder, saves included. Thumbnails are left out, because the server regenerates them.
 - The export reads the campaign under the same locks as the saves, so the copy is consistent even during a turn.
 - **Import** accepts an archive from **Export campaign** or **Export world**, including a world with no campaigns. The rules:
   - a world missing from the project is created in full;

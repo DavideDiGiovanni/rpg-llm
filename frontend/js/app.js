@@ -3,11 +3,10 @@
 const byId = (id) => document.getElementById(id);
 const fields = {
   worlds: byId("world"),
-  players: byId("player"),
 };
 const campaignField = byId("campaign");
 const campaignForm = byId("campaign-form");
-const playerField = byId("chosen-player");
+const playedField = byId("chosen-player");
 const campaignName = byId("campaign-name");
 const campaignSeason = byId("campaign-season");
 const mobile = matchMedia("(max-width: 45rem)");
@@ -41,8 +40,6 @@ const state = {
   drafts: new Map(),
   // Whether the last turn of the open scene can be regenerated or edited, and why not.
   lastTurn: null,
-  // The thumbnail of the open scene's player character, beside the composer and the player's messages.
-  playerThumbnail: null,
 };
 
 class ApiError extends Error {
@@ -90,7 +87,7 @@ function labelFor(collection, id) {
   return state.library?.[collection]?.find((entry) => entry.id === id)?.name ?? id;
 }
 
-/** The locations, NPCs ("characters") or player characters ("players") of a world. */
+/** The locations ("locations") or characters ("characters") of a world. */
 function worldList(world, kind) {
   return state.library?.worlds.find(({ id }) => id === world)?.[kind] ?? [];
 }
@@ -254,7 +251,7 @@ function updateControls() {
   byId("cancel-queued-entrance").disabled = busy();
   updateEntranceControls();
   byId("exit-scene-character").disabled = busy() || !state.sidebarCharacter || hasLeft(state.scene, state.sidebarCharacter);
-  byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playerField.value;
+  byId("start").disabled = busy() || !state.newLocation || !campaignField.value || !playedField.value;
   byId("end-scene").disabled = busy();
   byId("remove-scene").disabled = busy();
   byId("pass-time").disabled = busy();
@@ -298,14 +295,8 @@ function fillField(field, entries) {
   if (entries.some(({ id }) => id === previous)) field.value = previous;
 }
 
-/** The player characters offered for a new campaign are those of the chosen world. */
-function fillPlayers() {
-  fillField(fields.players, worldList(fields.worlds.value, "players"));
-}
-
 function fillLibrary() {
   fillField(fields.worlds, state.library?.worlds ?? []);
-  fillPlayers();
 
   const previousCampaign = campaignField.value || state.library?.last_campaign;
   const campaigns = (state.library?.campaigns ?? []).map(
@@ -336,8 +327,8 @@ function placeCampaignForm() {
 
 // What the new scene form shows for each choice made in the chooser window.
 const choices = {
-  players: {
-    field: playerField, button: byId("choose-player"),
+  played: {
+    field: playedField, button: byId("choose-player"),
     choose: "common.choose_your_character", change: "scenes.change_player",
   },
   locations: {
@@ -361,12 +352,12 @@ function choose(kind, entry) {
   updateControls();
 }
 
-/** Start from the last player character used in the campaign, with its thumbnail once the list arrives. */
-function choosePlayerOf(campaign, playerId = campaign.player) {
-  choose("players", worldList(campaign.world, "players").find(({ id }) => id === playerId) ?? null);
-  void api(`/api/campaigns/${encodeURIComponent(campaign.id)}/players`).then((heroes) => {
-    const hero = heroes.find(({ id }) => id === playerField.value);
-    if (hero && selectedCampaign()?.id === campaign.id) choose("players", hero);
+/** Start from the character played last in the campaign, with its thumbnail once the list arrives. */
+function choosePlayedOf(campaign, playedId = campaign.played) {
+  choose("played", worldList(campaign.world, "characters").find(({ id }) => id === playedId) ?? null);
+  void api(`/api/campaigns/${encodeURIComponent(campaign.id)}/characters`).then((characters) => {
+    const character = characters.find(({ id }) => id === playedField.value);
+    if (character && selectedCampaign()?.id === campaign.id) choose("played", character);
   }).catch(() => {});
 }
 
@@ -385,27 +376,19 @@ function avatar(thumbnail, name) {
 }
 
 function showComposerPortrait(scene) {
-  const player = entryLabel(scene.world, "players", scene.player);
   const button = byId("composer-portrait");
-  button.replaceChildren(avatar(state.playerThumbnail, player));
-  button.title = t("common.portraits_of", { name: player });
+  button.hidden = !scene.played;
+  if (!scene.played) return;
+  const name = npcLabel(scene, scene.played);
+  button.replaceChildren(turns.authorAvatar(scene, scene.played));
+  button.title = t("common.portraits_of", { name });
   button.setAttribute("aria-label", button.title);
 }
 
-/** Load the portrait of the scene's player character, then show it beside the composer and the messages. */
-async function loadPlayerPortrait(scene) {
-  const path = galleryPath(scene.world, "players", scene.player);
-  const gallery = await api(path).catch(() => null);
-  if (state.scene?.id !== scene.id) return;
-  state.playerThumbnail = gallery?.primary ? `${path}/${encodeURIComponent(gallery.primary)}/thumbnail` : null;
-  if (byId("stop").hidden) renderScene();
-}
-
-function openPlayerPortraits() {
+function openPlayedPortraits() {
   const scene = state.scene;
-  if (!scene) return;
-  portraits.open(galleryPath(scene.world, "players", scene.player), entryLabel(scene.world, "players", scene.player),
-    () => playerPortraitChanged(scene.world, scene.player));
+  if (!scene?.played) return;
+  openGallery(scene.world, "characters", scene.played, npcLabel(scene, scene.played), () => {}, scene.campaign);
 }
 
 /** The main image of the scene's location at the top of the side column, hidden without one. */
@@ -439,17 +422,20 @@ function openGallery(world, kind, id, name, onChange, campaign = null) {
   portraits.open(path, name, (gallery) => {
     onChange(gallery);
     const inScene = state.scene?.world === world;
-    if (kind === "players") playerPortraitChanged(world, id);
-    else if (kind === "locations" && inScene && state.scene.location === id) showLocationImage(state.scene, gallery);
-    else if (kind === "characters" && inScene && state.sidebarCharacter === id) showSidebarCharacter(id);
+    if (kind === "locations" && inScene && state.scene.location === id) showLocationImage(state.scene, gallery);
+    else if (kind === "characters") characterPortraitChanged(world, id);
   }, kind === "locations" ? "location" : "portraits");
 }
 
-/** Follow a change of a player character's portraits wherever their thumbnail shows. */
-function playerPortraitChanged(world, player) {
-  if (state.scene?.world === world && state.scene.player === player) void loadPlayerPortrait(state.scene);
+/** Follow a change of a character's portraits wherever their thumbnail shows. */
+function characterPortraitChanged(world, character) {
+  if (state.scene?.world === world) {
+    turns.forget(state.scene, character);
+    if (state.sidebarCharacter === character) showSidebarCharacter(character);
+    if (byId("stop").hidden) renderScene();
+  }
   const campaign = selectedCampaign();
-  if (campaign?.world === world && playerField.value === player) choosePlayerOf(campaign, player);
+  if (campaign?.world === world && playedField.value === character) choosePlayedOf(campaign, character);
 }
 
 /** Show the new scene form for the selected campaign, keeping a valid location choice. */
@@ -466,7 +452,7 @@ function fillLocations() {
     ? state.newLocation
     : worldList(campaign?.world, "locations").find(({ id, selectable }) => selectable && id === state.newLocation?.id);
   choose("locations", kept ?? null);
-  if (campaign) choosePlayerOf(campaign);
+  if (campaign) choosePlayedOf(campaign);
 }
 
 function renderConnection(profile, contextLimit) {
@@ -534,7 +520,7 @@ function renderSavedScenes() {
   notice.textContent = t("scenes.none_in_campaign");
 
   for (const scene of scenes.toSorted(byStoryDate)) {
-    const { id, world, player, closed, date: storyDate, updated_at: updatedAt } = scene;
+    const { id, closed, date: storyDate, updated_at: updatedAt } = scene;
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -551,7 +537,7 @@ function renderSavedScenes() {
     const played = new Date(updatedAt);
     const playedLabel = Number.isNaN(played.getTime()) ? "" : dateFormat.format(played);
     const when = storyDate ? storyDateLabel(storyDate) : playedLabel;
-    meta.textContent = [entryLabel(world, "players", player), when].filter(Boolean).join(" · ");
+    meta.textContent = [scene.played ? npcLabel(scene, scene.played) : "", when].filter(Boolean).join(" · ");
     const lastPlayed = storyDate && playedLabel ? t("scenes.last_played", { date: playedLabel }) : "";
     button.title = [closed ? t("scenes.closed_scene") : "", lastPlayed].filter(Boolean).join(" · ");
 
@@ -916,7 +902,6 @@ function visibleMessage({ role, opening_pass: openingPass }) {
 
 function renderScene(visibleMessages = state.scene.messages) {
   const scene = state.scene;
-  const player = entryLabel(scene.world, "players", scene.player);
   const previousTop = transcript.scrollTop;
   renderStageTitle();
   const meta = byId("scene-meta");
@@ -925,7 +910,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     scene.date ? storyDateLabel(scene.date) : "",
     scene.weather && t(`weather.${scene.weather.condition}`),
     labelFor("campaigns", scene.campaign),
-    player,
+    scene.played ? npcLabel(scene, scene.played) : "",
   ].filter(Boolean).join(" · ");
   meta.hidden = false;
   byId("end-scene").hidden = scene.closed;
@@ -943,7 +928,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     byId("message-pick").hidden = true;
   }
   renderQueuedEntrance();
-  byId("pass-turn").hidden = !(currentSeat(scene) === PLAYER_SEAT && byId("stop").hidden);
+  byId("pass-turn").hidden = !(currentSeat(scene) === scene.played && byId("stop").hidden);
   // An entrance can also wait for the narrator's turn that answers the player's message.
   const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
@@ -971,8 +956,7 @@ function renderScene(visibleMessages = state.scene.messages) {
     item.dataset.index = index;
     const speaker = document.createElement("p");
     speaker.className = "speaker";
-    if (role === "user") speaker.append(avatar(state.playerThumbnail, player), player);
-    else if (message.author) {
+    if (message.author) {
       item.dataset.author = message.author;
       const name = npcLabel(scene, message.author);
       speaker.append(turns.authorAvatar(scene, message.author), name);
@@ -1004,14 +988,14 @@ let followedTurn = null;
 let chosenCharacter = false;
 
 /**
- * In a scene in turns the side column follows whoever plays: an NPC's whole panel on its turn, and only the
- * picture and name of the narrator or of the player character on theirs, unless the player chooses an NPC.
- * When the turn passes to the player, the input box takes the focus.
+ * In a scene in turns the side column follows whoever plays: a character's whole panel on its turn, and only the
+ * picture and name of the narrator or of the character played on theirs, unless the player chooses a character.
+ * When the turn passes to the character played, the input box takes the focus.
  */
 function followTurn(scene) {
   const seat = currentSeat(scene);
   if (seat === null) return;
-  const npcTurn = seat !== NARRATOR_SEAT && seat !== PLAYER_SEAT;
+  const npcTurn = seat !== NARRATOR_SEAT && seat !== scene.played;
   const turn = `${scene.id}/${scene.turn_index}/${seat}`;
   if (turn !== followedTurn) {
     followedTurn = turn;
@@ -1019,7 +1003,7 @@ function followTurn(scene) {
     if (npcTurn && seat !== state.sidebarCharacter) showSidebarCharacter(seat);
     if (npcTurn) byId("character-panel").open = true;
     // On the player's turn the input box is ready for typing; on a phone the keyboard would cover the chat.
-    if (seat === PLAYER_SEAT && !mobile.matches) byId("message").focus({ preventScroll: true });
+    if (seat === scene.played && !mobile.matches) byId("message").focus({ preventScroll: true });
   }
   byId("character-panel").hidden = !state.sidebarCharacter || (!npcTurn && !chosenCharacter);
 }
@@ -1117,8 +1101,6 @@ function showScene(scene, { collapseTools = true, character = null } = {}) {
     followTranscript = true;
     byId("character-sidebar").hidden = false;
     if (compactCharacter.matches) byId("character-panel").open = false;
-    state.playerThumbnail = null;
-    void loadPlayerPortrait(scene);
     void loadLocationImage(scene);
     showWorld(scene);
   }
@@ -1177,7 +1159,7 @@ function load() {
 function createCampaign() {
   return perform(t("campaign.creating"), async () => {
     const campaign = await api("/api/campaigns", {
-      name: campaignName.value.trim(), world: fields.worlds.value, player: fields.players.value,
+      name: campaignName.value.trim(), world: fields.worlds.value,
       start_season: campaignSeason.value, direction: byId("campaign-direction").value,
     });
     state.library.campaigns.push(campaign);
@@ -1201,12 +1183,12 @@ function startCampaignScene() {
     veil.hidden = false;
     try {
       const scene = await api("/api/sessions", {
-        campaign: campaign.id, player: playerField.value, characters: newCast.ids(),
+        campaign: campaign.id, played: playedField.value, characters: newCast.ids(),
         ...locationSelection(state.newLocation),
-        player_present: byId("new-scene-player").checked,
+        played_present: byId("new-scene-player").checked,
       });
       if (scene.custom_location) choose("locations", null);
-      updateCampaign({ ...campaign, player: scene.player });
+      updateCampaign({ ...campaign, played: scene.played });
       showScene(scene);
     } finally {
       veil.hidden = true;
@@ -1246,11 +1228,15 @@ const openChooser = setupChooser({
 
   openPortraits: (campaign, kind, entry, onChange) => openGallery(campaign.world, kind, entry.id, entry.name, onChange, campaign.id),
 });
-const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign);
+const newCast = setupCastPicker(byId("new-scene-cast"), openChooser, selectedCampaign, {
+  excluded: () => (playedField.value ? [playedField.value] : []),
+});
 const entranceDialog = byId("entrance-dialog");
 const presentCharacters = () => sceneCharacters(state.scene).filter((id) => !hasLeft(state.scene, id));
+// The character played enters on their own, with Enter the scene.
 const entrance = setupCastPicker(byId("entrance-list"), openChooser, selectedCampaign, {
-  excluded: presentCharacters, onChange: updateEntranceControls,
+  excluded: () => [...presentCharacters(), ...(state.scene?.played ? [state.scene.played] : [])],
+  onChange: updateEntranceControls,
 });
 let entranceScene = null;
 let queuedEntrance = [];
@@ -1509,16 +1495,12 @@ byId("message-pick-confirm").addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && messagePick && !document.querySelector("dialog[open]")) endMessagePick();
 });
-fields.worlds.addEventListener("change", () => {
-  fillPlayers();
-  updateControls();
-});
+fields.worlds.addEventListener("change", updateControls);
 const openWorldEditor = setupWorldEditor({
   onChanged: async (world) => {
     state.library = await api("/api/library");
     fillLibrary();
     if (world) fields.worlds.value = world;
-    fillPlayers();
     updateControls();
   },
   openImages: openGallery,
@@ -1531,13 +1513,12 @@ byId("open-world-editor").addEventListener("click", () => {
   const campaign = selectedCampaign();
   if (campaign) openWorldEditor(campaign.world);
 });
-byId("new-player").addEventListener("click", () => {
-  if (fields.worlds.value) openWorldEditor(fields.worlds.value, { tab: "players", newCard: true });
-});
 for (const [kind, { button }] of Object.entries(choices)) {
   button.addEventListener("click", () => {
     const campaign = selectedCampaign();
-    if (campaign) openChooser(kind, campaign, (entry) => choose(kind, entry));
+    // The character played is never among those to meet.
+    const taken = kind === "played" ? newCast.ids() : [];
+    if (campaign) openChooser(kind, campaign, (entry) => choose(kind, entry), taken);
   });
 }
 function updateCampaign(campaign) {
@@ -1560,9 +1541,9 @@ const openEndScene = setupEndScene({
     showScene(session, { collapseTools: false });
   },
   onOpened: (scene) => {
-    const campaign = { ...state.library.campaigns.find(({ id }) => id === scene.campaign), player: scene.player };
+    const campaign = { ...state.library.campaigns.find(({ id }) => id === scene.campaign), played: scene.played };
     updateCampaign(campaign);
-    if (selectedCampaign()?.id === campaign.id) choosePlayerOf(campaign);
+    if (selectedCampaign()?.id === campaign.id) choosePlayedOf(campaign);
     showScene(scene);
   },
   onDone: (scene) => {
@@ -1673,7 +1654,7 @@ byId("message").addEventListener("keydown", (event) => {
   if (!event.repeat && !byId("send").disabled) byId("turn").requestSubmit();
 });
 
-/** Send the input box as a story turn, pass the turn ("pass") or ask the narrator out of game ("out_of_game"). */
+/** Send the input box as a story turn, skip the turn ("pass") or ask the narrator out of game ("out_of_game"). */
 function sendPlayerTurn(kind = "story") {
   const scene = state.scene;
   const message = byId("message");
@@ -1715,14 +1696,14 @@ function sendPlayerTurn(kind = "story") {
   });
 }
 
-/** Record the player's message, or pass their turn when content is null. */
+/** Record the turn the player writes for the character played, or skip it when content is null. */
 function playPlayerTurn(scene, content) {
   const path = `/api/sessions/${encodeURIComponent(scene.id)}/turns`;
   const expected = { expected_message_count: scene.messages.length };
   perform(t(content === null ? "turns.passing" : "turns.saving"), async () => {
     const updated = content === null
-      ? await api(`${path}/move`, { ...expected, action: "pass" })
-      : await api(`${path}/player`, { ...expected, content });
+      ? await api(`${path}/move`, { ...expected, action: "skip" })
+      : await api(`${path}/write`, { ...expected, content });
     if (content !== null) {
       byId("message").value = "";
       state.drafts.delete(scene.id);
@@ -1779,7 +1760,7 @@ byId("out-of-game").addEventListener("click", () => sendPlayerTurn("out_of_game"
 
 const portraits = setupPortraits();
 const turns = setupTurns({
-  label: (scene, kind, id) => (kind === "characters" ? npcLabel(scene, id) : entryLabel(scene.world, kind, id)),
+  label: npcLabel,
   avatar,
   onPlay: playSceneTurn,
   onMove: moveSceneTurn,
@@ -1787,7 +1768,7 @@ const turns = setupTurns({
     if (state.scene && byId("stop").hidden && !byId("messages").querySelector(".message-editor")) renderScene();
   },
 });
-byId("composer-portrait").addEventListener("click", openPlayerPortraits);
+byId("composer-portrait").addEventListener("click", openPlayedPortraits);
 byId("location-image").addEventListener("click", openLocationImages);
 const refreshContext = (sceneId) => {
   if (state.scene?.id !== sceneId) return;

@@ -4,7 +4,7 @@ import json
 import logging
 from collections.abc import Callable, Iterator
 
-from app.core.models import NARRATOR_SEAT, PLAYER_SEAT, Message, Session, Slug
+from app.core.models import NARRATOR_SEAT, Message, Session, Slug
 from app.core.storage import Project
 from app.llm.provider import ChatResult, ProviderError
 from app.memories.archive import read_memories
@@ -73,7 +73,7 @@ def deletion_lock(project: Project, session: Session) -> str | None:
 
 
 def entering_characters(session: Session, start: int) -> list[Slug]:
-    """The NPCs whose presence in the scene starts from the message at start on."""
+    """The characters whose presence in the scene starts from the message at start on."""
     return [character for character, begin in session.character_starts.items() if begin >= start]
 
 
@@ -86,14 +86,12 @@ def delete_last(session: Session) -> None:
     start = deletion_start(session)
     removed = session.messages[start:]
     for character in entering_characters(session, start):
-        session.drop_character(character)
+        # The character played, who entered with their own message, keeps their seat to enter again.
+        session.drop_character(character, keep_seat=character == session.played)
     for character, end in list(session.character_exits.items()):
         if end > start:
             session.cancel_exit(character)
     del session.messages[start:]
-    if session.player_start and session.player_start >= start:
-        # The player character's first message is gone with their entrance: they are out of the scene again.
-        session.player_start = None
     if session.messages and session.messages[-1].role == "user":
         # A player's turn that brought NPCs in waits again for its reply, without them.
         session.messages[-1].character_intros = []
@@ -101,7 +99,7 @@ def delete_last(session: Session) -> None:
     if session.turn_order is None or first.out_of_game or (first.opening_pass and not first.turn_request):
         return
     reply = removed[-1]
-    seat = PLAYER_SEAT if reply.role == "user" else reply.author or NARRATOR_SEAT
+    seat = reply.author or NARRATOR_SEAT
     if seat in session.turn_order:
         session.turn_index = session.turn_order.index(seat)
 

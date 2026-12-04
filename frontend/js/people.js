@@ -185,7 +185,7 @@ function setupPeople({ campaignId, onChanged }) {
     name.textContent = person.name;
     const status = document.createElement("p");
     status.className = "memory-evidence";
-    status.textContent = person.id === data.player ? t("common.your_character") : PERSON_STATUS[person.status];
+    status.textContent = person.id === data.played ? t("common.your_character") : PERSON_STATUS[person.status];
     title.append(name, status);
     const others = person.aliases.filter((alias) => alias !== person.name);
     if (others.length) {
@@ -237,7 +237,7 @@ function setupPeople({ campaignId, onChanged }) {
     const rank = { met: 0, named: 1 };
     const shown = data.people
       .filter(({ status }) => status !== "hidden")
-      .toSorted((a, b) => rank[a.status] - rank[b.status] || (b.id === data.player) - (a.id === data.player));
+      .toSorted((a, b) => rank[a.status] - rank[b.status] || (b.id === data.played) - (a.id === data.played));
     byId("people-list").replaceChildren(...shown.map(personCard));
     const unlinked = data.people.filter(({ unlinked: free }) => free).length;
     const notice = byId("people-unlinked");
@@ -292,7 +292,7 @@ function setupPeople({ campaignId, onChanged }) {
     const nodes = people.map((person, index) => ({
       group: "nodes",
       data: { id: person.id, name: person.name, ...(person.thumbnail ? { thumbnail: person.thumbnail } : {}) },
-      classes: [person.status, person.id === data.player ? "player" : ""].filter(Boolean),
+      classes: [person.status, person.id === data.played ? "player" : ""].filter(Boolean),
       position: saved[person.id] ?? {
         x: radius * Math.cos((2 * Math.PI * index) / people.length),
         y: radius * Math.sin((2 * Math.PI * index) / people.length),

@@ -1,4 +1,3 @@
-import re
 from collections.abc import Callable, Iterator
 from copy import deepcopy
 from functools import partial
@@ -15,13 +14,11 @@ from app.memories.checks import SECOND_PERSON
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryState, RecalledMemory, Recollection, memory_id
 from app.scenes.context import cut_points
 from app.scenes.transcript import (
-    ROLE_LABELS,
     STORED_QUOTE_LENGTH,
     copies_words,
     story_message_numbers,
     transcript_items,
 )
-from app.world.aliases import name_key
 
 
 RECALL_SCHEMA = Recollection.model_json_schema()
@@ -29,21 +26,15 @@ RECALL_SCHEMA = Recollection.model_json_schema()
 
 def recall_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
-    *, instructions: str, language: Language, player_name: str, location: str = "", others: list[str] | None = None,
-    npc_intro: str = "", exit_message: int | None = None, player_reputation: str = "",
-    authors: dict[str, str] | None = None, prior_knowledge: dict[str, str] | None = None,
+    *, instructions: str, language: Language, location: str = "", others: list[str] | None = None,
+    npc_intro: str = "", exit_message: int | None = None, authors: dict[str, str] | None = None,
+    prior_knowledge: dict[str, str] | None = None,
 ) -> list[ChatMessage]:
-    """The first-person request: the NPC recalls the messages of its presence, with the earlier ones as context.
-
-    The player's messages are labelled with the player character's name, so that their «I» is not taken for the NPC's.
-    """
-    roles = {**ROLE_LABELS, "user": f"{ROLE_LABELS['user']} ({player_name})"}
-    transcript = transcript_items(session, carry, end, roles, authors)
+    """The first-person request: the NPC recalls the messages of its presence, with the earlier ones as context."""
+    transcript = transcript_items(session, carry, end, authors=authors)
     sources = {
         "you_are": npc,
         "who_you_are": npc_intro,
-        "player_character": player_name,
-        **({"player_reputation": player_reputation} if player_reputation else {}),
         "location": location,
         "others_present": others or [],
         **({"scene_in_turns": prompt_text("memory.turns_note_first_person", language, npc=npc)} if authors else {}),
@@ -58,14 +49,12 @@ def recall_messages(
 
 def recalled_entry(
     memory: RecalledMemory, session: Session, index: int, language: Language,
-    unused_players: re.Pattern[str] | None,
 ) -> MemoryEntry:
     """The pending memory of a recollection; the heuristic checks only flag it, as warnings for the review."""
     content = session.messages[index].content
     checks = [
         ("second_person", SECOND_PERSON.search(memory.memory)),
         ("copied_words", copies_words(memory.memory, content)),
-        ("unused_player", unused_players and unused_players.search(name_key(memory.memory))),
     ]
     excerpt = content.strip()[:STORED_QUOTE_LENGTH]
     return MemoryEntry(
@@ -80,7 +69,7 @@ def recalled_entry(
 def recall_batch(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider], session: Session,
     messages: list[ChatMessage], start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog,
-    *, language: Language, unused_players: re.Pattern[str] | None = None,
+    *, language: Language,
 ) -> BatchResult:
     """Ask the NPC to recall the messages, keeping each memory whose message lies within them."""
     numbers = story_message_numbers(session, start, end)
@@ -101,7 +90,7 @@ def recall_batch(
                 rejected += 1
                 outcomes.append({**outcome, "outcome": "rejected", "check": "message_range"})
                 continue
-            entry = recalled_entry(memory, session, index, language, unused_players)
+            entry = recalled_entry(memory, session, index, language)
             if entry.id in known_ids:
                 outcomes.append({**outcome, "outcome": "known"})
                 continue
@@ -120,9 +109,9 @@ def recall_batch(
 def recall(
     session: Session, npc: str, state: MemoryState, stop: int, profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], log: MemoryLog,
-    *, instructions: str, player_name: str, location: str, language: Language, others: list[str] | None = None,
-    joined_at: int = 0, unused_players: re.Pattern[str] | None = None, npc_intro: str = "",
-    exit_message: int | None = None, player_reputation: str = "", authors: dict[str, str] | None = None,
+    *, instructions: str, location: str, language: Language, others: list[str] | None = None,
+    joined_at: int = 0, npc_intro: str = "",
+    exit_message: int | None = None, authors: dict[str, str] | None = None,
     prior_knowledge: dict[str, str] | None = None,
 ) -> Iterator[BatchResult]:
     """Recall the unreviewed part of the NPC's presence at once, split at turn boundaries only when it does not fit."""
@@ -132,10 +121,8 @@ def recall(
     additions: list[MemoryEntry] = []
     max_prompt = profile.options.num_ctx - profile.options.num_predict
     request = partial(
-        recall_messages, session, npc, instructions=instructions, language=language, player_name=player_name,
-        location=location,
-        others=others, npc_intro=npc_intro, exit_message=exit_message, player_reputation=player_reputation,
-        authors=authors, prior_knowledge=prior_knowledge,
+        recall_messages, session, npc, instructions=instructions, language=language, location=location,
+        others=others, npc_intro=npc_intro, exit_message=exit_message, authors=authors, prior_knowledge=prior_knowledge,
     )
 
     def carry_from(first: int) -> int:
@@ -145,8 +132,7 @@ def recall(
         known = known_entries + additions
         result = recall_batch(
             profile, provider_factory, session, request(known, first, last, carry_from(first)), first, last,
-            carry_from(first), known_ids, log, language=language, unused_players=unused_players,
-        )
+            carry_from(first), known_ids, log, language=language, )
         additions.extend(result.additions)
         return result
 

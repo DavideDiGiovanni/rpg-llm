@@ -18,7 +18,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from app.core.models import CardSource, LocationId, Slug
-from app.core.storage import CAMPAIGNS, GALLERY_FOLDER, CastKind, Project, write_atomically
+from app.core.storage import CAMPAIGNS, GALLERY_FOLDER, Project, write_atomically
 from app.i18n import AppError
 
 
@@ -28,13 +28,13 @@ FORMATS = {"JPEG": (".jpg", ".jpeg"), "PNG": (".png",), "WEBP": (".webp",)}
 MEDIA_TYPES = {format_name: f"image/{format_name.lower()}" for format_name in FORMATS}
 FORMAT_BY_SUFFIX = {suffix: format_name for format_name, suffixes in FORMATS.items() for suffix in suffixes}
 THUMBNAIL_SIZE = 160
-# Whose images: the NPCs and the player characters, by slug, or the locations, by id.
-GalleryKind = Literal["characters", "players", "locations"]
+# Whose images: the characters, by slug, or the locations, by id.
+GalleryKind = Literal["characters", "locations"]
 
 
 @dataclass(frozen=True)
 class Owner:
-    """Whose gallery it is: an NPC, a player character or a location of a world, or a person created in a campaign."""
+    """Whose gallery it is: a character or a location of a world, or a character created in a campaign."""
 
     world: str
     kind: GalleryKind
@@ -52,12 +52,12 @@ class Owner:
         return root / ".local" / purpose / scope / self.kind / self.slug
 
 
-def card_owner(project: Project, cards: CardSource, kind: CastKind, slug: str) -> Owner:
-    """Whose gallery a card of the source shows: the world's card of the same id keeps the portraits; a person
+def card_owner(project: Project, cards: CardSource, slug: str) -> Owner:
+    """Whose gallery a card of the source shows: the world's card of the same id keeps the portraits; a character
     created in a campaign has them in the campaign."""
-    if cards.campaign is None or project.card_path(CardSource(cards.world), kind, slug).is_file():
-        return Owner(cards.world, kind, slug)
-    return Owner(cards.world, kind, slug, cards.campaign)
+    if cards.campaign is None or project.card_path(CardSource(cards.world), slug).is_file():
+        return Owner(cards.world, "characters", slug)
+    return Owner(cards.world, "characters", slug, cards.campaign)
 
 
 class Portrait(BaseModel):
@@ -134,7 +134,7 @@ def image_path(folder: Path, name: str) -> Path:
 def owner_folder(project: Project, owner: Owner) -> Path | None:
     if owner.kind == "locations":
         return project.location_folder(owner.world, owner.slug)
-    card = project.card_path(CardSource(owner.world, owner.campaign), owner.kind, owner.slug)
+    card = project.card_path(CardSource(owner.world, owner.campaign), owner.slug)
     return card.parent if card.is_file() and card.resolve() == card else None
 
 
@@ -298,7 +298,7 @@ def thumbnail_url(owner: Owner, name: str) -> str:
 
 
 def portraits_router(project: Project, kind: GalleryKind, scope: Literal["worlds", "campaigns"] = "worlds") -> APIRouter:
-    """The galleries of the NPCs, of the player characters or of the locations of each world.
+    """The galleries of the characters or of the locations of each world.
 
     In the campaigns scope, the gallery of a person of the campaign: the world's for a copied card, its own for one
     created in the campaign.
@@ -316,7 +316,7 @@ def portraits_router(project: Project, kind: GalleryKind, scope: Literal["worlds
         if scope == "worlds":
             return Owner(place, kind, slug)
         assert kind != "locations"
-        return card_owner(project, project.campaign(place).cards, kind, slug)
+        return card_owner(project, project.campaign(place).cards, slug)
 
     @router.get(route)
     def gallery(place: Slug, slug: OwnerId) -> Gallery:

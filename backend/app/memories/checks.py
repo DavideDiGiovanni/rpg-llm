@@ -2,11 +2,9 @@ import re
 
 from app.core.models import Session
 from app.core.prompts import prompt_text
-from app.core.storage import Project
 from app.i18n import Language
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryProposal, memory_id
 from app.scenes.transcript import STORED_QUOTE_LENGTH, copies_words, find_quote, locate_quote
-from app.world.aliases import alias_pattern, name_key, player_alias_keys, read_aliases
 
 
 SECOND_PERSON = re.compile(r"(?<!\w)(?:tu|te|ti|tuo|tua|tuoi|tue|you|your|yours)(?!\w)", re.IGNORECASE)
@@ -34,28 +32,6 @@ class HeuristicMemory(UnverifiedMemory):
 
 class UnsupportedMemory(HeuristicMemory):
     pass
-
-
-def unused_player_names(
-    project: Project, session: Session, player_name: str, start: int, end: int, known: list[MemoryEntry],
-) -> re.Pattern[str] | None:
-    """Other player-card names unsupported by the transcript or the NPC's approved memories."""
-    other_names = {name_key(entry.name) for entry in project.cast(session.cards, "players") if entry.id != session.player}
-    if not other_names:
-        return None
-    aliases = read_aliases(project, session.world, session.campaign)
-    current = player_alias_keys(aliases, session.player, player_name)
-    observed = " ".join([
-        *current,
-        *(name_key(message.content) for message in session.messages[start:end] if message.in_story),
-        *(name_key(entry.text) for entry in known if entry.status == "approved"),
-    ])
-    unused = []
-    for name in sorted(other_names - current):
-        pattern = alias_pattern([name])
-        if pattern and not pattern.search(observed):
-            unused.append(name)
-    return alias_pattern(unused)
 
 
 def validate_proposal(
