@@ -58,7 +58,7 @@ def test_reply_is_streamed_and_saved(project, make_scene):
     routes = endpoints(project, Narrator("Lia alza la lanterna."))
     events = say(project, routes, scene, "Saluto Lia.")
     assert "".join(event["text"] for event in events if "text" in event) == "Lia alza la lanterna."
-    assert [message.content for message in saved(events).messages[-2:]] == ["Saluto Lia.", "Lia alza la lanterna."]
+    assert [message.content for message in saved(events).messages[-3::2]] == ["Saluto Lia.", "Lia alza la lanterna."]
 
 
 def test_regenerate_keeps_the_versions_until_the_next_turn(project, make_scene):
@@ -68,13 +68,12 @@ def test_regenerate_keeps_the_versions_until_the_next_turn(project, make_scene):
     count = len(scene.messages)
     reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count)))).messages[-1]
     assert (reply.content, reply.variants) == ("Seconda risposta.", ["Prima risposta.", "Seconda risposta."])
-    edited = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, content="Saluto Berto."))))
-    assert edited.messages[-2].content == "Saluto Berto."
-    assert edited.messages[-1].variants == ["Prima risposta.", "Seconda risposta.", "Terza risposta."]
+    again = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count))))
+    assert again.messages[-1].variants == ["Prima risposta.", "Seconda risposta.", "Terza risposta."]
     chosen = routes[("PUT", "/api/sessions/{session_id}/variant")](scene.id, VariantChoice(expected_message_count=count, index=0))
     assert chosen.messages[-1].content == "Prima risposta."
     turn = saved(say(project, routes, scene, "Proseguo."))
-    assert (turn.messages[-3].content, turn.messages[-3].variants) == ("Prima risposta.", [])
+    assert (turn.messages[-5].content, turn.messages[-5].variants) == ("Prima risposta.", [])
 
 
 def test_edit_reply_changes_the_shown_version(project, make_scene):
@@ -121,9 +120,9 @@ def test_failed_reply_leaves_the_scene_unchanged(project, make_scene):
     routes = endpoints(project, Broken())
     events = say(project, routes, scene, "Saluto Lia.")
     assert events[-1] == {"error": "The Ollama reply stopped before the end."}
-    # The player's turn stays recorded, waiting for the narrator's.
+    # The player's turn stays recorded, and the narrator's turn can be played again.
     messages = project.read(scene.id).messages
-    assert messages[:-1] == scene.messages and messages[-1].content == "Saluto Lia."
+    assert messages[:-2] == scene.messages and messages[-1].content == "Saluto Lia."
 
 
 def out_of_game_scene(project, make_scene):
@@ -153,7 +152,7 @@ def test_the_player_turn_ends_with_a_reminder_of_the_reply_length(project, make_
     provider = Recorder()
     say(project, endpoints(project, provider), scene, "Leggo al tavolo.")
 
-    expected = f"[{project.npc_name(scene, scene.played)}] Leggo al tavolo."
+    expected = f"[{project.npc_name(scene, scene.played)}] Leggo al tavolo.\n\n{prompt_text('turns.narrator', 'it')}"
     if reminded:
         expected += "\n\n" + prompt_text(f"length.reminder.narrator.{verbosity}", "it")
     assert provider.requests[0][-1]["content"] == expected

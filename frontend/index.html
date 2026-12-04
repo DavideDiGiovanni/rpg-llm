@@ -199,13 +199,22 @@
               <button class="secondary" id="turn-direction-cancel" type="button" data-i18n="common.cancel"></button>
             </div>
           </form>
+          <form class="message-editor" id="turn-write-form" hidden>
+            <textarea id="turn-write-text" rows="2" required></textarea>
+            <div class="turn-tools">
+              <button class="primary" id="turn-write-submit" type="submit"></button>
+              <button class="secondary" id="turn-write-cancel" type="button" data-i18n="common.cancel"></button>
+            </div>
+          </form>
           <div class="composer-actions">
             <div class="composer-secondary">
               <button class="secondary" id="turn-skip" type="button" data-i18n="turns.skip"></button>
               <button class="secondary" id="turn-narrator" type="button" data-i18n="turns.call_narrator"></button>
               <button class="secondary" id="turn-take" type="button" data-i18n="turns.take_turn"></button>
+              <button class="secondary" id="turn-out-of-game" type="button" hidden data-i18n="stage.out_of_game"></button>
               <button class="secondary" id="turn-entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
             </div>
+            <button class="secondary" id="turn-interpret" type="button" data-i18n="turns.interpret"></button>
             <button class="secondary" id="turn-direction" type="button" data-i18n="turns.start_with_direction"></button>
             <button class="primary" id="turn-start" type="button" data-i18n="turns.start"></button>
             <button class="secondary" id="turn-stop" type="button" hidden data-i18n="stage.stop"></button>
@@ -217,7 +226,6 @@
             <button class="composer-portrait" id="composer-portrait" type="button"></button>
             <textarea id="message" rows="2" required data-i18n-placeholder="stage.message_placeholder"></textarea>
           </div>
-          <p class="notice" id="turns-waiting" hidden data-i18n="turns.awaiting_narrator"></p>
           <div class="composer-actions">
             <div class="composer-secondary">
               <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>

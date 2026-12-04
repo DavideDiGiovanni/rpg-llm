@@ -160,11 +160,11 @@ def test_group_entrance_brings_the_characters_in_together(project, make_scene):
     player_turn(project, endpoints.__getitem__, scene.id, "Saluto tutti.")
 
     updated = Session.model_validate(drain(add(scene.id, SceneCharacters(
-        characters=["mara", "nilo"], expected_message_count=3,
+        characters=["mara", "nilo"], expected_message_count=5,
     )))[-1]["session"])
     assert updated.messages[-2].character_intros == ["mara", "nilo"]
     assert updated.messages[-2].content == "Richiesta fuori gioco: fai entrare in scena Mara e Nilo."
-    assert updated.character_starts == {"lia": 0, "viandante": 0, "berto": 0, "ugo": 0, "mara": 4, "nilo": 4}
+    assert updated.character_starts == {"lia": 0, "viandante": 0, "berto": 0, "ugo": 0, "mara": 6, "nilo": 6}
     system = narrator.requests[-1][0]["content"]
     assert "Fai entrare in scena adesso Mara e Nilo." in system and "Presentali insieme" in system
     assert "Mara: finora assente, deve entrare in scena nella prossima risposta." in system
@@ -289,9 +289,6 @@ def test_entrance_stream_saves_presence_atomically_and_can_be_regenerated(projec
     system = narrator.requests[-1][0]["content"]
     assert "Fai entrare in scena adesso Berto." in system
 
-    with pytest.raises(AppError) as changed:
-        regenerate(scene.id, Regeneration(expected_message_count=count + 2, content="Faccio entrare Berto."))
-    assert changed.value.status_code == 409
     monkeypatch.setattr("app.scenes.routes.needs_compaction", lambda *_args: True)
     updated = Session.model_validate(drain(regenerate(scene.id, Regeneration(expected_message_count=count + 2)))[-1]["session"])
     assert "Fai entrare in scena adesso Berto." in narrator.requests[-1][0]["content"]
@@ -361,7 +358,7 @@ def test_closed_scene_refuses_turns(project, make_scene):
     assert ended.session.closed
     with pytest.raises(AppError) as error:
         endpoints["/api/sessions/{session_id}/turns/write"](
-            scene.id, TurnMessage(content="Saluto Lia.", expected_message_count=len(scene.messages)),
+            scene.id, TurnMessage(content="Saluto Lia.", seat="viandante", expected_message_count=len(scene.messages)),
         )
     assert error.value.status_code == 409
     with pytest.raises(AppError) as error:

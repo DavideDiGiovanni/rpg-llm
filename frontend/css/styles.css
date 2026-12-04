@@ -1486,7 +1486,7 @@ select {
   color: var(--muted);
 }
 
-.out-of-game-tag {
+.speaker-tag {
   margin-inline-start: 0.5em;
   color: var(--muted);
   font-size: 0.85em;

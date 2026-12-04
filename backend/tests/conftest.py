@@ -47,10 +47,10 @@ def start_player_turn(project, route, scene_id, content):
     if scene.current_seat() != scene.played:
         route("/api/sessions/{session_id}/turns/move")(scene_id, TurnMove(expected_message_count=expected, action="take"))
     route("/api/sessions/{session_id}/turns/write")(
-        scene_id, TurnMessage(expected_message_count=expected, content=content),
+        scene_id, TurnMessage(expected_message_count=expected, seat=scene.played, content=content),
     )
     play = route("/api/sessions/{session_id}/turns/play")
-    return play(scene_id, TurnPlay(expected_message_count=expected + 1, narrator=True))
+    return play(scene_id, TurnPlay(expected_message_count=expected + 2, narrator=True))
 
 
 def player_turn(project, route, scene_id, content):

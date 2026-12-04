@@ -64,7 +64,7 @@ def test_rewrites_are_proposed_as_merges_with_context(project, scene):
     ])
     propose, _review = routes(project, provider)
     state = propose(scene.id)
-    assert provider.requests[0]["memories"][0]["player_message"].startswith("«Sono Milo Ferri")
+    assert provider.requests[0]["memories"][0]["previous_message"].startswith("[Viandante] «Sono Milo Ferri")
     rewrite = proposed_rewrite(state)
     assert (rewrite.text, rewrite.status, rewrite.origin) == (CLEAR, "pending", "merge")
     assert rewrite.evidence == state.entries[0].evidence

@@ -69,8 +69,9 @@ def test_compaction_updates_memories_and_world_first(project, make_scene):
     assert provider.memory_prompts
     assert all(prompt == memory_instructions("it") for prompt in provider.memory_prompts)
     assert updated.compaction is not None
-    assert read_memories(project, scene).analyzed_messages == len(scene.messages)
-    assert world.read_world(project, scene).analyzed[scene.id] == len(scene.messages)
+    # The analyses reach the player's turn, which comes before the narrator's.
+    assert read_memories(project, updated).analyzed_messages == len(scene.messages) + 2
+    assert world.read_world(project, updated).analyzed[scene.id] == len(scene.messages) + 2
 
 
 def test_short_scene_does_not_run_the_analyses(project, make_scene):

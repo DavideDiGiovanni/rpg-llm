@@ -205,40 +205,45 @@ def test_the_player_writes_on_their_turn_and_the_narrator_answers(project, turns
     player = endpoints["/api/sessions/{session_id}/turns/write"]
     play = endpoints["/api/sessions/{session_id}/turns/play"]
     with pytest.raises(AppError) as early:
-        player(turns_scene.id, TurnMessage(expected_message_count=1, content="Saluto."))
-    assert early.value.status_code == 409
+        player(turns_scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Saluto."))
+    assert early.value.key == "error.turns.seat_changed"
 
     scene = move(turns_scene.id, TurnMove(expected_message_count=1, action="take"))
     assert scene.turn_order == [NARRATOR_SEAT, PLAYED, "lia", berto]
-    scene = player(scene.id, TurnMessage(expected_message_count=1, content="Saluto la sala."))
-    assert scene.messages[-1].role == "user" and scene.current_seat() == "lia"
-    scene = move(scene.id, TurnMove(expected_message_count=2, action="skip"))
-    scene = move(scene.id, TurnMove(expected_message_count=2, action="skip"))
+    scene = player(scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Saluto la sala."))
+    request, turn = scene.messages[-2:]
+    assert request.turn_request and request.content == "Turno di Viandante."
+    assert (turn.role, turn.author, turn.written, turn.narrated) == ("assistant", PLAYED, True, True)
+    assert scene.current_seat() == "lia"
+    scene = move(scene.id, TurnMove(expected_message_count=3, action="skip"))
+    scene = move(scene.id, TurnMove(expected_message_count=3, action="skip"))
     assert scene.current_seat() == NARRATOR_SEAT
 
-    updated = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=2)))[-1]["session"])
-    assert [message.role for message in updated.messages] == ["assistant", "user", "assistant"]
+    updated = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=3)))[-1]["session"])
+    assert [message.role for message in updated.messages] == ["assistant", "user", "assistant", "user", "assistant"]
     assert updated.messages[-1].author is None
     assert updated.current_seat() == PLAYED
     narrator = players.requests[0]
     assert "# Scena a turni" in narrator[0]["content"]
-    assert narrator[-1] == {"role": "user", "content": f"[{"Viandante"}] Saluto la sala."}
+    assert narrator[-1] == {
+        "role": "user", "content": f"[Viandante] Saluto la sala.\n\n{prompt_text('turns.narrator', 'it')}",
+    }
 
 
-def test_a_message_waiting_for_the_narrator_blocks_a_second_one(project, turns_scene):
+def test_the_player_writes_again_without_waiting_for_the_others(project, turns_scene):
     endpoints = routes(project)
     move = endpoints["/api/sessions/{session_id}/turns/move"]
     player = endpoints["/api/sessions/{session_id}/turns/write"]
     scene = move(turns_scene.id, TurnMove(expected_message_count=1, action="take"))
-    scene = player(scene.id, TurnMessage(expected_message_count=1, content="Saluto."))
+    scene = player(scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Saluto."))
     # Lia, Berto and the narrator, then the player again.
     for _seat in range(3):
-        scene = move(scene.id, TurnMove(expected_message_count=2, action="skip"))
+        scene = move(scene.id, TurnMove(expected_message_count=3, action="skip"))
     assert scene.current_seat() == PLAYED
-    with pytest.raises(AppError) as waiting:
-        player(scene.id, TurnMessage(expected_message_count=2, content="Ancora."))
-    assert waiting.value.status_code == 409
-    assert move(scene.id, TurnMove(expected_message_count=2, action="skip")).current_seat() == "lia"
+
+    scene = player(scene.id, TurnMessage(expected_message_count=3, seat=PLAYED, content="Ancora."))
+
+    assert [message.content for message in scene.messages[-3:]] == ["Saluto.", "Turno di Viandante.", "Ancora."]
 
 
 def test_a_regenerated_turn_can_leave_the_scene(project, turns_scene):
@@ -299,16 +304,16 @@ def test_deleting_an_npc_turn_gives_the_turn_back_to_it(project, turns_scene, be
     assert opening.value.status_code == 409
 
 
-def test_deleting_the_players_waiting_message(project, turns_scene):
+def test_deleting_the_players_turn_gives_it_back(project, turns_scene):
     endpoints = routes(project)
     move = endpoints["/api/sessions/{session_id}/turns/move"]
     scene = move(turns_scene.id, TurnMove(expected_message_count=1, action="take"))
     scene = endpoints["/api/sessions/{session_id}/turns/write"](
-        scene.id, TurnMessage(expected_message_count=1, content="Saluto."),
+        scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Saluto."),
     )
-    scene = move(scene.id, TurnMove(expected_message_count=2, action="skip"))
+    scene = move(scene.id, TurnMove(expected_message_count=3, action="skip"))
 
-    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=2))
+    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=3))
 
     assert len(updated.messages) == 1 and updated.current_seat() == PLAYED
 
@@ -321,21 +326,44 @@ def test_deleting_the_entrance_of_the_character_played_keeps_their_seat(project,
     endpoints = routes(project)
     scene = endpoints["/api/sessions/{session_id}/turns/move"](scene.id, TurnMove(expected_message_count=1, action="take"))
     scene = endpoints["/api/sessions/{session_id}/turns/write"](
-        scene.id, TurnMessage(expected_message_count=1, content="Entro dalla porta."),
+        scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Entro dalla porta."),
     )
-    assert scene.messages[-1].author == PLAYED and scene.character_starts[PLAYED] == 1
+    assert scene.messages[-1].author == PLAYED and scene.character_starts[PLAYED] == 2
 
-    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=2))
+    updated = endpoints["/api/sessions/{session_id}/last-message/delete"](scene.id, MessageDeletion(expected_message_count=3))
 
     assert PLAYED not in updated.characters and updated.current_seat() == PLAYED
 
 
-def test_only_the_character_played_writes_their_turn(project, turns_scene):
-    with pytest.raises(AppError) as error:
-        routes(project)["/api/sessions/{session_id}/turns/write"](
-            turns_scene.id, TurnMessage(expected_message_count=1, content="Saluto."),
-        )
-    assert error.value.status_code == 409
+def test_the_player_interprets_the_turn_of_an_npc_and_of_the_narrator(project, turns_scene, berto):
+    players = Players("«Buonasera.»")
+    endpoints = routes(project, players)
+    write_turn = endpoints["/api/sessions/{session_id}/turns/write"]
+    assert turns_scene.current_seat() == "lia"
+    with pytest.raises(AppError) as other:
+        write_turn(turns_scene.id, TurnMessage(expected_message_count=1, seat=berto, content="Salve."))
+    assert other.value.key == "error.turns.seat_changed"
+
+    scene = write_turn(turns_scene.id, TurnMessage(expected_message_count=1, seat="lia", content="«Chi va là?»"))
+    request, turn = scene.messages[-2:]
+    assert request.turn_request and request.content == "Turno di Lia."
+    assert (turn.role, turn.author, turn.written) == ("assistant", "lia", True)
+    assert scene.current_seat() == berto
+    with pytest.raises(AppError) as regenerate:
+        endpoints["/api/sessions/{session_id}/regenerate"](scene.id, Regeneration(expected_message_count=3))
+    assert regenerate.value.key == "error.turns.written"
+
+    updated = Session.model_validate(drain(endpoints["/api/sessions/{session_id}/turns/play"](
+        scene.id, TurnPlay(expected_message_count=3),
+    ))[-1]["session"])
+    assert players.requests[0][-1]["content"].startswith("[Lia] «Chi va là?»\n\n")
+    assert updated.current_seat() == PLAYED
+    routes(project)["/api/sessions/{session_id}/turns/move"](scene.id, TurnMove(expected_message_count=5, action="skip"))
+
+    scene = write_turn(updated.id, TurnMessage(expected_message_count=5, seat=NARRATOR_SEAT, content="*Piove.*"))
+    request, turn = scene.messages[-2:]
+    assert request.content == prompt_text("turns.narrator", "it")
+    assert (turn.role, turn.author, turn.written) == ("assistant", None, True)
 
 
 def test_an_npc_tells_its_own_exit_after_the_players_message(project, turns_scene, berto):
@@ -344,17 +372,17 @@ def test_an_npc_tells_its_own_exit_after_the_players_message(project, turns_scen
     move = endpoints["/api/sessions/{session_id}/turns/move"]
     scene = move(turns_scene.id, TurnMove(expected_message_count=1, action="take"))
     scene = endpoints["/api/sessions/{session_id}/turns/write"](
-        scene.id, TurnMessage(expected_message_count=1, content="Saluto Lia."),
+        scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Saluto Lia."),
     )
     exit_scene = endpoints["/api/sessions/{session_id}/characters/{character}/exit"]
 
     updated = Session.model_validate(drain(exit_scene(
-        scene.id, "lia", SceneExit(expected_message_count=2, own_turn=True),
+        scene.id, "lia", SceneExit(expected_message_count=3, own_turn=True),
     ))[-1]["session"])
 
-    assert [message.role for message in updated.messages] == ["assistant", "user", "assistant"]
+    assert [message.role for message in updated.messages] == ["assistant", "user", "assistant", "user", "assistant"]
     assert updated.messages[-1].author == "lia" and not updated.messages[-1].passed
-    assert updated.character_exits == {"lia": 3}
+    assert updated.character_exits == {"lia": 5}
     assert updated.current_seat() == berto and "lia" not in updated.turn_order
     assert "In questo turno lasci la scena" in players.requests[0][-1]["content"]
 
@@ -517,11 +545,11 @@ def narrator_system(project, scene):
     move = endpoints["/api/sessions/{session_id}/turns/move"]
     scene = move(scene.id, TurnMove(expected_message_count=1, action="take"))
     scene = endpoints["/api/sessions/{session_id}/turns/write"](
-        scene.id, TurnMessage(expected_message_count=1, content="Saluto la sala."),
+        scene.id, TurnMessage(expected_message_count=1, seat=PLAYED, content="Saluto la sala."),
     )
-    move(scene.id, TurnMove(expected_message_count=2, action="skip"))
-    move(scene.id, TurnMove(expected_message_count=2, action="skip"))
-    drain(endpoints["/api/sessions/{session_id}/turns/play"](scene.id, TurnPlay(expected_message_count=2)))
+    move(scene.id, TurnMove(expected_message_count=3, action="skip"))
+    move(scene.id, TurnMove(expected_message_count=3, action="skip"))
+    drain(endpoints["/api/sessions/{session_id}/turns/play"](scene.id, TurnPlay(expected_message_count=3)))
     return players.requests[0][0]["content"]
 
 
@@ -636,10 +664,10 @@ def test_the_player_character_can_enter_the_scene_later(project, campaign, berto
 
     move(scene.id, TurnMove(expected_message_count=3, action="take"))
     scene = endpoints["/api/sessions/{session_id}/turns/write"](
-        scene.id, TurnMessage(expected_message_count=3, content="Entro dalla porta."),
+        scene.id, TurnMessage(expected_message_count=3, seat=PLAYED, content="Entro dalla porta."),
     )
-    assert scene.character_starts[PLAYED] == 3 and PLAYED in scene.present_characters()
-    assert "- " + player + ": è presente dal messaggio 4" in project.prompt(scene, "it")
+    assert scene.character_starts[PLAYED] == 4 and PLAYED in scene.present_characters()
+    assert "- " + player + ": è presente dal messaggio 5" in project.prompt(scene, "it")
 
 
 @pytest.mark.usefixtures("cards")
@@ -698,7 +726,7 @@ def narrator_scene(project, campaign, berto):
 
 def write(project, scene, content, provider=None):
     return routes(project, provider)["/api/sessions/{session_id}/turns/write"](
-        scene.id, TurnMessage(expected_message_count=len(scene.messages), content=content),
+        scene.id, TurnMessage(expected_message_count=len(scene.messages), seat=scene.current_seat(), content=content),
     )
 
 
@@ -746,12 +774,14 @@ def test_the_narrators_model_never_replies_when_the_narrator_is_played(project, 
             scene.id, SceneCharacters(characters=[ada], expected_message_count=1)),
         lambda: endpoints["/api/sessions/{session_id}/characters/{character}/exit"](
             scene.id, "lia", SceneExit(expected_message_count=1)),
-        lambda: endpoints["/api/sessions/{session_id}/regenerate"](scene.id, Regeneration(expected_message_count=1)),
     ]
     for call in refused:
         with pytest.raises(AppError) as error:
             call()
         assert error.value.key == "error.turns.narrator_played"
+    with pytest.raises(AppError) as regenerate:
+        endpoints["/api/sessions/{session_id}/regenerate"](scene.id, Regeneration(expected_message_count=1))
+    assert regenerate.value.key == "error.turns.written"
     left = endpoints["/api/sessions/{session_id}/characters/{character}/exit"](
         scene.id, "lia", SceneExit(expected_message_count=1, message=0))
     assert left.character_exits == {"lia": 1}

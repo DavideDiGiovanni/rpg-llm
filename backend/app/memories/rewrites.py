@@ -45,23 +45,28 @@ class RewriteAnalysis(BaseModel):
 REWRITE_SCHEMA = RewriteAnalysis.model_json_schema()
 
 
-def player_context(
+def previous_context(
     scenes: dict[str, Session | None], project: Project, entry: MemoryEntry, character: Slug | None,
 ) -> str:
-    """The player's message before the cited narrator message, which often says who spoke."""
+    """The story message before the cited one, labelled with its author: it often says who spoke."""
     if entry.session not in scenes:
         try:
             scenes[entry.session] = project.read(entry.session)
         except (OSError, ProjectDataError):
             scenes[entry.session] = None
     scene = scenes[entry.session]
-    index = entry.evidence[0].message_number - 2
-    if scene is None or not 0 <= index < len(scene.messages):
+    cited = entry.evidence[0].message_number - 1
+    if scene is None or not 0 < cited <= len(scene.messages):
         return ""
-    if character is not None and index < scene.character_starts.get(character, 0):
+    first = scene.character_starts.get(character, 0) if character is not None else 0
+    index = next((index for index in range(cited - 1, first - 1, -1) if scene.messages[index].in_story), None)
+    if index is None:
         return ""
     message = scene.messages[index]
-    return message.content[:CONTEXT_CHARACTERS] if message.role == "user" and message.in_story else ""
+    content = message.content[:CONTEXT_CHARACTERS]
+    if message.author:
+        return f"[{project.scene_authors(scene).get(message.author, message.author)}] {content}"
+    return content
 
 
 def rewrite_messages(
@@ -81,7 +86,7 @@ def rewrite_messages(
         "memories": [
             {"number": number, "text": entry.text, "source": entry.source,
              "quote": entry.evidence[0].quote,
-             "player_message": player_context(scenes, project, entry, character)}
+             "previous_message": previous_context(scenes, project, entry, character)}
             for number, entry in enumerate(candidates, start=1)
         ],
     }

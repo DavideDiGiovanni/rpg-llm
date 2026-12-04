@@ -263,7 +263,7 @@ function updateControls() {
   byId("pass-time").hidden = !selectedCampaign() || hasOpenScene(state.sessions, campaignField.value);
   byId("retry").disabled = busy();
   byId("message").readOnly = busy();
-  byId("send").disabled = busy() || !byId("message").value.trim() || awaitingNarrator(state.scene);
+  byId("send").disabled = busy() || !byId("message").value.trim();
   byId("pass-turn").disabled = busy();
   byId("out-of-game").disabled = byId("send").disabled;
   turns.setDisabled(busy());
@@ -715,7 +715,7 @@ function addTurnTools(list) {
     return;
   }
   if (user?.role !== "user" || reply?.role !== "assistant") {
-    // A message without a reply, such as the player's turn waiting for the others in a scene in turns.
+    // A message without a reply, such as the opening of the scene.
     if (deletion.length) list.lastElementChild?.append(tools(deletion));
     return;
   }
@@ -747,17 +747,11 @@ function addTurnTools(list) {
     // An out-of-game answer and an NPC's pass can only be asked again.
     ...(reply.out_of_game || reply.passed ? [] : [
       [t("turn.regenerate_with_direction"), () => editMessage(replyItem, "", t("turn.regenerate"),
-        (direction) => regenerate(null, direction), { placeholder: t("turn.direction_placeholder"), keepText: true })],
+        (direction) => regenerate(direction), { placeholder: t("turn.direction_placeholder"), keepText: true })],
       [t("common.edit"), () => editMessage(replyItem, reply.content, t("common.save"), (content) => saveReply(content))],
     ]),
     ...deletion,
   ]));
-  if (visibleMessage(user) && !user.out_of_game) {
-    const userItem = replyItem.previousElementSibling;
-    userItem.append(tools([
-      [t("common.edit"), () => editMessage(userItem, user.content, t("turn.save_and_regenerate"), (content) => regenerate(content))],
-    ]));
-  }
 }
 
 /** Replace the text of a message with a field to correct it, or add the field under the text with keepText. */
@@ -867,11 +861,6 @@ function setWriting(writing) {
   byId("turn-start").hidden = writing;
 }
 
-/** Whether, in a scene in turns, the player's last message still waits for the turns that answer it. */
-function awaitingNarrator(scene) {
-  return currentSeat(scene) !== null && scene.messages.at(-1)?.role === "user";
-}
-
 function showReplyScene(scene, previous, character = null) {
   showScene(scene, { collapseTools: false, character });
   void loadLastTurn(scene);
@@ -882,14 +871,13 @@ function showReplyScene(scene, previous, character = null) {
   }
 }
 
-function regenerate(content = null, direction = null) {
+function regenerate(direction = null) {
   const scene = state.scene;
   const path = `/api/sessions/${encodeURIComponent(scene.id)}/regenerate`;
   const messages = scene.messages.slice(0, -1);
-  if (content) messages[messages.length - 1] = { ...messages.at(-1), content, opening_pass: false };
   perform(t("turn.regenerating"), async () => {
     try {
-      const updated = await narrate(path, { expected_message_count: scene.messages.length, content, direction }, messages, {
+      const updated = await narrate(path, { expected_message_count: scene.messages.length, direction }, messages, {
         discardOnStop: Boolean(messages.at(-1)?.character_intros?.length), author: scene.messages.at(-1).author,
       });
       if (updated) showReplyScene(updated, scene);
@@ -958,7 +946,6 @@ function renderScene(visibleMessages = state.scene.messages) {
   const panelShown = turns.render(scene);
   byId("turn").hidden = scene.closed || panelShown;
   followTurn(scene);
-  byId("turns-waiting").hidden = !awaitingNarrator(scene);
   if (entranceScene !== scene.id) {
     entranceScene = scene.id;
     closeEntrance();
@@ -971,7 +958,6 @@ function renderScene(visibleMessages = state.scene.messages) {
     || (narratorPlayed && !scene.messages.length);
   // Out of game asks the narrator's model, which does not play when the player is the narrator.
   byId("out-of-game").hidden = narratorPlayed;
-  // An entrance can also wait for the narrator's turn that answers the player's message.
   const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
   byId("turn-entrance").hidden = !canBringIn;
@@ -1005,12 +991,13 @@ function renderScene(visibleMessages = state.scene.messages) {
     } else speaker.textContent = t("stage.narrator");
     const body = document.createElement("p");
     body.className = "message-body";
-    if (message.out_of_game) {
-      item.dataset.outOfGame = "";
-      const tag = document.createElement("span");
-      tag.className = "out-of-game-tag";
-      tag.textContent = t("stage.out_of_game");
-      speaker.append(tag);
+    const tag = message.out_of_game ? "stage.out_of_game" : interpreted(scene, message) ? "stage.interpreted" : null;
+    if (message.out_of_game) item.dataset.outOfGame = "";
+    if (tag) {
+      const element = document.createElement("span");
+      element.className = "speaker-tag";
+      element.textContent = t(tag);
+      speaker.append(element);
     }
     putText(body, content);
     item.append(speaker, body);
@@ -1311,12 +1298,11 @@ let entranceScene = null;
 
 function updateEntranceControls() {
   const unavailable = busy() || !entrance.ids().length;
-  // A player's message waiting for a reply can still bring the entrance with the narrator's turn.
   byId("introduce-characters").disabled = unavailable;
   // Whoever plays the narrator has the newcomer tell their own entrance, or writes it and marks them present.
   byId("introduce-characters").hidden = state.scene?.played === NARRATOR_SEAT;
-  // A character tells their own entrance alone, after the last reply.
-  byId("own-entrance").disabled = busy() || entrance.ids().length !== 1 || awaitingNarrator(state.scene);
+  // A character tells their own entrance alone.
+  byId("own-entrance").disabled = busy() || entrance.ids().length !== 1;
   byId("mark-present-characters").disabled = unavailable;
 }
 
@@ -1504,12 +1490,9 @@ byId("introduce-characters").addEventListener("click", () => {
   const characters = entrance.ids();
   if (!scene || scene.closed || !characters.length) return;
   closeEntrance();
-  if (scene.messages.at(-1)?.role !== "assistant") {
-    // The narrator answers the player's waiting message now, bringing the newcomers in.
-    playSceneTurn(true, null, characters);
-    return;
-  }
-  addCharacters(scene, { characters, expected_message_count: scene.messages.length });
+  // On the narrator's turn the newcomers come with it; on another one the narrator tells their entrance at once.
+  if (currentSeat(scene) === NARRATOR_SEAT) playSceneTurn(false, null, characters);
+  else addCharacters(scene, { characters, expected_message_count: scene.messages.length });
 });
 byId("own-exit").addEventListener("click", () => {
   const scene = state.scene;
@@ -1719,22 +1702,35 @@ byId("message").addEventListener("keydown", (event) => {
 function sendPlayerTurn(kind = "story") {
   const scene = state.scene;
   const message = byId("message");
-  const draft = message.value;
-  const content = draft.trim();
+  const content = message.value.trim();
   if (!scene || (kind !== "pass" && !content)) return;
-  if (kind !== "out_of_game") {
-    // A passed turn leaves the text in the input box for the player's next turn.
-    playPlayerTurn(scene, kind === "pass" ? null : content);
-    return;
+  // A passed turn leaves the text in the input box for the player's next turn.
+  if (kind === "pass") moveSceneTurn("skip", t("turns.passing"));
+  else if (kind === "out_of_game") void askOutOfGame(scene, message, true);
+  else {
+    void writeTurn(scene, content, () => {
+      message.value = "";
+      state.drafts.delete(scene.id);
+    });
   }
+}
+
+/**
+ * Ask the narrator the text of a field out of game, and resolve whether the answer came. The field is emptied while
+ * the narrator answers and gets its text back on failure; keepDraft also keeps it among the scene's drafts.
+ */
+async function askOutOfGame(scene, field, keepDraft = false) {
+  const draft = field.value;
+  const content = draft.trim();
   const pending = { role: "user", content, out_of_game: true };
   const progress = t(state.nearThreshold ? "turn.compacting" : "turn.answering_out_of_game");
-  perform(progress, async () => {
-    message.value = "";
+  let answered = false;
+  await perform(progress, async () => {
+    field.value = "";
     const path = `/api/sessions/${encodeURIComponent(scene.id)}`;
     const restoreDraft = () => {
-      state.drafts.set(scene.id, draft);
-      message.value = draft;
+      if (keepDraft) state.drafts.set(scene.id, draft);
+      field.value = draft;
       renderScene();
     };
     let updated;
@@ -1752,26 +1748,38 @@ function sendPlayerTurn(kind = "story") {
       restoreDraft();
       return;
     }
-    state.drafts.delete(scene.id);
+    answered = true;
+    if (keepDraft) state.drafts.delete(scene.id);
     showReplyScene(updated, scene);
   });
+  return answered;
 }
 
-/** Record the turn the player writes for the character played, or skip it when content is null. */
-function playPlayerTurn(scene, content) {
-  const path = `/api/sessions/${encodeURIComponent(scene.id)}/turns`;
-  const expected = { expected_message_count: scene.messages.length };
-  perform(t(content === null ? "turns.passing" : "turns.saving"), async () => {
-    const updated = content === null
-      ? await api(`${path}/move`, { ...expected, action: "skip" })
-      : await api(`${path}/write`, { ...expected, content });
-    if (content !== null) {
-      byId("message").value = "";
-      state.drafts.delete(scene.id);
+/**
+ * Record the turn the player writes for the seat whose turn it is, the one played or another one interpreted, and
+ * resolve whether it was saved; onSaved runs before the scene is drawn again.
+ */
+async function writeTurn(scene, content, onSaved = () => {}) {
+  const path = `/api/sessions/${encodeURIComponent(scene.id)}`;
+  let saved = false;
+  await perform(t("turns.saving"), async () => {
+    let updated;
+    try {
+      updated = await api(`${path}/turns/write`, {
+        expected_message_count: scene.messages.length, seat: currentSeat(scene), content,
+      });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) throw error;
+      // Someone else changed the scene or the turn: show it as it is now.
+      showScene(await api(path), { collapseTools: false });
+      throw error;
     }
+    saved = true;
+    onSaved();
     showScene(updated, { collapseTools: false });
     void loadLastTurn(updated);
   });
+  return saved;
 }
 
 /** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction and
@@ -1800,9 +1808,9 @@ function playSceneTurn(callNarrator, direction = null, entering = []) {
   });
 }
 
-function moveSceneTurn(action) {
+function moveSceneTurn(action, progress = "") {
   const scene = state.scene;
-  perform("", async () => {
+  perform(progress, async () => {
     const updated = await api(`/api/sessions/${encodeURIComponent(scene.id)}/turns/move`, {
       expected_message_count: scene.messages.length, action,
     });
@@ -1823,6 +1831,8 @@ const turns = setupTurns({
   avatar,
   onPlay: playSceneTurn,
   onMove: moveSceneTurn,
+  onWrite: (content) => writeTurn(state.scene, content),
+  onOutOfGame: (field) => askOutOfGame(state.scene, field),
   onImage: () => {
     if (state.scene && byId("stop").hidden && !byId("messages").querySelector(".message-editor")) renderScene();
   },

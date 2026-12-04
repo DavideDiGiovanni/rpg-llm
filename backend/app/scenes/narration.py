@@ -101,9 +101,6 @@ def delete_last(session: Session) -> None:
         if end > start:
             session.cancel_exit(character)
     del session.messages[start:]
-    if session.messages and session.messages[-1].role == "user":
-        # A player's turn that brought NPCs in waits again for its reply, without them.
-        session.messages[-1].character_intros = []
     first = removed[0]
     if session.turn_order is None or first.out_of_game or (first.opening_pass and not first.turn_request):
         return
