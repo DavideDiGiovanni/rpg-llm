@@ -88,7 +88,9 @@ def test_checkpoint_copies_the_campaign_state(project, make_scene):
     assert checkpoint.message_count == 3 and checkpoint.scenes == [scene.id]
     assert list_checkpoints(project, project.campaign(scene.campaign)) == [checkpoint]
     folder = project.campaign_dir(scene.world, scene.campaign) / "checkpoints" / checkpoint.id
-    assert {path.name for path in folder.iterdir()} == {"campaign.json", "characters", "scene.json", "checkpoint.json"}
+    assert {path.name for path in folder.iterdir()} == {
+        "campaign.json", "world.md", "characters", "locations", "scene.json", "checkpoint.json",
+    }
     assert (folder / "characters" / "lia" / "memories.json").is_file()
 
 

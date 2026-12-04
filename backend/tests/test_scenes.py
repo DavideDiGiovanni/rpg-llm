@@ -411,7 +411,7 @@ def test_narrator_adapts_opening_before_first_action_and_weather_survives_loadin
         endpoints["/api/sessions"](selection)
     assert project.summaries() == [] and list_checkpoints(project, created) == []
 
-    opening = project.location_dir(campaign.world).joinpath("valdombra", "opening.md").read_text().strip()
+    opening = project.location_dir(campaign.cards).joinpath("valdombra", "opening.md").read_text().strip()
     scene = endpoints["/api/sessions"](selection)
     system, base = narrator.requests[-1]
     assert scene.weather == created.weather(day)

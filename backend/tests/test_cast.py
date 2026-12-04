@@ -17,15 +17,15 @@ pytestmark = pytest.mark.usefixtures("italian")
 def routes(project):
     return {
         route.path: route.endpoint
-        for router in (cast_router(project), portraits_router(project, "characters"))
+        for router in (cast_router(project), portraits_router(project, "characters", "campaigns"))
         for route in router.routes
         if "GET" in route.methods
     }
 
 
 @pytest.fixture
-def portrait(project):
-    folder = project.cast_dir(CardSource("mondo-senza-nome")) / "lia" / "images"
+def portrait(project, campaign):
+    folder = project.cast_dir(campaign.cards) / "lia" / "images"
     folder.mkdir()
     Image.new("RGB", (800, 600), "red").save(folder / "lia.png")
     return folder / "lia.png"
@@ -51,7 +51,7 @@ def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene,
     lia = next(member for member in cast if member.id == "lia")
     assert (lia.name, lia.scenes, lia.memories) == ("Lia", 1, 2)
     assert lia.intro.startswith("Lia è una guardia di Valdombra")
-    assert lia.thumbnail == "/api/worlds/mondo-senza-nome/characters/lia/portraits/lia.png/thumbnail"
+    assert lia.thumbnail == f"/api/campaigns/{campaign.id}/characters/lia/portraits/lia.png/thumbnail"
     assert next(member for member in cast if member.id == "berto").scenes == 1
     assert endpoints["/api/campaigns/{campaign_id}/characters/{character}"](campaign.id, "berto").scenes == 1
 
@@ -68,14 +68,14 @@ def test_sheet_shows_the_profile_in_force(project, campaign, make_scene):
     assert sheet.thumbnail is None
 
 
-def test_thumbnail_is_cached_and_rebuilt_when_the_portrait_changes(project, portrait):
-    show = routes(project)["/api/worlds/{place}/characters/{slug}/portraits/{name}/thumbnail"]
-    first = show("mondo-senza-nome", "lia", "lia.png").path
+def test_thumbnail_is_cached_and_rebuilt_when_the_portrait_changes(project, campaign, portrait):
+    show = routes(project)["/api/campaigns/{place}/characters/{slug}/portraits/{name}/thumbnail"]
+    first = show(campaign.id, "lia", "lia.png").path
     with Image.open(first) as image:
         assert max(image.size) == 160
-    assert show("mondo-senza-nome", "lia", "lia.png").path == first
+    assert show(campaign.id, "lia", "lia.png").path == first
     Image.new("RGB", (300, 900), "blue").save(portrait)
-    second = show("mondo-senza-nome", "lia", "lia.png").path
+    second = show(campaign.id, "lia", "lia.png").path
     assert second != first
     assert [path.name for path in second.parent.iterdir()] == [second.name]
 
@@ -88,8 +88,8 @@ def all_routes(project):
     }
 
 
-def add_location(project, name):
-    project.create_location("mondo-senza-nome", None, f"# {name}\n\n{name} è un posto.", None)
+def add_location(project, places, name):
+    project.create_location(places, None, f"# {name}\n\n{name} è un posto.", None)
 
 
 def test_locations_list_scenes_and_opening(project, campaign, make_scene):
@@ -107,7 +107,7 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     city = "Città alta"
     castle = f"{city}/castello-reale"
     garden = f"{castle}/giardino"
-    locations = project.location_dir(campaign.world)
+    locations = project.location_dir(campaign.cards)
     folder = locations / garden
     folder.mkdir(parents=True)
     (locations / city / "card.md").write_text("# Città alta\n\nLe mura dominano la vallata.", encoding="utf-8")
@@ -124,15 +124,15 @@ def test_nested_locations_include_description_only_and_playable_branches(project
         "\n\n### Città alta\n\nLe mura dominano la vallata.\n\n### Castello reale\n\nLe torri sono di pietra."
     ) in prompt
     assert "Il ponte levatoio scende" not in prompt
-    assert {entry.id: entry.selectable for entry in project.worlds()[0].locations} == {
+    assert {entry.id: entry.selectable for entry in project.locations(campaign.cards)} == {
         "valdombra": True, city: False, castle: True, garden: True,
     }
 
     endpoints = all_routes(project)
     list_places = endpoints[("GET", "/api/campaigns/{campaign_id}/locations")]
-    order = endpoints[("PUT", "/api/worlds/{world}/locations/order")]
+    order = endpoints[("PUT", "/api/campaigns/{campaign_id}/locations/order")]
     ids = ["valdombra", city, castle, garden]
-    assert [entry.id for entry in order(campaign.world, NewLocationOrder(ids=ids))] == ids
+    assert [entry.id for entry in order(campaign.id, NewLocationOrder(ids=ids))] == ids
     valdombra, city_entry, castle_entry, garden_entry = list_places(campaign.id)
     assert valdombra.ancestors == []
     assert not city_entry.selectable and city_entry.description == "Le mura dominano la vallata."
@@ -151,22 +151,24 @@ def test_nested_locations_include_description_only_and_playable_branches(project
     assert "\n\n## Giardino\n\n" in project.prompt(project.read(scene.id), "it")
 
 
-def test_saved_order_comes_first_and_new_entries_follow_by_name(project):
+def test_saved_order_comes_first_and_new_entries_follow_by_name(project, campaign):
     for name in ("Borgo", "Abbazia"):
-        add_location(project, name)
-    order = all_routes(project)[("PUT", "/api/worlds/{world}/locations/order")]
-    saved = order("mondo-senza-nome", NewLocationOrder(ids=["valdombra", "borgo", "abbazia"]))
+        add_location(project, campaign.cards, name)
+    order = all_routes(project)[("PUT", "/api/campaigns/{campaign_id}/locations/order")]
+    saved = order(campaign.id, NewLocationOrder(ids=["valdombra", "borgo", "abbazia"]))
     assert [entry.id for entry in saved] == ["valdombra", "borgo", "abbazia"]
-    add_location(project, "Castello")
-    assert [entry.id for entry in project.locations("mondo-senza-nome")] == ["valdombra", "borgo", "abbazia", "castello"]
+    add_location(project, campaign.cards, "Castello")
+    assert [entry.id for entry in project.locations(campaign.cards)] == ["valdombra", "borgo", "abbazia", "castello"]
+    assert [entry.id for entry in project.locations(CardSource(campaign.world))] == ["valdombra"]
 
 
-def test_order_must_list_every_entry_once(project):
-    order = all_routes(project)[("PUT", "/api/worlds/{world}/characters/order")]
+def test_order_must_list_every_entry_once(project, campaign):
+    order = all_routes(project)[("PUT", "/api/campaigns/{campaign_id}/characters/order")]
     with pytest.raises(AppError) as error:
-        order("mondo-senza-nome", NewOrder(ids=["lia", "lia"]))
+        order(campaign.id, NewOrder(ids=["lia", "lia"]))
     assert error.value.status_code == 422
-    assert [entry.id for entry in order("mondo-senza-nome", NewOrder(ids=["viandante", "lia"]))] == ["viandante", "lia"]
+    assert [entry.id for entry in order(campaign.id, NewOrder(ids=["viandante", "lia"]))] == ["viandante", "lia"]
+    assert [entry.id for entry in project.cast(campaign.cards)] == ["viandante", "lia"]
 
 
 def app_routes(project):
@@ -178,7 +180,7 @@ def app_routes(project):
 
 def test_the_campaign_keeps_whom_to_play_until_changed_and_not_while_a_scene_is_open(project, campaign, make_scene):
     choose = app_routes(project)[("PUT", "/api/campaigns/{campaign_id}/played")]
-    project.create_cast_card(CardSource("mondo-senza-nome"), "# Ada\n\nUna mercante di Pianbosco.")
+    project.create_cast_card(campaign.cards, "# Ada\n\nUna mercante di Pianbosco.")
     assert project.campaign(campaign.id).played is None
     assert choose(campaign.id, PlayedChoice(played="ada")).played == "ada"
     assert project.campaign(campaign.id).played == "ada"
@@ -220,20 +222,20 @@ def test_a_scene_played_as_the_narrator_opens_without_a_presentation(project, ca
         adapt_opening,
     )
     assert (scene.messages, scene.characters, scene.current_seat()) == ([], ["lia"], NARRATOR_SEAT)
-    assert scene.opening_notes.location == project.location_opening(campaign.world, "valdombra")
+    assert scene.opening_notes.location == project.location_opening(campaign.cards, "valdombra")
     assert scene.opening_notes.actions == []
 
 
 def test_locations_have_galleries_whose_folder_is_not_a_location(project, campaign):
     castle = "Città alta/castello"
-    folder = project.location_dir(campaign.world) / castle
+    folder = project.location_dir(campaign.cards) / castle
     (folder / "images").mkdir(parents=True)
     (folder / "card.md").write_text("# Castello\n\nLe torri sono di pietra.", encoding="utf-8")
     (folder / "opening.md").write_text("*Il ponte levatoio scende.*", encoding="utf-8")
     Image.new("RGB", (800, 600), "green").save(folder / "images" / "torri.png")
-    assert all("images" not in entry.id for entry in project.location_folders(campaign.world))
+    assert all("images" not in entry.id for entry in project.location_folders(campaign.cards))
 
-    url = "/api/worlds/mondo-senza-nome/locations/Citt%C3%A0%20alta/castello/portraits/torri.png"
+    url = f"/api/campaigns/{campaign.id}/locations/Citt%C3%A0%20alta/castello/portraits/torri.png"
     endpoints = all_routes(project)
     places = endpoints[("GET", "/api/campaigns/{campaign_id}/locations")](campaign.id)
     assert next(place for place in places if place.id == castle).thumbnail == f"{url}/thumbnail"
@@ -241,16 +243,17 @@ def test_locations_have_galleries_whose_folder_is_not_a_location(project, campai
     assert (sheet.gallery.primary, [image.url for image in sheet.gallery.images]) == ("torri.png", [url])
 
     gallery = {
-        route.path: route.endpoint for route in portraits_router(project, "locations").routes if "GET" in route.methods
-    }["/api/worlds/{place}/locations/{slug:path}/portraits"]
-    assert gallery(campaign.world, castle).primary == "torri.png"
+        route.path: route.endpoint
+        for route in portraits_router(project, "locations", "campaigns").routes if "GET" in route.methods
+    }["/api/campaigns/{place}/locations/{slug:path}/portraits"]
+    assert gallery(campaign.id, castle).primary == "torri.png"
     for missing in ("Città alta", f"{castle}/images"):
         with pytest.raises(AppError) as error:
-            gallery(campaign.world, missing)
+            gallery(campaign.id, missing)
         assert error.value.status_code == 404
 
 
 def test_a_location_cannot_be_called_images(project):
     with pytest.raises(ProjectDataError) as error:
-        add_location(project, "Images")
+        add_location(project, CardSource("mondo-senza-nome"), "Images")
     assert error.value.key == "error.card.reserved_name"

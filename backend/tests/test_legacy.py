@@ -132,7 +132,7 @@ Ha servito il conte.
 
 
 def add_inn(project):
-    inn = project.location_dir("mondo-senza-nome") / "valdombra" / "locanda"
+    inn = project.location_dir(CardSource("mondo-senza-nome")) / "valdombra" / "locanda"
     inn.mkdir()
     (inn / "card.md").write_text("# Locanda\n\nUna locanda.", encoding="utf-8")
 

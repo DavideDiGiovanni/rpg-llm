@@ -241,8 +241,8 @@ class WorldCards:
         self.cards = cards or CardSource(world)
         # The language of the body headings of a new card and of the template's guidance.
         self.language = language
-        project.world_card(world)
-        self.folders = {folder.id: folder for folder in project.location_folders(world)}
+        project.world_card(self.cards)
+        self.folders = {folder.id: folder for folder in project.location_folders(self.cards)}
         self.titles: dict[str, str] = {entry.id: entry.name for entry in project.cast(self.cards)}
         keys: dict[str, list[CardLink]] = {}
         for slug, title in self.titles.items():
@@ -299,27 +299,27 @@ class WorldCards:
         return PublicForm(home=data.home if data.home in self.folders else None, fame=fame)
 
     def read_location(self, location: LocationId) -> LocationForm:
-        folder = self.project.location_dir(self.world) / location
+        folder = self.project.location_dir(self.cards) / location
         card = folder / CARD_FILE
         title, body = "", ""
         if card.is_file():
             heading = FIRST_HEADING.search(text := read_text(card))
             title = heading[1].strip() if heading else ""
             body = text[heading.end():].strip() if heading else text
-        opening = self.project.location_opening(self.world, location)
+        opening = self.project.location_opening(self.cards, location)
         suspended = folder / SUSPENDED_OPENING
         if opening is None and suspended.is_file():
             opening_text = read_text(suspended)
         else:
             opening_text = opening or ""
         return LocationForm(
-            name=title or self.project.location_name(self.world, location), description=plain_text(body),
+            name=title or self.project.location_name(self.cards, location), description=plain_text(body),
             playable=opening is not None, opening=italic_text(opening_text),
         )
 
     def read_lore(self) -> LoreForm:
         """The world card in its own sections: the template only shapes a new world."""
-        title, intro, sections = split_card(self.project.world_card(self.world))
+        title, intro, sections = split_card(self.project.world_card(self.cards))
         return LoreForm(
             name=title or self.world, intro=plain_text(intro), intro_hint=new_lore(self.project, self.language).intro_hint,
             sections=lore_sections(self.project, sections, self.language),
@@ -486,7 +486,7 @@ class WorldCards:
     def save_location(self, location: LocationId, form: LocationForm) -> None:
         if location not in self.folders:
             raise AppError("error.editor.unknown_location", status_code=422, location=location)
-        folder = self.project.location_dir(self.world) / location
+        folder = self.project.location_dir(self.cards) / location
         self.write(folder / CARD_FILE, joined(f"# {form.name}", card_text(form.description)))
         kept, dropped = (LOCATION_OPENING, SUSPENDED_OPENING) if form.playable else (SUSPENDED_OPENING, LOCATION_OPENING)
         if form.playable or form.opening:
@@ -498,14 +498,14 @@ class WorldCards:
     def add_location(self, form: NewLocation) -> LocationId:
         opening = italic(form.opening) if form.playable else None
         description = joined(f"# {form.name}", card_text(form.description))
-        entry = self.project.create_location(self.world, form.parent, description, opening)
-        directory = self.project.location_dir(self.world)
+        entry = self.project.create_location(self.cards, form.parent, description, opening)
+        directory = self.project.location_dir(self.cards)
         if (directory / ORDER_FILE).is_file():
-            self.project.save_location_order(self.world, [location.id for location in self.project.locations(self.world)])
+            self.project.save_location_order(self.cards, [location.id for location in self.project.locations(self.cards)])
         return entry.id
 
     def save_lore(self, form: LoreForm) -> None:
-        self.write(self.project.worlds_dir / self.world / WORLD_CARD, render_lore(form))
+        self.write(self.project.source_dir(self.cards) / WORLD_CARD, render_lore(form))
 
 
 def world_template(project: Project, language: Language) -> tuple[str, str, list[tuple[str, str]]]:

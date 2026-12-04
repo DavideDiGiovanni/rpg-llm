@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.cards import without_front_matter
-from app.core.models import NARRATOR_SEAT, CardSource, Message, SceneSelection, Session
+from app.core.models import NARRATOR_SEAT, Message, SceneSelection, Session
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.storage import NPC_NOTES, without_title
 from app.i18n import AppError
@@ -53,8 +53,8 @@ def routes(project, provider=None):
 
 
 @pytest.fixture
-def berto(project):
-    return project.create_cast_card(CardSource("mondo-senza-nome"), "# Berto\n\nIl locandiere, custode di un segreto.").id
+def berto(project, campaign):
+    return project.create_cast_card(campaign.cards, "# Berto\n\nIl locandiere, custode di un segreto.").id
 
 
 @pytest.fixture
@@ -529,9 +529,9 @@ Teme di deludere il padre.
 
 
 @pytest.fixture
-def cards(project, berto):
-    project.card_path(CardSource("mondo-senza-nome"), "lia").write_text(LIA_CARD, encoding="utf-8")
-    project.card_path(CardSource("mondo-senza-nome"), berto).write_text(
+def cards(project, campaign, berto):
+    project.card_path(campaign.cards, "lia").write_text(LIA_CARD, encoding="utf-8")
+    project.card_path(campaign.cards, berto).write_text(
         "---\nhome: valdombra\nreputation:\n  - place: valdombra\n    text: Annacqua il vino.\n---\n\n"
         "# Berto\n\nIl locandiere, custode di un segreto.\n",
         encoding="utf-8",

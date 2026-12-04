@@ -152,7 +152,7 @@ def world_situations(project: Project, campaign: Campaign, owners: dict[str, Per
 def portrait(project: Project, cards: CardSource, card: CardLink | None) -> str | None:
     if card is None or not project.card_path(cards, card.id).is_file():
         return None
-    owner = card_owner(project, cards, card.id)
+    owner = card_owner(cards, card.id)
     gallery = read_gallery(gallery_folder(project, owner), owner)
     return thumbnail_url(owner, gallery.primary) if gallery.primary else None
 

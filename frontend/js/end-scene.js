@@ -130,9 +130,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     error.hidden = false;
   }
 
-  /** The locations ("locations") or characters ("characters") of the scene's world. */
+  /** The locations ("locations") or characters ("characters") of the scene's campaign. */
   function worldEntries(kind) {
-    return library().worlds.find(({ id: world }) => world === scene.world)?.[kind] ?? [];
+    return library()[kind === "locations" ? "places" : "cast"]?.[scene.campaign] ?? [];
   }
 
   /** An entry of the scene's world with the given id. */

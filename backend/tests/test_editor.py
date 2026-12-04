@@ -49,7 +49,7 @@ def test_a_world_is_built_step_by_step(endpoints, project):
         name="Porto", parent="isola", playable=True, opening="Le barche rientrano.",
     ))
     assert editor.created == "isola/porto"
-    assert project.location_opening("terra-nuova", "isola/porto") == "*Le barche rientrano.*"
+    assert project.location_opening(CardSource("terra-nuova"), "isola/porto") == "*Le barche rientrano.*"
     assert editor.step == "characters"
 
     editor = endpoints["POST /{world}/characters"]("terra-nuova", CharacterForm(name="Mara"))
@@ -218,7 +218,7 @@ def test_fields_hold_plain_text(endpoints, project):
 
 
 def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):
-    folder = project.location_dir(WORLD) / "valdombra"
+    folder = project.location_dir(CardSource(WORLD)) / "valdombra"
     form = endpoints["GET /{world}"](WORLD).locations[0].form
     assert form.playable and form.opening
 
@@ -228,7 +228,7 @@ def test_a_location_no_longer_playable_keeps_its_opening(endpoints, project):
 
     assert not (folder / "opening.md").exists() and (folder / "opening.disabled.md").is_file()
     assert editor.locations[0].form == form.model_copy(update={"playable": False})
-    assert "valdombra" not in [entry.id for entry in project.locations(WORLD) if entry.selectable]
+    assert "valdombra" not in [entry.id for entry in project.locations(CardSource(WORLD)) if entry.selectable]
 
     editor = endpoints["PUT /{world}/locations/{location:path}"](WORLD, "valdombra", editor.locations[0].form.model_copy(
         update={"playable": True},
@@ -245,7 +245,7 @@ def test_only_a_new_world_takes_the_sections_of_the_template(endpoints, project)
 
     sections = [LoreSection(title="Geografia", text="Colline e boschi."), LoreSection(title="Geography", text="Hills.")]
     endpoints["PUT /{world}/lore"](WORLD, LoreForm(name="Mondo senza nome", intro="Un mondo.", sections=sections))
-    assert project.world_card(WORLD) == (
+    assert project.world_card(CardSource(WORLD)) == (
         "# Mondo senza nome\n\nUn mondo.\n\n## Geografia\n\nColline e boschi.\n\n## Geography\n\nHills."
     )
     # The card's own sections, whatever their language: the template guides only those with its titles.
@@ -265,7 +265,7 @@ def test_a_card_needs_a_free_name(endpoints, name, status):
 def test_a_location_is_created_inside_its_parent(endpoints, project):
     editor = endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra", playable=True))
     assert editor.created == "valdombra/rocca-serra"
-    assert project.location_opening(WORLD, "valdombra/rocca-serra") == ""
+    assert project.location_opening(CardSource(WORLD), "valdombra/rocca-serra") == ""
     with pytest.raises(AppError) as error:
         endpoints["POST /{world}/locations"](WORLD, NewLocation(name="Rocca Serra", parent="valdombra"))
     assert error.value.status_code == 409

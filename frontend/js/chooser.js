@@ -48,7 +48,7 @@ function setupChooser({ onEntries, openPortraits }) {
   const kinds = {
     characters: {
       title: t("common.choose_character"),
-      order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/characters/order`,
+      order: () => `/api/campaigns/${encodeURIComponent(campaign.id)}/characters/order`,
       status: ({ scenes, memories }) => (scenes
         ? t("chooser.met", { scenes: plural(scenes, "chooser.scenes"), memories: plural(memories, "chooser.memories") })
         : t("chooser.never_met")),
@@ -62,7 +62,7 @@ function setupChooser({ onEntries, openPortraits }) {
     },
     locations: {
       title: t("common.choose_location"),
-      order: () => `/api/worlds/${encodeURIComponent(campaign.world)}/locations/order`,
+      order: () => `/api/campaigns/${encodeURIComponent(campaign.id)}/locations/order`,
       status: ({ scenes }) => (scenes ? plural(scenes, "chooser.scenes_played") : t("chooser.never_visited")),
       images: t("common.images"),
       fill(entry) {

@@ -87,7 +87,7 @@ def cast_router(project: Project) -> APIRouter:
 
     def hero_sheet(cards: CardSource, slug: str, name: str, scenes: Counter[str]) -> HeroSheet:
         body = without_title(project.card(cards, slug, interface_language(project.settings_path)))
-        owner = card_owner(project, cards, slug)
+        owner = card_owner(cards, slug)
         gallery = read_gallery(gallery_folder(project, owner), owner)
         return HeroSheet(
             id=slug, name=name, intro=intro(body), sheet=body, gallery=gallery, scenes=scenes[slug],
@@ -102,16 +102,16 @@ def cast_router(project: Project) -> APIRouter:
             memories=sum(entry.status == "approved" for entry in archive.entries),
         )
 
-    def place_gallery(world: Slug, location: LocationId) -> tuple[Owner, Gallery]:
-        owner = Owner(world, "locations", location)
+    def place_gallery(places: CardSource, location: LocationId) -> tuple[Owner, Gallery]:
+        owner = Owner(places.world, "locations", location, places.campaign)
         return owner, read_gallery(gallery_folder(project, owner), owner)
 
-    def place(world: Slug, entry: LocationEntry, scenes: Counter[str]) -> Place:
-        description = without_title(project.location_card(world, entry.id))
-        owner, gallery = place_gallery(world, entry.id)
+    def place(places: CardSource, entry: LocationEntry, scenes: Counter[str]) -> Place:
+        description = without_title(project.location_card(places, entry.id))
+        owner, gallery = place_gallery(places, entry.id)
         return Place(
             **entry.model_dump(), intro=intro(description), scenes=scenes[entry.id],
-            ancestors=project.location_ancestors(world, entry.id), description=description,
+            ancestors=project.location_ancestors(places, entry.id), description=description,
             thumbnail=thumbnail_url(owner, gallery.primary) if gallery.primary else None,
         )
 
@@ -124,11 +124,9 @@ def cast_router(project: Project) -> APIRouter:
     @router.get(campaign_route + "/characters")
     def list_cast(campaign_id: Slug) -> list[CastMember]:
         """The characters of the campaign; the response keeps only the fields of CastMember."""
-        campaign = project.campaign(campaign_id)
+        cards = project.campaign(campaign_id).cards
         scenes = npc_scene_counts(campaign_id)
-        return [
-            cast_sheet(campaign.cards, entry.id, entry.name, scenes) for entry in project.campaign_cast(campaign)
-        ]
+        return [cast_sheet(cards, entry.id, entry.name, scenes) for entry in project.cast(cards)]
 
     @router.get(campaign_route + "/characters/{character}")
     def show_member(campaign_id: Slug, character: Slug) -> CastSheet:
@@ -138,30 +136,29 @@ def cast_router(project: Project) -> APIRouter:
 
     @router.get(campaign_route + "/locations")
     def list_places(campaign_id: Slug) -> list[Place]:
-        """The locations and descriptions of the campaign's world."""
-        world = project.campaign(campaign_id).world
+        """The locations and descriptions of the campaign's own copy of its world."""
+        places = project.campaign(campaign_id).cards
         scenes = scene_counts(campaign_id, "location")
-        return [place(world, entry, scenes) for entry in project.locations(world)]
+        return [place(places, entry, scenes) for entry in project.locations(places)]
 
     @router.get(campaign_route + "/locations/{location:path}")
     def show_place(campaign_id: Slug, location: LocationId) -> PlaceSheet:
-        world = project.campaign(campaign_id).world
-        entry = project.location_entry(world, location)
-        details = place(world, entry, scene_counts(campaign_id, "location"))
+        places = project.campaign(campaign_id).cards
+        entry = project.location_entry(places, location)
+        details = place(places, entry, scene_counts(campaign_id, "location"))
         return PlaceSheet(
-            **details.model_dump(), opening=project.location_opening(world, location) or "",
-            gallery=place_gallery(world, location)[1],
+            **details.model_dump(), opening=project.location_opening(places, location) or "",
+            gallery=place_gallery(places, location)[1],
         )
 
-    @router.put("/api/worlds/{world}/characters/order")
-    def order_characters(world: Slug, order: NewOrder) -> list[LibraryEntry]:
-        project.world_card(world)
-        folder = project.cast_dir(CardSource(world))
+    @router.put(campaign_route + "/characters/order")
+    def order_characters(campaign_id: Slug, order: NewOrder) -> list[LibraryEntry]:
+        folder = project.cast_dir(project.campaign(campaign_id).cards)
         return ordered(lambda ids: project.save_order(folder, CARD_FILE, ids), order)
 
-    @router.put("/api/worlds/{world}/locations/order")
-    def order_locations(world: Slug, order: NewLocationOrder) -> list[LocationEntry]:
-        project.world_card(world)
-        return ordered(lambda ids: project.save_location_order(world, ids), order)
+    @router.put(campaign_route + "/locations/order")
+    def order_locations(campaign_id: Slug, order: NewLocationOrder) -> list[LocationEntry]:
+        places = project.campaign(campaign_id).cards
+        return ordered(lambda ids: project.save_location_order(places, ids), order)
 
     return router

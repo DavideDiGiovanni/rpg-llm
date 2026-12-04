@@ -16,7 +16,7 @@ from app.campaign.portraits import portraits_router
 from app.campaign.routes import campaigns_router
 from app.campaign.transfer import transfer_router
 from app.core.legacy import migrate_card_data, migrate_player_cards, migrate_worlds
-from app.core.models import Campaign, LibraryEntry, WorldEntry
+from app.core.models import Campaign, LibraryEntry, LocationEntry, WorldEntry
 from app.core.storage import Project
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
 from app.llm.chatgpt_auth import ChatGPTAuth
@@ -60,8 +60,9 @@ class RevalidatedStaticFiles(StaticFiles):
 class Library(BaseModel):
     worlds: list[WorldEntry]
     campaigns: list[Campaign]
-    # The NPCs of each campaign, by campaign id: its own copies of the cards.
+    # The characters and the locations of each campaign, by campaign id: its own copies of the world's.
     cast: dict[str, list[LibraryEntry]]
+    places: dict[str, list[LocationEntry]]
     model: str
     num_ctx: int
     memory_data_collection: bool = False
@@ -89,7 +90,7 @@ def create_app(
         migrate_player_cards(project, interface_language(project.settings_path))
         migrate_card_data(project)
         for campaign in project.campaigns():
-            project.copy_world_cards(campaign)
+            project.copy_world(campaign)
         yield
         unload_used_models()
 
@@ -107,6 +108,7 @@ def create_app(
     app.include_router(portraits_router(project, "characters"))
     app.include_router(portraits_router(project, "characters", "campaigns"))
     app.include_router(portraits_router(project, "locations"))
+    app.include_router(portraits_router(project, "locations", "campaigns"))
     app.include_router(settings_router(project, chatgpt_auth))
     app.include_router(chatgpt_router(project, chatgpt_auth))
     app.include_router(cast_router(project))
@@ -170,7 +172,8 @@ def create_app(
         return Library(
             worlds=project.worlds(),
             campaigns=campaigns,
-            cast={campaign.id: project.campaign_cast(campaign) for campaign in campaigns},
+            cast={campaign.id: project.cast(campaign.cards) for campaign in campaigns},
+            places={campaign.id: project.locations(campaign.cards) for campaign in campaigns},
             model=settings.game.model,
             num_ctx=settings.game.options.num_ctx,
             memory_data_collection=settings.memory_data_collection,

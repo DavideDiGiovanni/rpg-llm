@@ -180,7 +180,7 @@ class Project:
         return [
             WorldEntry(
                 **world.model_dump(),
-                locations=self.locations(world.id),
+                locations=self.locations(CardSource(world.id)),
                 characters=self.cast(CardSource(world.id)),
             )
             for world in self.entries(self.worlds_dir, WORLD_CARD)
@@ -190,13 +190,17 @@ class Project:
         heading = FIRST_HEADING.search(without_front_matter(read_text(path)))
         return heading[1].strip() if heading else path.parent.name
 
-    def world_card(self, world: Slug) -> str:
-        return read_text(self.worlds_dir / world / WORLD_CARD)
+    def source_dir(self, source: CardSource) -> Path:
+        """The folder of a world, or of a campaign's own copy of its world."""
+        if source.campaign is None:
+            return self.worlds_dir / source.world
+        return self.campaign_dir(source.world, source.campaign)
+
+    def world_card(self, source: CardSource) -> str:
+        return read_text(self.source_dir(source) / WORLD_CARD)
 
     def cast_dir(self, source: CardSource) -> Path:
-        if source.campaign is None:
-            return self.worlds_dir / source.world / CHARACTERS
-        return self.campaign_dir(source.world, source.campaign) / CHARACTERS
+        return self.source_dir(source) / CHARACTERS
 
     def card_path(self, source: CardSource, slug: Slug) -> Path:
         return self.cast_dir(source) / slug / CARD_FILE
@@ -204,28 +208,25 @@ class Project:
     def cast(self, source: CardSource) -> list[LibraryEntry]:
         return self.entries(self.cast_dir(source), CARD_FILE)
 
-    def copy_world_cards(self, campaign: Campaign) -> list[Slug]:
-        """Copy into the campaign the world's NPC cards it has no card for, and the world's order of them when
-        the campaign has none. Return the ids of the cards copied."""
-        world_dir = self.cast_dir(CardSource(campaign.world))
-        campaign_dir = self.cast_dir(campaign.cards)
-        copied = []
-        for path in sorted(world_dir.glob(f"*/{CARD_FILE}")):
-            target = campaign_dir / path.parent.name / CARD_FILE
-            if re.fullmatch(SLUG_PATTERN, path.parent.name) and path.is_file() and not target.exists():
-                write_atomically(self.root, target, path.read_bytes())
-                copied.append(path.parent.name)
-        order = world_dir / ORDER_FILE
-        if order.is_file() and not (campaign_dir / ORDER_FILE).exists():
-            write_atomically(self.root, campaign_dir / ORDER_FILE, order.read_bytes())
-        if copied:
-            logger.info("Copied the world cards %s into campaign %s.", ", ".join(copied), campaign.id)
-        return copied
+    def copy_world(self, campaign: Campaign) -> bool:
+        """Give a campaign without one its own copy of its world: setting, characters and locations, with their order
+        and images. From then on the campaign reads only its copy, and changes to the world reach only new campaigns.
 
-    def campaign_cast(self, campaign: Campaign) -> list[LibraryEntry]:
-        """The campaign's characters, after copying those the world added since it last read them."""
-        self.copy_world_cards(campaign)
-        return self.cast(campaign.cards)
+        Files the campaign already has stay as they are; the setting is written last, so an interrupted copy resumes.
+        Return whether the campaign was missing its copy.
+        """
+        world_dir = self.source_dir(CardSource(campaign.world))
+        campaign_dir = self.source_dir(campaign.cards)
+        if (campaign_dir / WORLD_CARD).is_file():
+            return False
+        for folder in (CHARACTERS, LOCATIONS):
+            for path in sorted((world_dir / folder).rglob("*")):
+                target = campaign_dir / path.relative_to(world_dir)
+                if path.is_file() and not path.is_symlink() and not target.exists():
+                    write_atomically(self.root, target, path.read_bytes())
+        write_atomically(self.root, campaign_dir / WORLD_CARD, (world_dir / WORLD_CARD).read_bytes())
+        logger.info("Copied the world %s into campaign %s.", campaign.world, campaign.id)
+        return True
 
     def read_card(self, source: CardSource, slug: Slug) -> Card:
         return parse_card(read_text(self.card_path(source, slug)), f"{CHARACTERS}/{slug}/{CARD_FILE}")
@@ -247,16 +248,15 @@ class Project:
         )
 
     def data_text(self, source: CardSource, data: CardData, language: Language) -> str:
-        world = source.world
         blocks = [
             f"{translate(language, key)}: {value}"
             for key, value in (
                 ("card.strengths", data.strengths), ("card.weakness", data.weakness), ("card.speech", data.speech),
             ) if value
         ]
-        public = [f"{translate(language, 'card.home')}: {self.place_name(world, data.home)}"] if data.home else []
+        public = [f"{translate(language, 'card.home')}: {self.place_name(source, data.home)}"] if data.home else []
         if data.reputation:
-            public.append(self.fame_text(world, data.reputation, language))
+            public.append(self.fame_text(source, data.reputation, language))
         if public:
             blocks.append("\n\n".join([f"## {translate(language, 'card.public')}", *public]))
         if data.inner_life:
@@ -291,18 +291,18 @@ class Project:
         path = self.card_path(source, relation.character)
         return self.display_name(path) if path.is_file() else relation.character
 
-    def place_name(self, world: Slug, place: str) -> str:
+    def place_name(self, source: CardSource, place: str) -> str:
         """The name of a location by its id; a place that is no location id stays as the card writes it."""
-        return self.location_name(world, place) if is_location_id(place) else place
+        return self.location_name(source, place) if is_location_id(place) else place
 
-    def fame_text(self, world: Slug, fame: list[Fame], language: Language) -> str:
+    def fame_text(self, source: CardSource, fame: list[Fame], language: Language) -> str:
         """What is said of a character, one paragraph per area, without links."""
         paragraphs = []
         for entry in fame:
             if entry.everywhere:
                 where = translate(language, "card.everywhere")
             else:
-                where = translate(language, "card.known_in", place=self.place_name(world, entry.place))
+                where = translate(language, "card.known_in", place=self.place_name(source, entry.place))
             paragraphs.append(f"{where}: {MARKDOWN_LINK.sub(r'\1', entry.text)}")
         return "\n\n".join(paragraphs)
 
@@ -321,7 +321,7 @@ class Project:
         ]
         local = [entry for entry in data.reputation if entry.everywhere or self.scene_inside(session, entry.place)]
         if local:
-            blocks.append(self.fame_text(session.world, local, language))
+            blocks.append(self.fame_text(session.cards, local, language))
         return "\n\n".join(block for block in blocks if block)
 
     def appearance(self, session: SessionSummary, slug: Slug) -> str:
@@ -350,19 +350,19 @@ class Project:
 
     def create_cast_card(self, source: CardSource, markdown: str) -> LibraryEntry:
         """Write a new card in the source; a campaign's card takes no id that a world card already has."""
-        self.world_card(source.world)
+        self.world_card(source)
         if source.campaign is not None:
             name, slug = self.card_name(markdown, CARD_FILE)
             if self.card_path(CardSource(source.world), slug).exists():
                 raise AppError("error.card.exists", status_code=409, name=name)
         return self.create_card(self.cast_dir(source), CARD_FILE, markdown)
 
-    def location_dir(self, world: Slug) -> Path:
-        return self.worlds_dir / world / LOCATIONS
+    def location_dir(self, source: CardSource) -> Path:
+        return self.source_dir(source) / LOCATIONS
 
-    def location_folders(self, world: Slug) -> list[LocationFolder]:
-        self.world_card(world)
-        directory = self.location_dir(world)
+    def location_folders(self, source: CardSource) -> list[LocationFolder]:
+        self.world_card(source)
+        directory = self.location_dir(source)
         if not directory.is_dir() or directory.resolve() != directory:
             return []
         folders = []
@@ -370,16 +370,16 @@ class Project:
             location = path.relative_to(directory).as_posix()
             if not is_location_id(location) or not path.is_dir() or path.resolve() != path:
                 continue
-            card = self._location_file(world, location, CARD_FILE)
+            card = self._location_file(source, location, CARD_FILE)
             folders.append(LocationFolder(
                 id=location, name=self.display_name(card) if card is not None else self._location_folder_name(location),
-                selectable=self._location_file(world, location, LOCATION_OPENING) is not None,
+                selectable=self._location_file(source, location, LOCATION_OPENING) is not None,
                 has_description=card is not None,
             ))
         return sorted(folders, key=lambda folder: (folder.id.casefold(), folder.id))
 
-    def locations(self, world: Slug) -> list[LocationEntry]:
-        directory = self.location_dir(world)
+    def locations(self, source: CardSource) -> list[LocationEntry]:
+        directory = self.location_dir(source)
         locations = {
             path.parent.relative_to(directory).as_posix()
             for filename in (CARD_FILE, LOCATION_OPENING)
@@ -388,16 +388,16 @@ class Project:
         entries = []
         for location in locations:
             try:
-                entries.append(self.location_entry(world, location))
+                entries.append(self.location_entry(source, location))
             except MissingFile:
                 continue
         return self._ordered_entries(directory, entries)
 
-    def save_location_order(self, world: Slug, ids: list[LocationId]) -> list[LocationEntry]:
-        return self._save_entry_order(self.location_dir(world), self.locations(world), ids)
+    def save_location_order(self, source: CardSource, ids: list[LocationId]) -> list[LocationEntry]:
+        return self._save_entry_order(self.location_dir(source), self.locations(source), ids)
 
-    def _location_file(self, world: Slug, location: LocationId, filename: str) -> Path | None:
-        directory = self.location_dir(world)
+    def _location_file(self, source: CardSource, location: LocationId, filename: str) -> Path | None:
+        directory = self.location_dir(source)
         path = directory / location / filename
         if (
             is_location_id(location)
@@ -407,9 +407,9 @@ class Project:
             return path
         return None
 
-    def location_folder(self, world: Slug, location: LocationId) -> Path | None:
+    def location_folder(self, source: CardSource, location: LocationId) -> Path | None:
         """The folder of a location with a card or an opening, None for any other id."""
-        files = (self._location_file(world, location, filename) for filename in (CARD_FILE, LOCATION_OPENING))
+        files = (self._location_file(source, location, filename) for filename in (CARD_FILE, LOCATION_OPENING))
         path = next((path for path in files if path is not None), None)
         return path.parent if path is not None else None
 
@@ -419,48 +419,48 @@ class Project:
         name = re.sub(r"[-_]+", " ", folder).strip() or folder
         return name[:1].upper() + name[1:]
 
-    def location_entry(self, world: Slug, location: LocationId) -> LocationEntry:
-        card = self._location_file(world, location, CARD_FILE)
-        selectable = self._location_file(world, location, LOCATION_OPENING) is not None
+    def location_entry(self, source: CardSource, location: LocationId) -> LocationEntry:
+        card = self._location_file(source, location, CARD_FILE)
+        selectable = self._location_file(source, location, LOCATION_OPENING) is not None
         if card is None and not selectable:
             raise MissingFile("error.storage.missing_file", path=f"{location}/{CARD_FILE}")
         name = self.display_name(card) if card is not None else self._location_folder_name(location)
         return LocationEntry(id=location, name=name, selectable=selectable)
 
-    def location_card(self, world: Slug, location: LocationId) -> str:
-        path = self._location_file(world, location, CARD_FILE)
+    def location_card(self, source: CardSource, location: LocationId) -> str:
+        path = self._location_file(source, location, CARD_FILE)
         return read_text(path) if path is not None else ""
 
-    def location_name(self, world: Slug, location: LocationId) -> str:
-        path = self._location_file(world, location, CARD_FILE)
+    def location_name(self, source: CardSource, location: LocationId) -> str:
+        path = self._location_file(source, location, CARD_FILE)
         return self.display_name(path) if path is not None else self._location_folder_name(location)
 
-    def location_opening(self, world: Slug, location: LocationId) -> str | None:
-        path = self._location_file(world, location, LOCATION_OPENING)
+    def location_opening(self, source: CardSource, location: LocationId) -> str | None:
+        path = self._location_file(source, location, LOCATION_OPENING)
         return read_text(path) if path is not None else None
 
-    def location_ancestors(self, world: Slug, location: LocationId) -> list[LocationLabel]:
+    def location_ancestors(self, source: CardSource, location: LocationId) -> list[LocationLabel]:
         ancestors = []
         for path in reversed(Path(location).parents[:-1]):
             parent = path.as_posix()
-            ancestors.append(LocationLabel(id=parent, name=self.location_name(world, parent)))
+            ancestors.append(LocationLabel(id=parent, name=self.location_name(source, parent)))
         return ancestors
 
-    def location_names(self, world: Slug, location: LocationId) -> list[str]:
+    def location_names(self, source: CardSource, location: LocationId) -> list[str]:
         """The location's name followed by those of the locations containing it, innermost first."""
-        ancestors = reversed(self.location_ancestors(world, location))
-        return [self.location_name(world, location), *(ancestor.name for ancestor in ancestors)]
+        ancestors = reversed(self.location_ancestors(source, location))
+        return [self.location_name(source, location), *(ancestor.name for ancestor in ancestors)]
 
-    def location_context(self, world: Slug, location: LocationId, language: Language) -> str:
+    def location_context(self, source: CardSource, location: LocationId, language: Language) -> str:
         """The card under the scene heading, with its placement and the cards of the locations containing it."""
-        card = demote_headings(self.location_card(world, location) or f"# {self._location_folder_name(location)}", 1)
-        names = self.location_names(world, location)
+        card = demote_headings(self.location_card(source, location) or f"# {self._location_folder_name(location)}", 1)
+        names = self.location_names(source, location)
         if len(names) == 1:
             return card
         sections = [prompt_text("location.placement", language, names=" › ".join(names)), card]
         parent_cards = [
-            demote_headings(description, 2) for ancestor in self.location_ancestors(world, location)
-            if (description := self.location_card(world, ancestor.id))
+            demote_headings(description, 2) for ancestor in self.location_ancestors(source, location)
+            if (description := self.location_card(source, ancestor.id))
         ]
         if parent_cards:
             sections += [prompt_text("location.containing", language), *parent_cards]
@@ -494,11 +494,11 @@ class Project:
         return LibraryEntry(id=slug, name=name)
 
     def create_location(
-        self, world: Slug, parent: LocationId | None, markdown: str, opening: str | None,
+        self, source: CardSource, parent: LocationId | None, markdown: str, opening: str | None,
     ) -> LocationEntry:
         """Create a location in a new folder inside parent, playable when it has an opening."""
-        self.world_card(world)
-        directory = self.location_dir(world)
+        self.world_card(source)
+        directory = self.location_dir(source)
         if directory.resolve() != directory:
             raise MissingFile("error.storage.missing_file", path=f"{LOCATIONS}/")
         if parent is not None:
@@ -540,14 +540,14 @@ class Project:
             raise AppError("error.campaign.name_taken", status_code=409, name=name)
 
     def create_campaign(self, request: CampaignRequest) -> Campaign:
-        self.world_card(request.world)
+        self.world_card(CardSource(request.world))
         self.check_campaign_name(request.world, request.name)
         campaign_id = uuid4().hex
         campaign = Campaign(
             **request.model_dump(), id=campaign_id, created_at=datetime.now(UTC),
             date=StoryDate(season=request.start_season), weather_seed=campaign_id,
         )
-        self.copy_world_cards(campaign)
+        self.copy_world(campaign)
         self.save_campaign(campaign)
         return campaign
 
@@ -607,14 +607,14 @@ class Project:
         if session.custom_location is not None:
             return session.custom_location.name
         assert session.location is not None
-        return self.location_name(session.world, session.location)
+        return self.location_name(session.cards, session.location)
 
     def scene_location_names(self, session: SessionSummary) -> list[str]:
         """The scene's location name followed by those of the locations containing it, innermost first."""
         if session.custom_location is not None:
             return [session.custom_location.name]
         assert session.location is not None
-        return self.location_names(session.world, session.location)
+        return self.location_names(session.cards, session.location)
 
     def prompt(
         self, session: Session, language: Language = DEFAULT_LANGUAGE, *, verbosity: Verbosity = "balanced",
@@ -675,13 +675,13 @@ class Project:
 
     def setting_sections(self, session: Session, language: Language) -> list[str]:
         """The world lore and the scene's location, as the prompts of a scene receive them."""
-        world = self.world_card(session.world)
+        world = self.world_card(session.cards)
         if session.custom_location is not None:
             custom = session.custom_location
             location = f"## {custom.name}\n\n{custom.introduction}"
         else:
             assert session.location is not None
-            location = self.location_context(session.world, session.location, language)
+            location = self.location_context(session.cards, session.location, language)
         text = partial(prompt_text, language=language)
         return [f"{text('setting.world')}\n{world}", f"{text('setting.location')}\n{location}"]
 
@@ -700,7 +700,6 @@ class Project:
     def create(self, selection: SceneSelection, adapt_opening: Callable[[Session, str], str] | None = None) -> Session:
         campaign = self.campaign(selection.campaign)
         self.check_no_open_scene(campaign.id)
-        self.copy_world_cards(campaign)
         session = self.prepare_scene(selection, campaign, adapt_opening)
         self.save(session)
         return session
@@ -738,7 +737,7 @@ class Project:
             opening = selection.custom_location.introduction
         else:
             assert selection.location is not None
-            opening = self.location_opening(campaign.world, selection.location)
+            opening = self.location_opening(campaign.cards, selection.location)
             if opening is None:
                 raise MissingFile("error.storage.missing_file", path=f"{selection.location}/{LOCATION_OPENING}")
         if selection.played in selection.characters:

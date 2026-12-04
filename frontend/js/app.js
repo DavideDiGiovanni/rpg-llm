@@ -86,24 +86,23 @@ function labelFor(collection, id) {
   return state.library?.[collection]?.find((entry) => entry.id === id)?.name ?? id;
 }
 
-/** The locations ("locations") or characters ("characters") of a world. */
-function worldList(world, kind) {
-  return state.library?.worlds.find(({ id }) => id === world)?.[kind] ?? [];
+/** The locations ("locations") or characters ("characters") of a campaign: its own copy of its world's. */
+function campaignList(campaignId, kind) {
+  return state.library?.[kind === "locations" ? "places" : "cast"]?.[campaignId] ?? [];
 }
 
-function entryLabel(world, kind, id) {
-  return worldList(world, kind).find((entry) => entry.id === id)?.name ?? id;
+function entryLabel(campaignId, kind, id) {
+  return campaignList(campaignId, kind).find((entry) => entry.id === id)?.name ?? id;
 }
 
 /** The name of an NPC of the scene's campaign, from the campaign's own copy of its card. */
 function npcLabel(scene, id) {
   if (id === NARRATOR_SEAT) return t("stage.narrator");
-  const entry = state.library?.cast?.[scene.campaign]?.find((npc) => npc.id === id);
-  return entry?.name ?? entryLabel(scene.world, "characters", id);
+  return entryLabel(scene.campaign, "characters", id);
 }
 
 function sceneLocationLabel(scene) {
-  return scene.custom_location?.name ?? entryLabel(scene.world, "locations", scene.location);
+  return scene.custom_location?.name ?? entryLabel(scene.campaign, "locations", scene.location);
 }
 
 function locationSelection(entry) {
@@ -144,7 +143,8 @@ function renderStageTitle() {
 
 async function openWorldInfo() {
   const world = stageWorld();
-  if (!world) return;
+  const campaign = state.scene?.campaign ?? selectedCampaign()?.id;
+  if (!world || !campaign) return;
   const dialog = byId("world-info-dialog");
   const status = byId("world-info-status");
   const error = byId("world-info-error");
@@ -161,7 +161,7 @@ async function openWorldInfo() {
   dialog.scrollTop = 0;
 
   try {
-    const { markdown } = await requestJson(`/api/worlds/${encodeURIComponent(world)}/lore`, { signal: request.signal });
+    const { markdown } = await requestJson(`/api/campaigns/${encodeURIComponent(campaign)}/lore`, { signal: request.signal });
     if (request.signal.aborted || !dialog.open) return;
     renderMarkdown(content, markdown);
     status.hidden = content.hasChildNodes();
@@ -360,7 +360,7 @@ function showPlayed(campaign) {
   const playedId = campaign.played;
   const narrator = playedId === NARRATOR_SEAT;
   choose("played", narrator ? narratorEntry()
-    : worldList(campaign.world, "characters").find(({ id }) => id === playedId) ?? null);
+    : campaignList(campaign.id, "characters").find(({ id }) => id === playedId) ?? null);
   byId("play-nobody").hidden = !playedId;
   // The narrator is always there: only a character can be absent at the opening.
   byId("new-scene-player-row").hidden = !playedId || narrator;
@@ -431,38 +431,40 @@ function showLocationImage(scene, gallery) {
 async function loadLocationImage(scene) {
   showLocationImage(scene, null);
   if (!scene.location) return;
-  const gallery = await api(galleryPath(scene.world, "locations", scene.location)).catch(() => null);
+  const gallery = await api(castGalleryPath(scene.world, scene.campaign, "locations", scene.location)).catch(() => null);
   if (state.scene?.id === scene.id) showLocationImage(scene, gallery);
 }
 
 function openLocationImages() {
   const scene = state.scene;
   if (!scene?.location) return;
-  portraits.open(galleryPath(scene.world, "locations", scene.location), sceneLocationLabel(scene), (gallery) => {
+  const path = castGalleryPath(scene.world, scene.campaign, "locations", scene.location);
+  portraits.open(path, sceneLocationLabel(scene), (gallery) => {
     if (state.scene?.id === scene.id) showLocationImage(scene, gallery);
   }, "location");
 }
 
-/** Open the images of a card of a world, or of a campaign when given, following a change wherever they show. */
+/** Open the images of a card of a world, or of a campaign when given, following a change wherever they show.
+ * Only a campaign's images show in play: the world's are those of the campaigns created afterwards. */
 function openGallery(world, kind, id, name, onChange, campaign = null) {
-  const path = campaign ? castGalleryPath(world, campaign, kind, id) : galleryPath(world, kind, id);
-  portraits.open(path, name, (gallery) => {
+  portraits.open(castGalleryPath(world, campaign, kind, id), name, (gallery) => {
     onChange(gallery);
-    const inScene = state.scene?.world === world;
+    if (!campaign) return;
+    const inScene = state.scene?.campaign === campaign;
     if (kind === "locations" && inScene && state.scene.location === id) showLocationImage(state.scene, gallery);
-    else if (kind === "characters") characterPortraitChanged(world, id);
+    else if (kind === "characters") characterPortraitChanged(campaign, id);
   }, kind === "locations" ? "location" : "portraits");
 }
 
-/** Follow a change of a character's portraits wherever their thumbnail shows. */
-function characterPortraitChanged(world, character) {
-  if (state.scene?.world === world) {
+/** Follow a change of the portraits of a campaign's character wherever their thumbnail shows. */
+function characterPortraitChanged(campaignId, character) {
+  if (state.scene?.campaign === campaignId) {
     turns.forget(state.scene, character);
     if (state.sidebarCharacter === character) showSidebarCharacter(character);
     if (byId("stop").hidden) renderScene();
   }
   const campaign = selectedCampaign();
-  if (campaign?.world === world && campaign.played === character) showPlayed(campaign);
+  if (campaign?.id === campaignId && campaign.played === character) showPlayed(campaign);
 }
 
 /** Show the new scene form for the selected campaign, keeping a valid location choice. */
@@ -477,7 +479,7 @@ function fillLocations() {
   byId("new-scene-section").hidden = !campaign;
   const kept = state.newLocation?.custom_location && !changedCampaign
     ? state.newLocation
-    : worldList(campaign?.world, "locations").find(({ id, selectable }) => selectable && id === state.newLocation?.id);
+    : campaignList(campaign?.id, "locations").find(({ id, selectable }) => selectable && id === state.newLocation?.id);
   choose("locations", kept ?? null);
   if (campaign) showPlayed(campaign);
 }
@@ -1275,8 +1277,8 @@ campaignField.addEventListener("change", selectCampaign);
 campaignName.addEventListener("input", updateControls);
 const openChooser = setupChooser({
   onEntries: (kind, campaign, entries) => {
-    state.library.worlds.find(({ id }) => id === campaign.world)[kind] = entries;
-    if (kind === "locations" && campaign.world === selectedCampaign()?.world && state.newLocation?.id) {
+    state.library[kind === "locations" ? "places" : "cast"][campaign.id] = entries;
+    if (kind === "locations" && campaign.id === selectedCampaign()?.id && state.newLocation?.id) {
       const current = entries.find(({ id, selectable }) => selectable && id === state.newLocation.id);
       choose("locations", current ?? null);
     }

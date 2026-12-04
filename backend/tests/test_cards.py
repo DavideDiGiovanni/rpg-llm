@@ -1,6 +1,7 @@
 import pytest
 
 from app.campaign.cards import cards_router
+from app.core.models import CardSource
 from app.i18n import CATALOGS, translate
 from tests.conftest import REPOSITORY
 
@@ -20,10 +21,11 @@ def test_every_language_has_the_same_templates():
         assert f"\n## {translate(language, 'card.personality')}\n" in body
 
 
-def test_world_lore_reads_the_requested_world(project, endpoints):
-    created = project.create_card(project.worlds_dir, "world.md", "# Terre Grigie\n\nUn mondo.")
-    lore = endpoints[("GET", "/api/worlds/{world}/lore")]
-    assert lore(created.id).markdown == "# Terre Grigie\n\nUn mondo."
-    assert "# Terre Grigie" not in lore("mondo-senza-nome").markdown
+def test_the_lore_is_the_campaigns_copy_of_its_world(project, campaign, endpoints):
+    lore = endpoints[("GET", "/api/campaigns/{campaign_id}/lore")]
+    world = project.source_dir(CardSource(campaign.world)) / "world.md"
+    original = world.read_text(encoding="utf-8").strip()
+    world.write_text("# Terre Grigie\n\nCambiato nel mondo.", encoding="utf-8")
+    assert lore(campaign.id).markdown == original
     with pytest.raises(FileNotFoundError):
         lore("missing")

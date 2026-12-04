@@ -8,11 +8,11 @@ function galleryPath(world, kind, id) {
   return `/api/worlds/${encodeURIComponent(world)}/${kind}/${owner}/portraits`;
 }
 
-/** The gallery of a person of a campaign: an NPC's is the world's for a copied card, the campaign's for one created in it. */
+/** The gallery of a character or a location of a campaign's own copy of its world; a world's without a campaign. */
 function castGalleryPath(world, campaign, kind, id) {
-  return kind === "characters"
-    ? `/api/campaigns/${encodeURIComponent(campaign)}/characters/${encodeURIComponent(id)}/portraits`
-    : galleryPath(world, kind, id);
+  if (!campaign) return galleryPath(world, kind, id);
+  const owner = id.split("/").map(encodeURIComponent).join("/");
+  return `/api/campaigns/${encodeURIComponent(campaign)}/${kind}/${owner}/portraits`;
 }
 
 function actionButton(label, onClick, primary = false) {

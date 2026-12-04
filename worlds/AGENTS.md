@@ -39,8 +39,9 @@ worlds/<world>/
   campaigns/                   # created by the app while playing: never edit it
 ```
 
-- The character cards are templates: each campaign copies them when it starts and plays its own copies.
-  Changing a world's character does not change the campaigns already started, only the ones created afterwards.
+- The world is a template: each campaign copies its setting, locations and characters, with their images, when
+  it starts and plays its own copy. Changing the world, adding a location or a character included, does not change
+  the campaigns already started, only the ones created afterwards.
 - There is no separate player card: the player chooses whom to play among the characters, so write the
   character meant for the player as a full card like the others.
 

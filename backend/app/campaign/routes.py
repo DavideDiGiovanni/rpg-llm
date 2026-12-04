@@ -144,7 +144,6 @@ def campaigns_router(
             campaign = project.campaign(campaign_id)
             if project.open_scene(campaign.id) is not None:
                 raise AppError("error.campaign.played_scene_open", status_code=409)
-            project.copy_world_cards(campaign)
             project.check_played(campaign, choice.played)
             campaign.played = choice.played
             project.save_campaign(campaign)

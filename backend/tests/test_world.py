@@ -274,7 +274,7 @@ def test_world_context_includes_the_location_and_all_cast_members(project, campa
 
 
 def test_world_context_follows_with_the_locations_containing_the_scene(project, campaign):
-    castle = project.location_dir(campaign.world) / "valcrest" / "castello"
+    castle = project.location_dir(campaign.cards) / "valcrest" / "castello"
     castle.mkdir(parents=True)
     (castle / "opening.md").write_text("*Le torri.*", encoding="utf-8")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valcrest/castello"))

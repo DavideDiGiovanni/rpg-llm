@@ -12,7 +12,17 @@ from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, NonNegativeInt, StringConstraints, ValidationError
 
 from app.core.models import Campaign, CampaignName, CampaignOrigin, MissingFile, ProjectDataError, Session, Slug
-from app.core.storage import CAMPAIGN_FILE, CHARACTERS, GALLERY_FOLDER, SCENES, Project, read_text, write_atomically
+from app.core.storage import (
+    CAMPAIGN_FILE,
+    CHARACTERS,
+    GALLERY_FOLDER,
+    LOCATIONS,
+    SCENES,
+    WORLD_CARD,
+    Project,
+    read_text,
+    write_atomically,
+)
 from app.core.story_time import StoryDate
 from app.core.tasks import whole_campaign
 from app.i18n import AppError
@@ -28,7 +38,7 @@ SCENE_FILE = "scene.json"
 WORLD_FILES = (WORLD_STATE_FILE, WORLD_STATE_PAGE, ALIAS_FILE)
 NPC_FOLDER = "characters"
 PORTRAITS_FILE = "portraits.json"
-# A save leaves out the portraits of the people created in the campaign: they would be copied at every automatic save.
+# A save leaves out the images of the campaign's characters and locations: they would be copied at every automatic save.
 WITHOUT_PORTRAITS = ignore_patterns(GALLERY_FOLDER, PORTRAITS_FILE)
 NUMBER_SUFFIX = re.compile(r" \(\d+\)$")
 logger = logging.getLogger(__name__)
@@ -89,11 +99,12 @@ def save_checkpoint(project: Project, session_id: Slug, kind: Literal["manual", 
         folder = source / CHECKPOINTS / checkpoint.id
         folder.mkdir(parents=True)
         try:
-            for filename in (CAMPAIGN_FILE, *WORLD_FILES):
+            for filename in (CAMPAIGN_FILE, WORLD_CARD, *WORLD_FILES):
                 if (source / filename).is_file():
                     copy2(source / filename, folder / filename)
-            if (source / CHARACTERS).is_dir():
-                copytree(source / CHARACTERS, folder / CHARACTERS, ignore=WITHOUT_PORTRAITS)
+            for cards in (CHARACTERS, LOCATIONS):
+                if (source / cards).is_dir():
+                    copytree(source / cards, folder / cards, ignore=WITHOUT_PORTRAITS)
             write_atomically(project.root, folder / SCENE_FILE, session.model_dump_json(indent=2).encode("utf-8") + b"\n")
             # Written last so a partial checkpoint never appears in the list.
             write_checkpoint(project, folder, checkpoint)
@@ -164,10 +175,12 @@ def write_json(project: Project, path: Path, model: BaseModel) -> None:
 
 
 def copy_campaign_state(project: Project, source: Path, target: Path, ids: dict[str, str]) -> None:
-    """Copy world state and NPC folders, pointing their scene references to the new scene ids."""
-    for filename in (WORLD_STATE_PAGE, ALIAS_FILE):
+    """Copy the campaign's world, its state and the NPC folders, pointing their scene references to the new scene ids."""
+    for filename in (WORLD_CARD, WORLD_STATE_PAGE, ALIAS_FILE):
         if (source / filename).is_file():
             copy2(source / filename, target / filename)
+    if (source / LOCATIONS).is_dir():
+        copytree(source / LOCATIONS, target / LOCATIONS)
     if (source / WORLD_STATE_FILE).is_file():
         world = WorldArchive.model_validate_json(read_text(source / WORLD_STATE_FILE))
         remap_world(world, ids)
@@ -181,9 +194,12 @@ def copy_campaign_state(project: Project, source: Path, target: Path, ids: dict[
 
 
 def copy_portraits(origin: Path, target: Path) -> None:
-    """Give the people of a loaded campaign the portraits they have in the campaign it comes from."""
-    for folder in sorted((target / CHARACTERS).glob("*/")):
-        source = origin / CHARACTERS / folder.name
+    """Give the characters and locations of a loaded campaign the images they have in the campaign it comes from."""
+    folders = [*(target / CHARACTERS).glob("*/"), *(target / LOCATIONS).rglob("*/")]
+    for folder in sorted(folders):
+        source = origin / folder.relative_to(target)
+        if folder.name == GALLERY_FOLDER or folder.is_symlink():
+            continue
         if (source / GALLERY_FOLDER).is_dir():
             copytree(source / GALLERY_FOLDER, folder / GALLERY_FOLDER, dirs_exist_ok=True)
         if (source / PORTRAITS_FILE).is_file():
@@ -236,6 +252,8 @@ def load_checkpoint(
         target.mkdir(parents=True)
         copy_campaign_state(project, source, target, ids)
         copy_portraits(project.campaign_dir(origin.world, origin.id), target)
+        # A save from before the campaigns had their own world takes it from the world.
+        project.copy_world(campaign)
         for scene_id, scene in (*others.items(), (checkpoint.session, resumed)):
             scene.id, scene.campaign = ids[scene_id], campaign.id
             project.save(scene)

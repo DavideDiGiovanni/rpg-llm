@@ -1,4 +1,4 @@
-"""World descriptions; the World window creates and edits the cards (see app.world.editor)."""
+"""The setting of a campaign; the World window creates and edits the cards (see app.world.editor)."""
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -14,8 +14,9 @@ class WorldLore(BaseModel):
 def cards_router(project: Project) -> APIRouter:
     router = APIRouter()
 
-    @router.get("/api/worlds/{world}/lore")
-    def world_lore(world: Slug) -> WorldLore:
-        return WorldLore(markdown=project.world_card(world))
+    @router.get("/api/campaigns/{campaign_id}/lore")
+    def campaign_lore(campaign_id: Slug) -> WorldLore:
+        """The campaign's own copy of its world's setting."""
+        return WorldLore(markdown=project.world_card(project.campaign(campaign_id).cards))
 
     return router

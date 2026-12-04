@@ -111,8 +111,8 @@ def offscreen_messages(
         for fact in facts if fact.kind == "character" and name_key(fact.subject) not in listed
     ]
     sources = {
-        "lore": project.world_card(session.world),
-        "locations": [entry.name for entry in project.locations(session.world)],
+        "lore": project.world_card(session.cards),
+        "locations": [entry.name for entry in project.locations(session.cards)],
         "characters": characters,
         "locations_in_force": {fact.subject: fact.text for fact in facts if fact.kind == "location"},
         "recent_events": [event.text for event in world.events if event.status == "approved"][-RECENT_EVENTS:],

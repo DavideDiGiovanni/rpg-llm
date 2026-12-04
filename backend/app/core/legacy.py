@@ -155,7 +155,7 @@ class OldCards:
     def __init__(self, project: Project, world: str):
         self.project = project
         self.world = world
-        self.folders = project.location_folders(world)
+        self.folders = project.location_folders(CardSource(world))
         titles: dict[str, list[str]] = {}
         for entry in project.cast(CardSource(world)):
             titles.setdefault(name_key(entry.name), []).append(entry.id)
@@ -237,7 +237,7 @@ class OldCards:
             target = (path.parent / link[2]).resolve()
             if target.suffix == ".md":
                 target = target.parent
-            directory = self.project.location_dir(self.world).resolve()
+            directory = self.project.location_dir(CardSource(self.world)).resolve()
             if target.is_relative_to(directory):
                 value = target.relative_to(directory).as_posix()
         for folder in self.folders:

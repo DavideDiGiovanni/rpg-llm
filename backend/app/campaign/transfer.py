@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.campaign.checkpoints import numbered_name
 from app.core.legacy import LEGACY_PLAYERS, LEGACY_WORLDS, migrate_world_cards, modern_card, modern_path
-from app.core.models import SLUG_PATTERN, Campaign, Session, Slug
+from app.core.models import SLUG_PATTERN, Campaign, CardSource, Session, Slug
 from app.core.storage import CAMPAIGN_FILE, CAMPAIGNS, SCENES, WORLD_CARD, WORLDS, Project, slugify, write_atomically
 from app.core.tasks import whole_campaign
 from app.i18n import AppError, translate
@@ -80,7 +80,7 @@ def world_files(world_dir: Path, campaigns: list[str]) -> list[Path]:
 
 def export_archive(project: Project, world: Slug, campaigns: list[str]) -> Path:
     """Write the world and the given campaigns to a temporary zip file, with the layout of the project."""
-    project.world_card(world)
+    project.world_card(CardSource(world))
     world_dir = project.worlds_dir / world
     path, handle = temporary_archive(project)
     try:
@@ -215,7 +215,7 @@ def extract(project: Project, archive: ZipFile) -> ImportResult:
             for relative, info in group.items():
                 if relative != PurePosixPath(CAMPAIGN_FILE):
                     write_atomically(project.root, target.joinpath(*relative.parts), archive.read(info))
-            project.copy_world_cards(campaign)
+            project.copy_world(campaign)
             # Saved last: the campaign appears in the list only once complete.
             project.save_campaign(campaign)
         except BaseException:

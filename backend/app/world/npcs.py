@@ -223,7 +223,7 @@ def draft_messages(
     except FileNotFoundError:
         location = session.location or ""
     sources = {
-        "world": project.world_card(session.world),
+        "world": project.world_card(session.cards),
         "existing_names": [card.name for card in project.cast(session.cards)],
         "subject": candidate.subject,
         "situation": candidate.situation,
@@ -233,8 +233,8 @@ def draft_messages(
         ],
         "scene_location": location,
         "world_locations": [
-            {"id": folder.id, "name": " › ".join(project.location_names(session.world, folder.id))}
-            for folder in project.location_folders(session.world)
+            {"id": folder.id, "name": " › ".join(project.location_names(session.cards, folder.id))}
+            for folder in project.location_folders(session.cards)
         ],
         "transcript": transcript_items(session, start, end, authors=project.scene_authors(session)),
     }
@@ -244,7 +244,7 @@ def draft_messages(
 def sheet_schema(project: Project, session: Session) -> dict:
     """The draft schema, with the places limited to the world's locations."""
     schema = deepcopy(SHEET_SCHEMA)
-    places = [folder.id for folder in project.location_folders(session.world)]
+    places = [folder.id for folder in project.location_folders(session.cards)]
     properties = schema["$defs"]["DraftSheet"]["properties"]
     properties["home"] = {"anyOf": [{"type": "string", "enum": places}, {"type": "null"}]} if places else {"type": "null"}
     schema["$defs"]["DraftFame"]["properties"]["area"]["enum"] = [*places, EVERYWHERE]
@@ -284,7 +284,7 @@ def draft_form(project: Project, session: Session, sheet: DraftSheet) -> Charact
     An NPC needs a place to live: when the model names none, the draft starts from the scene's location. A relation
     is linked to the card whose title is its name, when only one card has it.
     """
-    places = {folder.id for folder in project.location_folders(session.world)}
+    places = {folder.id for folder in project.location_folders(session.cards)}
     home = sheet.home if sheet.home in places else session.location
     fame = [
         FameForm(place=None if entry.area == EVERYWHERE else entry.area, everywhere=entry.area == EVERYWHERE, text=entry.text)

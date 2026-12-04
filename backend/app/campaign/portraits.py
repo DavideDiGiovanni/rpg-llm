@@ -34,7 +34,7 @@ GalleryKind = Literal["characters", "locations"]
 
 @dataclass(frozen=True)
 class Owner:
-    """Whose gallery it is: a character or a location of a world, or a character created in a campaign."""
+    """Whose gallery it is: a character or a location of a world, or of a campaign's own copy of its world."""
 
     world: str
     kind: GalleryKind
@@ -52,11 +52,8 @@ class Owner:
         return root / ".local" / purpose / scope / self.kind / self.slug
 
 
-def card_owner(project: Project, cards: CardSource, slug: str) -> Owner:
-    """Whose gallery a card of the source shows: the world's card of the same id keeps the portraits; a character
-    created in a campaign has them in the campaign."""
-    if cards.campaign is None or project.card_path(CardSource(cards.world), slug).is_file():
-        return Owner(cards.world, "characters", slug)
+def card_owner(cards: CardSource, slug: str) -> Owner:
+    """Whose gallery a card of the source shows: a campaign keeps the images of its own copies."""
     return Owner(cards.world, "characters", slug, cards.campaign)
 
 
@@ -133,7 +130,7 @@ def image_path(folder: Path, name: str) -> Path:
 
 def owner_folder(project: Project, owner: Owner) -> Path | None:
     if owner.kind == "locations":
-        return project.location_folder(owner.world, owner.slug)
+        return project.location_folder(CardSource(owner.world, owner.campaign), owner.slug)
     card = project.card_path(CardSource(owner.world, owner.campaign), owner.slug)
     return card.parent if card.is_file() and card.resolve() == card else None
 
@@ -300,8 +297,7 @@ def thumbnail_url(owner: Owner, name: str) -> str:
 def portraits_router(project: Project, kind: GalleryKind, scope: Literal["worlds", "campaigns"] = "worlds") -> APIRouter:
     """The galleries of the characters or of the locations of each world.
 
-    In the campaigns scope, the gallery of a person of the campaign: the world's for a copied card, its own for one
-    created in the campaign.
+    In the campaigns scope, the gallery of a character or a location of the campaign's own copy of its world.
     """
     root = project.root
     # A location id is a path, such as "valcrest/castello-reale".
@@ -315,8 +311,8 @@ def portraits_router(project: Project, kind: GalleryKind, scope: Literal["worlds
         """The owner named by a route: place is the world, or the campaign in the campaigns scope."""
         if scope == "worlds":
             return Owner(place, kind, slug)
-        assert kind != "locations"
-        return card_owner(project, project.campaign(place).cards, slug)
+        campaign = project.campaign(place)
+        return Owner(campaign.world, kind, slug, campaign.id)
 
     @router.get(route)
     def gallery(place: Slug, slug: OwnerId) -> Gallery:
