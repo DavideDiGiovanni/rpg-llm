@@ -1439,6 +1439,10 @@ select {
   margin-inline: auto;
 }
 
+#closed-notice {
+  text-align: center;
+}
+
 .error, .progress {
   font-size: 0.88rem;
   line-height: 1.5;
