@@ -26,6 +26,7 @@ from app.world.aliases import (
     CardLink,
     Person,
     PersonView,
+    add_placeholder,
     alias_id,
     alias_owners,
     alias_pattern,
@@ -155,7 +156,11 @@ def npc_candidates(project: Project, session: Session) -> list[NpcCandidate]:
     with WORLD_LOCK:
         world = read_scene_world(project, session)
     archive = read_aliases(project, session.world, session.campaign)
-    owners = alias_owners(campaign_people(project, session.cards, archive))
+    people = campaign_people(project, session.cards, archive)
+    owners = alias_owners(people)
+    # A name waiting to be confirmed as another name of a character with a card is that character, not a new one.
+    pending = {name_key(alias.name) for person in people if person.card for alias in person.names
+               if alias.status == "pending"}
     from_scene = {
         name_key(fact.subject) for fact in world.facts
         if fact.kind == "character" and fact.status == "approved"
@@ -165,7 +170,7 @@ def npc_candidates(project: Project, session: Session) -> list[NpcCandidate]:
     for fact in facts_in_force(world):
         key = name_key(fact.subject)
         owner = owners.get(key)
-        if (fact.kind != "character" or key not in from_scene or key in archive.extras
+        if (fact.kind != "character" or key not in from_scene or key in archive.extras or key in pending
                 or (owner is not None and owner.card is not None)):
             continue
         candidates[key] = NpcCandidate(subject=fact.subject, situation=fact.text)
@@ -395,11 +400,14 @@ def npcs_router(
 
     @router.post("/dismiss", status_code=status.HTTP_204_NO_CONTENT)
     def dismiss(session_id: Slug, request: NpcSubject) -> None:
+        """Keep the character as an extra: a person without a card in the campaign, never proposed again."""
         session = project.read(session_id)
+        subject = find_candidate(project, session, request.subject).subject
         with ALIAS_LOCK:
             archive = read_aliases(project, session.world, session.campaign)
-            if name_key(request.subject) not in archive.extras:
-                archive.extras.append(name_key(request.subject))
+            if name_key(subject) not in archive.extras:
+                archive.extras.append(name_key(subject))
                 save_aliases(project, session.world, session.campaign, archive)
+        add_placeholder(project, session.world, session.campaign, subject)
 
     return router

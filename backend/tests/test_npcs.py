@@ -73,6 +73,17 @@ def test_an_extra_is_not_proposed_again(project, scene):
     dismiss = next(route.endpoint for route in router.routes if route.path == router.prefix + "/dismiss")
     dismiss(scene.id, NpcSubject(subject="marta"))
     assert npc_candidates(project, scene) == []
+    people = read_aliases(project, scene.world, scene.campaign).people
+    assert [(person.card, [name.name for name in person.names]) for person in people] == [(None, ["Marta"])]
+
+
+def test_a_pending_name_of_a_character_with_a_card_is_not_a_candidate(project, scene):
+    archive = read_aliases(project, scene.world, scene.campaign)
+    archive.people.append(Person(id="characters-lia", card=CardLink(id="lia"), names=[AliasName(
+        id="marta", name="Marta", status="pending", origin="model", created_at=datetime.now(UTC),
+    )]))
+    save_aliases(project, scene.world, scene.campaign, archive)
+    assert npc_candidates(project, scene) == []
 
 
 def test_the_draft_finds_where_the_character_enters_and_leaves(project, scene):
