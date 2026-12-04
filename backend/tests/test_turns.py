@@ -763,6 +763,26 @@ def test_the_narrator_played_cannot_pass_before_the_opening(project, narrator_sc
     assert error.value.key == "error.turns.opening_needed"
 
 
+def test_the_narrator_played_keeps_its_seat_when_passing(project, narrator_scene, berto):
+    scene = write(project, narrator_scene, "*Fumo.*")
+    move = routes(project)["/api/sessions/{session_id}/turns/move"]
+    scene = move(scene.id, TurnMove(expected_message_count=1, action="take"))
+
+    scene = move(scene.id, TurnMove(expected_message_count=1, action="skip"))
+    assert scene.turn_order == [NARRATOR_SEAT, "lia", berto] and scene.current_seat() == "lia"
+    scene = move(scene.id, TurnMove(expected_message_count=1, action="take"))
+    assert scene.current_seat() == NARRATOR_SEAT
+
+
+def test_a_scene_saved_without_the_narrators_seat_gets_it_back(project, narrator_scene, berto):
+    stored = json.loads(project.scene_path(narrator_scene).read_text(encoding="utf-8"))
+    stored["turn_order"], stored["turn_index"] = ["lia", berto], 1
+
+    restored = Session.model_validate(stored)
+
+    assert restored.turn_order == [NARRATOR_SEAT, "lia", berto] and restored.current_seat() == berto
+
+
 def test_the_narrators_model_never_replies_when_the_narrator_is_played(project, narrator_scene, berto):
     scene = write(project, narrator_scene, "*La locanda è piena di fumo.*")
     ada = project.create_cast_card(scene.cards, "# Ada\n\nUna mercante.").id

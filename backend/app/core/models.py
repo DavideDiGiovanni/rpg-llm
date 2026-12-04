@@ -394,7 +394,7 @@ class Session(SessionSummary):
     def skip_turn(self) -> None:
         """Pass to the next seat with no message; the character played, skipping before entering, stays out."""
         seat = self.current_seat()
-        if seat is not None and seat == self.played and seat not in self.characters:
+        if seat not in (None, NARRATOR_SEAT) and seat == self.played and seat not in self.characters:
             self.leave_turns(seat)
         else:
             self.next_turn()
@@ -436,6 +436,10 @@ class Session(SessionSummary):
 
     @model_validator(mode="after")
     def wrap_turn_index(self) -> Self:
+        # Scenes where the narrator played passed its turn were saved without the narrator's seat.
+        if self.turn_order is not None and NARRATOR_SEAT not in self.turn_order:
+            self.turn_order.insert(0, NARRATOR_SEAT)
+            self.turn_index += 1
         # Scenes opened with the narrator alone were saved with an index past the end of the order.
         if self.turn_order:
             self.turn_index %= len(self.turn_order)
