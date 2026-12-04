@@ -270,7 +270,10 @@ def scenes_router(
             if author is not None:
                 recorded = character_memories(project, history, author, settings)
                 system = character_system(project, history, settings)
-                request = character_turn(project, history, author, recorded, settings.language, leaving=leaving)
+                request = character_turn(
+                    project, history, author, recorded, settings.language, leaving=leaving,
+                    verbosity=settings.verbosity,
+                )
             else:
                 recorded = recorded_state(project, history, settings)
                 system = scene_prompt(
@@ -316,6 +319,13 @@ def scenes_router(
                 content = "\n\n".join(part for part in (turn_content(turn, authors, language)[1], request) if part)
             if turn.out_of_game:
                 content += "\n\n" + text("out_of_game.reminder")
+            elif author is None and settings.verbosity != "balanced":
+                # The length rules sit far up in a long prompt: models follow a reminder at the end better.
+                reminder = text(f"length.reminder.narrator.{settings.verbosity}")
+                if content:
+                    content += "\n\n" + reminder
+                else:
+                    system += "\n\n" + reminder
             if needs_compaction(system, history, content, settings, authors, present_from):
                 consolidate_scene(project, provider_factory, session_id, settings, len(history.messages))
             summary_log = partial(record_summary, project, session_id) if settings.memory_data_collection else None

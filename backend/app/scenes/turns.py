@@ -6,7 +6,7 @@ from functools import partial
 from typing import Literal
 
 from app.core.cards import Relation
-from app.core.models import ProjectDataError, Session, Slug
+from app.core.models import ProjectDataError, Session, Slug, Verbosity
 from app.core.names import name_key, plain
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.storage import CastKind, Project, without_title
@@ -23,12 +23,19 @@ from app.world.knowledge import PublicFace, known_text, public_face
 # An NPC with nothing to add, or who leaves the scene, opens its reply with a marker, in either prompt language.
 TURN_MARKER = re.compile(r"^\s*\[(PASSA|PASS|ESCO|LEAVE)\]\s*", re.IGNORECASE)
 TurnMarker = Literal["pass", "leave"]
+# The name label the transcript puts before each turn, which a model may copy at the start of its own.
+TURN_LABEL = re.compile(r"^\s*\[[^\[\]\n]{1,60}\]\s*")
 # The memories an NPC's turn holds about each person present, at most.
 SHARED_MEMORIES = 5
 
 
 def split_marker(text: str) -> tuple[str, TurnMarker | None]:
-    """The text of an NPC turn without its opening marker, and whether the NPC passed or left the scene."""
+    """The text of an NPC turn without its opening marker, and whether the NPC passed or left the scene.
+
+    A name label copied from the transcript goes too, also before a marker: «[Lia] [PASSA] …».
+    """
+    if not TURN_MARKER.match(text):
+        text = TURN_LABEL.sub("", text, count=1)
     found = TURN_MARKER.match(text)
     if found is None:
         return text.strip(), None
@@ -172,11 +179,13 @@ def character_memories(project: Project, session: Session, character: Slug, sett
 
 def character_turn(
     project: Project, session: Session, character: Slug, memories: str, language: Language, *, leaving: bool = False,
+    verbosity: Verbosity = "balanced",
 ) -> str:
     """The last part of an NPC's prompt: who it is, its card, what it knows of who is here, its profile and memories,
     and the request for its turn.
 
-    When leaving, the turn is the NPC's exit from the scene.
+    When leaving, the turn is the NPC's exit from the scene. A length other than balanced is recalled in the request
+    itself: as a separate last line, it made local models answer like a transcript line, with their name label.
     """
     name = project.npc_name(session, character)
     sections = [
@@ -189,4 +198,6 @@ def character_turn(
         sections.append(prompt_rules("turn_leaving", language, name=name))
     else:
         sections.append(prompt_text("turns.write", language, name=name))
+    if verbosity != "balanced":
+        sections[-1] += " " + prompt_text(f"length.reminder.character.{verbosity}", language)
     return "\n\n".join(sections)

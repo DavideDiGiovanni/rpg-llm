@@ -134,8 +134,10 @@ def test_a_saved_rest_of_a_round_becomes_the_order(turns_scene, berto):
     ("[ESCO] «Torno in bottega.»", ("«Torno in bottega.»", "leave")),
     ("[leave] I head for the door.", ("I head for the door.", "leave")),
     ("«Buonasera.» [PASSA]", ("«Buonasera.» [PASSA]", None)),
+    ("[Elowen] Mi fermo e lo guardo.", ("Mi fermo e lo guardo.", None)),
+    ("[Elowen] [PASSA] *Tace.*", ("*Tace.*", "pass")),
 ])
-def test_the_turn_marker_is_removed(reply, expected):
+def test_the_turn_marker_and_a_copied_label_are_removed(reply, expected):
     assert split_marker(reply) == expected
 
 
@@ -184,6 +186,19 @@ def test_npc_prompts_share_the_transcript_and_end_with_the_character(project, tu
     lia_prompt, berto_prompt = players.requests
     assert berto_prompt[0] == lia_prompt[0]
     assert berto_prompt[-1]["content"].startswith("[Lia] «Ben arrivato,» *dice Lia.*\n\n# Il tuo turno: sei Berto")
+
+
+def test_a_character_turn_asks_for_a_brief_reply_in_its_last_line(project, turns_scene, berto):
+    settings = json.loads(project.settings_path.read_text(encoding="utf-8"))
+    project.settings_path.write_text(json.dumps({**settings, "verbosity": "brief"}), encoding="utf-8")
+    players = Players("«Ben arrivato.»")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+
+    drain(play(turns_scene.id, TurnPlay(expected_message_count=1)))
+
+    write = prompt_text("turns.write", "it", name="Lia")
+    reminder = prompt_text("length.reminder.character.brief", "it")
+    assert players.requests[0][-1]["content"].endswith(f"{write} {reminder}")
 
 
 @pytest.mark.parametrize("verbosity", ["brief", "balanced", "descriptive"])

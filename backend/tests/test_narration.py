@@ -1,6 +1,9 @@
+import json
+
 import pytest
 
 from app.core.models import Message, Session
+from app.core.prompts import prompt_text
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
 from app.main import create_app
@@ -164,6 +167,30 @@ def out_of_game_scene(project, make_scene):
         message.out_of_game = True
     project.save(scene)
     return scene
+
+
+@pytest.mark.parametrize(("verbosity", "reminded"), [("brief", True), ("balanced", False), ("descriptive", True)])
+def test_the_player_turn_ends_with_a_reminder_of_the_reply_length(project, make_scene, italian, verbosity, reminded):
+    scene = make_scene([("Saluto Lia.", "Lia alza la lanterna.")])
+    settings = json.loads(project.settings_path.read_text(encoding="utf-8"))
+    project.settings_path.write_text(json.dumps({**settings, "verbosity": verbosity}), encoding="utf-8")
+
+    class Recorder:
+        def __init__(self):
+            self.requests = []
+
+        def chat(self, messages):
+            self.requests.append(messages)
+            return "*Lia annuisce.*"
+
+    provider = Recorder()
+    turn = endpoints(project, provider)[("POST", "/api/sessions/{session_id}/turn")]
+    drain(turn(scene.id, PlayerTurn(content="Leggo al tavolo.")))
+
+    expected = "Leggo al tavolo."
+    if reminded:
+        expected += "\n\n" + prompt_text(f"length.reminder.narrator.{verbosity}", "it")
+    assert provider.requests[0][-1]["content"] == expected
 
 
 def test_out_of_game_exchange_is_marked_for_the_narrator(project, make_scene, italian):
