@@ -1861,26 +1861,49 @@ async function writeTurn(scene, content, onSaved = () => {}) {
 /** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction and
  * brings in the characters entering. With release, the model plays the seat played, for this turn only. */
 function playSceneTurn(callNarrator, direction = null, entering = [], release = false) {
+  perform("", () => playTurn(callNarrator, direction, entering, release));
+}
+
+/** Play one turn as playSceneTurn does, inside perform; return the saved scene, or null when nothing was saved. */
+async function playTurn(callNarrator, direction = null, entering = [], release = false) {
   const scene = state.scene;
   const seat = callNarrator ? NARRATOR_SEAT : currentSeat(scene);
   const returning = entering.filter((character) => hasLeft(scene, character));
   const author = seat === NARRATOR_SEAT ? null : seat;
-  const progress = returning.length ? t("cast.returning") : state.nearThreshold ? t("turn.compacting")
+  byId("progress").textContent = returning.length ? t("cast.returning") : state.nearThreshold ? t("turn.compacting")
     : author ? t("turns.playing", { name: npcLabel(scene, author) }) : t("turn.replying");
-  perform(progress, async () => {
-    await analyzeBeforeReturning(scene, returning);
-    const updated = await narrate(`/api/sessions/${encodeURIComponent(scene.id)}/turns/play`, {
-      expected_message_count: scene.messages.length, narrator: callNarrator, character_intros: entering,
-      direction: direction || undefined, release,
-    }, scene.messages, { discardOnStop: Boolean(entering.length), author }).catch((error) => {
-      renderScene();
-      throw error;
-    });
-    if (!updated) {
-      renderScene();
-      return;
+  await analyzeBeforeReturning(scene, returning);
+  const updated = await narrate(`/api/sessions/${encodeURIComponent(scene.id)}/turns/play`, {
+    expected_message_count: scene.messages.length, narrator: callNarrator, character_intros: entering,
+    direction: direction || undefined, release,
+  }, scene.messages, { discardOnStop: Boolean(entering.length), author }).catch((error) => {
+    renderScene();
+    throw error;
+  });
+  if (!updated) {
+    renderScene();
+    return null;
+  }
+  showReplyScene(updated, scene, entering[0]);
+  return updated;
+}
+
+/** Play up to limit turns by their models, one after the other. The play stops on the turn of the seat played, after
+ * a full round in which no character acted, when only the narrator is left, or on Stop. */
+function autoplayScene(limit) {
+  perform("", async () => {
+    // Turns since a character last did something other than pass; the narrator's turns count too.
+    let quietTurns = 0;
+    for (let played = 0; played < limit; played += 1) {
+      const scene = state.scene;
+      const seat = currentSeat(scene);
+      if (seat === null || userWrites(scene, seat) || !scene.turn_order.some((other) => other !== NARRATOR_SEAT)) return;
+      const updated = await playTurn(false);
+      if (!updated || state.stopRequested) return;
+      const last = updated.messages.at(-1);
+      quietTurns = last.author && !last.passed ? 0 : quietTurns + 1;
+      if (quietTurns >= updated.turn_order.length) return;
     }
-    showReplyScene(updated, scene, entering[0]);
   });
 }
 
@@ -1907,6 +1930,7 @@ const turns = setupTurns({
   label: npcLabel,
   avatar,
   onPlay: playSceneTurn,
+  onAutoplay: autoplayScene,
   onMove: moveSceneTurn,
   onWrite: (content) => writeTurn(state.scene, content),
   onOutOfGame: (field) => askOutOfGame(state.scene, field),

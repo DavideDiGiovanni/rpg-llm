@@ -45,7 +45,8 @@ Every scene is played in turns: the narrator and each character with a card, the
 
 ### Automatic turns
 
-- The first phase, implemented, has manual turns only. Automatic turns, planned later, use the same turn panel and start each turn by themselves; they still need a trigger that calls the narrator back.
+- **Play automatically**, in the turn panel, plays the turns one after the other with their models, as **Start** would, for at most the number of turns in the field beside it (10 by default, up to 50). The loop runs in the interface on `/turns/play`, so each turn is saved as usual and the last one can be regenerated, edited or deleted.
+- The play stops on the turn of the seat played, after a full round, the narrator's turn included, in which no character did anything but pass, when only the narrator is left in the scene, on **Stop**, which keeps the text written so far, or on an error. A direction for the first turn goes through **Start with direction** before starting the loop.
 
 ### Roles
 

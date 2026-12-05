@@ -459,6 +459,8 @@ MESSAGES = {
     "turns.take_turn": "Prendi il turno",
     "turns.enter_scene": "Entra in scena",
     "turns.start_with_direction": "Avvia con regia",
+    "turns.autoplay": "Gioca in automatico",
+    "turns.autoplay_turns": "Turni da giocare al massimo",
     "turns.interpret": "Interpreta",
     "turns.release": "Cedi il controllo",
     "turns.interpret_placeholder": "Scrivi come {name}…",

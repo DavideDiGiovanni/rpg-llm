@@ -1490,6 +1490,16 @@ select {
   white-space: nowrap;
 }
 
+.turn-autoplay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.turn-autoplay input {
+  inline-size: 4rem;
+}
+
 .composer-secondary button {
   min-height: 2.1rem;
   padding: 0.3rem 0.65rem;

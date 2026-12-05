@@ -44,7 +44,7 @@ function submitOnEnter(field, form, button) {
  * onImage runs when a portrait arrives, to draw it again. onWrite(content) records the current turn written by the
  * player and onOutOfGame(field) asks the narrator the field's text out of game; both resolve whether they succeeded.
  */
-function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGame }) {
+function setupTurns({ label, avatar, onPlay, onAutoplay, onMove, onImage, onWrite, onOutOfGame }) {
   const panel = byId("turn-panel");
   // The gallery of each character by campaign and id, or null without one; a pending request holds a promise.
   const galleries = new Map();
@@ -138,7 +138,7 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGa
   function setDisabled(disabled) {
     for (const id of [
       "turn-start", "turn-skip", "turn-narrator", "turn-take", "turn-direction", "turn-interpret",
-      "turn-out-of-game",
+      "turn-out-of-game", "turn-autoplay", "turn-autoplay-turns",
     ]) {
       byId(id).disabled = disabled;
     }
@@ -212,6 +212,10 @@ function setupTurns({ label, avatar, onPlay, onMove, onImage, onWrite, onOutOfGa
   });
 
   byId("turn-start").addEventListener("click", () => onPlay(false));
+  const autoplayTurns = byId("turn-autoplay-turns");
+  byId("turn-autoplay").addEventListener("click", () => {
+    if (autoplayTurns.reportValidity()) onAutoplay(autoplayTurns.valueAsNumber);
+  });
   byId("turn-narrator").addEventListener("click", () => onPlay(true));
   byId("turn-skip").addEventListener("click", () => onMove("skip"));
   byId("turn-take").addEventListener("click", () => onMove("take"));
