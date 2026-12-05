@@ -124,7 +124,8 @@ world.known_by.secret: "segreto"
 
 # Memory analysis
 memory.lived: "vissuto in prima persona"
-memory.turns_note: "I messaggi con role «{npc} (questo PNG)» sono ciò che hai detto e fatto tu; tutti gli altri sono ciò che hai percepito."
+memory.self_role: "{npc} (tu)"
+memory.turns_note: "I messaggi con role «{role}» sono ciò che hai detto e fatto tu; tutti gli altri sono ciò che hai percepito."
 
 # Correction of an analysis reply with overlong texts
 shorten.request: |-

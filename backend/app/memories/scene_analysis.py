@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.models import Session, Slug, scene_character
+from app.core.prompts import prompt_text
 from app.core.storage import Project, intro, without_title
 from app.core.tasks import CLAIMS
 from app.i18n import AppError, Language
@@ -94,7 +95,7 @@ def analyze_scene_memories(
 
         authors = project.scene_authors(session)
         if authors is not None:
-            authors = {**authors, character: f"{npc} (questo PNG)"}
+            authors = {**authors, character: prompt_text("memory.self_role", language, npc=npc)}
         log = analysis_log(project, session_id, npc, character, profile, instructions, collecting)
 
         checkpoint = state.analyzed_messages

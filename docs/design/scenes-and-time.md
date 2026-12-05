@@ -94,5 +94,5 @@ Every scene is played in turns: the narrator and each character with a card, the
 
 ### Memories and data
 
-- Each message records its author: a character's turn carries the character (`author`), the one played included, and the other messages are the narrator's. In the analysis of an NPC, its own messages are labelled with its name and "(questo PNG)" and a note says that they are what it did and said, and everything else is what it perceived. The world and new NPC analyses label the NPCs' turns with their name. Passes are never the source of a memory, of a world entry or of the summary.
+- Each message records its author: a character's turn carries the character (`author`), the one played included, and the other messages are the narrator's. In the analysis of an NPC, its own messages are labelled with its name and "(you)" in the prompt language and a note says that they are what it did and said, and everything else is what it perceived. The world and new NPC analyses label the NPCs' turns with their name. Passes are never the source of a memory, of a world entry or of the summary.
 - With data collection on, the turns record their author in the transcript. `./rpg training-export` exports only the Memory model's tasks today, so no narrator data exists yet; when it does, NPC turns stay out of it until they have a format of their own.

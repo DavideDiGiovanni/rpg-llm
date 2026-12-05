@@ -124,7 +124,8 @@ world.known_by.secret: "secret"
 
 # Memory analysis
 memory.lived: "experienced firsthand"
-memory.turns_note: "The messages with role \"{npc} (this NPC)\" are what you said and did; all the others are what you perceived."
+memory.self_role: "{npc} (you)"
+memory.turns_note: "The messages with role \"{role}\" are what you said and did; all the others are what you perceived."
 
 # Correction of an analysis reply with overlong texts
 shorten.request: |-

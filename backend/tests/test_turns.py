@@ -12,6 +12,7 @@ from app.llm.provider import ChatResult, Settings
 from app.main import create_app
 from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
+from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import game_messages
 from app.scenes.routes import (
     MessageDeletion,
@@ -284,8 +285,8 @@ def test_analyses_name_the_author_of_each_turn(project, turns_scene):
         Message(role="user", content="Turno di Lia.", opening_pass=True, turn_request=True),
         Message(role="assistant", content="*Tace.*", author="lia", passed=True),
     ]
-    items = transcript_items(turns_scene, 0, len(turns_scene.messages), authors={"lia": "Lia (questo PNG)"})
-    assert [item["role"] for item in items] == ["narrator", "Lia (questo PNG)"]
+    items = transcript_items(turns_scene, 0, len(turns_scene.messages), authors={"lia": "Lia (tu)"})
+    assert [item["role"] for item in items] == ["narrator", "Lia (tu)"]
 
 
 def test_deleting_an_npc_turn_gives_the_turn_back_to_it(project, turns_scene, berto):
@@ -904,6 +905,24 @@ def test_an_npc_tells_its_own_entrance_and_whoever_plays_keeps_the_turn(project,
     emptied = routes(project)["/api/sessions/{session_id}/last-message/delete"](
         updated.id, MessageDeletion(expected_message_count=3))
     assert ada not in emptied.characters and ada not in emptied.turn_order
+
+
+def test_the_memory_analysis_names_the_character_recalling_in_the_prompt_language(project, turns_scene):
+    turns_scene.messages.append(Message(role="assistant", content="I sit by the fire.", author="lia"))
+    project.save(turns_scene)
+    requests = []
+
+    class Provider:
+        def structured_chat(self, messages, schema):
+            requests.append(json.dumps(messages, ensure_ascii=False))
+            return ChatResult(content='{"memories":[]}')
+
+    analyze_scene_memories(
+        project, turns_scene.id, Settings.read(project.settings_path).memory, lambda _profile: Provider(),
+        language="en", character="lia",
+    )
+
+    assert '\\"Lia (you)\\"' in requests[0] and "questo PNG" not in requests[0]
 
 
 def test_a_scene_exports_as_a_transcript_to_read(project, turns_scene, berto):

@@ -32,12 +32,13 @@ def recall_messages(
 ) -> list[ChatMessage]:
     """The first-person request: the NPC recalls the messages of its presence, with the earlier ones as context."""
     transcript = transcript_items(session, carry, end, authors=authors)
+    self_role = prompt_text("memory.self_role", language, npc=npc)
     sources = {
         "you_are": npc,
         "who_you_are": npc_intro,
         "location": location,
         "others_present": others or [],
-        **({"scene_in_turns": prompt_text("memory.turns_note", language, npc=npc)} if authors else {}),
+        **({"scene_in_turns": prompt_text("memory.turns_note", language, role=self_role)} if authors else {}),
         **({"you_already_knew_of": prior_knowledge} if prior_knowledge else {}),
         "memories_you_have": [entry.text for entry in known[-RECENT_MEMORY_LIMIT:]],
         **({"you_leave_at_message": exit_message} if exit_message and start < exit_message <= end else {}),
