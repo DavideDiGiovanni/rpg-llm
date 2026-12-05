@@ -20,4 +20,4 @@
 
 ## Current tensions
 
-- [An open situation that evolves on its own.]
+- [A lasting situation of the setting, such as a rivalry or a shortage, not a mystery or a plot thread.]

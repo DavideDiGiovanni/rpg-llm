@@ -20,4 +20,4 @@
 
 ## Tensioni attuali
 
-- [Una situazione aperta che evolve anche per conto suo.]
+- [Una situazione durevole dell'ambientazione, come una rivalità o una carestia, non un mistero o un filo di trama.]

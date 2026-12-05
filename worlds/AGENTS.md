@@ -65,6 +65,11 @@ the window drops those marks at the first save.
 
 ## Cards
 
+- `world.md`, the location cards and `opening.md` describe the world as it stands, a static state: no plot
+  threads, mysteries or events waiting to be investigated, such as «people wonder about the light in the mill».
+  The narrator describes the places in every scene and would keep pulling such a hook in. A tension is a lasting
+  condition, such as a rivalry between guilds, not a story to follow; the plot and its direction belong to the
+  campaign. A place changes only when something happens to it in play.
 - **`world.md`**: the setting in a paragraph, then the template's sections, such as `## Geography` or
   `## Geografia`: the World window shows every `##` section of the card as a field, and gives the template's
   guidance to those with its exact headings. Add other `##` sections when the world needs them. Leave undecided what the user has not decided, and say so («non ancora definito»)
