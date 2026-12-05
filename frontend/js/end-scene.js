@@ -325,19 +325,22 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       npcDrafts.set(candidate.subject, await api(sceneApi(scene.id, "npcs/draft"), { subject: candidate.subject }));
       await loadNpcs();
     }));
-    const extra = document.createElement("button");
-    extra.type = "button";
-    extra.className = "secondary";
-    extra.textContent = t("end_scene.keep_extra");
-    extra.addEventListener("click", () => run(t("common.saving"), async () => {
-      await ensureOk(await fetchApp(sceneApi(scene.id, "npcs/dismiss"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject: candidate.subject }),
+    const setAside = (label, path) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.textContent = t(label);
+      button.addEventListener("click", () => run(t("common.saving"), async () => {
+        await ensureOk(await fetchApp(sceneApi(scene.id, path), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subject: candidate.subject }),
+        }));
+        await loadNpcs();
       }));
-      await loadNpcs();
-    }));
-    actions.append(create, extra);
+      return button;
+    };
+    actions.append(create, setAside("end_scene.keep_extra", "npcs/dismiss"), setAside("common.dismiss", "npcs/discard"));
     item.append(actions);
     return item;
   }

@@ -398,9 +398,8 @@ def npcs_router(
         with scene_claim(session_id):
             return create_npc(project, project.read(session_id), request)
 
-    @router.post("/dismiss", status_code=status.HTTP_204_NO_CONTENT)
-    def dismiss(session_id: Slug, request: NpcSubject) -> None:
-        """Keep the character as an extra: a person without a card in the campaign, never proposed again."""
+    def set_aside(session_id: Slug, request: NpcSubject) -> tuple[Session, str]:
+        """Never propose the character again; return the scene and the name as the world state writes it."""
         session = project.read(session_id)
         subject = find_candidate(project, session, request.subject).subject
         with ALIAS_LOCK:
@@ -408,6 +407,17 @@ def npcs_router(
             if name_key(subject) not in archive.extras:
                 archive.extras.append(name_key(subject))
                 save_aliases(project, session.world, session.campaign, archive)
+        return session, subject
+
+    @router.post("/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+    def dismiss(session_id: Slug, request: NpcSubject) -> None:
+        """Keep the character as an extra: a person without a card in the campaign, never proposed again."""
+        session, subject = set_aside(session_id, request)
         add_placeholder(project, session.world, session.campaign, subject)
+
+    @router.post("/discard", status_code=status.HTTP_204_NO_CONTENT)
+    def discard(session_id: Slug, request: NpcSubject) -> None:
+        """Never propose the character again, without making them a person of the campaign."""
+        set_aside(session_id, request)
 
     return router
