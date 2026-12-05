@@ -17,13 +17,13 @@ logger = logging.getLogger(__name__)
 def last_turn_lock(project: Project, session: Session) -> str | None:
     """The message key of why the last turn cannot be regenerated or edited, or None when it can.
 
-    The opening written by whoever plays the narrator can be edited too.
+    The opening can be edited too, and regenerated when the narrator's model wrote it.
     """
     messages = session.messages
     if session.closed:
         return "error.scene.closed"
     reply = len(messages) - 1
-    if reply == 0 and messages[0].written:
+    if reply == 0:
         start = 0
     elif len(messages) < 2 or (messages[-2].role, messages[-1].role) != ("user", "assistant"):
         return "error.turn.not_a_reply"

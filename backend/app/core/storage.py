@@ -767,8 +767,8 @@ class Project:
             updated_at=datetime.now(UTC),
             messages=[],
         )
+        session.opening_notes = OpeningNotes(location=opening, actions=list(actions))
         if selection.played == NARRATOR_SEAT:
-            session.opening_notes = OpeningNotes(location=opening, actions=list(actions))
             session.start_turns(opened=False)
             return session
         if adapt_opening is not None:

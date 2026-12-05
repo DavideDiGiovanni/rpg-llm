@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app.core.models import Message, Session
+from app.core.models import Message, SceneSelection, Session
 from app.core.prompts import prompt_text
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
@@ -258,3 +258,26 @@ def test_out_of_game_answer_drops_the_narration_after_it():
     assert out_of_game_answer(answer) == "No, non lo sa."
     assert out_of_game_answer("[Fuori gioco] Sì.\n\nNon far avanzare la scena.") == "Sì."
     assert out_of_game_answer("*Il sole cala.*\n\nÈ sera.") == "*Il sole cala.*\n\nÈ sera."
+
+
+def test_the_narrators_opening_can_be_regenerated_with_a_direction(project, campaign):
+    openings = iter(["*Il ponte all'alba.*", "*Il ponte di notte.*"])
+    requests = []
+
+    class Narrator:
+        def chat(self, messages):
+            requests.append(messages)
+            return next(openings)
+
+    app = create_app(project.root, lambda _profile: Narrator())
+    endpoints = {(next(iter(route.methods)), route.path): route.endpoint for route in all_routes(app) if hasattr(route, "methods")}
+    scene = endpoints["POST", "/api/sessions"](SceneSelection(campaign=campaign.id, location="valdombra", character="lia"))
+
+    updated = endpoints["POST", "/api/sessions/{session_id}/opening/regenerate"](
+        scene.id, Regeneration(expected_message_count=1, direction="È notte fonda."),
+    )
+
+    opening = updated.messages[0]
+    assert (opening.content, opening.variants) == ("*Il ponte di notte.*", ["*Il ponte all'alba.*", "*Il ponte di notte.*"])
+    assert opening.variant_directions == ["", "È notte fonda."]
+    assert requests[0][-1]["content"] in requests[1][-1]["content"] and "È notte fonda." in requests[1][-1]["content"]

@@ -235,11 +235,13 @@ class OpeningAction(BaseModel):
 
     who: str
     text: str
+    known_by: Literal["public", "present", "secret"] | None = None
     situation: str = ""
 
 
 class OpeningNotes(BaseModel):
-    """What the opening of a scene would adapt, shown to whoever plays the narrator while the scene is empty."""
+    """What the opening of a scene adapts: shown to whoever plays the narrator while the scene is empty, and adapted
+    again when the narrator's model regenerates the opening."""
 
     location: str
     actions: list[OpeningAction] = Field(default_factory=list)

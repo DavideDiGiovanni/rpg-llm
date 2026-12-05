@@ -238,7 +238,7 @@ def test_the_narrator_played_gets_the_offscreen_actions_to_write_the_opening(pro
 
     notes = ended.next_session.opening_notes
     assert ended.next_session.messages == [] and ended.campaign.played == NARRATOR_SEAT
-    assert notes.actions == [OpeningAction(who="Lia", text="Lia ha fatto la ronda.", situation="Il ponte è chiuso.")]
+    assert notes.actions == [OpeningAction(who="Lia", text="Lia ha fatto la ronda.", known_by="public", situation="Il ponte è chiuso.")]
 
 
 def test_a_campaign_with_several_open_scenes_opens_no_other_until_they_close(project, campaign, make_scene):

@@ -523,6 +523,23 @@ def scenes_router(
             entering=entering,
         )
 
+    @router.post("/api/sessions/{session_id}/opening/regenerate")
+    def regenerate_opening(session_id: Slug, request: Regeneration) -> Session:
+        """A new version of the narrator's opening, alone in the scene, from what the first one adapted."""
+        with scene_turn(session_id):
+            session = editable_session(session_id, request.expected_message_count)
+            opening = session.messages[0]
+            if len(session.messages) != 1 or opening.written or session.opening_notes is None:
+                raise AppError("error.opening.not_regenerable", status_code=409)
+            notes = session.opening_notes
+            direction = request.direction or ""
+            add_variant(opening, adapt_opening(
+                project, read_settings, provider_factory, session, notes.location, notes.actions, direction=direction,
+            ), direction)
+            session.updated_at = datetime.now(UTC)
+            project.save(session)
+            return session
+
     @router.post("/api/sessions/{session_id}/turns/play")
     def play_scene_turn(session_id: Slug, request: TurnPlay) -> StreamingResponse:
         """Play the turn of the narrator or of the NPC whose turn it is, or call the narrator now; with release, the turn

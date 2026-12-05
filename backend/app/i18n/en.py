@@ -147,6 +147,7 @@ MESSAGES = {
     "error.opening.context_too_small": "The Game profile context is too small to prepare the scene opening.",
     "error.opening.truncated": "The scene opening was cut off. Increase the generation limit.",
     "error.opening.empty": "The narrator returned an empty opening. Try starting the scene again.",
+    "error.opening.not_regenerable": "Only the narrator's opening, before any other turn, can be regenerated.",
     # Compaction: context.py.
     "error.compaction.context_too_small": "The Memory profile context is too small to summarize a whole turn.",
     "error.compaction.failed": "Could not compact the scene with the Memory profile. {reason}",

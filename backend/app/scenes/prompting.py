@@ -1,10 +1,12 @@
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any, get_args
+
+from pydantic import BaseModel
 
 from app.core.models import ProjectDataError, Session, Slug
 from app.core.prompts import PromptName, names_text, prompt_rules, prompt_text
@@ -15,7 +17,6 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderErr
 from app.llm.tokens import estimate_tokens
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import ContextError, out_of_game_tag
-from app.world.offscreen import OffscreenAction
 from app.world.state import analyze_scene_world, world_context
 
 
@@ -67,18 +68,21 @@ def scene_prompt(
 def adapt_opening(
     project: Project, read_settings: Callable[[], Settings],
     provider_factory: Callable[[GameProfile], ChatProvider],
-    session: Session, opening: str, actions: list[OffscreenAction] | None = None,
+    session: Session, opening: str, actions: Sequence[BaseModel] = (), direction: str = "",
 ) -> str:
+    """The narrator's opening of the scene, adapted from the location's opening and the off-screen actions."""
     settings = read_settings()
     system = scene_prompt(project, session, recorded_state(project, session, settings), settings)
     location = " › ".join(project.scene_location_names(session))
     text = partial(prompt_text, language=settings.language)
     if actions:
-        changes = json.dumps([action.model_dump() for action in actions], ensure_ascii=False)
+        changes = json.dumps([action.model_dump(exclude_none=True) for action in actions], ensure_ascii=False)
         system += f"\n\n{text('opening.actions')}\n{changes}"
     first_action = text("opening.first_action_turns")
     task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language, first_action=first_action)}"
     request = text("opening.request", location=location, opening=opening)
+    if direction:
+        request += "\n\n" + text("regenerate.direction", direction=direction)
     messages: list[ChatMessage] = [
         {"role": "system", "content": f"{system}\n\n{task}"},
         {"role": "user", "content": request},

@@ -147,6 +147,7 @@ MESSAGES = {
     "error.opening.context_too_small": "Il contesto di Gioco è troppo piccolo per preparare l'apertura della scena.",
     "error.opening.truncated": "L'apertura della scena è stata troncata. Aumenta il limite di generazione.",
     "error.opening.empty": "Il narratore ha restituito un'apertura vuota. Riprova a iniziare la scena.",
+    "error.opening.not_regenerable": "Si rigenera solo l’apertura del narratore, prima di ogni altro turno.",
     # Compaction: context.py.
     "error.compaction.context_too_small": "Il contesto di Memoria è troppo piccolo per riassumere un turno intero.",
     "error.compaction.failed": "Impossibile compattare la scena con il profilo Memoria. {reason}",

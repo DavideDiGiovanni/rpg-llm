@@ -714,7 +714,7 @@ async function loadCharacterNotes(scene, character) {
 /** The controls under the last turn: versions, Regenerate and Edit, or why they are not available. */
 function addTurnTools(list) {
   const scene = state.scene;
-  const [user, reply] = scene.messages.slice(-2);
+  const user = scene.messages.at(-2);
   const known = state.lastTurn?.scene === scene.id && state.lastTurn.count === scene.messages.length;
   if (scene.closed || !known) return;
   const tools = (buttons) => {
@@ -743,12 +743,15 @@ function addTurnTools(list) {
     if (edit.length || deletion.length) item?.append(tools([...edit, ...deletion]));
     return;
   }
-  if (user?.role !== "user" || reply?.role !== "assistant") {
-    // A message without a reply, such as the opening of the scene.
+  // The narrator's opening, alone in the scene, has the tools of a reply.
+  const opening = scene.messages.length === 1 && Boolean(scene.opening_notes);
+  if (!opening && (user?.role !== "user" || last?.role !== "assistant")) {
+    // A message without a reply, such as the opening of an older scene.
     if (deletion.length) list.lastElementChild?.append(tools(deletion));
     return;
   }
   const replyItem = list.lastElementChild;
+  const reply = last;
   const direction = reply.variant_directions?.[reply.variants.indexOf(reply.content)];
   if (direction) {
     const note = document.createElement("p");
@@ -903,6 +906,16 @@ function showReplyScene(scene, previous, character = null) {
 
 function regenerate(direction = null) {
   const scene = state.scene;
+  if (scene.messages.length === 1) {
+    perform(t("turn.regenerating"), async () => {
+      const updated = await api(`/api/sessions/${encodeURIComponent(scene.id)}/opening/regenerate`, {
+        expected_message_count: 1, direction,
+      });
+      showScene(updated, { collapseTools: false });
+      void loadLastTurn(updated);
+    });
+    return;
+  }
   const path = `/api/sessions/${encodeURIComponent(scene.id)}/regenerate`;
   const messages = scene.messages.slice(0, -1);
   perform(t("turn.regenerating"), async () => {
