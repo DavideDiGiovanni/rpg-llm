@@ -128,6 +128,8 @@ class TurnPlay(BaseModel):
     character_intros: list[Slug] = Field(default_factory=list)
     # The player's stage direction for the turn, of the narrator or of a character.
     direction: TurnText | None = None
+    # The seat played, handed to its model for this turn only.
+    release: bool = False
 
     @model_validator(mode="after")
     def check_intros(self) -> "TurnPlay":
@@ -139,10 +141,6 @@ class TurnPlay(BaseModel):
 class TurnMove(BaseModel):
     expected_message_count: MessageCount
     action: Literal["skip", "take"]
-
-
-class PlayedRelease(BaseModel):
-    expected_message_count: MessageCount
 
 
 class TurnMessage(BaseModel):
@@ -527,14 +525,20 @@ def scenes_router(
 
     @router.post("/api/sessions/{session_id}/turns/play")
     def play_scene_turn(session_id: Slug, request: TurnPlay) -> StreamingResponse:
-        """Play the turn of the narrator or of the NPC whose turn it is, or call the narrator now."""
+        """Play the turn of the narrator or of the NPC whose turn it is, or call the narrator now; with release, the turn
+        of the seat played, by its model."""
         claim = scene_turn(session_id)
         try:
             session = open_session(session_id, request.expected_message_count)
             if request.narrator:
                 session.call_narrator()
             seat = session.current_seat()
-            if seat == session.played:
+            if request.release:
+                if seat is None or seat != session.played:
+                    raise AppError("error.turns.seat_changed", status_code=409)
+                if seat == NARRATOR_SEAT and not session.messages:
+                    raise AppError("error.turns.opening_needed", status_code=409)
+            elif seat == session.played:
                 raise AppError("error.turns.player_turn", status_code=409)
             if request.character_intros:
                 if seat != NARRATOR_SEAT:
@@ -580,29 +584,6 @@ def scenes_router(
                 session.skip_turn()
             session.updated_at = datetime.now(UTC)
             project.save(session)
-            return session
-
-    @router.post("/api/sessions/{session_id}/played/release")
-    def release_played(session_id: Slug, request: PlayedRelease) -> Session:
-        """Hand the seat the player plays to its model for the rest of the scene, and play nobody in the campaign.
-
-        The seat keeps its place in the round, unless it is a character played who has not entered the scene yet.
-        """
-        with scene_turn(session_id):
-            session = open_session(session_id, request.expected_message_count)
-            if session.played is None:
-                raise AppError("error.turns.nobody_played", status_code=409)
-            if session.played == NARRATOR_SEAT and not session.messages:
-                raise AppError("error.turns.opening_needed", status_code=409)
-            with campaign_change(session.campaign):
-                if session.played != NARRATOR_SEAT and session.played not in session.characters:
-                    session.leave_turns(session.played)
-                session.played = None
-                session.updated_at = datetime.now(UTC)
-                project.save(session)
-                campaign = project.campaign(session.campaign)
-                campaign.played = None
-                project.save_campaign(campaign)
             return session
 
     @router.post("/api/sessions/{session_id}/turns/write")

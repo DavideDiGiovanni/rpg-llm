@@ -989,8 +989,9 @@ function renderScene(visibleMessages = state.scene.messages) {
     || (narratorPlayed && !scene.messages.length);
   // Out of game asks the narrator's model, which does not play when the player is the narrator.
   byId("out-of-game").hidden = narratorPlayed;
-  // The narrator played hands over control once the opening is written.
-  byId("release-played").hidden = !scene.played || !byId("stop").hidden || (narratorPlayed && !scene.messages.length);
+  // Only on the player's own turn; the narrator played hands over control once the opening is written.
+  byId("release-played").hidden = !userWrites(scene, currentSeat(scene)) || !byId("stop").hidden
+    || (narratorPlayed && !scene.messages.length);
   const canBringIn = !scene.closed && byId("stop").hidden;
   byId("entrance-toggle").hidden = !canBringIn;
   byId("turn-entrance").hidden = !canBringIn;
@@ -1858,8 +1859,8 @@ async function writeTurn(scene, content, onSaved = () => {}) {
 }
 
 /** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction and
- * brings in the characters entering. */
-function playSceneTurn(callNarrator, direction = null, entering = []) {
+ * brings in the characters entering. With release, the model plays the seat played, for this turn only. */
+function playSceneTurn(callNarrator, direction = null, entering = [], release = false) {
   const scene = state.scene;
   const seat = callNarrator ? NARRATOR_SEAT : currentSeat(scene);
   const returning = entering.filter((character) => hasLeft(scene, character));
@@ -1870,7 +1871,7 @@ function playSceneTurn(callNarrator, direction = null, entering = []) {
     await analyzeBeforeReturning(scene, returning);
     const updated = await narrate(`/api/sessions/${encodeURIComponent(scene.id)}/turns/play`, {
       expected_message_count: scene.messages.length, narrator: callNarrator, character_intros: entering,
-      direction: direction || undefined,
+      direction: direction || undefined, release,
     }, scene.messages, { discardOnStop: Boolean(entering.length), author }).catch((error) => {
       renderScene();
       throw error;
@@ -1893,32 +1894,13 @@ function moveSceneTurn(action, progress = "") {
   });
 }
 
-/** Hand the seat played to its model for the rest of the scene: the campaign then plays nobody. */
-function releasePlayed() {
-  const scene = state.scene;
-  if (!scene?.played) return;
-  const name = scene.played === NARRATOR_SEAT ? t("stage.narrator") : npcLabel(scene, scene.played);
-  if (!confirm(t("turns.release_confirm", { name }))) return;
-  perform("", async () => {
-    const updated = await api(`/api/sessions/${encodeURIComponent(scene.id)}/played/release`, {
-      expected_message_count: scene.messages.length,
-    });
-    const campaign = state.library.campaigns.find(({ id }) => id === updated.campaign);
-    if (campaign) {
-      updateCampaign({ ...campaign, played: null });
-      if (selectedCampaign()?.id === campaign.id) showPlayed(selectedCampaign());
-    }
-    showScene(updated, { collapseTools: false });
-  });
-}
-
 byId("turn").addEventListener("submit", (event) => {
   event.preventDefault();
   sendPlayerTurn();
 });
 byId("pass-turn").addEventListener("click", () => sendPlayerTurn("pass"));
 byId("out-of-game").addEventListener("click", () => sendPlayerTurn("out_of_game"));
-byId("release-played").addEventListener("click", releasePlayed);
+byId("release-played").addEventListener("click", () => playSceneTurn(false, null, [], true));
 
 const portraits = setupPortraits();
 const turns = setupTurns({
@@ -1926,7 +1908,6 @@ const turns = setupTurns({
   avatar,
   onPlay: playSceneTurn,
   onMove: moveSceneTurn,
-  onRelease: releasePlayed,
   onWrite: (content) => writeTurn(state.scene, content),
   onOutOfGame: (field) => askOutOfGame(state.scene, field),
   onImage: () => {

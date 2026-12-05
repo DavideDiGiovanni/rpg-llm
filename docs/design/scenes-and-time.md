@@ -66,7 +66,7 @@ Every scene is played in turns: the narrator and each character with a card, the
 - On a character's turn **Take the turn** gives the turn to the narrator at once, the order unchanged; **Narrator** is not shown.
 - The narrator's model never replies: **Out of game** is hidden, and **Introduce** and **Narrate the exit** are not offered. A newcomer tells their own entrance with **Enters in their own words**, and an NPC their own exit with **Leaves in their own words**; otherwise the player writes the entrance or the exit and then uses **Mark as already present** or **Mark as already gone**. The backend refuses those requests with `error.turns.narrator_played`.
 
-- **Hand over control**, in the turn panel and, on the turn of the seat played, next to **Send**, while the player plays someone, hands the seat played to its model for the rest of the scene, after a confirmation (`/played/release`): the scene and the campaign then play nobody, as with the × of **Your character**. The seat keeps its place in the round, unless it is a character played who has not entered the scene yet; the turns already written stay written. The narrator played hands over control only once the opening is written. It is the reverse of **Interpret**; taking a seat back during a scene is not possible.
+- **Hand over control**, next to **Send** and only on the turn of the seat played, has its model play that one turn (`release` on `/turns/play`), as **Start** does for the other seats: the player keeps the seat and writes again on their next turn. The narrator played hands over control only once the opening is written. It is the reverse of **Interpret**; to stop playing for the rest of the campaign, the player uses the × of **Your character**.
 
 ### Written turns and Interpret
 
