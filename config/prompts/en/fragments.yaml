@@ -57,6 +57,7 @@ out_of_game.reminder: "(Answer out of game, as the game master at the table: pla
 regenerate.direction: |-
   # Direction for this version
   Write the reply following this stage direction: {direction}
+  The direction takes precedence over your goals, your memories and the topics under way: do what it asks in this reply, in the manner and voice of whoever you play, even if they would usually act otherwise.
 
 # Scenes in turns
 turns.heading: "# Scene in turns"

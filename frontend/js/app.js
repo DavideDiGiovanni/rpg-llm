@@ -805,6 +805,7 @@ function editMessage(item, content, action, save, { placeholder = "", keepText =
   actions.className = "turn-tools";
   actions.append(confirm, cancel);
   form.append(field, actions);
+  submitOnEnter(field, form, confirm);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (field.value.trim()) save(field.value.trim());

@@ -712,7 +712,7 @@ def test_a_turn_can_start_with_a_direction(project, turns_scene, narrator, direc
         expected_message_count=1, narrator=narrator, direction=direction,
     )))[-1]["session"])
 
-    assert f"Scrivi la risposta seguendo questa indicazione di regia: {direction}" in players.requests[0][0]["content"]
+    assert f"Scrivi la risposta seguendo questa indicazione di regia: {direction}" in players.requests[0][-1]["content"]
     assert (updated.messages[-1].author, updated.messages[-1].variant_directions) == (
         None if narrator else "lia", [direction],
     )

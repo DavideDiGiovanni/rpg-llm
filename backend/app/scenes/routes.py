@@ -318,8 +318,6 @@ def scenes_router(
                 system += f"\n\n{text('entrance.heading')}\n{instructions}"
             elif turn.out_of_game:
                 system += f"\n\n{text('out_of_game.heading')}\n{prompt_rules('out_of_game', language, tag=out_of_game_tag(language))}"
-            if direction:
-                system += "\n\n" + text("regenerate.direction", direction=direction)
             if turn.turn_request:
                 content = request
             else:
@@ -333,6 +331,9 @@ def scenes_router(
                     content += "\n\n" + reminder
                 else:
                     system += "\n\n" + reminder
+            if direction:
+                # Small models follow a direction only when it closes the last message.
+                content = "\n\n".join(part for part in (content, text("regenerate.direction", direction=direction)) if part)
             if needs_compaction(system, history, content, settings, authors, present_from):
                 consolidate_scene(project, provider_factory, session_id, settings, len(history.messages))
             summary_log = partial(record_summary, project, session_id) if settings.memory_data_collection else None

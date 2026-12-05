@@ -230,16 +230,19 @@ def test_regenerate_with_direction_keeps_it_with_its_version(project, make_scene
     count = len(scene.messages)
     direction = "Lia non sa del furto."
     reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count, direction=direction)))).messages[-1]
-    assert f"# Regia per questa versione\nScrivi la risposta seguendo questa indicazione di regia: {direction}" in (
-        requests[0][0]["content"]
+    assert f"# Regia per questa versione\nScrivi la risposta seguendo questa indicazione di regia: {direction}\n" in (
+        requests[0][-1]["content"]
     )
+    assert "# Regia" not in requests[0][0]["content"]
     reply = saved(drain(regenerate(scene.id, Regeneration(expected_message_count=count)))).messages[-1]
     assert reply.variants == ["Lia racconta del furto.", "Lia scuote la testa.", "Lia sorride."]
     assert reply.variant_directions == ["", direction, ""]
-    assert "# Regia" not in requests[1][0]["content"]
+    assert "# Regia" not in requests[1][-1]["content"]
+    routes[("PUT", "/api/sessions/{session_id}/variant")](scene.id, VariantChoice(expected_message_count=count, index=1))
 
     result = saved(say(project, routes, scene, "Saluto."))
-    assert (result.messages[-3].variants, result.messages[-3].variant_directions) == ([], [])
+    kept = next(message for message in result.messages if message.content == "Lia scuote la testa.")
+    assert (kept.variants, kept.variant_directions, kept.direction) == ([], [], direction)
 
 
 @pytest.mark.parametrize(("language", "tag"), [("en", "[Out of game]"), ("it", "[Fuori gioco]")])

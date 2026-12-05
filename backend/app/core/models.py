@@ -185,6 +185,8 @@ class Message(BaseModel):
     variants: list[str] = Field(default_factory=list)
     # The player's direction for each version, aligned with variants; empty for a version without one.
     variant_directions: list[str] = Field(default_factory=list)
+    # The player's direction behind the version kept, once the other versions are dropped.
+    direction: str = ""
     # Set on the transcript marker when time passes inside an open scene.
     story_date: StoryDate | None = None
     # The character who played a turn: on an NPC's reply, or on the message the player writes for their character.
@@ -210,6 +212,9 @@ class Message(BaseModel):
         return data
 
     def drop_variants(self) -> None:
+        """Keep only the version shown, with the direction that produced it."""
+        if self.content in self.variants and self.variant_directions:
+            self.direction = self.variant_directions[self.variants.index(self.content)]
         self.variants = []
         self.variant_directions = []
         self.variant_passes = []
