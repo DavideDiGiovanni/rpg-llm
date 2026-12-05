@@ -216,6 +216,25 @@ def test_scene_flow_saves_automatic_checkpoints(project, campaign):
     assert Campaign.model_validate_json((folder / "campaign.json").read_text()).date == StoryDate()
 
 
+def test_only_the_last_two_autosaves_are_kept(project, campaign):
+    class Narrator:
+        def chat(self, _messages):
+            return "*Lia osserva il ponte.*"
+
+    endpoints = routes(project, Narrator())
+    selection = SceneSelection(campaign=campaign.id, location="valdombra", character="lia")
+    first = endpoints["POST", "/api/sessions"](selection)
+    manual = save_checkpoint(project, first.id, "manual", "Prima del ponte")
+    endpoints["POST", "/api/sessions/{session_id}/end"](first.id, EndSceneProgress(kind="giorni", days=1, moment="alba"))
+    second = endpoints["POST", "/api/sessions"](selection)
+
+    saved = list_checkpoints(project, campaign)
+    assert [(checkpoint.name, checkpoint.session) for checkpoint in saved] == [
+        (manual.name, first.id), ("Fine scena", first.id), ("Inizio scena", second.id),
+    ]
+    assert len(list((project.campaign_dir(campaign.world, campaign.id) / "checkpoints").iterdir())) == 3
+
+
 def test_busy_campaign_refuses_checkpoints(project, make_scene):
     scene = make_scene([])
     save_session = next(

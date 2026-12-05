@@ -117,7 +117,7 @@ When you review with the option on:
 
 ### Game
 
-The **Game** section is the save and load menu. With a scene open, **Save** saves the scene and the campaign state at that point: date, the campaign's copy of the world with the characters' cards, memories and notes, world state and aliases. The app also saves automatically when each scene opens and in **End scene** before closing the scene; these saves are in the **Autosaves** group.
+The **Game** section is the save and load menu. With a scene open, **Save** saves the scene and the campaign state at that point: date, the campaign's copy of the world with the characters' cards, memories and notes, world state and aliases. The app also saves automatically when each scene opens and in **End scene** before closing the scene, keeping only the last two: the end of the previous scene and the start of the current one. These saves are in the **Autosaves** group.
 
 **Load** continues play from a save in a new campaign and opens the saved scene. The app asks for the new campaign's name, proposing the original's with a number, for example «Valdombra (2)». The original campaign stays as it was. The ⋯ menu of a manual save lets you rename or delete it.
 

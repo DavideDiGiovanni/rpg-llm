@@ -40,6 +40,8 @@ NPC_FOLDER = "characters"
 PORTRAITS_FILE = "portraits.json"
 # A save leaves out the images of the campaign's characters and locations: they would be copied at every automatic save.
 WITHOUT_PORTRAITS = ignore_patterns(GALLERY_FOLDER, PORTRAITS_FILE)
+# The end of the last scene and the start of the current one.
+AUTOSAVES_KEPT = 2
 NUMBER_SUFFIX = re.compile(r" \(\d+\)$")
 logger = logging.getLogger(__name__)
 
@@ -155,6 +157,13 @@ def rename_checkpoint(project: Project, campaign: Campaign, checkpoint_id: Slug,
 def delete_checkpoint(project: Project, campaign: Campaign, checkpoint_id: Slug) -> None:
     checkpoint = manual_checkpoint(project, campaign, checkpoint_id)
     rmtree(checkpoints_dir(project, campaign) / checkpoint.id)
+
+
+def prune_autosaves(project: Project, campaign: Campaign) -> None:
+    """Remove all but the most recent automatic saves."""
+    autosaves = [checkpoint for checkpoint in list_checkpoints(project, campaign) if checkpoint.kind == "auto"]
+    for checkpoint in autosaves[:-AUTOSAVES_KEPT]:
+        rmtree(checkpoints_dir(project, campaign) / checkpoint.id, ignore_errors=True)
 
 
 def remap_memories(archive: MemoryArchive, ids: dict[str, str]) -> None:

@@ -8,7 +8,7 @@ from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from app.campaign.checkpoints import save_checkpoint
+from app.campaign.checkpoints import prune_autosaves, save_checkpoint
 from app.campaign.scene_removal import trash_open_scene
 from app.core.models import (
     NARRATOR_SEAT,
@@ -195,6 +195,7 @@ def scenes_router(
             selection = selection.model_copy(update={"played": project.campaign(selection.campaign).played})
             session = project.create(selection, partial(adapt_opening, project, read_settings, provider_factory))
             save_checkpoint(project, session.id, "auto", "Inizio scena")
+            prune_autosaves(project, project.campaign(selection.campaign))
             return session
 
     @router.delete("/api/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

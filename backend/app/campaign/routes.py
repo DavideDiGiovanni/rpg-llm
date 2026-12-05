@@ -9,7 +9,7 @@ from typing import Annotated, Self
 from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
-from app.campaign.checkpoints import checkpoints_dir, save_checkpoint
+from app.campaign.checkpoints import checkpoints_dir, prune_autosaves, save_checkpoint
 from app.core.models import (
     Campaign,
     CampaignChange,
@@ -218,6 +218,9 @@ def campaigns_router(
                         checkpoint(next_session, "Inizio scena")
                 else:
                     project.save_campaign(arrived)
+            if ending:
+                # After the change, so a failed one leaves the earlier autosaves in place.
+                prune_autosaves(project, campaign)
             return SceneTime(session=session, campaign=arrived, next_session=next_session)
 
     @router.post("/api/sessions/{session_id}/end")
