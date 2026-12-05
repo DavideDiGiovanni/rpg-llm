@@ -21,8 +21,8 @@ from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
 from app.main import RevalidatedStaticFiles, create_app
-from app.memories.analysis import analysis_messages
 from app.memories.archive import read_memories
+from app.memories.recall import recall_messages
 from app.memories.routes import memories_router
 from app.paths import FRONTEND_DIR
 from app.scenes.routes import Regeneration, SceneCharacters, SceneExit, TurnMessage
@@ -478,11 +478,11 @@ def test_the_reputation_of_the_character_played_reaches_the_narrator_and_the_mem
     prompt = project.prompt(scene, "it")
     assert reputation in prompt
     lia = public_face(project, scene.cards, "lia")
-    messages = analysis_messages(
+    messages = recall_messages(
         scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it",
         prior_knowledge=prior_knowledge(project, scene.cards, lia, [scene.played]),
     )
-    assert json.loads(messages[1]["content"])["already_knew_of"] == {"Viandante": reputation}
+    assert json.loads(messages[1]["content"])["you_already_knew_of"] == {"Viandante": reputation}
 
 
 def test_a_scene_holds_a_limited_number_of_npcs(project, campaign, make_scene):

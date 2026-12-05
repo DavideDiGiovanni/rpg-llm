@@ -17,7 +17,6 @@ from pydantic import (
 
 from app.core.models import Slug
 from app.core.story_time import StoryDate
-from app.llm.provider import MemoryVoice
 from app.llm.repetitions import Repetition
 from app.scenes.transcript import STORED_QUOTE_LENGTH
 from app.training.collection import DismissReason
@@ -29,6 +28,9 @@ MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 MemorySource = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
 Intensity = Literal["light", "strong", "indelible"]
 INTENSITIES: tuple[Intensity, ...] = ("light", "strong", "indelible")
+# The voice of a memory or profile section. New ones are in the first person; the third person is that of archives
+# written before it, until they are converted.
+MemoryVoice = Literal["third", "first"]
 
 
 class MemoryEvidence(BaseModel):
@@ -46,12 +48,6 @@ class MemoryProposal(BaseModel):
     text: MemoryText
     source: MemorySource
     intensity: Intensity
-
-
-class MemoryAnalysis(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    proposals: Annotated[list[MemoryProposal], Field(max_length=5)]
 
 
 class RecalledMemory(BaseModel):
@@ -235,12 +231,12 @@ class PinRequest(BaseModel):
     pinned: bool
 
 
-def rewrite_entry(memory: MemoryEntry, text: str, source: str, voice: MemoryVoice = "third") -> MemoryEntry:
-    """A clearer wording of an approved memory, proposed as a merge of that memory alone, in the given voice."""
+def rewrite_entry(memory: MemoryEntry, text: str, source: str) -> MemoryEntry:
+    """A clearer wording of an approved memory, proposed as a merge of that memory alone, in the first person."""
     return memory.model_copy(update={
         "id": memory_id(f"{memory.id} {text} {source}"), "text": text, "source": source, "origin": "merge",
         "merged_from": [memory.id], "status": "pending", "pinned": False, "proposed_text": None,
-        "archive_reason": None, "voice": voice,
+        "archive_reason": None, "voice": "first",
     })
 
 

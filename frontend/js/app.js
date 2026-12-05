@@ -1983,6 +1983,5 @@ const showModels = setupSettings((profile, contextLimit) => {
 });
 setupLanguage();
 setupDataCollection();
-setupMemoryVoice();
 setupOptions({ showModels, showSaves });
 load();

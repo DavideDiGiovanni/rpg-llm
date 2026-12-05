@@ -10,7 +10,7 @@ from app.core.storage import Project
 from app.core.tasks import CLAIMS
 from app.i18n import Language
 from app.llm.memory_log import record_analysis
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive, save_archive, scene_view
 from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemorySource, MemoryText, memory_id
@@ -79,7 +79,6 @@ def reorganize_messages(npc: str, candidates: list[MemoryEntry], language: Langu
 
 def apply_proposals(
     analysis: ReorganizeAnalysis, candidates: list[MemoryEntry], archive: MemoryArchive, session_id: Slug,
-    voice: MemoryVoice = "third",
 ) -> list[dict[str, Any]]:
     """Add the valid proposals to the archive and return the outcome of each one."""
     by_id = {entry.id: entry for entry in archive.entries}
@@ -106,7 +105,7 @@ def apply_proposals(
         sources = [candidates[number - 1] for number in merge.numbers]
         entry = MemoryEntry(
             id=memory_id(merge.text), text=merge.text, source=merge.source, evidence=[], session=session_id,
-            message_numbers=[], origin="merge", merged_from=[source.id for source in sources], voice=voice,
+            message_numbers=[], origin="merge", merged_from=[source.id for source in sources], voice="first",
             **joined_traits(sources),
         )
         archive.entries.append(entry)
@@ -150,7 +149,7 @@ def reorganize_router(
             npc = project.npc_name(session, character)
             settings = read_settings()
             messages = reorganize_messages(
-                npc, candidates, settings.language, memory_style(settings.language, settings.memory_voice),
+                npc, candidates, settings.language, memory_style(settings.language),
             )
             analysis, record = ask_structured(
                 project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
@@ -159,7 +158,7 @@ def reorganize_router(
             )
             with ARCHIVE_LOCK:
                 latest = read_scene_archive(project, session, character)
-                outcomes = apply_proposals(analysis, candidates, latest, session_id, settings.memory_voice)
+                outcomes = apply_proposals(analysis, candidates, latest, session_id)
                 record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 if any(outcome["outcome"] == "accepted" for outcome in outcomes):
                     save_archive(project, session.cards, character, latest)

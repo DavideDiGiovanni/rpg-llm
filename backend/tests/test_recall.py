@@ -37,7 +37,7 @@ def recalled(text, number, intensity="strong"):
 
 
 def analyze(project, provider):
-    settings = Settings.read(project.settings_path).model_copy(update={"memory_voice": "first", "language": "it"})
+    settings = Settings.read(project.settings_path).model_copy(update={"language": "it"})
     router = memories_router(project, lambda: settings, lambda _profile: provider)
     return next(route.endpoint for route in router.routes if route.path == router.prefix + "/analyze")
 

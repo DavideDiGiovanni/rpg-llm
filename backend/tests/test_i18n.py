@@ -62,7 +62,7 @@ def test_options_language_selects_narration_and_memory_prompts(project, campaign
 
         def structured_chat(self, messages, schema):
             self.prompts.append(messages[0]["content"])
-            return ChatResult(content='{"proposals":[]}')
+            return ChatResult(content='{"memories":[]}')
 
     provider = Provider()
 

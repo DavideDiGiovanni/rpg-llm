@@ -123,21 +123,7 @@ world.known_by.secret: "secret"
 
 # Memory analysis
 memory.lived: "experienced firsthand"
-memory.turns_note: "The messages with role \"{npc} (this NPC)\" are what {npc} said and did; all the others are what {npc} perceived."
-memory.turns_note_first_person: "The messages with role \"{npc} (this NPC)\" are what you said and did; all the others are what you perceived."
-check.retry: 'An attempt produced this error: {correction} If the new messages hold no episode to remember, return {"proposals":[]}.'
-check.second_person: "The memory addresses someone in the second person. Instead of you or your, use the person's name or a short description."
-check.narrator_source: "The source must say how the NPC learned the fact, without the narrator. In source write how the NPC learned the fact, for example \"experienced firsthand\" or \"told by Milo\"."
-check.evidence_count: "Each proposed memory must have exactly one quote that supports it. Copy a continuous, identical passage of a narrator message and use its message_number."
-check.message_range: "The Memory model quoted a message outside the narrator's new turns. Copy a continuous, identical passage of a narrator message and use its message_number."
-check.quote_mismatch: "The Memory model quoted a passage that does not match the transcript. Copy a continuous, identical passage of a narrator message and use its message_number."
-check.unreadable: "The Memory model returned no readable proposals. Copy a continuous, identical passage of a narrator message and use its message_number."
-check.not_known: "The quote states that {npc} does not know the fact. Remember only what {npc} perceived or lived through."
-check.copied_words: "The memory copies the narration instead of summing up the fact. In text sum up the fact in new words, in a short sentence in the past tense."
-
-# NPC profile
-profile.voice_third: "Write in the third person."
-profile.voice_first: "Write in the first person, as the NPC speaking of themselves: \"I am more wary than I used to be\", \"I trust Milo, but…\". Call other people by name and never use \"you\" or \"your\"."
+memory.turns_note: "The messages with role \"{npc} (this NPC)\" are what you said and did; all the others are what you perceived."
 
 # Correction of an analysis reply with overlong texts
 shorten.request: |-

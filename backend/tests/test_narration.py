@@ -7,9 +7,9 @@ from app.core.prompts import prompt_text
 from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
 from app.main import create_app
-from app.memories.analysis import analysis_messages
 from app.memories.archive import save_archive
 from app.memories.models import MemoryArchive
+from app.memories.recall import recall_messages
 from app.scenes.context import compact_prefix, story_messages
 from app.scenes.prompting import out_of_game_answer
 from app.scenes.routes import OutOfGameTurn, Regeneration, ReplyEdit, VariantChoice
@@ -191,7 +191,7 @@ def test_analyses_leave_out_the_out_of_game_exchange(project, make_scene):
     scene = out_of_game_scene(project, make_scene)
     end = len(scene.messages)
     assert narrator_message_numbers(scene, 0, end) == [1, 3, 7]
-    request = analysis_messages(scene, "Lia", [], 0, end, 0, instructions="", language="it")
+    request = recall_messages(scene, "Lia", [], 0, end, 0, instructions="", language="it")
     assert "Lia mi conosce?" not in request[1]["content"] and "Sì, di vista." not in request[1]["content"]
     assert [entry["message_number"] for entry in transcript_items(scene, 0, end)] == [1, 2, 3, 6, 7]
     assert narrator_message_numbers(scene, 3, 5) == []

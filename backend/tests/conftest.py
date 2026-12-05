@@ -5,7 +5,7 @@ from shutil import copy, copytree
 
 import pytest
 
-from app.core.models import CampaignRequest, Message, SceneSelection, Session
+from app.core.models import CampaignRequest, Message, SceneSelection
 from app.core.storage import Project
 from app.llm import provider
 from app.llm.provider import ChatResult
@@ -78,7 +78,7 @@ class JsonProvider:
 
 
 class FakeProvider:
-    """Answers structured chats with replies chosen by the first new message number of each batch.
+    """Answers the recollections with replies chosen by the first message number each one recalls.
 
     The unification at the end of an analysis gets the unify reply, by default no repetitions.
     """
@@ -94,7 +94,7 @@ class FakeProvider:
         if "first_new" in sources:
             self.unify_requests.append(sources)
             return ChatResult(content=json.dumps(self.unify), done_reason="stop")
-        first_new = sources["new_messages"][0]["message_number"]
+        first_new = sources["scene"][0]["message_number"]
         self.batches.append(first_new)
         return ChatResult(content=self.reply(first_new), done_reason="stop")
 
@@ -147,18 +147,3 @@ def make_scene(project, campaign):
         project.save(scene)
         return scene
     return make
-
-
-@pytest.fixture
-def dialogue():
-    return Session(
-        id="check", campaign="c", world="mondo-senza-nome", location="valdombra", character="lia",
-        played="viandante", updated_at="2026-01-01T00:00:00Z",
-        messages=[
-            Message(role="user", content="Chiedo un consiglio.", author="viandante"),
-            Message(role="assistant", content=(
-                "*Lia ti guarda.*\n\n«Segui il sentiero lungo il canale,» *dice Lia.*\n\n"
-                "«Io prenderò il traghetto,» *aggiunge Berto.*"
-            )),
-        ],
-    )

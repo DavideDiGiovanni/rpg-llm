@@ -123,21 +123,7 @@ world.known_by.secret: "segreto"
 
 # Memory analysis
 memory.lived: "vissuto in prima persona"
-memory.turns_note: "I messaggi con role «{npc} (questo PNG)» sono ciò che {npc} ha detto e fatto; tutti gli altri sono ciò che {npc} ha percepito."
-memory.turns_note_first_person: "I messaggi con role «{npc} (questo PNG)» sono ciò che hai detto e fatto tu; tutti gli altri sono ciò che hai percepito."
-check.retry: 'Un tentativo ha prodotto questo errore: {correction} Se i nuovi messaggi non contengono un episodio da ricordare, restituisci {"proposals":[]}.'
-check.second_person: "Il ricordo si rivolge a qualcuno in seconda persona. Al posto di tu, te o ti usa il nome della persona o una breve descrizione."
-check.narrator_source: "La fonte deve dire come il PNG ha appreso il fatto, senza il narratore. In source scrivi come il PNG ha saputo il fatto, per esempio «vissuto in prima persona» o «detto da Milo»."
-check.evidence_count: "Ogni ricordo proposto deve avere una sola citazione che lo giustifichi. Copia un passaggio continuo e identico di un messaggio del narratore e usa il suo message_number."
-check.message_range: "Il modello Memoria ha citato un messaggio fuori dai nuovi turni del narratore. Copia un passaggio continuo e identico di un messaggio del narratore e usa il suo message_number."
-check.quote_mismatch: "Il modello Memoria ha citato un passaggio che non coincide con la trascrizione. Copia un passaggio continuo e identico di un messaggio del narratore e usa il suo message_number."
-check.unreadable: "Il modello Memoria non ha restituito proposte leggibili. Copia un passaggio continuo e identico di un messaggio del narratore e usa il suo message_number."
-check.not_known: "La citazione afferma che {npc} non conosce il fatto. Ricorda solo ciò che {npc} ha percepito o vissuto."
-check.copied_words: "Il ricordo ricopia la narrazione invece di riassumere il fatto. In text riassumi il fatto con parole nuove, in una frase breve al passato prossimo."
-
-# NPC profile
-profile.voice_third: "Scrivi in terza persona."
-profile.voice_first: "Scrivi in prima persona, come il PNG che parla di sé: «Sono più diffidente di un tempo», «Mi fido di Milo, ma…». Chiama le altre persone per nome e non usare mai «tu», «te» o «ti»."
+memory.turns_note: "I messaggi con role «{npc} (questo PNG)» sono ciò che hai detto e fatto tu; tutti gli altri sono ciò che hai percepito."
 
 # Correction of an analysis reply with overlong texts
 shorten.request: |-

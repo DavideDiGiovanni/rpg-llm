@@ -275,8 +275,8 @@ def test_a_relationship_keeps_the_spelling_of_the_one_in_force(project, scene, n
     ]
 
 
-def test_with_first_person_memories_the_profile_speaks_in_the_first_person(project, scene):
-    settings = Settings.read(project.settings_path).model_copy(update={"memory_voice": "first"})
+def test_the_profile_speaks_in_the_first_person(project, scene):
+    settings = Settings.read(project.settings_path)
     provider = profile_provider([
         {"section": "relationship", "person": "Milo Ferri", "bond": "", "text": "Mi fido di Milo Ferri e conto sul suo aiuto.",
          "memories": [1]},

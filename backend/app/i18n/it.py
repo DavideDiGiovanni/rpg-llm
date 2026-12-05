@@ -748,13 +748,6 @@ MESSAGES = {
     "options.language_note": "Imposta la lingua dell'interfaccia e dei prompt per la narrazione e i nuovi ricordi.",
     "options.data_collection": "Raccogli dati di addestramento del modello Memoria",
     "options.data_collection_note": "Salva in .local/training/ su questo PC ogni richiesta al modello Memoria, con ricordi, mondo, profili, nomi e riassunti, e le tue revisioni, per addestrare un modello Memoria piccolo. Le proposte segnalate arrivano nel riquadro di revisione e Scarta chiede un motivo.",
-    "options.memory_voice": "Analisi dei ricordi",
-    "options.memory_voice_third": "Dall'esterno, in terza persona",
-    "options.memory_voice_first": "Il PNG ricorda, in prima persona (sperimentale)",
-    "options.memory_voice_note": (
-        "In prima persona il PNG ripensa a tutta la sua presenza nella scena e scrive i ricordi con la "
-        "sua voce. I controlli non scartano: segnalano in revisione ciò che è da controllare."
-    ),
     # settings
     "settings.profile": "Profilo",
     "settings.profile_game": "Gioco",

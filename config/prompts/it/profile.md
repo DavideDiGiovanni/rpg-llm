@@ -31,6 +31,6 @@ Per ogni persona con cui il PNG ha avuto un'interazione significativa nei ricord
 ancora un rapporto in vigore, proponi il rapporto.
 Per now una reazione momentanea non basta: proponilo quando un episodio lascia il segno,
 come un'aggressione, un lutto o un tradimento, oppure quando più ricordi mostrano lo stesso cambiamento.
-{voice}
+Scrivi in prima persona, come il PNG che parla di sé: «Sono più diffidente di un tempo», «Mi fido di Milo, ma…». Chiama le altre persone per nome e non usare mai «tu», «te» o «ti».
 Scrivi secondo ciò che il PNG sa. Se nulla cambia, restituisci {"proposals":[]}.
 Scrivi i testi in italiano.

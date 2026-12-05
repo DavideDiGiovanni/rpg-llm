@@ -112,7 +112,7 @@ def consolidate_scene(
     analysis = [
         (f"memories of {character}", partial(
             analyze_scene_memories, language=settings.language, character=character,
-            collecting=settings.memory_data_collection, voice=settings.memory_voice,
+            collecting=settings.memory_data_collection,
         ))
         for character in project.read(session_id).characters
     ]

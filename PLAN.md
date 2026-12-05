@@ -18,7 +18,7 @@ This file tracks status, decisions on the way of working and what is left to do.
 The numbers refer to [Next phases](#next-phases).
 
 - **In progress:** 9 (memories in a long campaign), 15 (maps), 17 (scenes with several NPCs).
-- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 23 (first-person memories), 24 (one open scene per campaign), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d), 30a (campaign copies of the NPC cards), 31 (playable characters).
+- **Implemented, still to be checked:** 18 (new NPCs), 19 (out of game), 21 (campaign direction), 24 (one open scene per campaign), 27 (what characters know of each other), 28 (World window), 29 (language-independent worlds: the English prompts of every task, new in 29d), 30a (campaign copies of the NPC cards), 31 (playable characters).
 - **To verify in play with the configured model:** narrative continuity over long campaigns, the quality of the updates, memory intensity and fading, quotes that leave the subject implied, name linking in **End scene**.
 - **To verify in play:** the [narrator's limits](docs/design/game-rules.md), added on 2026-12-02: it stays around the scene's location, never plays an absent NPC with a card and adds supporting characters only when needed.
 - **To verify in play:** the scenes in turns reworked on 2026-12-03 from the Pietralta scenes with Vargan: every character, the player's included, is a separate profile and the narrator is the game master who narrates everyone in the third person and decides every outcome ([Game rules](docs/design/game-rules.md)); characters address a newcomer only with a reason; the card's bond stays beside the campaign relationship in **Who is here**; the player character may open a scene absent and use **Enter the scene**; **Start with direction** on the turn of the narrator or of a character.
@@ -63,7 +63,7 @@ The numbers refer to [Next phases](#next-phases).
 20. Portrait focal point. A click on a portrait sets the point that its thumbnail and the main portrait keep in view, saved with the image. The **Portraits** window recommends a portrait or square format.
 21. **Implemented, to be checked in play.** Lasting directions for the narrator: the [campaign's plot or direction](docs/design/saves-and-options.md#campaign), chosen when the campaign is created and editable in **Options**, always enters the narrator's prompt. To evaluate afterwards: the narrator proposes a direction after an out-of-game correction, approved like the other proposals.
 22. **Done.** [Training data for the Memory model](docs/design/training-data.md#training-data-for-the-memory-model), with the export of every reviewed Memory model task.
-23. **Implemented, to be compared.** First-person memories as an experimental variant of the analysis. See [First-person memories](docs/design/memories.md#first-person-memories-experimental).
+23. **Done.** First-person memories, chosen on 2026-12-01 as the only memory voice (see the backlog). See [Writing memories](docs/design/memories.md#writing-memories).
 24. **Implemented, to try in the browser.** [One open scene per campaign](docs/design/scenes-and-time.md#end-scene-and-campaign-time): **New scene** waits until the open scene is closed, and **Pass time** shows only when all of them are, moving the date between scenes.
 25. [World chronicle](docs/design/world-and-characters.md#world-chronicle-planned): a **Chronicle** tab that tells the approved events day by day.
 26. **Done.** [Scenes in turns](docs/design/scenes-and-time.md#scenes-in-turns), since 2026-12-04 the only way of playing: the narrator and each NPC with a card play separate turns, driven by a turn panel. First phase: manual turns. Next: automatic turns, with a trigger that calls the narrator back.
@@ -112,13 +112,12 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
 
 ### Known bugs
 
-- After a scene ends, the cast proposed again from the last scene shows no portrait thumbnails, only initials or nothing; removing a character and adding it back shows the thumbnail. Reported on 2026-12-02.
 - NPCs repeat themselves and sound like robots. Reported on 2026-12-03, to be solved: the second time Elowen was met, they asked Lasher again, almost in the same words, whether someone at the inn was putting up with an illness to save the bread money, although they had already asked and Lasher had promised to spread the word. Likely causes, to verify on the prompt of that turn: the card's short-term goal about who cannot pay for medicines stays unchanged after being acted on, and nothing tells the NPC that this request was already made. Related to **NPC goals and commitments** under [Scenes and campaign time](#scenes-and-campaign-time).
 
 ### Decided, to implement
 
 - **First person as the only memory voice** (decided on 2026-12-01; first-person memories are already exported with step 22), in this order:
-  1. removal of `memory_voice` from settings, **Options** and code, of the `third` branches and of the memory prompts no longer used;
+  1. **done on 2026-12-05**: `memory_voice` removed from settings, **Options** and code, with the third-person analysis and its prompts;
   2. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
   3. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   4. design documents, README and tests.

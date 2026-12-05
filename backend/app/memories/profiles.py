@@ -7,13 +7,13 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.models import CardSource, Session, Slug, scene_character
-from app.core.prompts import prompt_rules, prompt_text
+from app.core.prompts import prompt_rules
 from app.core.schemas import ProposalReview
 from app.core.storage import Project, without_title
 from app.core.tasks import CLAIMS
 from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
-from app.llm.provider import ChatMessage, ChatProvider, GameProfile, MemoryVoice, Settings
+from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import (
     ARCHIVE_LOCK,
@@ -89,7 +89,7 @@ def considered_memories(archive: MemoryArchive) -> set[str]:
 
 
 def profile_messages(
-    npc: str, sheet: str, archive: MemoryArchive, language: Language, voice: MemoryVoice = "third",
+    npc: str, sheet: str, archive: MemoryArchive, language: Language,
     people: list[PersonView] | None = None, prior_knowledge: dict[str, str] | None = None,
     bonds_in_use: list[str] | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
@@ -115,7 +115,7 @@ def profile_messages(
             for number, entry in enumerate(approved, start=1)
         ],
     }
-    instructions = prompt_rules("profile", language, voice=prompt_text(f"profile.voice_{voice}", language))
+    instructions = prompt_rules("profile", language)
     messages: list[ChatMessage] = json_request(instructions, sources)
     return messages, [entry.id for entry in approved]
 
@@ -151,7 +151,7 @@ def same_text(first: str, second: str) -> bool:
 
 def profile_versions(
     analysis: ProfileAnalysis, memory_ids: list[str], archive: MemoryArchive,
-    owners: dict[str, PersonView] | None = None, voice: MemoryVoice = "third", card_bonds: dict[str, str] | None = None,
+    owners: dict[str, PersonView] | None = None, card_bonds: dict[str, str] | None = None,
 ) -> tuple[list[ProfileVersion], list[dict[str, Any]]]:
     """Turn the model's proposals into pending versions and describe the outcome of each.
 
@@ -195,7 +195,7 @@ def profile_versions(
             versions.append(ProfileVersion(
                 id=identifier, person=person, text=proposal.text, bond=bond, bond_before=current_bond, memories=cited,
                 origin="model",
-                created_at=now, voice=voice,
+                created_at=now, voice="first",
             ))
             known.add(identifier)
             outcomes.append({"person": person, "bond": bond, "outcome": "accepted", "id": identifier})
@@ -243,7 +243,7 @@ def profiles_router(
             knower = public_face(project, session.cards, character)
             others = [entry.id for entry in project.cast(session.cards) if entry.id != character]
             messages, memory_ids = profile_messages(
-                npc, sheet, archive, settings.language, settings.memory_voice, people,
+                npc, sheet, archive, settings.language, people,
                 prior_knowledge(project, session.cards, knower, others), bonds_in_use(project, session.cards, archive),
             )
             bonds = card_bonds(project, session.cards, character)
@@ -256,7 +256,7 @@ def profiles_router(
             with ARCHIVE_LOCK:
                 latest = read_scene_archive(project, session, character)
                 versions, outcomes = profile_versions(
-                    analysis, memory_ids, latest, owners, settings.memory_voice, bonds,
+                    analysis, memory_ids, latest, owners, bonds,
                 )
                 record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
                 if versions:

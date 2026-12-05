@@ -31,6 +31,6 @@ For each person the NPC had a significant interaction with in the new memories a
 no relationship in force yet, propose the relationship.
 For now a momentary reaction is not enough: propose it when an episode leaves a mark,
 such as an assault, a loss or a betrayal, or when several memories show the same change.
-{voice}
+Write in the first person, as the NPC speaking of themselves: "I am more wary than I used to be", "I trust Milo, but…". Call other people by name and never use "you" or "your".
 Write according to what the NPC knows. If nothing changes, return {"proposals":[]}.
 Write the texts in English.

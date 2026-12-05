@@ -748,13 +748,6 @@ MESSAGES = {
     "options.language_note": "Sets the interface language and the prompts for narration and new memories.",
     "options.data_collection": "Collect Memory model training data",
     "options.data_collection_note": "Saves in .local/training/ on this PC every request to the Memory model, for memories, world, profiles, names and summaries, and your reviews, to train a small Memory model. Flagged proposals reach the review box and Dismiss asks for a reason.",
-    "options.memory_voice": "Memory analysis",
-    "options.memory_voice_third": "From outside, in the third person",
-    "options.memory_voice_first": "The NPC recalls, in the first person (experimental)",
-    "options.memory_voice_note": (
-        "In the first person the NPC thinks back on its whole presence in the scene and writes the "
-        "memories in its own voice. The checks do not discard: they mark in the review what needs checking."
-    ),
     # settings
     "settings.profile": "Profile",
     "settings.profile_game": "Game",

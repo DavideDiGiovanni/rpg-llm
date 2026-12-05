@@ -7,8 +7,7 @@ from app.core.storage import Project, intro, without_title
 from app.core.tasks import CLAIMS
 from app.i18n import AppError, Language
 from app.llm.memory_log import append_memory_log
-from app.llm.provider import ChatProvider, GameProfile, MemoryVoice
-from app.memories.analysis import analyze
+from app.llm.provider import ChatProvider, GameProfile
 from app.memories.archive import ARCHIVE_LOCK, read_memories, read_scene_archive, save_archive, scene_view
 from app.memories.batches import MemoryLog
 from app.memories.checks import plain_source
@@ -40,13 +39,13 @@ def scene_changed(latest: Session, session: Session, character: Slug, joined_at:
 
 
 def analysis_log(
-    project: Project, session_id: Slug, npc: str, character: Slug, profile: GameProfile, voice: MemoryVoice,
+    project: Project, session_id: Slug, npc: str, character: Slug, profile: GameProfile,
     instructions: str, collecting: bool,
 ) -> MemoryLog:
     """Write each model call to the memory log and, while collecting training data, to the training proposals."""
     def log(record: dict[str, Any]) -> None:
         header = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id,
-                  "npc": npc, "model": profile.model, **({"voice": voice} if voice == "first" else {})}
+                  "npc": npc, "model": profile.model, "voice": "first"}
         prompt, schema = record.pop("prompt", None), record.pop("schema", None)
         append_memory_log(project, {**header, **record})
         if collecting:
@@ -61,13 +60,11 @@ def analysis_log(
 def analyze_scene_memories(
     project: Project, session_id: Slug, profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
     *, language: Language, character: Slug | None = None, message_limit: int | None = None, collecting: bool = False,
-    voice: MemoryVoice = "third",
 ) -> MemoryAnalysisResult:
     """Analyze the scene turns not yet reviewed for the NPC's memories, saving after each batch.
 
-    In the first voice the NPC recalls its whole presence in the first person; otherwise the model analyzes the
-    turns from outside, batch by batch. While collecting training data, each attempt also goes to the training
-    proposals with its full prompt.
+    The NPC recalls its whole presence in the first person. While collecting training data, each attempt also goes
+    to the training proposals with its full prompt.
     """
     session = project.read(session_id)
     character = scene_character(session, character)
@@ -93,12 +90,12 @@ def analyze_scene_memories(
         ]
         others = [project.npc_name(session, other) for other in other_characters]
         knower = public_face(project, session.cards, character)
-        instructions = memory_instructions(language, voice)
+        instructions = memory_instructions(language)
 
         authors = project.scene_authors(session)
         if authors is not None:
             authors = {**authors, character: f"{npc} (questo PNG)"}
-        log = analysis_log(project, session_id, npc, character, profile, voice, instructions, collecting)
+        log = analysis_log(project, session_id, npc, character, profile, instructions, collecting)
 
         checkpoint = state.analyzed_messages
         rejected = 0
@@ -110,14 +107,7 @@ def analyze_scene_memories(
             "authors": authors,
             "prior_knowledge": prior_knowledge(project, session.cards, knower, other_characters),
         }
-        batches = (
-            recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)
-            if voice == "first"
-            else analyze(
-                session, npc, state, stop, profile, provider_factory, log, language=language, collecting=collecting,
-                **shared,
-            )
-        )
+        batches = recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)
         for batch in batches:
             with ARCHIVE_LOCK:
                 latest = project.read(session_id)
@@ -138,7 +128,6 @@ def analyze_scene_memories(
         rejected += unify_memories(
             project, latest, npc, added, profile, provider_factory, character,
             language=language, collecting=collecting,
-            voice=voice,
         )
         with ARCHIVE_LOCK:
             current = read_scene_archive(project, latest, character)

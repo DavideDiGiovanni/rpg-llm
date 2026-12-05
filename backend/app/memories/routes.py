@@ -82,7 +82,7 @@ def memories_router(
         settings = read_settings()
         return analyze_scene_memories(
             project, session_id, settings.memory, provider_factory, language=settings.language, character=character,
-            collecting=settings.memory_data_collection, voice=settings.memory_voice,
+            collecting=settings.memory_data_collection,
         )
 
     @router.put("/{entry_id}")

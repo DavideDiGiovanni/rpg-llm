@@ -3,22 +3,17 @@ import json
 import pytest
 
 from app.core.models import Message, SceneSelection, TimeAdvance
-from app.core.prompts import prompt_rules
 from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
-from app.llm.provider import ChatResult, ProviderError, Settings, default_memory_profile
+from app.llm.provider import ChatResult, ProviderError, Settings
 from app.main import create_app
-from app.memories.analysis import analysis_messages, extract
 from app.memories.archive import memory_dir, read_memories, save_archive
-from app.memories.checks import UnsupportedMemory, UnverifiedMemory, validate_proposal
 from app.memories.models import (
     EntryReview,
     MemoryAnalysisResult,
     MemoryArchive,
     MemoryEdit,
     MemoryEntry,
-    MemoryEvidence,
-    MemoryProposal,
     MemoryState,
 )
 from app.memories.narrator import memory_context
@@ -54,106 +49,17 @@ def test_locate_quote_tolerates_a_copying_slip_in_a_long_quote():
     assert locate_quote("Lia guarda il fiume e dice a Milo di girare verso la piazza", TRANSCRIPT) is None
 
 
-def proposal(quote, number=2):
-    return MemoryProposal(
-        text="Lia ha dato un consiglio al viandante", source="detto da Lia", intensity="strong",
-        evidence=[MemoryEvidence(message_number=number, quote=quote)],
-    )
-
-
-def test_quote_found_in_another_new_narrator_message_is_evidence(dialogue):
-    dialogue.messages += [
-        Message(role="user", content="Ringrazio."),
-        Message(role="assistant", content="*Lia annuisce in silenzio.*"),
-    ]
-    entry = validate_proposal(proposal("Segui il sentiero lungo il canale", number=4), dialogue, "Lia", 0, 4)
-    assert entry.message_numbers == [2] and entry.evidence[0].message_number == 2
-
-
-def test_line_attributed_to_the_npc_is_evidence(dialogue):
-    entry = validate_proposal(proposal("Segui il sentiero lungo il canale"), dialogue, "Lia", 0, 2)
-    assert entry.evidence[0].quote == "Segui il sentiero lungo il canale"
-    assert entry.session == "check"
-
-
-def test_line_with_an_implied_subject_is_evidence(dialogue):
-    dialogue.messages[1].content = '*Lia ti osserva.*\n\n"Non posso abbandonare il ponte", *ammette infine.*'
-    entry = validate_proposal(proposal("Non posso abbandonare il ponte"), dialogue, "Lia", 0, 2)
-    assert entry.evidence[0].quote == "Non posso abbandonare il ponte"
-    assert entry.intensity == "strong" and entry.story_date == dialogue.date_at(2)
-
-
-@pytest.mark.parametrize(("text", "source"), [
-    ("Lia ti ha dato un consiglio", "detto da Lia"),
-    ("Lia ha dato un consiglio al viandante", "sentito dal narratore"),
-    ("Lia ha detto segui il sentiero lungo il canale e poi gira a destra verso il mercato", "detto da Lia"),
-])
-def test_second_person_narrator_sources_and_copied_narration_are_rejected(dialogue, text, source):
-    dialogue.messages[1].content = "«Segui il sentiero lungo il canale e poi gira a destra verso il mercato,» *dice Lia.*"
-    rejected = proposal("Segui il sentiero lungo il canale").model_copy(update={"text": text, "source": source})
-    with pytest.raises(UnverifiedMemory):
-        validate_proposal(rejected, dialogue, "Lia", 0, 2)
-
-
-@pytest.mark.parametrize("attribution", ["Lia says", "says Lia"])
-def test_english_dialogue_attribution_is_evidence(dialogue, attribution):
-    dialogue.messages[1].content = f'“Follow the path along the canal,” *{attribution}.*'
-    entry = validate_proposal(proposal("Follow the path along the canal"), dialogue, "Lia", 0, 2)
-    assert entry.evidence[0].quote == "Follow the path along the canal"
-
-
-@pytest.mark.parametrize("negation", ["didn't hear", "hasn't heard"])
-def test_english_quote_that_excludes_the_npc_is_not_evidence(dialogue, negation):
-    dialogue.messages[1].content = f"Lia {negation} the traveler give his name."
-    with pytest.raises(UnsupportedMemory):
-        validate_proposal(proposal(dialogue.messages[1].content), dialogue, "Lia", 0, 2)
-
-
-def test_analysis_labels_each_turn_with_its_author(project, dialogue):
-    instructions = prompt_rules("memory", "it")
-    messages = analysis_messages(
-        dialogue, "Lia", [], 0, 2, 0, instructions=instructions, language="it", location="Ponte › Valdombra",
-        others=["Viandante"], authors={"viandante": "Viandante"},
-    )
-    sources = json.loads(messages[1]["content"])
-    assert sources["npc"] == "Lia" and "player_character" not in sources
-    assert sources["scene_location"] == "Ponte › Valdombra" and sources["other_npcs_present"] == ["Viandante"]
-    assert [message["role"] for message in sources["new_messages"]] == ["Viandante", "narrator"]
-
-
-def reply(*proposals):
-    return json.dumps({"proposals": [
-        {"text": text, "source": "vissuto in prima persona", "intensity": "strong",
-         "evidence": [{"message_number": number, "quote": quote}]}
-        for number, quote, text in proposals
+def reply(*memories):
+    return json.dumps({"memories": [
+        {"memory": text, "message": number, "intensity": "strong"} for number, text in memories
     ]})
 
 
-def test_rejected_batch_gets_a_second_attempt_with_the_error(dialogue):
-    records, requests = [], []
-
-    class Provider:
-        def structured_chat(self, messages, schema):
-            requests.append(messages[0]["content"])
-            text = "Lia ti ha dato un consiglio" if len(requests) == 1 else "Lia ha consigliato il sentiero del canale"
-            return ChatResult(content=reply((2, "Segui il sentiero lungo il canale", text)), done_reason="stop")
-
-    messages = analysis_messages(dialogue, "Lia", [], 0, 2, 0, instructions="Estrai", language="it")
-    batch = extract(
-        default_memory_profile(), lambda _profile: Provider(), dialogue, "Lia", messages, 0, 2, 0, set(), records.append,
-        language="it",
-    )
-    assert [record["attempt"] for record in records] == [1, 2]
-    assert "seconda persona" in requests[1]
-    entry, = batch.additions
-    assert entry.text == "Lia ha consigliato il sentiero del canale" and entry.intensity == "strong"
+ADVICE = "Ho consigliato al viandante la Taverna del Falco"
 
 
-def first_batch_valid(first_new):
-    if first_new == 1:
-        return reply((3, "«Vai alla Taverna del Falco,» dice Lia.", "Lia ha consigliato la Taverna del Falco"),
-                     (3, "Il suo nome è Lia.", "Lia si è presentata"))
-    return reply((5, "Lia ringrazia il viandante.", "Lia è grata"))
+def advice(_first_new):
+    return reply((3, ADVICE))
 
 
 def endpoints(project, provider):
@@ -163,60 +69,45 @@ def endpoints(project, provider):
     return routes["analyze"], routes["{entry_id}"]
 
 
-def test_invalid_quotes_are_dropped_and_progress_is_saved(project, make_scene):
+def test_failed_recall_saves_nothing(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    provider = FakeProvider(first_batch_valid)
-    analyze, _review = endpoints(project, provider)
-    result = analyze(scene.id)
-    assert provider.batches == [1, 4, 4]
-    assert [entry.text for entry in result.entries] == ["Lia ha consigliato la Taverna del Falco"]
-    assert result.analyzed_messages == 5 and result.rejected_proposals == 2
-    log = memory_log_path(project).read_text().splitlines()
-    assert [json.loads(line)["attempt"] for line in log] == [1, 1, 2]
-
-
-def test_failed_batch_keeps_earlier_batches(project, make_scene):
-    scene = make_scene(LONG_SCENE)
-    provider = FakeProvider(lambda first_new: first_batch_valid(first_new) if first_new == 1 else "non è JSON")
-    analyze, _review = endpoints(project, provider)
+    analyze, _review = endpoints(project, FakeProvider(lambda _first_new: "non è JSON"))
     with pytest.raises(ProviderError):
         analyze(scene.id)
     state = read_memories(project, project.read(scene.id))
-    assert state.analyzed_messages == 3 and len(state.entries) == 1
+    assert state.analyzed_messages == 0 and state.entries == []
 
 
-def test_truncated_memory_batch_retries_with_more_output_tokens(project, make_scene):
+def test_truncated_recall_retries_with_more_output_tokens(project, make_scene):
     scene = make_scene(LONG_SCENE)
     settings = Settings.read(project.settings_path)
     requests = []
 
     class Provider(FakeProvider):
         def __init__(self, limit):
-            super().__init__(first_batch_valid)
+            super().__init__(advice)
             self.limit = limit
 
         def structured_chat(self, messages, schema):
             requests.append((self.limit, messages, schema))
             if len(requests) <= 2:
-                return ChatResult(content='{"proposals":[', done_reason="length")
-            if len(requests) > 3:
-                return ChatResult(content=reply(), done_reason="stop")
+                return ChatResult(content='{"memories":[', done_reason="length")
             return super().structured_chat(messages, schema)
 
     router = memories_router(project, lambda: settings, lambda profile: Provider(profile.options.num_predict))
     analyze = next(route.endpoint for route in router.routes if route.path.endswith("/analyze"))
     result = analyze(scene.id)
 
-    assert [limit for limit, _, _ in requests] == [1024, 2048, 4096, 1024]
+    assert [limit for limit, _, _ in requests[:3]] == [1024, 2048, 4096]
     assert requests[0][1:] == requests[1][1:] == requests[2][1:]
-    assert [entry.text for entry in result.entries] == ["Lia ha consigliato la Taverna del Falco"]
+    assert [entry.text for entry in result.entries] == [ADVICE]
     assert result.analyzed_messages == len(scene.messages)
     assert settings.memory.options.num_predict == 1024
 
 
 def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(advice))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, EntryReview(status="approved"))
     folder = memory_dir(project, scene.cards, scene.character)
@@ -231,7 +122,7 @@ def test_memories_are_shared_by_the_campaign(project, campaign, make_scene):
     assert entry.text in context and "Lia ha una sorella al mulino." in context
 
 
-def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
+def test_cast_members_only_recall_turns_from_their_arrival(project, campaign):
     project.create_cast_card(campaign.cards, "# Berto\n\nIl custode del ponte.")
     scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", characters=["lia"]))
     scene.messages = [
@@ -250,13 +141,11 @@ def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
         def structured_chat(self, messages, schema):
             sources = json.loads(messages[1]["content"])
             self.requests.append(sources)
-            if sources["npc"] == "Lia":
-                content = reply((1, "Lia trova una chiave nel fango.", "Lia ha trovato una chiave"))
-            elif sources["valid_evidence_numbers"] == [5]:
-                content = reply(
-                    (3, "Berto ascolta il viandante da lontano.", "Berto ha appreso il nome del viandante"),
-                    (5, "Berto raggiunge il ponte e vede la lanterna del viandante.", "Berto ha visto la lanterna"),
-                )
+            numbers = [message["message_number"] for message in sources["scene"]]
+            if sources["you_are"] == "Lia":
+                content = reply((1, "Ho trovato una chiave nel fango"))
+            elif numbers == [5]:
+                content = reply((3, "Ho sentito il nome del viandante"), (5, "Ho visto la lanterna del viandante"))
             else:
                 content = reply()
             return ChatResult(content=content, done_reason="stop")
@@ -268,12 +157,11 @@ def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
     assert [entry.message_numbers for entry in berto.entries] == [[5]]
     assert read_memories(project, scene).analyzed_messages == 0
     assert last_turn_lock(project, scene) == "error.turn.memories_analyzed"
-    assert provider.requests[0]["lead_in"] == []
-    assert [message["message_number"] for message in provider.requests[0]["new_messages"]] == [5]
+    assert provider.requests[0]["before"] == []
 
     lia = analyze(scene.id)
     assert [entry.message_numbers for entry in lia.entries] == [[1]]
-    assert [message["message_number"] for message in provider.requests[1]["new_messages"]] == [1, 2, 3, 5]
+    assert [message["message_number"] for message in provider.requests[1]["scene"]] == [1, 2, 3, 5]
     review(scene.id, berto.entries[0].id, EntryReview(status="approved"), character="berto")
     assert read_memories(project, scene).entries[0].status == "pending"
 
@@ -282,7 +170,7 @@ def test_cast_members_only_analyze_turns_from_their_arrival(project, campaign):
     project.save(scene)
     assert analyze(scene.id, character="berto").analyzed_messages == 7
     assert read_memories(project, scene).analyzed_messages == 5
-    assert [message["message_number"] for message in provider.requests[-1]["lead_in"]] == [5]
+    assert [message["message_number"] for message in provider.requests[-1]["before"]] == [5]
     assert analyze(scene.id, character="berto").analyzed_messages == 7
     assert len(provider.requests) == 3
 
@@ -299,44 +187,14 @@ def test_memory_reads_and_analyses_do_nothing_without_a_cast(project, campaign):
     assert error.value.status_code == 404
 
 
-def test_initial_opening_is_evidence_for_a_cast_member(project, make_scene):
+def test_initial_opening_can_be_recalled_by_a_cast_member(project, make_scene):
     scene = make_scene([])
     scene.messages[0].content = "Lia trova una chiave nel fango."
     project.save(scene)
-    provider = FakeProvider(lambda _: reply((1, scene.messages[0].content, "Lia ha trovato una chiave")))
-    analyze, _review = endpoints(project, provider)
+    analyze, _review = endpoints(project, FakeProvider(lambda _: reply((1, "Ho trovato una chiave nel fango"))))
     state = analyze(scene.id, character="lia")
     assert state.analyzed_messages == 1
     assert [entry.message_numbers for entry in state.entries] == [[1]]
-
-
-@pytest.mark.parametrize("source", ["(ammette finalmente)", "Lia trova una chiave nel fango"])
-def test_source_copied_from_the_narration_becomes_firsthand(project, make_scene, source):
-    scene = make_scene([])
-    scene.messages[0].content = "Lia trova una chiave nel fango."
-    project.save(scene)
-    answer = json.loads(reply((1, scene.messages[0].content, "Lia ha trovato una chiave")))
-    answer["proposals"][0]["source"] = source
-    analyze, _review = endpoints(project, FakeProvider(lambda _: json.dumps(answer)))
-    assert [entry.source for entry in analyze(scene.id, character="lia").entries] == ["experienced firsthand"]
-
-
-def test_extraction_allows_a_quote_from_the_named_speaker_into_the_next_paragraph(project, make_scene):
-    scene = make_scene([])
-    passage = "Lia guarda il ponte. " + FILLER[:205] + '\n\n«Ho nascosto la chiave», *ammette finalmente.*'
-    scene.messages[0].content = passage
-    project.save(scene)
-
-    class Provider(FakeProvider):
-        def structured_chat(self, messages, schema):
-            if "MemoryEvidence" in schema.get("$defs", {}):
-                limit = schema["$defs"]["MemoryEvidence"]["properties"]["quote"]["maxLength"]
-                assert 220 < len(passage) <= limit
-            return super().structured_chat(messages, schema)
-
-    analyze, _review = endpoints(project, Provider(lambda _: reply((1, passage, "Lia ha nascosto la chiave"))))
-    state = analyze(scene.id, character="lia")
-    assert [entry.text for entry in state.entries] == ["Lia ha nascosto la chiave"]
 
 
 def test_optional_character_is_a_query_parameter_for_memory_routes(project):
@@ -354,7 +212,7 @@ def test_optional_character_is_a_query_parameter_for_memory_routes(project):
 
 def test_dismissed_memory_cannot_be_restored(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(advice))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, EntryReview(status="dismissed"))
     with pytest.raises(AppError):
@@ -363,7 +221,7 @@ def test_dismissed_memory_cannot_be_restored(project, make_scene):
 
 def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(advice))
     entry = analyze(scene.id).entries[0]
     approve = EntryReview(status="approved", only_pending=True)
     review(scene.id, entry.id, approve)
@@ -376,7 +234,7 @@ def test_reviewing_a_pending_memory_does_not_overwrite_a_newer_decision(project,
 
 def test_memory_can_be_rewritten(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(advice))
     entry = analyze(scene.id).entries[0]
     review(scene.id, entry.id, EntryReview(status="approved"))
     settings = Settings.read(project.settings_path)
@@ -393,7 +251,7 @@ def test_memory_can_be_rewritten(project, make_scene):
 
 def test_editing_a_pending_memory_keeps_its_evidence_and_requires_a_fresh_approval(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review = endpoints(project, FakeProvider(first_batch_valid))
+    analyze, review = endpoints(project, FakeProvider(advice))
     entry = analyze(scene.id).entries[0]
     settings = Settings.read(project.settings_path)
     router = memories_router(project, lambda: settings, lambda _profile: None)
@@ -446,20 +304,20 @@ def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
     scene = make_scene([INSULT])
     save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
         approved("insulto", "Il viandante ha insultato il re", scene),
-        approved("cancello", "Lia ha chiuso il cancello del ponte", scene),
+        approved("cancello", "Ho chiuso il cancello del ponte", scene),
     ]))
     provider = FakeProvider(
         lambda _first_new: reply(
-            (3, "Lia vede il viandante alzare la voce contro il re", "Il viandante ha alzato la voce insultando il re"),
-            (3, "Lia vede il viandante alzare la voce contro il re", "Lia ha visto il viandante contestare il re"),
-            (3, "«Che insolenza!» esclama Lia", "Lia si è indignata per l'insolenza del viandante"),
-            (3, "Lia chiude il cancello", "Lia ha chiuso di nuovo il cancello"),
+            (3, "Ho visto il viandante alzare la voce insultando il re"),
+            (3, "Ho visto il viandante contestare il re"),
+            (3, "Mi sono indignata per l'insolenza del viandante"),
+            (3, "Ho chiuso di nuovo il cancello"),
         ),
         unify={"repetitions": [
             {"new": 3, "earlier": 1, "outcome": "integration",
-             "text": "Il viandante ha alzato la voce insultando il re", "source": "vissuto in prima persona"},
+             "text": "Ho visto il viandante alzare la voce insultando il re", "source": "vissuto in prima persona"},
             {"new": 5, "earlier": 4, "outcome": "integration",
-             "text": "Lia si è indignata vedendo il viandante contestare il re", "source": "vissuto in prima persona"},
+             "text": "Mi sono indignata vedendo il viandante contestare il re", "source": "vissuto in prima persona"},
             {"new": 4, "earlier": 2, "outcome": "duplicate"},
             {"new": 6, "earlier": 2, "outcome": "duplicate"},
         ]},
@@ -472,11 +330,13 @@ def test_unification_joins_and_discards_repeated_proposals(project, make_scene):
     assert provider.unify_requests[0]["items"][2]["messages"] == [3]
     pending = [entry for entry in result.entries if entry.status == "pending"]
     assert [(entry.text, entry.merged_from) for entry in pending] == [
-        ("Il viandante ha alzato la voce insultando il re", ["insulto"]),
-        ("Lia si è indignata vedendo il viandante contestare il re", []),
+        ("Ho visto il viandante alzare la voce insultando il re", ["insulto"]),
+        ("Mi sono indignata vedendo il viandante contestare il re", []),
     ]
-    assert pending[1].proposed_text == "Lia ha visto il viandante contestare il re"
-    assert len(pending[1].evidence) == 2
+    assert pending[1].proposed_text == "Ho visto il viandante contestare il re"
+    assert {entry.voice for entry in pending} == {"first"}
+    # Both memories quote the same message: the joined one keeps the quote once.
+    assert [evidence.message_number for evidence in pending[1].evidence] == [3]
     assert result.rejected_proposals == 2
     state = review(scene.id, pending[0].id, EntryReview(status="approved"))
     assert next(entry for entry in state.entries if entry.id == "insulto").status == "archived"
@@ -488,7 +348,7 @@ def test_failed_unification_keeps_the_proposals(project, make_scene):
         approved("insulto", "Il viandante ha insultato il re", scene),
     ]))
     provider = FakeProvider(
-        lambda _first_new: reply((3, "Lia chiude il cancello", "Lia ha chiuso il cancello")),
+        lambda _first_new: reply((3, "Ho chiuso il cancello")),
         unify={"repetitions": "nessuna"},
     )
     analyze, _review = endpoints(project, provider)

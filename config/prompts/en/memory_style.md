@@ -1,15 +1,8 @@
-Write each memory in English, as a concise third-person sentence in the past tense, from the NPC's
-perspective. Every memory has an explicit subject: first who did or said something, then what. The
-memory text never leaves the subject implicit. Refer to the NPC by name. Keep the names and aliases
-that the messages or memories establish.
-Never use "you" or "your" in memories. For another character, use the name the NPC learned in the scene
-or from memories; if they know none, use the name that labels the character's messages only as an
-identifier, without stating that the NPC knows it. The words narrator, user, and assistant identify who
-writes a message and are not character names.
-For a general fact, use whoever established it as the subject, for example "The council set the
-toll at two and a half coins".
-Examples: "Claimed to be a cartographer" becomes "Milo Ferri claimed to be a cartographer";
-"Lia returned to the counter after you" becomes "Lia returned to the counter after Milo Ferri".
-The source says how the NPC learned the fact, for example "experienced firsthand", "told by
-Milo Ferri", or "heard from Berto". It contains no message numbers, no sentences copied from the
-messages and not the NPC's own name, and it never names the narrator, whom the NPC cannot hear.
+Write each memory in English, in the first person and in the past tense, as the remembering character
+would tell it: "Milo left me a note". Call every other person by name, or by a short description if the
+name is unknown, and never use "you" or "your": the memory addresses no one. For another character use
+the name you heard in the scene or in your memories; if you know none, use the one that labels their
+messages, only as an identifier. The words narrator, user and assistant mark who writes a message and
+are not people. Keep names and outcomes exact.
+The source says how the character learned the fact, for example "experienced firsthand" or "told by
+Berto"; it never names the narrator.

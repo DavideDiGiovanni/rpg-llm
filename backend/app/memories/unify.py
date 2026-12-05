@@ -6,7 +6,7 @@ from app.core.prompts import prompt_rules
 from app.core.storage import Project
 from app.i18n import Language
 from app.llm.memory_log import record_analysis
-from app.llm.provider import ChatProvider, GameProfile, MemoryVoice
+from app.llm.provider import ChatProvider, GameProfile
 from app.llm.repetitions import ask_repetitions, check_repetitions
 from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive, save_archive
 from app.memories.checks import plain_source
@@ -43,11 +43,11 @@ def repetition_problem(
     return None
 
 
-def reword(entry: MemoryEntry, text: str, source: str, voice: MemoryVoice) -> None:
-    """Give the memory a new wording by the model, keeping the first one as proposed_text."""
+def reword(entry: MemoryEntry, text: str, source: str) -> None:
+    """Give the memory a new wording by the model, in the first person, keeping the first one as proposed_text."""
     entry.proposed_text = entry.proposed_text or entry.text
     entry.text, entry.source = text, source
-    entry.voice = voice
+    entry.voice = "first"
 
 
 def take_traits(entry: MemoryEntry, entries: list[MemoryEntry]) -> None:
@@ -58,7 +58,7 @@ def take_traits(entry: MemoryEntry, entries: list[MemoryEntry]) -> None:
 def unify_memories(
     project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
     provider_factory: Callable[[GameProfile], ChatProvider], character: Slug,
-    *, language: Language, collecting: bool = False, voice: MemoryVoice = "third",
+    *, language: Language, collecting: bool = False,
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
@@ -78,7 +78,7 @@ def unify_memories(
 
     unification = ask_repetitions(
         project, provider_factory, profile, archive.entries, new_ids,
-        f"{prompt_rules('memory_unify', language)}\n{memory_style(language, voice)}",
+        f"{prompt_rules('memory_unify', language)}\n{memory_style(language)}",
         {"npc": npc},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc, "character": character},
         describe=describe, collecting=collecting,
@@ -111,7 +111,7 @@ def unify_memories(
                 proposal.status = "dismissed"
                 discarded += 1
             elif earlier_entry.status == "pending":
-                reword(earlier_entry, repetition.text, repetition.source, voice)
+                reword(earlier_entry, repetition.text, repetition.source)
                 quotes = earlier_entry.evidence + proposal.evidence
                 if earlier_entry.session == proposal.session:
                     quotes = list({(evidence.message_number, evidence.quote): evidence for evidence in quotes}.values())
@@ -122,7 +122,7 @@ def unify_memories(
                 proposal.status = "dismissed"
                 discarded += 1
             else:
-                reword(proposal, repetition.text, repetition.source, voice)
+                reword(proposal, repetition.text, repetition.source)
                 proposal.merged_from = [earlier_entry.id]
                 take_traits(proposal, [earlier_entry, proposal])
                 plain_source(proposal, session, language)

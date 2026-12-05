@@ -112,22 +112,22 @@ def test_a_pending_rewrite_of_an_older_archive_becomes_a_merge(project, scene):
     assert archive.entries[1].text == CLEAR
 
 
-def test_analysis_instructions_ask_for_explicit_subjects(project):
-    assert "soggetto esplicito" in prompt_rules("memory_style", "it")
-    assert "explicit subject" in prompt_rules("memory_style", "en")
+def test_memories_are_written_in_the_first_person(project):
+    assert "in prima persona" in prompt_rules("memory_style", "it")
+    assert "first person" in prompt_rules("memory_style", "en")
 
 
-def test_with_first_person_memories_rewrites_speak_in_the_first_person(project, scene):
-    settings = Settings.read(project.settings_path).model_copy(update={"memory_voice": "first"})
+def test_rewrites_speak_in_the_first_person(project, scene):
+    settings = Settings.read(project.settings_path)
     provider = rewrite_provider([{"number": 1, "text": "Milo Ferri mi ha detto di essere un cartografo",
                                   "source": "detto da Milo Ferri"}])
     propose = rewrites_router(project, lambda: settings, lambda _profile: provider).routes[0].endpoint
     rewrite = proposed_rewrite(propose(scene.id))
     assert rewrite.voice == "first"
-    assert memory_style(settings.language, "first") in provider.system_prompts[0]
+    assert memory_style(settings.language) in provider.system_prompts[0]
 
 
-def test_with_first_person_memories_merges_speak_in_the_first_person(scene):
+def test_merges_speak_in_the_first_person(scene):
     archive = MemoryArchive()
     candidates = [
         MemoryEntry(id=f"c{number}", session=scene.id, message_numbers=[3], status="approved",
@@ -138,6 +138,6 @@ def test_with_first_person_memories_merges_speak_in_the_first_person(scene):
     analysis = ReorganizeAnalysis(archives=[], merges=[MergeProposal(
         numbers=[1, 2], text="Milo Ferri mi ha mostrato l'incarico e l'ho verificato", source="vissuto in prima persona",
     )])
-    apply_proposals(analysis, candidates, archive, scene.id, "first")
+    apply_proposals(analysis, candidates, archive, scene.id)
     merged = next(entry for entry in archive.entries if entry.origin == "merge")
     assert merged.voice == "first" and merged.merged_from == ["c0", "c1"]

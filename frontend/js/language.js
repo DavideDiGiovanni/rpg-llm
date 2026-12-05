@@ -25,32 +25,6 @@ function setupDataCollection() {
   });
 }
 
-/** Set up how the memory analysis writes memories, read from the settings. */
-function setupMemoryVoice() {
-  const select = byId("memory-voice");
-  const error = byId("memory-voice-error");
-  select.disabled = true;
-  api("/api/settings").then(({ settings }) => {
-    select.value = settings.memory_voice;
-    select.disabled = false;
-  }).catch(() => {});
-
-  select.addEventListener("change", async () => {
-    const previous = select.value === "first" ? "third" : "first";
-    select.disabled = true;
-    error.hidden = true;
-    try {
-      await api("/api/settings/memory-voice", { voice: select.value }, "PUT");
-    } catch (failure) {
-      error.textContent = failure.message;
-      error.hidden = false;
-      select.value = previous;
-    } finally {
-      select.disabled = false;
-    }
-  });
-}
-
 /** Set up the language preference and reload the page once saved. */
 function setupLanguage() {
   const select = byId("language");

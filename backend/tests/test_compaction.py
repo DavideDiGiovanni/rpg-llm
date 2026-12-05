@@ -44,7 +44,7 @@ class GameProvider:
             return ChatResult(content=json.dumps({"events": [], "characters": [], "locations": []}), done_reason="stop")
         self.tasks.append("memories")
         self.memory_prompts.append(messages[0]["content"])
-        return ChatResult(content=json.dumps({"proposals": []}), done_reason="stop")
+        return ChatResult(content=json.dumps({"memories": []}), done_reason="stop")
 
 
 def test_compaction_updates_memories_and_world_first(project, make_scene):

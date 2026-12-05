@@ -16,7 +16,7 @@ from app.i18n import DEFAULT_LANGUAGE, AppError, Language, translate
 from app.llm.chatgpt_auth import ChatGPTAuth
 from app.llm.chatgpt_provider import list_chatgpt_models
 from app.llm.ollama_catalog import list_ollama_models
-from app.llm.provider import MEMORY_TEMPERATURE, GameProfile, MemoryVoice, ProfileRole, Settings, default_ollama_profile
+from app.llm.provider import MEMORY_TEMPERATURE, GameProfile, ProfileRole, Settings, default_ollama_profile
 
 
 chatgpt_local = ContextVar("chatgpt_local", default=False)
@@ -47,12 +47,6 @@ class LanguageChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     language: Language
-
-
-class MemoryVoiceChoice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    voice: MemoryVoice
 
 
 class CampaignChoice(BaseModel):
@@ -181,13 +175,6 @@ def settings_router(project: Project, auth: ChatGPTAuth | None = None) -> APIRou
         contents = settings_bytes(path)
         updated = load_settings(contents)
         updated.memory_data_collection = choice.enabled
-        return write(updated, settings_revision(contents))
-
-    @router.put("/memory-voice")
-    def put_memory_voice(choice: MemoryVoiceChoice) -> SettingsSnapshot:
-        contents = settings_bytes(path)
-        updated = load_settings(contents)
-        updated.memory_voice = choice.voice
         return write(updated, settings_revision(contents))
 
     @router.put("/last-campaign")

@@ -1,16 +1,9 @@
-Scrivi ogni ricordo in italiano, in una frase concisa al passato prossimo («Lia ha chiesto»), in terza
-persona, dal punto di vista del PNG. Ogni ricordo ha un soggetto esplicito: prima chi ha fatto o detto qualcosa, poi che cosa. Il
-testo del ricordo non sottintende mai il soggetto. Chiama il PNG con il suo nome. Conserva i nomi e gli
-alias attestati nei messaggi o nei ricordi.
-Nei ricordi non usare mai «tu», «te» o «ti». Per un altro personaggio usa il nome che il PNG ha appreso
-nella scena o nei ricordi; se non ne conosce uno, usa il nome che etichetta i messaggi del personaggio
-solo come identificatore, senza scrivere che il PNG lo conosce. Le parole narrator, user e assistant
-indicano chi scrive un messaggio e non sono nomi di personaggi.
-Un fatto generale ha come soggetto chi lo ha stabilito, per esempio «Il consiglio ha fissato il
-pedaggio a due spicci e mezzo».
-Esempi: «Ha dichiarato di essere un cartografo» diventa «Milo Ferri ha dichiarato di essere
-un cartografo»; «Lia è tornata al banco dopo di te» diventa «Lia è tornata al banco dopo
-Milo Ferri».
-La fonte dice come il PNG ha saputo il fatto, per esempio «vissuto in prima persona», «detto da
-Milo Ferri» o «sentito da Berto». Non contiene numeri di messaggio, frasi copiate dai messaggi o il
-nome del PNG stesso, e non nomina il narratore, che il PNG non sente.
+Scrivi ogni ricordo in italiano, in prima persona e al passato prossimo, come lo racconterebbe il
+personaggio che ricorda: «Milo mi ha lasciato un biglietto». Chiama ogni altra persona con il suo nome,
+o con una breve descrizione se non lo conosci, e non usare mai «tu», «te» o «ti»: il ricordo non si
+rivolge a nessuno. Per un altro personaggio usa il nome che hai sentito nella scena o nei tuoi ricordi;
+se non ne conosci uno, usa quello che etichetta i suoi messaggi, solo come identificatore. Le parole
+narrator, user e assistant indicano chi scrive un messaggio e non sono persone. Conserva nomi
+ed esiti esatti.
+La fonte dice come il personaggio ha saputo il fatto, per esempio «vissuto in prima persona» o «detto da
+Berto»; non nomina il narratore.

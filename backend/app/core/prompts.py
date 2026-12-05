@@ -15,7 +15,7 @@ PROMPTS_DIR = REPO_ROOT / "config" / "prompts"
 # The short pieces of the prompts, such as headings and one-line rules, by key.
 FRAGMENTS = "fragments.yaml"
 PromptName = Literal[
-    "roleplay_turns", "character_turn", "memory", "memory_style", "memory_first_person", "memory_style_first_person",
+    "roleplay_turns", "character_turn", "memory", "memory_style",
     "scene_summary", "opening", "out_of_game", "exit",
     "narrator_turns", "turn_entrance", "turn_entering", "turn_leaving", "world_update", "world_unify", "offscreen", "alias_links",
     "npc_draft", "profile", "memory_unify", "memory_rewrite", "memory_reorganize",
