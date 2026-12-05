@@ -1490,11 +1490,15 @@ select {
   white-space: nowrap;
 }
 
+/* The turn panel keeps its commands on two lines, both aligned left: the turn's moves, then the play controls. */
+#turn-panel .composer-secondary {
+  flex-basis: 100%;
+}
+
 .turn-play {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-inline-start: auto;
 }
 
 /* With the character column open the panel is narrower: smaller buttons keep the play controls on one line. */
