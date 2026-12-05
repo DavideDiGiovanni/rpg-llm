@@ -904,3 +904,16 @@ def test_an_npc_tells_its_own_entrance_and_whoever_plays_keeps_the_turn(project,
     emptied = routes(project)["/api/sessions/{session_id}/last-message/delete"](
         updated.id, MessageDeletion(expected_message_count=3))
     assert ada not in emptied.characters and ada not in emptied.turn_order
+
+
+def test_a_scene_exports_as_a_transcript_to_read(project, turns_scene, berto):
+    play = routes(project, Players("«Chi va là?»"))["/api/sessions/{session_id}/turns/play"]
+    drain(play(turns_scene.id, TurnPlay(expected_message_count=1)))
+
+    response = routes(project)["/api/sessions/{session_id}/export"](turns_scene.id)
+
+    text = response.body.decode("utf-8")
+    assert response.headers["content-disposition"].endswith(f'-{turns_scene.id[:8]}.md"')
+    assert text.startswith("# Valdombra\n") and "**Narratore**" in text and "**Lia**\n\n«Chi va là?»" in text
+    assert "Berto" in text.splitlines()[2]
+    assert not any(message.content in text for message in project.read(turns_scene.id).messages if message.turn_request)

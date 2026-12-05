@@ -3,7 +3,9 @@ from difflib import SequenceMatcher
 from typing import Any
 from unicodedata import normalize
 
-from app.core.models import Message, Session
+from app.core.models import NARRATOR_SEAT, Message, Session
+from app.core.storage import Project
+from app.i18n import story_date_text, translate
 
 
 # The stored quote is the transcript passage, which keeps the Markdown and quote marks the model drops.
@@ -110,3 +112,26 @@ def copies_words(text: str, passage: str) -> bool:
 
 def story_message_numbers(session: Session, start: int, end: int) -> list[int]:
     return [index + 1 for index in range(start, end) if session.messages[index].in_story]
+
+
+def scene_markdown(project: Project, session: Session, language: str) -> str:
+    """The scene as a transcript to read: location, date and characters, then the turns told, each with its speaker."""
+    authors = project.scene_authors(session)
+    narrator = translate(language, "stage.narrator")
+    played = authors.get(session.played) if session.played not in (None, NARRATOR_SEAT) else None
+    player = played or translate(language, "scene.export_player")
+    blocks = [f"# {project.scene_location_name(session)}"]
+    details = [story_date_text(language, session.date)] if session.date else []
+    if authors:
+        details.append(", ".join(authors.values()))
+    if details:
+        blocks.append(" · ".join(details))
+    for message in session.messages:
+        if not message.in_story:
+            continue
+        if message.author:
+            speaker = authors.get(message.author, message.author)
+        else:
+            speaker = narrator if message.role == "assistant" else player
+        blocks.append(f"**{speaker}**\n\n{message.content.strip()}")
+    return "\n\n".join(blocks) + "\n"

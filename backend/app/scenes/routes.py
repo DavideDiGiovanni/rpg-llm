@@ -5,7 +5,7 @@ from time import monotonic
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.campaign.checkpoints import prune_autosaves, save_checkpoint
@@ -24,7 +24,7 @@ from app.core.models import (
     scene_character,
 )
 from app.core.prompts import names_text, prompt_rules, prompt_text
-from app.core.storage import Project
+from app.core.storage import Project, slugify
 from app.core.tasks import CLAIMS, Claim, campaign_change
 from app.i18n import AppError, translate
 from app.llm.provider import ChatProvider, GameProfile, Settings, stream_chat
@@ -51,6 +51,7 @@ from app.scenes.prompting import (
     recorded_state,
     scene_prompt,
 )
+from app.scenes.transcript import scene_markdown
 from app.scenes.turns import (
     character_memories,
     character_system,
@@ -205,6 +206,16 @@ def scenes_router(
     @router.get("/api/sessions/{session_id}")
     def session_info(session_id: Slug) -> Session:
         return project.read(session_id)
+
+    @router.get("/api/sessions/{session_id}/export")
+    def export_scene(session_id: Slug) -> Response:
+        """The scene as a Markdown transcript to read, as a download."""
+        session = project.read(session_id)
+        name = slugify(project.scene_location_name(session)) or "scene"
+        return Response(
+            scene_markdown(project, session, current_language()), media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{name}-{session.id[:8]}.md"'},
+        )
 
     @router.get("/api/sessions/{session_id}/character")
     def session_character_notes(session_id: Slug, character: Slug | None = None) -> CharacterNotes:

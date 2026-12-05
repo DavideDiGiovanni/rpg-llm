@@ -264,6 +264,7 @@ function updateControls() {
   byId("start").disabled = busy() || !state.newLocation || !campaignField.value;
   byId("end-scene").disabled = busy();
   byId("remove-scene").disabled = busy();
+  byId("export-scene").disabled = busy();
   byId("pass-time").disabled = busy();
   // Time passes between scenes only: an open one moves it with End scene.
   byId("pass-time").hidden = !selectedCampaign() || hasOpenScene(state.sessions, campaignField.value);
@@ -968,6 +969,7 @@ function renderScene(visibleMessages = state.scene.messages) {
   meta.hidden = false;
   byId("end-scene").hidden = scene.closed;
   byId("remove-scene").hidden = scene.closed;
+  byId("export-scene").hidden = !scene.messages.length;
   byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed"
     : scene.played === NARRATOR_SEAT ? "stage.write_opening" : "stage.scene_ready");
   renderOpeningNotes(scene);
@@ -1101,8 +1103,8 @@ function closeScene() {
   contextRequest?.abort();
   characterNotesRequest?.abort();
   renderStageTitle();
-  for (const id of ["scene-meta", "end-scene", "remove-scene", "messages", "turn", "closed-notice", "scene-context",
-    "character-sidebar"]) {
+  for (const id of ["scene-meta", "end-scene", "remove-scene", "export-scene", "messages", "turn", "closed-notice",
+    "scene-context", "character-sidebar"]) {
     byId(id).hidden = true;
   }
   byId("empty-message").textContent = t("stage.empty");
@@ -1681,6 +1683,11 @@ byId("end-scene").addEventListener("click", () => {
     if (current.updated_at !== scene.updated_at) showScene(current, { collapseTools: false });
     if (!current.closed) openEndScene(current);
   });
+});
+byId("export-scene").addEventListener("click", () => {
+  const scene = state.scene;
+  if (!scene || busy()) return;
+  void perform("", () => downloadFile(`/api/sessions/${encodeURIComponent(scene.id)}/export`));
 });
 byId("remove-scene").addEventListener("click", () => {
   const scene = state.scene;

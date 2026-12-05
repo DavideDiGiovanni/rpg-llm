@@ -32,6 +32,18 @@ async function ensureOk(response) {
   throw new ApiError(response.status, data?.detail ?? t("common.request_failed", { status: response.status }));
 }
 
+/** Download the file the server builds, such as an archive or a transcript, with the file name it gives. */
+async function downloadFile(path) {
+  const response = await fetchApp(path);
+  await ensureOk(response);
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const link = document.createElement("a");
+  link.download = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? t("saves.export_file");
+  link.href = URL.createObjectURL(await response.blob());
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href));
+}
+
 /**
  * hooks.current() gives the open scene and the selected campaign, hooks.sceneLabel(sessionId) names a scene, hooks.onLoaded(loaded) opens the campaign created by a
  * load, hooks.onImported(result) and hooks.onDeleted(campaign) update the page.
@@ -126,18 +138,8 @@ function setupSaves({ current, sceneLabel, onLoaded, onImported, onDeleted }) {
     });
   }
 
-  /** Download the archive the server builds, with the file name it gives. */
   function download(path) {
-    work(t("saves.preparing_archive"), async () => {
-      const response = await fetchApp(path);
-      await ensureOk(response);
-      const disposition = response.headers.get("Content-Disposition") ?? "";
-      const link = document.createElement("a");
-      link.download = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? t("saves.export_file");
-      link.href = URL.createObjectURL(await response.blob());
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href));
-    });
+    work(t("saves.preparing_archive"), () => downloadFile(path));
   }
 
   function showImportResult(result) {

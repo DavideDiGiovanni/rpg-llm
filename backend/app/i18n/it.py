@@ -356,6 +356,8 @@ MESSAGES = {
     "scenes.preparing_opening": "Il narratore prepara l’apertura della scena…",
     "scene.pass_time": "Passa il tempo",
     "scene.end_scene": "Fine scena",
+    "scene.export": "Esporta scena",
+    "scene.export_player": "Giocatore",
     "scene.remove": "Rimuovi scena",
     "cast.in_scene": "Personaggi in scena",
     "cast.no_characters": "Nessun personaggio selezionato",

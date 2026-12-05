@@ -59,6 +59,7 @@
 
 - Each scene saved in `scenes/` keeps the full transcript, the session summaries and the references to the changes that emerged during play.
 - **End scene** makes the scene read-only and opens the next one in the same campaign, with the location and optional cast chosen by the player. Each scene records the story date on which it starts. How to handle out-of-sequence scenes in the campaign timeline is still to be decided.
+- **Export scene**, next to **End scene** in an open or closed scene with messages, downloads the scene as a Markdown transcript to read (`/api/sessions/<id>/export`): the location as title, then story date and characters, then every turn of the story with the name of who plays it in bold. The narrator is "Narrator" and the player's messages without a seat take the name of the character played, else "Player"; hidden requests, out-of-game exchanges and passed turns are left out.
 - **Remove scene**, next to **End scene**, asks for confirmation on an open scene. It moves the transcript and its autosaves to `.trash/scenes/<world>/<campaign>/` and removes pending proposals sourced directly from that scene. Approved entries belong to the campaign. Manual saves are available through **Load**.
 - The **Game** section, in the **Saves** tab of the **Options** window, saves and loads the campaign as in a video game: it is described in [Saves](saves-and-options.md#saves).
 
