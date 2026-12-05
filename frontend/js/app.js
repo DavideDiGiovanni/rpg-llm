@@ -1101,6 +1101,7 @@ byId("opening-notes-draft").addEventListener("click", () => {
 /** Close the open scene and show the empty stage, as when the app starts. */
 function closeScene() {
   state.scene = null;
+  endAutoplay();
   state.sidebarCharacter = null;
   contextRequest?.abort();
   characterNotesRequest?.abort();
@@ -1781,12 +1782,14 @@ function sendPlayerTurn(kind = "story") {
   const content = message.value.trim();
   if (!scene || (kind !== "pass" && !content)) return;
   // A passed turn leaves the text in the input box for the player's next turn.
-  if (kind === "pass") moveSceneTurn("skip", t("turns.passing"));
+  if (kind === "pass") void moveSceneTurn("skip", t("turns.passing")).then(() => resumeAutoplay(scene));
   else if (kind === "out_of_game") void askOutOfGame(scene, message, true);
   else {
     void writeTurn(scene, content, () => {
       message.value = "";
       state.drafts.delete(scene.id);
+    }).then((saved) => {
+      if (saved) resumeAutoplay(scene);
     });
   }
 }
@@ -1861,7 +1864,7 @@ async function writeTurn(scene, content, onSaved = () => {}) {
 /** Play the narrator's or the current NPC's turn, or call the narrator now; the narrator follows the direction and
  * brings in the characters entering. With release, the model plays the seat played, for this turn only. */
 function playSceneTurn(callNarrator, direction = null, entering = [], release = false) {
-  perform("", () => playTurn(callNarrator, direction, entering, release));
+  return perform("", () => playTurn(callNarrator, direction, entering, release));
 }
 
 /** Play one turn as playSceneTurn does, inside perform; return the saved scene, or null when nothing was saved. */
@@ -1888,28 +1891,65 @@ async function playTurn(callNarrator, direction = null, entering = [], release =
   return updated;
 }
 
-/** Play up to limit turns by their models, one after the other. The play stops on the turn of the seat played, after
- * a full round in which no character acted, when only the narrator is left, or on Stop. */
-function autoplayScene(limit) {
-  perform("", async () => {
-    // Turns since a character last did something other than pass; the narrator's turns count too.
-    let quietTurns = 0;
-    for (let played = 0; played < limit; played += 1) {
-      const scene = state.scene;
-      const seat = currentSeat(scene);
-      if (seat === null || userWrites(scene, seat) || !scene.turn_order.some((other) => other !== NARRATOR_SEAT)) return;
-      const updated = await playTurn(false);
-      if (!updated || state.stopRequested) return;
-      const last = updated.messages.at(-1);
-      quietTurns = last.author && !last.passed ? 0 : quietTurns + 1;
-      if (quietTurns >= updated.turn_order.length) return;
+// The automatic play under way: its scene, the rounds left and those asked for.
+let autoplay = null;
+const autoplayField = byId("turn-autoplay-turns");
+
+/** Play the turns of the seats not played, round after round, for the given number of rounds; on the turn of the
+ * seat played it waits for the player and goes on once they have played. */
+function autoplayScene(rounds) {
+  autoplay = { scene: state.scene.id, rounds, asked: rounds };
+  continueAutoplay();
+}
+
+function endAutoplay() {
+  if (autoplay) autoplayField.value = autoplay.asked;
+  autoplay = null;
+}
+
+/** Count a round when the turn goes back to the start of the order, and end the play when none is left. */
+function countRound(previous, updated) {
+  if (!autoplay || updated.turn_index > previous.turn_index) return;
+  autoplay.rounds -= 1;
+  autoplayField.value = autoplay.rounds;
+  if (autoplay.rounds <= 0) endAutoplay();
+}
+
+function continueAutoplay() {
+  return perform("", async () => {
+    try {
+      while (autoplay) {
+        const scene = state.scene;
+        const seat = currentSeat(scene);
+        // The narrator never leaves: with nobody else in the scene there is nothing left to play.
+        if (scene?.id !== autoplay.scene || seat === null || !scene.turn_order.some((other) => other !== NARRATOR_SEAT)) {
+          endAutoplay();
+        } else if (userWrites(scene, seat)) {
+          return;
+        } else {
+          const updated = await playTurn(false);
+          if (!updated || state.stopRequested) endAutoplay();
+          else countRound(scene, updated);
+        }
+      }
+    } catch (error) {
+      endAutoplay();
+      throw error;
     }
   });
 }
 
+/** After the player's turn, go on with the automatic play under way, if the turn moved. */
+function resumeAutoplay(previous) {
+  const scene = state.scene;
+  if (!autoplay || scene === previous || scene?.id !== autoplay.scene) return;
+  countRound(previous, scene);
+  if (autoplay) void continueAutoplay();
+}
+
 function moveSceneTurn(action, progress = "") {
   const scene = state.scene;
-  perform(progress, async () => {
+  return perform(progress, async () => {
     const updated = await api(`/api/sessions/${encodeURIComponent(scene.id)}/turns/move`, {
       expected_message_count: scene.messages.length, action,
     });
@@ -1923,7 +1963,10 @@ byId("turn").addEventListener("submit", (event) => {
 });
 byId("pass-turn").addEventListener("click", () => sendPlayerTurn("pass"));
 byId("out-of-game").addEventListener("click", () => sendPlayerTurn("out_of_game"));
-byId("release-played").addEventListener("click", () => playSceneTurn(false, null, [], true));
+byId("release-played").addEventListener("click", () => {
+  const scene = state.scene;
+  void playSceneTurn(false, null, [], true).then(() => resumeAutoplay(scene));
+});
 
 const portraits = setupPortraits();
 const turns = setupTurns({

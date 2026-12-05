@@ -460,7 +460,7 @@ MESSAGES = {
     "turns.enter_scene": "Enter the scene",
     "turns.start_with_direction": "Start with direction",
     "turns.autoplay": "Play automatically",
-    "turns.autoplay_turns": "Turns to play at most",
+    "turns.autoplay_turns": "Rounds to play",
     "turns.interpret": "Interpret",
     "turns.release": "Hand over control",
     "turns.interpret_placeholder": "Write as {name}…",
