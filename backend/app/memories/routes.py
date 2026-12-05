@@ -10,6 +10,7 @@ from app.core.schemas import MarkdownText
 from app.core.storage import Project
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
+from app.llm.tokens import text_tokens
 from app.memories.archive import (
     ARCHIVE_LOCK,
     archive_markdown,
@@ -45,6 +46,7 @@ from app.memories.models import (
 )
 from app.memories.review import change_status, find_entry
 from app.memories.scene_analysis import analyze_scene_memories
+from app.scenes.turns import character_memory_selection
 from app.training.collection import append_review
 from app.world.aliases import add_placeholder
 
@@ -144,6 +146,16 @@ def memories_router(
     return router
 
 
+class PromptMemories(BaseModel):
+    """What of a character's profile and memories enters its turns in the campaign's open scene."""
+
+    session: Slug
+    present: bool
+    budget: int
+    tokens: int
+    ids: list[str]
+
+
 def campaign_memories_router(project: Project, read_settings: Callable[[], Settings]) -> APIRouter:
     """The memories and profile of any character of a campaign, the one played included, with or without a scene.
 
@@ -170,6 +182,23 @@ def campaign_memories_router(project: Project, read_settings: Callable[[], Setti
     def get_memories(campaign_id: Slug, character: Slug) -> MemoryState:
         with campaign_archive(campaign_id, character) as (campaign, archive):
             return view(campaign, archive)
+
+    @router.get("/prompt")
+    def prompt_memories(campaign_id: Slug, character: Slug) -> PromptMemories | None:
+        """The profile sections and memories the character's next turn receives in the open scene, if there is one.
+
+        A character outside the scene gets what it would receive entering it now.
+        """
+        with campaign_archive(campaign_id, character) as (campaign, _archive):
+            open_scene = project.open_scene(campaign.id)
+        if open_scene is None:
+            return None
+        scene = project.read(open_scene.id)
+        selection = character_memory_selection(project, scene, character, read_settings())
+        return PromptMemories(
+            session=scene.id, present=character in scene.present_characters(), budget=selection.budget,
+            tokens=text_tokens(selection.text), ids=sorted(selection.ids),
+        )
 
     @router.put("/{entry_id}/text")
     def edit_memory(campaign_id: Slug, character: Slug, entry_id: Slug, edit: MemoryEdit) -> MemoryState:

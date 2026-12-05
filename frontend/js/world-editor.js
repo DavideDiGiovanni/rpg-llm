@@ -55,6 +55,8 @@ function setupWorldEditor({ onChanged, openImages }) {
   let created = {};
   // The memories of each character, read since the window opened, and the memory or profile form open in the tab.
   const memoryStates = new Map();
+  // What of each character's memories its next turn receives in the open scene: null without one.
+  const promptStates = new Map();
   let memoryForm = null;
   // The campaign's world state, read when the Campaign tab is first shown, and the fact or event form open in it.
   let worldState = null;
@@ -862,6 +864,13 @@ function setupWorldEditor({ onChanged, openImages }) {
   /** The memories and profile of a character, read when first shown since the window opened. */
   function memoriesPanel(id) {
     if (memoryForm?.character !== id) memoryForm = null;
+    if (!promptStates.has(id)) {
+      promptStates.set(id, undefined);
+      void api(memoriesPath(id, "prompt")).then((prompt) => {
+        promptStates.set(id, prompt);
+        if (tab === "memories" && selected.memories === id && !dirty && memoryStates.has(id)) render();
+      }, () => promptStates.delete(id));
+    }
     const loaded = memoryStates.get(id);
     if (loaded) return memoriesView(id, loaded);
     void api(memoriesPath(id)).then((memories) => {
@@ -877,6 +886,7 @@ function setupWorldEditor({ onChanged, openImages }) {
   function changeMemories(id, request) {
     void work(t("editor.saving"), async () => {
       memoryStates.set(id, await request());
+      promptStates.delete(id);
       memoryForm = null;
       changed = true;
       render();
@@ -930,15 +940,30 @@ function setupWorldEditor({ onChanged, openImages }) {
     const pending = [...entries, ...memories.profile].filter(({ status }) => status === "pending").length;
     const approved = entries.filter(({ status }) => status === "approved");
     const archived = entries.filter(({ status }) => status === "archived");
-    const item = (entry) => memoryItem(entry, { entries, faded, sceneId: null, actions: memoryActions(id, entry) });
+    const prompt = promptStates.get(id);
+    const inPrompt = prompt ? new Set(prompt.ids) : null;
+    const promptMark = (item) => (!inPrompt || item.status !== "approved" || faded.includes(item.id) ? null
+      : inPrompt.has(item.id) ? "in" : "out");
+    const item = (entry) => memoryItem(entry, {
+      entries, faded, sceneId: null, actions: memoryActions(id, entry), promptMark: promptMark(entry),
+    });
     const inForce = profileInForce(memories.profile);
-    const section = (version) => profileItem(version, entries, profileActions(id, version));
+    const section = (version) => profileItem(version, entries, profileActions(id, version), promptMark(version));
+    const remembered = approved.filter((entry) => !faded.includes(entry.id));
+    const summary = prompt === null ? t("memories.prompt_no_scene") : prompt ? t(
+      prompt.present ? "memories.prompt_summary" : "memories.prompt_summary_absent",
+      {
+        count: remembered.filter((entry) => inPrompt.has(entry.id)).length, total: remembered.length,
+        tokens: prompt.tokens, budget: prompt.budget,
+      },
+    ) : null;
     const addMemory = node("button", { type: "button", class: "secondary" }, `+ ${t("memories.add")}`);
     addMemory.addEventListener("click", () => openMemoryForm(id, "memory"));
     const addProfile = node("button", { type: "button", class: "secondary" }, `+ ${t("memories.add_to_profile")}`);
     addProfile.addEventListener("click", () => openMemoryForm(id, "profile"));
     const form = memoryForm && (memoryForm.kind === "memory" ? memoryEntryForm : profileForm)(id, memoryForm.item);
     return node("div", { class: "editor-memories" },
+      summary ? node("p", { class: "notice" }, summary) : null,
       pending ? node("p", { class: "notice" }, t("memories.pending_in_scene", { count: pending })) : null,
       form ?? actions(addMemory, addProfile),
       memorySection(t("common.who_now"), inForce.filter(({ person }) => person === null).map(section)),
@@ -1044,6 +1069,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     campaign = target;
     created = {};
     memoryStates.clear();
+    promptStates.clear();
     memoryForm = null;
     worldState = null;
     worldForm = null;

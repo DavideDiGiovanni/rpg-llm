@@ -16,13 +16,19 @@ function profileInForce(profile) {
 }
 
 /** A profile section; the memories it cites that no longer exist are left out of its note. */
-function profileItem(version, entries, actions) {
+/** The mark of an item in the prompt of the character's next turn: "in", "out" or none. */
+function promptLabel(mark) {
+  return mark ? ` · ${t(mark === "in" ? "memories.in_prompt" : "memories.out_of_prompt")}` : "";
+}
+
+function profileItem(version, entries, actions, promptMark = null) {
   const memories = entries.filter((entry) => version.memories.includes(entry.id)).map((entry) => entry.text);
   return panelItem({
     title: version.bond ? `${version.person} (${version.bond})` : version.person,
     text: version.text,
-    note: version.origin === "manual" ? t("common.written_by_hand")
-      : memories.length ? t("memories.motivated_by", { memories: memories.join("; ") }) : t("memories.proposed_by_model"),
+    note: (version.origin === "manual" ? t("common.written_by_hand")
+      : memories.length ? t("memories.motivated_by", { memories: memories.join("; ") }) : t("memories.proposed_by_model"))
+      + promptLabel(promptMark),
     actions,
   });
 }
@@ -80,12 +86,12 @@ function memoryOrigin(entry, sceneId) {
 }
 
 /** A memory in force or archived, with its note, its citations or merged sources, and the given actions. */
-function memoryItem(entry, { entries, faded, sceneId, actions }) {
+function memoryItem(entry, { entries, faded, sceneId, actions, promptMark = null }) {
   const fadedMark = faded.includes(entry.id) ? ` · ${t("memories.faded")}` : "";
   const marks = entry.edited_by_hand || entry.proposed_text ? ` · ${t("memories.edited_by_hand")}` : "";
   return panelItem({
     text: entry.text,
-    note: `${entry.source} · ${intensityLabel(entry)}${fadedMark} · ${memoryOrigin(entry, sceneId)}${marks}`,
+    note: `${entry.source} · ${intensityLabel(entry)}${fadedMark}${promptLabel(promptMark)} · ${memoryOrigin(entry, sceneId)}${marks}`,
     extra: entry.origin === "merge" ? mergedSources(entries, entry)
       : entry.evidence?.length ? collapsibleNote(t("common.citations"), citationLines(entry.evidence)) : null,
     actions,

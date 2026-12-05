@@ -53,16 +53,31 @@ class CharacterContext:
         return "\n\n".join(sections)
 
 
+@dataclass(frozen=True)
+class MemorySelection:
+    """The memories section of a prompt, and the ids of the profile sections and memories it holds."""
+
+    text: str = ""
+    ids: frozenset[str] = frozenset()
+
+
 def memory_context(
     project: Project, session: Session, budget: int, language: Language, characters: list[Slug] | None = None,
     exclude: Collection[Slug] = (),
 ) -> str:
+    return memory_selection(project, session, budget, language, characters, exclude).text
+
+
+def memory_selection(
+    project: Project, session: Session, budget: int, language: Language, characters: list[Slug] | None = None,
+    exclude: Collection[Slug] = (),
+) -> MemorySelection:
     """Choose from the distinct archives of the present NPCs, or of the given ones, under one context budget.
 
     The memories and profile sections in exclude are left out: the prompt already holds them elsewhere.
     """
     if not session.characters:
-        return ""
+        return MemorySelection()
     location = ", ".join(project.scene_location_names(session))
     people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
     contexts = []
@@ -101,4 +116,6 @@ def memory_context(
     interleaved = [(owner, item) for row in zip_longest(*candidates) for owner, item in enumerate(row)
                    if item is not None]
     interleaved.sort(key=lambda pair: contexts[pair[0]].rank(pair[1]))
-    return render(fill_budget(interleaved, render, budget))
+    chosen = fill_budget(interleaved, render, budget)
+    ids = frozenset(item.id for _owner, item in [*required, *chosen] if not isinstance(item, str))
+    return MemorySelection(render(chosen), ids)

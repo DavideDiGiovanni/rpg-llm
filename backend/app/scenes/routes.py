@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import partial
+from time import monotonic
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
@@ -28,6 +29,8 @@ from app.core.tasks import CLAIMS, Claim, campaign_change
 from app.i18n import AppError, translate
 from app.llm.provider import ChatProvider, GameProfile, Settings, stream_chat
 from app.llm.settings_api import interface_language
+from app.llm.tokens import estimate_tokens, text_tokens
+from app.llm.turn_log import append_turn_log
 from app.memories.archive import read_memories
 from app.scenes.context import (
     ContextUsage,
@@ -325,6 +328,10 @@ def scenes_router(
                 system, history, content, settings, provider_factory, authors, recorded, summary_log, present_from,
             )
             pieces = stream_chat(provider_factory(settings.game), prepared.messages)
+            started = monotonic()
+            # The estimated tokens of each part of the prompt; the transcript is whatever the rest leaves.
+            parts = {"rules": text_tokens(system), "memories": text_tokens(recorded), "turn": text_tokens(content)}
+            parts["transcript"] = max(0, estimate_tokens(prepared.messages) - parts["rules"] - parts["turn"])
         except BaseException:
             end_turn(claim, session_id)
             raise
@@ -342,6 +349,11 @@ def scenes_router(
                 finish(session, text)
             session.compaction = prepared.compaction
             record_prompt_usage(session, prepared, settings, prompt_tokens)
+            append_turn_log(project, {
+                "time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id, "seat": author or NARRATOR_SEAT,
+                "model": settings.game.model, "seconds": round(monotonic() - started, 1), "estimated": parts,
+                "prompt_tokens": prompt_tokens, "reply_tokens": text_tokens(text),
+            })
             session.updated_at = datetime.now(UTC)
             project.save(session)
             return session

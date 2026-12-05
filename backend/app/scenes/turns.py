@@ -15,7 +15,7 @@ from app.llm.provider import Settings
 from app.llm.tokens import text_tokens
 from app.memories.archive import current_profile, faded, read_scene_archive, sentence
 from app.memories.models import MemoryEntry, ProfileVersion
-from app.memories.narrator import memory_context
+from app.memories.narrator import MemorySelection, memory_selection
 from app.world.aliases import PersonView, alias_pattern, campaign_people, read_aliases
 from app.world.knowledge import PublicFace, known_text, public_face
 
@@ -141,10 +141,27 @@ def who_is_here(project: Project, session: Session, character: Slug, language: L
         used |= ids
     if any(entry.voice == "first" for entry in known.memories if entry.id in used):
         blocks.append(prompt_text("memories.first_person", language, npc=project.npc_name(session, character)))
+    if not blocks:
+        return "", used
     return "\n\n".join([prompt_text("turns.here", language), *blocks]), used
 
 
+@dataclass(frozen=True)
+class CharacterMemories:
+    """The memories part of an NPC's turn, with its budget and the ids of the profile sections and memories it holds."""
+
+    text: str
+    ids: frozenset[str]
+    budget: int
+
+
 def character_memories(project: Project, session: Session, character: Slug, settings: Settings) -> str:
+    return character_memory_selection(project, session, character, settings).text
+
+
+def character_memory_selection(
+    project: Project, session: Session, character: Slug, settings: Settings,
+) -> CharacterMemories:
     """What the NPC knows of who is here, then the rest of its profile and memories, under one budget: the only
     memories its prompt receives."""
     budget = min(1024, settings.game.options.num_ctx // 10)
@@ -153,12 +170,13 @@ def character_memories(project: Project, session: Session, character: Slug, sett
     except (ProjectDataError, OSError):
         here, used = "", set()
     try:
-        rest = memory_context(
+        rest = memory_selection(
             project, session, max(0, budget - text_tokens(here)), settings.language, [character], exclude=used,
         )
     except (ProjectDataError, OSError):
-        rest = ""
-    return "\n\n".join(section for section in (here, rest) if section)
+        rest = MemorySelection()
+    text = "\n\n".join(section for section in (here, rest.text) if section)
+    return CharacterMemories(text, frozenset(used) | rest.ids, budget)
 
 
 def character_turn(

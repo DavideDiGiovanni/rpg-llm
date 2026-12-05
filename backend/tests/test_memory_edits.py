@@ -175,3 +175,18 @@ def test_checkpoints_keep_memories_without_a_scene():
     archive = MemoryArchive(entries=[entry("a", "Lia ha giurato fedeltà alla guardia")])
     remap_memories(archive, {"old": "new"})
     assert archive.entries[0].session is None
+
+
+def test_the_prompt_view_tells_which_memories_the_next_turn_receives(project, campaign, make_scene):
+    prompt = routes(project)["GET prompt"]
+    assert prompt(campaign.id, "lia") is None
+    save_archive(project, campaign.cards, "lia", MemoryArchive(entries=[
+        entry(f"m{number}", f"Lia ha contato {number} sacchi di grano nel magazzino del porto vecchio, uno per uno.")
+        for number in range(60)
+    ]))
+    scene = make_scene(LONG_SCENE)
+
+    view = prompt(campaign.id, "lia")
+
+    assert (view.session, view.present) == (scene.id, True)
+    assert 0 < len(view.ids) < 60 and view.tokens <= view.budget

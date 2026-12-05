@@ -104,7 +104,7 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
     - the world lore and the location card reach every NPC in full.
 2. **Automatic benchmarks for the Memory model**, kept in the repository with cases on the sample world or on Pietralta, to run before and after a change of prompts or checks. The local script in `.local/memtest/` imports modules that no longer exist.
 3. **Long campaigns with many NPCs**: a test that builds one and measures context, times and archive sizes (see phase 9 and [Technical](#technical)).
-4. **Tokens and latency of each turn**: record them and show them, also to measure the effect of the **Verbosity option**.
+4. **Tokens and latency of each turn**: record them and show them, also to measure the effect of the **Verbosity option**. Recorded since 2026-12-05 in `.local/logs/turns.jsonl` (estimated tokens of rules, memories, turn request and transcript, the provider's prompt tokens, reply tokens and seconds); the **Memories** tab of the Campaign window shows what of each character enters its next turn. Still to show: tokens and latency in the page.
 5. **Dependencies between the modules**: check them after the recent changes; on 2026-12-02 the top-level imports have no cycle between modules.
 6. Then the **Dynamic reputations** of the backlog.
 

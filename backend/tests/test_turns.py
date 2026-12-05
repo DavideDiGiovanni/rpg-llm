@@ -764,6 +764,16 @@ def test_the_narrator_played_cannot_pass_before_the_opening(project, narrator_sc
     assert error.value.key == "error.turns.opening_needed"
 
 
+@pytest.mark.usefixtures("cards")
+def test_each_turn_is_logged_with_the_size_of_its_prompt(project, turns_scene):
+    play = routes(project, Players("«Chi va là?»"))["/api/sessions/{session_id}/turns/play"]
+    drain(play(turns_scene.id, TurnPlay(expected_message_count=1)))
+
+    record = json.loads((project.root / ".local" / "logs" / "turns.jsonl").read_text(encoding="utf-8"))
+    assert (record["session"], record["seat"]) == (turns_scene.id, "lia")
+    assert set(record["estimated"]) == {"rules", "memories", "turn", "transcript"} and record["seconds"] >= 0
+
+
 def test_the_narrator_played_keeps_its_seat_when_passing(project, narrator_scene, berto):
     scene = write(project, narrator_scene, "*Fumo.*")
     move = routes(project)["/api/sessions/{session_id}/turns/move"]
