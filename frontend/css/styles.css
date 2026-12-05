@@ -1494,6 +1494,7 @@ select {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  margin-inline-start: auto;
 }
 
 /* With the character column open the panel is narrower: smaller buttons keep the play controls on one line. */
