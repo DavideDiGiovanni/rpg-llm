@@ -22,7 +22,8 @@ from app.scenes.transcript import STORED_QUOTE_LENGTH
 from app.training.collection import DismissReason
 
 
-# The memories a first-person recall may give for a whole presence of the NPC.
+# The memories kept from a first-person recall of a whole presence of the NPC; the model is not told, since a cap in the
+# prompt or the schema reads as a target.
 RECALL_MAX = 6
 MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
 MemorySource = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=300)]
@@ -63,7 +64,15 @@ class RecalledMemory(BaseModel):
 class Recollection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    memories: Annotated[list[RecalledMemory], Field(max_length=RECALL_MAX)]
+    memories: list[RecalledMemory]
+
+    @model_validator(mode="after")
+    def keep_the_strongest(self) -> Self:
+        if len(self.memories) > RECALL_MAX:
+            strongest = sorted(self.memories, key=lambda memory: INTENSITIES.index(memory.intensity), reverse=True)
+            kept = {id(memory) for memory in strongest[:RECALL_MAX]}
+            self.memories = [memory for memory in self.memories if id(memory) in kept]
+        return self
 
 
 class MemoryContent(BaseModel):

@@ -4,7 +4,8 @@ import pytest
 
 from app.llm.provider import ChatResult, Settings
 from app.memories.archive import memory_markdown
-from app.memories.models import MemoryEntry, memory_id
+from app.memories.models import MemoryEntry, Recollection, memory_id
+from app.memories.recall import RECALL_SCHEMA
 from app.memories.routes import memories_router
 from app.training.collection import training_dir
 from app.training.export import export
@@ -102,3 +103,14 @@ def test_the_export_rebuilds_first_person_recollections(project):
     assert json.loads(example["messages"][-1]["content"]) == {
         "memories": [{**kept, "memory": edited}],
     }
+
+
+def test_a_recollection_keeps_the_six_most_intense_memories_without_telling_the_model():
+    intensities = ["light", "strong", "light", "indelible", "light", "strong", "light", "strong"]
+    recollection = Recollection.model_validate({"memories": [
+        {"memory": f"Ricordo numero {number}.", "message": number, "intensity": intensity}
+        for number, intensity in enumerate(intensities, start=1)
+    ]})
+
+    assert [memory.message for memory in recollection.memories] == [1, 2, 3, 4, 6, 8]
+    assert "maxItems" not in json.dumps(RECALL_SCHEMA)

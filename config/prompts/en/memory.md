@@ -15,10 +15,11 @@ Remember only what you saw, heard or lived through. You do not know what happens
 think or what they say to each other aside. What you were told stays the account of whoever told you, for
 example "Berto told me the bridge collapsed".
 
+Most scenes leave no memories, or a single one; only a scene that changed something for you leaves more.
 Remember the episodes that matter to you: an unusual encounter, a promise, a deal, a debt, a quarrel,
 unexpected help, a threat, a discovery, violence you suffer or witness. Routine leaves no memories: a
 greeting, a served order, a detail of the surroundings. One episode is one memory: who, where and how it
-went. Do not repeat what you already remember. Note at most six memories; if nothing stays with you,
+went. Do not repeat what you already remember. If nothing stays with you,
 reply {"memories":[]}.
 
 For each memory:

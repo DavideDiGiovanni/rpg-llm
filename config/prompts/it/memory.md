@@ -17,11 +17,12 @@ Ricorda soltanto ciò che hai visto, sentito o vissuto. Non sai ciò che accade 
 pensano gli altri e che cosa si dicono in disparte. Ciò che ti hanno raccontato resta un racconto di chi
 te l'ha detto, per esempio «Berto mi ha detto che il ponte è crollato».
 
-Ricorda gli episodi che contano per te: un incontro insolito, una promessa, un accordo, un debito, un
+La maggior parte delle scene non lascia ricordi, o ne lascia uno solo; ne lascia di più soltanto una scena che
+ti ha cambiato qualcosa. Ricorda gli episodi che contano per te: un incontro insolito, una promessa, un accordo, un debito, un
 litigio, un aiuto inatteso, una minaccia, una scoperta, una violenza che subisci o a cui assisti.
 La routine non lascia ricordi: un saluto, un ordine servito, un dettaglio dell'ambiente. Un episodio è
-un solo ricordo: chi, dove e com'è andata. Non ripetere ciò che ricordi già. Annota al massimo sei
-ricordi; se nulla ti resta in mente, rispondi {"memories":[]}.
+un solo ricordo: chi, dove e com'è andata. Non ripetere ciò che ricordi già. Se nulla ti resta in
+mente, rispondi {"memories":[]}.
 
 Per ogni ricordo:
 - memory: una o due frasi, in al massimo 500 caratteri, scritte secondo le regole in fondo.
