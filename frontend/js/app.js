@@ -1255,7 +1255,8 @@ function createCampaign() {
       name: campaignName.value.trim(), world: fields.worlds.value,
       start_season: campaignSeason.value, direction: byId("campaign-direction").value,
     });
-    state.library.campaigns.push(campaign);
+    // The library carries the names of the new campaign's characters and places.
+    state.library = await api("/api/library");
     campaignName.value = "";
     byId("campaign-direction").value = "";
     campaignSeason.selectedIndex = 0;
