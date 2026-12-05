@@ -224,13 +224,15 @@
               <button class="secondary" id="turn-entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
             </div>
             <button class="secondary" id="turn-interpret" type="button" data-i18n="turns.interpret"></button>
-            <button class="secondary" id="turn-direction" type="button" data-i18n="turns.start_with_direction"></button>
-            <span class="turn-autoplay">
-              <button class="secondary" id="turn-autoplay" type="button" data-i18n="turns.autoplay"></button>
-              <input type="number" id="turn-autoplay-turns" min="1" max="50" value="10" required data-i18n-aria-label="turns.autoplay_turns" data-i18n-title="turns.autoplay_turns">
-            </span>
-            <button class="primary" id="turn-start" type="button" data-i18n="turns.start"></button>
-            <button class="secondary" id="turn-stop" type="button" hidden data-i18n="stage.stop"></button>
+            <div class="turn-play">
+              <button class="secondary" id="turn-direction" type="button" data-i18n="turns.start_with_direction"></button>
+              <button class="primary" id="turn-start" type="button" data-i18n="turns.start"></button>
+              <button class="secondary" id="turn-stop" type="button" hidden data-i18n="stage.stop"></button>
+              <span class="turn-autoplay">
+                <button class="secondary" id="turn-autoplay" type="button" data-i18n="turns.autoplay"></button>
+                <input type="number" id="turn-autoplay-turns" min="1" max="50" value="10" required data-i18n-aria-label="turns.autoplay_turns" data-i18n-title="turns.autoplay_turns">
+              </span>
+            </div>
           </div>
         </div>
         <form id="turn" hidden>

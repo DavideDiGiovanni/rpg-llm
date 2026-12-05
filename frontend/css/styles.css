@@ -1490,6 +1490,19 @@ select {
   white-space: nowrap;
 }
 
+.turn-play {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* With the character column open the panel is narrower: smaller buttons keep the play controls on one line. */
+.layout:has(.character-sidebar:not([hidden])) .turn-play :is(button, input) {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.9em;
+}
+
 .turn-autoplay {
   display: inline-flex;
   align-items: center;
