@@ -30,7 +30,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   let busy = false;
   let draft = null;
   let draftKey = "";
-  let defaultLocationRequest = 0;
+  let nextStepRequest = 0;
   let profileCandidates = [];
   let reviewProposals = [];
   // The cards drafted for the new NPCs, by subject, and the NPCs created during this window.
@@ -505,7 +505,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   }
 
   function showNext() {
-    const request = ++defaultLocationRequest;
+    const request = ++nextStepRequest;
     draft.next ??= {
       location: null, played: scene.played, cast: sceneCharacters(scene).filter((id) => id !== scene.played),
     };
@@ -513,9 +513,16 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     nextCast.set(draft.next.cast.map((character) => worldEntry("characters", character)));
     const played = draft.next.played;
     setNextPlayed(played === NARRATOR_SEAT ? narratorEntry() : played ? worldEntry("characters", played) : null);
+    // The library's entries have no thumbnails: the campaign's characters bring them.
+    void api(campaignLibraryPath(scene.campaign, "characters")).then((characters) => {
+      if (request !== nextStepRequest || !dialog.open || draft.step !== "next") return;
+      const found = new Map(characters.map((character) => [character.id, character]));
+      nextCast.set(nextCast.ids().map((id) => found.get(id) ?? worldEntry("characters", id)));
+      if (found.has(draft.next.played)) setNextPlayed(found.get(draft.next.played));
+    }).catch(() => {});
     if (scene.location && !draft.next.location) {
       void api(campaignLibraryPath(scene.campaign, "locations", scene.location)).then((place) => {
-        if (request === defaultLocationRequest && dialog.open && draft.step === "next" && !draft.next.location && place.selectable) {
+        if (request === nextStepRequest && dialog.open && draft.step === "next" && !draft.next.location && place.selectable) {
           setNextLocation(place);
         }
       }).catch(() => {});
@@ -737,7 +744,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   dialog.addEventListener("close", () => onDone(scene));
 
   return (current, kind = "end") => {
-    defaultLocationRequest += 1;
+    nextStepRequest += 1;
     scene = current;
     mode = modes[kind];
     reviewProposals = [];
