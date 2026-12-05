@@ -1105,8 +1105,8 @@ function closeScene() {
   contextRequest?.abort();
   characterNotesRequest?.abort();
   renderStageTitle();
-  for (const id of ["scene-meta", "end-scene", "remove-scene", "export-scene", "messages", "turn", "closed-notice",
-    "scene-context", "character-sidebar"]) {
+  for (const id of ["scene-meta", "end-scene", "remove-scene", "export-scene", "messages", "turn", "turn-panel",
+    "turn-portrait", "closed-notice", "scene-context", "character-sidebar"]) {
     byId(id).hidden = true;
   }
   byId("empty-message").textContent = t("stage.empty");
