@@ -14,7 +14,7 @@ them.
   - personality: temperament, values, habits.
   - strengths: what they excel at, in one sentence.
   - weakness: the flaws or limits that get them into trouble, in one sentence.
-  - speech: tone, pace and recurring expressions, in one sentence.
+  - speech: tone, pace and vocabulary of the voice, in one sentence; not a behaviour or a catchphrase, which the character would repeat in every turn.
   - ambition: what they want from life in the long run, in one sentence.
   - goals: one to three short-term goals they pursue for their role and temperament, one per item.
   - fears: what they truly fear, in one sentence.

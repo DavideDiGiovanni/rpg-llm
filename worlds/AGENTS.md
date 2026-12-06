@@ -65,6 +65,9 @@ the window drops those marks at the first save.
 
 ## Cards
 
+- A character's `speech` is the colour of the voice: tone, rhythm and vocabulary, such as «voce bassa e vellutata,
+  senza fretta». Never a behaviour or a catchphrase, such as «ripete gli ordini ricevuti» or «pieno di domande»: the
+  model playing the character applies it in every turn, and the character sounds like a puppet.
 - `world.md`, the location cards and `opening.md` describe the world as it stands, a static state: no plot
   threads, mysteries or events waiting to be investigated, such as «people wonder about the light in the mill».
   The narrator describes the places in every scene and would keep pulling such a hook in. A tension is a lasting
@@ -100,7 +103,7 @@ reputation:
     text: Ciò che sanno tutti.
 strengths: ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati.
 weakness: i difetti o i limiti che lo mettono in difficoltà.
-speech: tono, ritmo, espressioni ricorrenti.
+speech: tono, ritmo e lessico della voce, per esempio «voce bassa, senza fretta; complimenti che suonano come minacce».
 ambition: ciò che vuole dalla vita, a lungo termine.
 goals:
   - ciò che sta cercando di ottenere adesso

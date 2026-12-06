@@ -10,7 +10,7 @@ reputation:
     text: <what is said about them in that area; otherwise remove the entry>
 strengths: <what they excel at, such as skill with the sword or sway over the soldiers; leave "" if undecided>
 weakness: <the flaws or limits that get them into trouble; leave "" if undecided>
-speech: <tone, rhythm, recurring expressions>
+speech: <tone, rhythm and vocabulary of the voice, not habits to repeat>
 # The inner life: what drives the character even when nobody is watching. Only they know it.
 ambition: <what they want from life, in the long run>
 goals:

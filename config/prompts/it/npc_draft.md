@@ -13,7 +13,7 @@ le fonti tacciono, completa con dettagli sobri e coerenti, senza contraddirle.
   - personality: indole, valori, abitudini.
   - strengths: ciò in cui eccelle, in una frase.
   - weakness: i difetti o i limiti che lo mettono in difficoltà, in una frase.
-  - speech: tono, ritmo ed espressioni ricorrenti, in una frase.
+  - speech: tono, ritmo e lessico della voce, in una frase; non un comportamento o un intercalare, che il personaggio ripeterebbe a ogni turno.
   - ambition: ciò che vuole dalla vita a lungo termine, in una frase.
   - goals: da uno a tre obiettivi a breve che persegue per il suo ruolo e la sua indole, uno per voce.
   - fears: ciò che teme davvero, in una frase.

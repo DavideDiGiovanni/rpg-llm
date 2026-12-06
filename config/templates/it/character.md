@@ -10,7 +10,7 @@ reputation:
     text: <ciò che si dice sul suo conto in quella zona; altrimenti togli la voce>
 strengths: <ciò in cui eccelle, come l'abilità con la spada o l'ascendente sui soldati; lascia "" se non deciso>
 weakness: <i difetti o i limiti che lo mettono in difficoltà; lascia "" se non deciso>
-speech: <tono, ritmo, espressioni ricorrenti>
+speech: <tono, ritmo e lessico della voce, non abitudini da ripetere>
 # La vita interiore: ciò che muove il personaggio anche quando nessuno lo guarda. Lo conosce solo lui.
 ambition: <ciò che vuole dalla vita, a lungo termine>
 goals:
