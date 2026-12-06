@@ -556,6 +556,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     text.addEventListener("input", () => {
       fitText(text);
       changeOffscreen(action, "text", text.value);
+      // The proposed memory tells the action as it was: a rewritten action is remembered as written.
+      if (action.memory) changeOffscreen(action, "memory", "");
     });
     text.setAttribute("aria-label", t("end_scene.what_they_do", { name: who }));
     const known = document.createElement("select");
@@ -618,7 +620,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function acceptedActions() {
     return meanwhile() && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
-      .map(({ who, text, known_by, situation }) => ({ who, text: text.trim(), known_by, situation: situation.trim() })) : [];
+      .map(({ who, text, known_by, situation, memory = "", intensity = null }) => ({
+        who, text: text.trim(), known_by, situation: situation.trim(), memory, intensity,
+      })) : [];
   }
 
   function finish(nextScene = null) {

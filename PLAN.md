@@ -164,7 +164,7 @@ Design: [interface.md](docs/design/interface.md).
 Design: [memories.md](docs/design/memories.md).
 
 - To verify in play: whether a meeting in a place unusual for the NPC reliably becomes a memory that also says how it went, for example «Aveline ha incontrato Lasher nel Bosco Antico e ha rifiutato la sua scorta».
-- To do if the variant is confirmed: move off-screen actions and memories added by hand to the first person; propose the conversion of third-person archives, approved like the other proposals; show the NPC's memories on its card as personal experience.
+- To do if the variant is confirmed: move memories added by hand to the first person (off-screen actions done on 2026-12-06: the model proposes the actor's first-person memory and its intensity); propose the conversion of third-person archives, approved like the other proposals; show the NPC's memories on its card as personal experience.
 - To design with the improved memory management, raised on 2026-12-04: **parallel scenes**. **End scene** may leave the story time unchanged, so several scenes can be played at the same moment. The first time advance after them, with its **Meanwhile** step and the updates, must take every one of those scenes into account, not only the last one played.
 - To discuss, raised on 2026-12-05: **too many memories**. A short test piled up a great many, and fading by story time does not help when a lot happens in a few days. Proposal to refine: a cap per character by intensity, for example up to 10 light and 15 strong, indelible ones excluded; a new strong memory takes the place of the oldest light one, a new light one replaces the oldest light one, until the strong ones fade.
 - **Linking people mentioned in a memory**:

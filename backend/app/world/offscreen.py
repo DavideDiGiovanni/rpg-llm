@@ -18,7 +18,7 @@ from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, current_profile, read_scene_archive, save_archive
-from app.memories.models import MemoryEntry, MemoryText
+from app.memories.models import Intensity, MemoryEntry, MemoryText
 from app.scenes.transcript import message_label
 from app.world.aliases import name_key
 from app.world.state import (
@@ -52,6 +52,9 @@ class OffscreenAction(BaseModel):
     text: MemoryText
     known_by: KnownBy
     situation: Annotated[str, StringConstraints(strip_whitespace=True, max_length=WORLD_FACT_LENGTH)]
+    # How whoever acts remembers it, in the first person; empty when the player rewrote the action.
+    memory: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    intensity: Intensity | None = None
 
 
 class OffscreenPlan(BaseModel):
@@ -148,6 +151,8 @@ def propose_offscreen(
     schema = deepcopy(OFFSCREEN_SCHEMA)
     if names:
         schema["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] = names
+    # Optional in the model, for actions the player rewrote; the model always writes them.
+    schema["$defs"]["OffscreenAction"]["required"] = [*schema["$defs"]["OffscreenAction"]["required"], "memory", "intensity"]
     plan, record = ask_structured(
         project, provider_factory, profile, messages, schema, OffscreenPlan,
         {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
@@ -205,9 +210,12 @@ def apply_offscreen(
             archive = read_scene_archive(project, session, slug)
             if any(entry.id == memory_id for entry in archive.entries):
                 continue
+            first_person = bool(action.memory)
             archive.entries.append(MemoryEntry(
-                id=memory_id, text=action.text, source=prompt_text("memory.lived", language), evidence=[], session=session.id,
-                message_numbers=[], status="approved", origin="offscreen", day=day, story_date=date,
+                id=memory_id, text=action.memory or action.text, source=prompt_text("memory.lived", language),
+                evidence=[], session=session.id, message_numbers=[], status="approved", origin="offscreen", day=day,
+                story_date=date, voice="first" if first_person else "third",
+                **({"intensity": action.intensity} if first_person and action.intensity else {}),
             ))
             save_archive(project, session.cards, slug, archive)
         remembered += 1

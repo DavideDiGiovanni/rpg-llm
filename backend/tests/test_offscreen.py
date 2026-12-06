@@ -115,6 +115,27 @@ def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(projec
     assert (again.events, again.memories) == (0, 0)
 
 
+def test_who_acted_off_screen_remembers_it_in_the_first_person_with_its_weight(project, make_scene):
+    scene = make_scene([])
+    project.end_scene(scene.id, TimeAdvance(kind="giorni", days=2, moment="mattina"))
+    told = OffscreenAction(**action("Lia", "Lia è tornata a casa del padre."),
+                           memory="Sono tornata a casa di mio padre e mi ha accolta in silenzio.", intensity="strong")
+    plan = OffscreenPlan(actions=[told])
+
+    apply_offscreen(project, project.read(scene.id), plan, language="it")
+
+    entry = read_scene_archive(project, scene).entries[0]
+    assert (entry.text, entry.intensity, entry.voice) == (told.memory, "strong", "first")
+    assert [event.text for event in read_scene_world(project, scene).events] == [told.text]
+    provider = plan_provider([{**action("Lia", "Lia ha fatto la ronda."), "memory": "Ho fatto la ronda.",
+                               "intensity": "light"}])
+    game = Settings.read(project.settings_path).game
+    proposed = propose_offscreen(project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game,
+                                 lambda _profile: provider, language="it")
+    assert {"memory", "intensity"} <= set(provider.schemas[0]["$defs"]["OffscreenAction"]["required"])
+    assert (proposed.actions[0].memory, proposed.actions[0].intensity) == ("Ho fatto la ronda.", "light")
+
+
 def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_scene):
     scene = make_scene([])
     project.end_scene(scene.id, TimeAdvance(kind="giorni"))
