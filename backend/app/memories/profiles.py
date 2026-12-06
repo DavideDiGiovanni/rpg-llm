@@ -366,6 +366,7 @@ def update_profile(
         )
         record_analysis(project, {
             **record, "proposals": outcomes, "now": analysis.now.model_dump(), "card_changed": change is not None,
+            "change": change.id if change else None,
         }, collecting=settings.memory_data_collection)
         latest.profile.extend(versions)
         latest.profile_read = [*latest.profile_read, *read]

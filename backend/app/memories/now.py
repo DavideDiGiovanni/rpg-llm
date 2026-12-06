@@ -17,8 +17,10 @@ from app.core.models import CardSource, Slug
 from app.core.storage import Project, write_atomically
 from app.core.story_time import StoryDate
 from app.i18n import AppError, Language, translate
+from app.llm.provider import Settings
 from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
 from app.memories.models import CardChange, MemoryArchive, ProfileSection
+from app.training.collection import append_review
 
 
 # The changes kept for each character, oldest dropped first.
@@ -62,6 +64,29 @@ class NowUpdate(BaseModel):
 
     def fields(self) -> dict[str, Any]:
         return {key: getattr(self, key) for key in NOW_FIELDS}
+
+
+def now_fields(card_text: str) -> dict[str, Any]:
+    data = parse_card(card_text, "card.md").data
+    return {key: getattr(data, key) for key in NOW_FIELDS}
+
+
+def review_now(project: Project, character: Slug, change: CardChange, decision: str, **details: Any) -> None:
+    """While collecting training data, write the tester's verdict on the model's rewrite of «Now»: undone, or
+    corrected by hand with the fields as the tester left them."""
+    if Settings.read(project.settings_path).memory_data_collection:
+        append_review(
+            project, session=change.session, character=character, entry_id=change.id, by="tester", decision=decision,
+            task="now", **details,
+        )
+
+
+def latest_now_change(archive: MemoryArchive) -> CardChange | None:
+    """The model's latest change of the card that wrote some «Now» fields."""
+    return next((
+        change for change in reversed(archive.card_history)
+        if change.origin == "model" and set(change.fields) & set(NOW_FIELDS)
+    ), None)
 
 
 def closed_text(item: ClosedItem, language: Language) -> str:
@@ -164,6 +189,8 @@ def undo_change(project: Project, cards: CardSource, character: Slug, archive: M
     if not archive.card_history or archive.card_history[-1].id != change_id:
         raise AppError("error.card_history.not_latest", status_code=409)
     change = archive.card_history.pop()
+    if change.origin == "model" and set(change.fields) & set(NOW_FIELDS):
+        review_now(project, character, change, "dismissed")
     with CARD_LOCK:
         write_atomically(project.root, project.card_path(cards, character), change.before.encode())
     if archive.profile_run is not None and archive.profile_run.change == change.id:

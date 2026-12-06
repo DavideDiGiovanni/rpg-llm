@@ -78,7 +78,7 @@ def final_reviews(events: list[Record]) -> Reviews:
         elif event.get("reason") == "integration":
             # The app joined the proposal to an earlier memory, which carries the fact from then on.
             review["status"] = "merged"
-        for name in ("text", "source", "intensity"):
+        for name in ("text", "source", "intensity", "now"):
             if event.get(name):
                 review[name] = event[name]
     return reviews
@@ -169,8 +169,18 @@ def profile_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
         if outcome["outcome"] == "accepted" and (review := kept(reviews, "profile", entry_id(outcome))):
             bond = {"bond": review.get("bond") or ""} if "bond" in item else {}
             chosen.append({**item, "text": review.get("text", item["text"]), **bond})
-    # «Now» is applied without a review: the model's own is kept as it is.
-    return {**({"now": reply["now"]} if "now" in reply else {}), "proposals": chosen}
+    return {**({"now": now_reply(record, reply, reviews)} if "now" in reply else {}), "proposals": chosen}
+
+
+def now_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
+    """«Now» is applied without a review: kept as the model wrote it unless the tester undid it, or as the tester
+    corrected it by hand."""
+    review = reviews.get(("now", record.get("change") or ""))
+    if review is None:
+        return reply["now"]
+    if review["status"] == "dismissed":
+        raise LeftOut("«Now» undone")
+    return {**reply["now"], **review.get("now", {})}
 
 
 def aliases_reply(record: Record, reply: Record, reviews: Reviews) -> Record:

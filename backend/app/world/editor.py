@@ -44,7 +44,7 @@ from app.core.storage import (
 from app.i18n import AppError, Language, translate
 from app.llm.settings_api import interface_language
 from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
-from app.memories.now import record_change
+from app.memories.now import latest_now_change, now_fields, record_change, review_now
 from app.world.aliases import CardLink, keep_former_name
 
 
@@ -536,6 +536,9 @@ class WorldCards:
         with ARCHIVE_LOCK:
             archive = read_archive(self.project, self.cards, slug)
             before = card.read_text(encoding="utf-8")
+            corrected = now_fields(markdown)
+            if corrected != now_fields(before) and (change := latest_now_change(archive)) is not None:
+                review_now(self.project, slug, change, "approved", now=corrected)
             if record_change(archive, before, markdown, "manual", story_date=self.project.campaign(self.cards.campaign).date):
                 save_archive(self.project, self.cards, slug, archive)
 

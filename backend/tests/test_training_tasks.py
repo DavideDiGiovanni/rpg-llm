@@ -4,11 +4,13 @@ import pytest
 
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import Settings
-from app.memories.archive import save_archive
+from app.memories.archive import read_scene_archive, save_archive
 from app.memories.models import MemoryArchive, MemoryEntry
+from app.memories.now import undo_change
 from app.memories.profiles import ProfileReview, profiles_router
 from app.training.collection import training_dir
 from app.training.export import export
+from app.world.editor import WorldCards
 from app.world.state import WorldReview, world_router
 from tests.conftest import JsonProvider
 
@@ -172,3 +174,51 @@ def test_the_export_keeps_approved_names_merges_and_archivings_not_restored(proj
         "archives": [reorganize["archives"][0]],
     }
     assert counts["preference pairs"] == 2
+
+
+def test_the_export_takes_now_as_the_tester_left_it(project):
+    now = {**NOW, "mood": "inquieta"}
+    folder = training_dir(project)
+    attempts = [
+        attempt("profile", {"now": now, "proposals": []}, [], change=change) for change in ("kept", "undone", "fixed")
+    ]
+    write_jsonl(folder / "proposals.jsonl", attempts)
+    write_jsonl(folder / "reviews.jsonl", [
+        review("now", "undone", "dismissed"),
+        review("now", "fixed", "approved", now={**now, "mood": "serena"}),
+    ])
+
+    counts = export(project.root)
+
+    assert (counts["used: profile"], counts["left out: profile: «Now» undone"]) == (2, 1)
+    assert [chosen(example)["now"]["mood"] for example in exported(project)] == ["inquieta", "serena"]
+
+
+def test_undoing_now_or_correcting_it_by_hand_is_a_review(project, scene):
+    settings = json.loads(project.settings_path.read_text(encoding="utf-8"))
+    project.settings_path.write_text(json.dumps({**settings, "memory_data_collection": True}), encoding="utf-8")
+    router = profiles_router(project, lambda: settings_for(project, True), lambda _profile: JsonProvider(
+        {"now": {**NOW, "mood": "inquieta"}, "proposals": []},
+    ))
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[MemoryEntry(
+        id="m1", session=scene.id, message_numbers=[3], status="approved", text="Ho dato una mappa al viandante",
+        source="vissuto in prima persona", evidence=[],
+    )]))
+    endpoint(router, "POST", "/analyze")(scene.id)
+    change, = read_scene_archive(project, scene).card_history
+    attempt_record, = (record for record in records(training_dir(project) / "proposals.jsonl") if record["task"] == "profile")
+    assert attempt_record["change"] == change.id
+
+    editor = WorldCards(project, scene.world, "it", scene.cards)
+    card = project.card_path(scene.cards, "lia")
+    fixed = card.read_text(encoding="utf-8").replace("mood: inquieta", "mood: serena")
+    editor.record_manual_change("lia", card, fixed)
+    archive = read_scene_archive(project, scene)
+    # Undoing the player's own change is no verdict on the model; undoing the model's is.
+    for latest in reversed(archive.card_history[:]):
+        undo_change(project, scene.cards, "lia", archive, latest.id)
+
+    reviews = records(training_dir(project) / "reviews.jsonl")
+    assert [(item["task"], item["id"], item["decision"], item.get("now", {}).get("mood")) for item in reviews] == [
+        ("now", change.id, "approved", "serena"), ("now", change.id, "dismissed", None),
+    ]
