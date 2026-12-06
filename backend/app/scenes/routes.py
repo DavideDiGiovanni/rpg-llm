@@ -533,10 +533,11 @@ def scenes_router(
             entering=entering,
         )
 
-    @router.post("/api/sessions/{session_id}/analyses/reset", status_code=status.HTTP_204_NO_CONTENT)
-    def reset_analyses(session_id: Slug) -> None:
+    @router.post("/api/sessions/{session_id}/analyses/reset")
+    def reset_analyses(session_id: Slug) -> Session:
         """Discard the pending memory and world proposals of the scene, to propose them again."""
         reset_scene_analyses(project, session_id)
+        return project.read(session_id)
 
     @router.put("/api/sessions/{session_id}/direction")
     def set_scene_direction(session_id: Slug, request: SceneDirectionChange) -> Session:

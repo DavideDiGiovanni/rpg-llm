@@ -127,3 +127,12 @@ def test_the_analyses_of_a_scene_start_over_until_a_proposal_is_approved(project
     with pytest.raises(AppError) as error:
         reset_scene_analyses(project, scene.id)
     assert error.value.key == "error.scene.analyses_approved"
+
+
+def test_the_reset_route_answers_with_the_scene(project, make_scene):
+    scene = make_scene([("Le mostro la mappa.", "Lia guarda la mappa.")])
+    record_entries(project, scene, "pending")
+    app = create_app(project.root)
+    reset = next(route.endpoint for route in all_routes(app) if route.path == "/api/sessions/{session_id}/analyses/reset")
+
+    assert reset(scene.id).id == scene.id
