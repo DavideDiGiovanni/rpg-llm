@@ -87,9 +87,16 @@ def test_memory_added_by_hand_is_approved_and_recorded(project, make_scene):
     assert (added["decision"], added["message_number"], added["quote"]) == ("added", 3, "Vai alla Taverna del Falco")
 
 
+def two_proposals_with_a_short_line(first_new):
+    if first_new != 1:
+        return reply()
+    memories = json.loads(reply((3, ADVICE), (3, "Ho sorriso al viandante")))["memories"]
+    return json.dumps({"memories": [{**memory, "gist": "Ho sorriso a uno straniero"} for memory in memories]})
+
+
 def test_export_joins_reviews_and_memories_added_by_hand(project, make_scene):
     scene = make_scene(LONG_SCENE)
-    analyze, review, edit, add = endpoints(project, FakeProvider(two_valid_proposals), collecting=True)
+    analyze, review, edit, add = endpoints(project, FakeProvider(two_proposals_with_a_short_line), collecting=True)
     first, second = analyze(scene.id).entries
     assert export(project.root)["left out: recall: pending decisions"] == 1
 
@@ -104,6 +111,11 @@ def test_export_joins_reviews_and_memories_added_by_hand(project, make_scene):
     expected = json.loads(example["messages"][-1]["content"])["memories"]
     assert [memory["memory"] for memory in expected] == [
         "Ho sorriso a Lasher", "Lia ha indicato al viandante la Taverna del Falco",
+    ]
+    # The fields of the model's format stay, the short line included.
+    assert [(list(memory), memory["gist"]) for memory in expected] == [
+        (["memory", "message", "intensity", "gist"], "Ho sorriso a uno straniero"),
+        (["intensity", "message", "memory", "gist"], ""),
     ]
     assert example["messages"][0]["role"] == "system" and example["message_range"] == [1, 5]
     pair, = records(training_dir(project) / "export" / "dpo.jsonl")

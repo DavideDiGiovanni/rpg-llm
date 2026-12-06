@@ -134,13 +134,15 @@ def recall_reply(batch: Batch, reviews: Reviews) -> list[Record]:
         if review is None or proposal_id not in proposed:
             continue
         original = proposed[proposal_id]
+        # The model's order and fields, such as the short line, which the tester does not edit.
         memories.append({
-            "memory": review.get("text", original["memory"]),
-            "message": original["message"],
+            **original, "memory": review.get("text", original["memory"]),
             "intensity": review.get("intensity", original["intensity"]),
         })
     for added in batch.manual:
-        memories.append({"memory": added["text"], "message": added["message_number"], "intensity": added["intensity"]})
+        memories.append({
+            "intensity": added["intensity"], "message": added["message_number"], "memory": added["text"], "gist": "",
+        })
     return sorted(memories, key=lambda memory: memory["message"])
 
 
