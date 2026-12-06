@@ -18,13 +18,16 @@ example "Berto told me the bridge collapsed".
 Most scenes leave no memories, or a single one; only a scene that changed something for you leaves more.
 Remember the episodes that matter to you: an unusual encounter, a promise, a deal, a debt, a quarrel,
 unexpected help, a threat, a discovery, violence you suffer or witness. Routine leaves no memories: a
-greeting, a served order, a detail of the surroundings. One episode is one memory: who, where and how it
-went. Do not repeat what you already remember. If nothing stays with you,
+greeting, a served order, a detail of the surroundings. One episode is one memory, even when it spans many
+messages: who, where and how it ended, not the sequence of gestures. Do not repeat what you already remember. If nothing stays with you,
 reply {"memories":[]}.
 
 For each memory:
-- memory: one or two sentences, at most 500 characters, written by the rules at the end.
+- memory: one or two sentences, at most 500 characters, written by the rules at the end: first the fact and
+  its outcome, then what you felt or why it concerns you, as you would say it looking back, for example "…and I
+  have not trusted her since". Leave out the details that change nothing.
 - message: the number of the scene message where the main fact happens.
-- intensity: light if it will soon fade, strong if it will stay with you for a long time, indelible if you
-  will never forget it. Judge it by who you are: a tavern brawl is light for a guard and strong for a young
-  noblewoman.
+- intensity: how much it will stay with you, judged by who you are and what you have at stake. light if it
+  will soon fade: most memories, even of eventful things that are part of your life, such as a brawl for a guard.
+  strong if it touches your goals, your fears, your health or the people you care about. indelible if it changes your
+  life or makes one of your fears come true: a serious wound, a betrayal, a loss, a declaration of love.

@@ -21,12 +21,16 @@ La maggior parte delle scene non lascia ricordi, o ne lascia uno solo; ne lascia
 ti ha cambiato qualcosa. Ricorda gli episodi che contano per te: un incontro insolito, una promessa, un accordo, un debito, un
 litigio, un aiuto inatteso, una minaccia, una scoperta, una violenza che subisci o a cui assisti.
 La routine non lascia ricordi: un saluto, un ordine servito, un dettaglio dell'ambiente. Un episodio è
-un solo ricordo: chi, dove e com'è andata. Non ripetere ciò che ricordi già. Se nulla ti resta in
+un solo ricordo, anche se dura molti messaggi: chi, dove e com'è andata a finire, non la sequenza dei gesti. Non ripetere ciò che ricordi già. Se nulla ti resta in
 mente, rispondi {"memories":[]}.
 
 Per ogni ricordo:
-- memory: una o due frasi, in al massimo 500 caratteri, scritte secondo le regole in fondo.
+- memory: una o due frasi, in al massimo 500 caratteri, scritte secondo le regole in fondo: prima il fatto e
+  il suo esito, poi ciò che hai provato o perché ti riguarda, come lo diresti ripensandoci, per esempio «…e da
+  allora non mi fido di lei». Lascia fuori i dettagli che non cambiano nulla.
 - message: il numero del messaggio di scene in cui accade il fatto principale.
-- intensity: light se sbiadirà presto, strong se ti resterà in mente a lungo, indelible se non lo
-  dimenticherai mai. Valutala rispetto a chi sei: una rissa in taverna è light per una guardia e strong
-  per una giovane nobile.
+- intensity: quanto ti resterà addosso, rispetto a chi sei e a ciò che hai in gioco. light se sbiadirà
+  presto: la maggior parte dei ricordi, anche di fatti movimentati che fanno parte della tua vita, come una
+  rissa per una guardia. strong se tocca i tuoi obiettivi, le tue paure, la tua salute o le persone a cui
+  tieni. indelible se ti cambia la vita o avvera
+  una tua paura: una ferita grave, un tradimento, una perdita, una dichiarazione d'amore.
