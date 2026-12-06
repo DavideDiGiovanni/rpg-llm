@@ -10,10 +10,11 @@ from app.core.models import ProjectDataError, Session, Slug, Verbosity
 from app.core.names import name_key, plain
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.storage import Project, without_title
+from app.core.story_time import StoryDate
 from app.i18n import Language
 from app.llm.provider import Settings
 from app.llm.tokens import text_tokens
-from app.memories.archive import current_profile, faded, read_scene_archive, sentence
+from app.memories.archive import current_profile, dated, faded, read_scene_archive, time_ago
 from app.memories.models import MemoryEntry, ProfileVersion
 from app.memories.narrator import MemorySelection, memory_selection
 from app.world.aliases import PersonView, alias_pattern, campaign_people, read_aliases
@@ -88,9 +89,23 @@ class KnownSources:
     people: list[PersonView]
 
 
+def last_meetings(project: Project, session: Session, character: Slug) -> dict[Slug, tuple[StoryDate, str]]:
+    """For each person the character shared an earlier scene of the campaign with, the date and place of the last one."""
+    meetings: dict[Slug, tuple[StoryDate, str]] = {}
+    for scene in project.summaries():
+        if scene.campaign != session.campaign or scene.id == session.id or scene.date is None:
+            continue
+        if character not in scene.characters:
+            continue
+        for other in scene.characters:
+            if other != character and (other not in meetings or scene.date.position > meetings[other][0].position):
+                meetings[other] = (scene.date, project.scene_location_name(scene))
+    return meetings
+
+
 def person_block(
     project: Project, session: Session, knower: PublicFace, slug: Slug, known: KnownSources,
-    language: Language,
+    language: Language, last_met: tuple[StoryDate, str] | None = None,
 ) -> tuple[str, set[Slug]]:
     """What the NPC knows of one person present, and the ids of the profile sections and memories it used.
 
@@ -114,11 +129,14 @@ def person_block(
         lines.append(prompt_text("turns.heard", language, text=heard))
     else:
         lines.append(prompt_text("turns.unknown", language))
+    if last_met and session.date:
+        date, place = last_met
+        lines.append(prompt_text("turns.last_met", language, when=time_ago(date, session.date, language), place=place))
     pattern = alias_pattern(list(keys))
     naming = [entry for entry in reversed(known.memories) if pattern and pattern.search(plain(entry.text))]
     shared = sorted(naming, key=lambda entry: not entry.pinned)[:SHARED_MEMORIES]
     if shared:
-        lines += [prompt_text("turns.shared", language), *(f"- {sentence(entry.text)}" for entry in shared)]
+        lines += [prompt_text("turns.shared", language), *(f"- {dated(entry, session.date, language)}" for entry in shared)]
         used.update(entry.id for entry in shared)
     return "\n".join(lines), used
 
@@ -134,9 +152,10 @@ def who_is_here(project: Project, session: Session, character: Slug, language: L
     )
     knower = public_face(project, session.cards, character)
     others = [slug for slug in session.present_characters() if slug != character]
+    meetings = last_meetings(project, session, character) if others else {}
     blocks, used = [], set()
     for slug in others:
-        block, ids = person_block(project, session, knower, slug, known, language)
+        block, ids = person_block(project, session, knower, slug, known, language, meetings.get(slug))
         blocks.append(block)
         used |= ids
     if any(entry.voice == "first" for entry in known.memories if entry.id in used):

@@ -11,7 +11,7 @@ from app.core.models import CardSource, ProjectDataError, Session, SessionSummar
 from app.core.prompts import prompt_text
 from app.core.storage import Project, write_atomically
 from app.core.story_time import StoryDate
-from app.i18n import AppError, Language
+from app.i18n import AppError, Language, translate
 from app.llm.settings_api import interface_language
 from app.memories.models import INTENSITIES, MemoryArchive, MemoryEntry, MemoryState, ProfileVersion
 
@@ -146,7 +146,37 @@ def sentence(text: str) -> str:
     return text if text[-1] in ".!?…»\"" else f"{text}."
 
 
-def memory_markdown(npc: str, profile: list[ProfileVersion], entries: list[MemoryEntry], language: Language) -> str:
+def time_ago(date: StoryDate, today: StoryDate, language: Language) -> str:
+    """How long ago a story date is, as the character would say it: «ieri, sera», «3 giorni fa»."""
+    days = today.ordinal - date.ordinal
+    moment = translate(language, f"moment.{date.moment}").lower()
+    if days <= 0:
+        return prompt_text("time.today", language, moment=moment)
+    if days == 1:
+        return prompt_text("time.yesterday", language, moment=moment)
+    if days < 7:
+        return prompt_text("time.days", language, count=days)
+    if days < 30:
+        unit, count = "week", days // 7
+    elif days < 365:
+        unit, count = "month", days // 30
+    else:
+        unit, count = "year", days // 365
+    return prompt_text(f"time.{unit}" if count == 1 else f"time.{unit}s", language, count=count)
+
+
+def dated(entry: MemoryEntry, today: StoryDate | None, language: Language) -> str:
+    """The memory as one sentence, preceded by how long ago it happened when today and its date are known."""
+    if today is None or entry.story_date is None:
+        return sentence(entry.text)
+    return f"({time_ago(entry.story_date, today, language)}) {sentence(entry.text)}"
+
+
+def memory_markdown(
+    npc: str, profile: list[ProfileVersion], entries: list[MemoryEntry], language: Language,
+    today: StoryDate | None = None,
+) -> str:
+    """The profile and memories as the prompts read them; with today, each memory says how long ago it happened."""
     text = partial(prompt_text, language=language, npc=npc)
     lines = [text("memories.heading")]
     if any(item.voice == "first" for item in [*profile, *entries]):
@@ -161,8 +191,8 @@ def memory_markdown(npc: str, profile: list[ProfileVersion], entries: list[Memor
             bond = f" ({version.bond})" if version.bond else ""
             lines += ["", f"### {version.person}{bond}", "", version.text]
     # One plain sentence per memory: sources stay in the archive and in the review panel.
-    pinned = [sentence(entry.text) for entry in entries if entry.pinned]
-    others = [sentence(entry.text) for entry in entries if not entry.pinned]
+    pinned = [dated(entry, today, language) for entry in entries if entry.pinned]
+    others = [dated(entry, today, language) for entry in entries if not entry.pinned]
     if pinned:
         lines += ["", text("memories.pinned"), "", *pinned]
     if others or not pinned:

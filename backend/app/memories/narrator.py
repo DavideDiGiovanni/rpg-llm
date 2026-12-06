@@ -6,6 +6,7 @@ from itertools import zip_longest
 from app.core.models import ProjectDataError, Session, Slug
 from app.core.prompts import prompt_text
 from app.core.storage import Project
+from app.core.story_time import StoryDate
 from app.i18n import Language
 from app.llm.tokens import fill_budget
 from app.memories.archive import current_profile, faded, memory_markdown, read_scene_archive
@@ -26,6 +27,7 @@ class CharacterContext:
     notes: str | None
     focus: SceneFocus
     language: Language
+    today: StoryDate | None = None
 
     def rank(self, item: ContextItem) -> int:
         if isinstance(item, str) or (isinstance(item, ProfileVersion) and item.person is None):
@@ -46,7 +48,7 @@ class CharacterContext:
         if ids:
             sections.append(memory_markdown(
                 self.name, [version for version in self.profile if version.id in ids],
-                [entry for entry in self.memories if entry.id in ids], self.language,
+                [entry for entry in self.memories if entry.id in ids], self.language, self.today,
             ))
         if self.notes and self.notes in items:
             sections.append(f"{prompt_text('memories.notes', self.language, npc=self.name)}\n\n{self.notes}")
@@ -96,7 +98,7 @@ def memory_selection(
         profile = [version for version in current_profile(archive) if version.id not in exclude]
         contexts.append(CharacterContext(
             npc, profile, remembered, notes,
-            scene_focus(project, session, location, npc, character, people=people), language,
+            scene_focus(project, session, location, npc, character, people=people), language, session.date,
         ))
 
     candidates = [sorted(context.candidates(), key=context.rank) for context in contexts]

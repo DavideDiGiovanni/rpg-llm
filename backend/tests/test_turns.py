@@ -4,13 +4,14 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.cards import without_front_matter
-from app.core.models import NARRATOR_SEAT, Message, SceneSelection, Session
+from app.core.models import NARRATOR_SEAT, Message, SceneSelection, Session, TimeAdvance
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.storage import NPC_NOTES, without_title
+from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatResult, Settings
 from app.main import create_app
-from app.memories.archive import save_archive
+from app.memories.archive import memory_markdown, save_archive, time_ago
 from app.memories.models import MemoryArchive, MemoryEntry, ProfileVersion
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import game_messages
@@ -27,7 +28,7 @@ from app.scenes.routes import (
     TurnPlay,
 )
 from app.scenes.transcript import transcript_items
-from app.scenes.turns import character_system, split_marker
+from app.scenes.turns import character_system, split_marker, who_is_here
 from tests.conftest import all_routes, drain
 
 
@@ -946,3 +947,35 @@ def test_the_scene_direction_reaches_every_turn_until_cleared(project, turns_sce
 
     scene = set_direction(scene.id, SceneDirectionChange(expected_message_count=len(scene.messages)))
     assert scene.scene_direction == ""
+
+
+def test_who_is_here_says_when_and_where_they_last_met(project, campaign, berto):
+    earlier = project.create(SceneSelection(
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], played=PLAYED,
+    ))
+    project.end_scene(earlier.id, TimeAdvance(kind="giorni", days=3, moment="sera"))
+    scene = project.create(SceneSelection(
+        campaign=campaign.id, location="valdombra", characters=["lia", berto], played=PLAYED,
+    ))
+
+    here, _used = who_is_here(project, scene, "lia", "it")
+
+    place = project.scene_location_name(earlier)
+    assert "## Berto\n" in here and f"L'ultima volta che vi siete visti: 3 giorni fa, {place}." in here
+    # The character played was in the earlier scene too.
+    assert here.count(f"3 giorni fa, {place}") == 2
+
+
+@pytest.mark.parametrize(("days", "moment", "said"), [
+    (0, "sera", "oggi, sera"), (1, "notte", "ieri, notte"), (4, "mattina", "4 giorni fa"),
+    (9, "mattina", "una settimana fa"), (20, "mattina", "2 settimane fa"), (40, "mattina", "un mese fa"),
+    (400, "mattina", "un anno fa"),
+])
+def test_memories_say_how_long_ago_they_happened(days, moment, said):
+    today = StoryDate().advance(400, "sera")
+    happened = today.advance(-days, moment)
+    entry = MemoryEntry(id="m", text="Berto mi ha offerto da bere", source="vissuto in prima persona",
+                        evidence=[], session="s", message_numbers=[1], status="approved", story_date=happened)
+    assert time_ago(happened, today, "it") == said
+    assert f"({said}) Berto mi ha offerto da bere." in memory_markdown("Lia", [], [entry], "it", today)
+    assert "(" not in memory_markdown("Lia", [], [entry], "it").split("## Ricordi", 1)[1]
