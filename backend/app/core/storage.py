@@ -134,6 +134,10 @@ def write_atomically(project_root: Path, destination: Path, data: bytes) -> None
         temporary.unlink(missing_ok=True)
 
 
+def list_text(label: str, items: list[str]) -> str:
+    return "\n".join([f"{label}:", *(f"- {item}" for item in items)])
+
+
 class Project:
     """The game files: the configuration in config/ and the worlds, with everything played in them, in worlds/."""
 
@@ -240,14 +244,16 @@ class Project:
         """The card's Markdown from its title, with each link reduced to its text: models need the names."""
         return MARKDOWN_LINK.sub(r"\1", self.read_card(source, slug).body)
 
-    def card(self, source: CardSource, slug: Slug, language: Language) -> str:
-        """The whole card as text, its data written with labels in the language for the models and the page."""
-        card = self.read_card(source, slug)
-        return "\n\n".join(
-            block for block in (MARKDOWN_LINK.sub(r"\1", card.body), self.data_text(source, card.data, language)) if block
-        )
+    def card(self, source: CardSource, slug: Slug, language: Language, *, now: bool = True) -> str:
+        """The whole card as text, its data written with labels in the language for the models and the page.
 
-    def data_text(self, source: CardSource, data: CardData, language: Language) -> str:
+        Without now, the card leaves out how the character is now.
+        """
+        card = self.read_card(source, slug)
+        data = self.data_text(source, card.data, language, now=now)
+        return "\n\n".join(block for block in (MARKDOWN_LINK.sub(r"\1", card.body), data) if block)
+
+    def data_text(self, source: CardSource, data: CardData, language: Language, *, now: bool = True) -> str:
         blocks = [
             f"{translate(language, key)}: {value}"
             for key, value in (
@@ -259,24 +265,39 @@ class Project:
             public.append(self.fame_text(source, data.reputation, language))
         if public:
             blocks.append("\n\n".join([f"## {translate(language, 'card.public')}", *public]))
-        if data.inner_life:
+        if data.ambition or data.fears or data.tensions:
             blocks.append(self.inner_life_text(data, language))
         lines = [f"- {self.relation_line(source, relation)}" for relation in data.relations]
         if lines:
             blocks.append("\n\n".join([f"## {translate(language, 'card.relations')}", "\n".join(lines)]))
+        if now and (state := self.now_text(data, language)):
+            blocks.append(f"## {translate(language, 'card.now')}\n\n{state}")
         return "\n\n".join(blocks)
 
     @staticmethod
     def inner_life_text(data: CardData, language: Language) -> str:
-        """The NPC's ambition, short-term goals, fears and commitments, under one heading."""
+        """What drives the character, its own: ambition, fears and the tensions of recent memories."""
         lines = [f"## {translate(language, 'card.inner_life')}"]
         if data.ambition:
             lines.append(f"{translate(language, 'card.ambition')}: {data.ambition}")
-        for key, items in (("card.goals", data.goals), ("card.commitments", data.commitments)):
-            if items:
-                lines.append("\n".join([f"{translate(language, key)}:", *(f"- {item}" for item in items)]))
         if data.fears:
             lines.append(f"{translate(language, 'card.fears')}: {data.fears}")
+        if data.tensions:
+            lines.append(list_text(translate(language, "card.tensions"), data.tensions))
+        return "\n\n".join(lines)
+
+    @staticmethod
+    def now_text(data: CardData, language: Language) -> str:
+        """How the character is now: what waits for an answer first, then goals, commitments, mood, condition, news."""
+        lines = []
+        for key, items in (("card.pending", data.pending), ("card.goals", data.goals), ("card.commitments", data.commitments)):
+            if items:
+                lines.append(list_text(translate(language, key), items))
+        for key, value in (("card.mood", data.mood), ("card.condition", data.condition)):
+            if value:
+                lines.append(f"{translate(language, key)}: {value}")
+        if data.news:
+            lines.append(list_text(translate(language, "card.news"), data.news))
         return "\n\n".join(lines)
 
     def relation_line(self, source: CardSource, relation: Relation) -> str:

@@ -22,6 +22,8 @@ from app.scenes.transcript import STORED_QUOTE_LENGTH
 from app.training.collection import DismissReason
 
 
+# The longest short line of a memory.
+GIST_LENGTH = 120
 # The memories kept from a first-person recall of a whole presence of the NPC; the model is not told, since a cap in the
 # prompt or the schema reads as a target.
 RECALL_MAX = 6
@@ -60,6 +62,8 @@ class RecalledMemory(BaseModel):
     intensity: Intensity
     message: Annotated[int, Field(strict=True, gt=0)]
     memory: MemoryText
+    # The short line that stays when the detail fades; cut to GIST_LENGTH by the app.
+    gist: Annotated[str, StringConstraints(strip_whitespace=True)] = ""
 
 
 class Recollection(BaseModel):
@@ -129,15 +133,32 @@ class MemoryEntry(MemoryProposal):
     flagged_by: str | None = None
     # A first-person memory is written by the NPC: «I» is the NPC.
     voice: MemoryVoice = "third"
+    # The memory in one short line: what the prompts keep of it once its detail has faded or when it is not about
+    # the scene. None for memories written before it, by hand or merged: their text stands for it.
+    gist: str | None = None
+
+    @property
+    def line(self) -> str:
+        return self.gist or self.text
 
     def matches_content(self, content: MemoryContent | Self) -> bool:
         return (self.text, self.source, self.intensity) == (content.text, content.source, content.intensity)
 
 
+# The sections of a profile proposal: a relationship, kept in the archive, or a slow change of the campaign card,
+# applied to the card when approved.
+ProfileSection = Literal["relationship", "ambition", "fears", "appearance", "personality"]
+CARD_SECTIONS: tuple[ProfileSection, ...] = ("ambition", "fears", "appearance", "personality")
+
+
 class ProfileVersion(BaseModel):
-    """One version of a profile section: who the NPC is now, or what they think of a person."""
+    """One version of a profile section: what the NPC thinks of a person, or a proposed change of its card.
+
+    Older archives also hold «who they are now» sections, with no person: the campaign card says it now.
+    """
 
     id: Slug
+    section: ProfileSection = "relationship"
     person: str | None = None
     text: str
     # The state of a relationship, such as «fidanzata»; without it the bond of an earlier version, else the card's.
@@ -145,12 +166,41 @@ class ProfileVersion(BaseModel):
     # The bond in force when the model proposed the version, to show the change in the review.
     bond_before: str | None = None
     proposed_text: str | None = None
+    # A change of the card: the text in force when proposed, and the change its approval made, for Undo.
+    text_before: str | None = None
+    change: Slug | None = None
     memories: list[Slug] = Field(default_factory=list)
     origin: Literal["model", "manual"]
     status: Literal["pending", "approved", "dismissed"] = "pending"
     created_at: AwareDatetime
     # A first-person section is written by the NPC: «I» is the NPC.
     voice: MemoryVoice = "third"
+
+
+class CardChange(BaseModel):
+    """A change to the campaign's copy of a character's card, with the card as it was before, for Undo."""
+
+    id: Slug
+    created_at: AwareDatetime
+    origin: Literal["model", "manual"]
+    # The front matter keys the change wrote; the body, for a change of the card's text.
+    fields: list[str] = Field(default_factory=list)
+    session: Slug | None = None
+    story_date: StoryDate | None = None
+    # The memories the model read for the change.
+    memories: list[Slug] = Field(default_factory=list)
+    # What became of each goal or commitment the change removed, in the model's words.
+    closed: list[str] = Field(default_factory=list)
+    before: str
+
+
+class ProfileRun(BaseModel):
+    """The last profile update of a scene, so that proposing again first takes it back."""
+
+    session: Slug | None
+    # The memories it read for the first time.
+    read: list[Slug] = Field(default_factory=list)
+    change: Slug | None = None
 
 
 class MemoryArchive(BaseModel):
@@ -164,6 +214,11 @@ class MemoryArchive(BaseModel):
     profile: list[ProfileVersion] = Field(default_factory=list)
     # The memories already sent to the model for a clearer wording, so the next request reaches older ones.
     rewrite_examined: list[Slug] = Field(default_factory=list)
+    # The memories the profile update has read: only the others are new to it.
+    profile_read: list[Slug] = Field(default_factory=list)
+    profile_run: ProfileRun | None = None
+    # The latest changes to the campaign's card, oldest first.
+    card_history: list[CardChange] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -232,7 +287,9 @@ Bond = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 
 
 class ManualProfile(BaseModel):
-    person: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)] | None = None
+    """A relationship written by hand; how the character is now is written on the campaign's card."""
+
+    person: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     bond: Bond = ""
     text: ProfileText
 

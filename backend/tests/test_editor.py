@@ -4,6 +4,7 @@ import pytest
 
 from app.core.models import CardSource
 from app.i18n import AppError
+from app.memories.archive import read_archive
 from app.world.aliases import CardLink, campaign_people, read_aliases
 from app.world.editor import (
     CardSection,
@@ -326,3 +327,29 @@ def test_a_renamed_world_character_gets_no_alias(endpoints, project, campaign):
     endpoints["PUT /{owner}/characters/{character}"](WORLD, "lia", lia.model_copy(update={"name": "Lia Corvo"}))
 
     assert read_aliases(project, WORLD, campaign.id).people == []
+
+
+def test_a_campaign_card_keeps_how_the_character_is_now_and_its_history(endpoints, project, campaign):
+    lia = next(view.form for view in endpoints[f"GET {CAMPAIGN_ROUTE}"](campaign.id).characters if view.id == "lia")
+    editor = endpoints[f"PUT {CAMPAIGN_ROUTE}/characters/{{character}}"](campaign.id, "lia", lia.model_copy(update={
+        "mood": "inquieta", "pending": ["Milo mi ha chiesto del sigillo"], "news": [""],
+    }))
+
+    data = project.card_data(campaign.cards, "lia")
+    assert (data.mood, data.pending, data.news) == ("inquieta", ["Milo mi ha chiesto del sigillo"], [])
+    change, = read_archive(project, campaign.cards, "lia").card_history
+    assert (change.origin, set(change.fields)) == ("manual", {"mood", "pending"})
+    assert "mood" not in change.before
+    saved = next(view.form for view in editor.characters if view.id == "lia")
+    assert saved.revision != lia.revision
+
+
+def test_a_save_does_not_overwrite_a_card_changed_since_it_was_read(endpoints, project, campaign):
+    lia = next(view.form for view in endpoints[f"GET {CAMPAIGN_ROUTE}"](campaign.id).characters if view.id == "lia")
+    save = endpoints[f"PUT {CAMPAIGN_ROUTE}/characters/{{character}}"]
+    save(campaign.id, "lia", lia.model_copy(update={"mood": "inquieta"}))
+
+    with pytest.raises(AppError) as error:
+        save(campaign.id, "lia", lia.model_copy(update={"intro": "Ora vive al porto."}))
+    assert error.value.status_code == 409
+    assert project.card_data(campaign.cards, "lia").mood == "inquieta"

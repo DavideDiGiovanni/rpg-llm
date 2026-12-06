@@ -32,6 +32,7 @@ from app.llm.settings_api import (
     settings_bytes,
     settings_router,
 )
+from app.memories.now import card_history_router
 from app.memories.profiles import profiles_router
 from app.memories.reorganize import reorganize_router
 from app.memories.rewrites import rewrites_router
@@ -123,6 +124,7 @@ def create_app(
         return interface_language(project.settings_path)
 
     app.include_router(profiles_router(project, read_settings, provider_factory))
+    app.include_router(card_history_router(project))
     app.include_router(aliases_router(project, read_settings, provider_factory))
     app.include_router(rewrites_router(project, read_settings, provider_factory))
     app.include_router(reorganize_router(project, read_settings, provider_factory))

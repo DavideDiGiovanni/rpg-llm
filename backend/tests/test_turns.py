@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.core.cards import without_front_matter
+from app.core.cards import Card, parse_card, render_card, without_front_matter
 from app.core.models import NARRATOR_SEAT, Message, SceneSelection, Session, TimeAdvance
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.storage import NPC_NOTES, without_title
@@ -28,7 +28,7 @@ from app.scenes.routes import (
     TurnPlay,
 )
 from app.scenes.transcript import transcript_items
-from app.scenes.turns import character_system, split_marker, who_is_here
+from app.scenes.turns import character_system, split_marker, who_is_here, who_you_are
 from tests.conftest import all_routes, drain
 
 
@@ -163,6 +163,62 @@ def test_an_npc_turn_sees_only_its_own_card_and_can_pass(project, turns_scene, b
     assert last.startswith("# Il tuo turno: sei Lia")
     assert without_title(project.card_body(turns_scene.cards, "lia")) in last
 
+
+
+def test_how_the_character_is_now_comes_last_beside_the_request(project, turns_scene, berto):
+    path = project.card_path(turns_scene.cards, "lia")
+    card = parse_card(path.read_text(encoding="utf-8"), "card.md")
+    data = card.data.model_copy(update={"pending": ["Berto mi ha chiesto del ponte"], "mood": "inquieta"})
+    path.write_text(render_card(Card(data=data, body=card.body)), encoding="utf-8")
+    players = Players("[PASSA] *Lia resta in silenzio.*")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+
+    drain(play(turns_scene.id, TurnPlay(expected_message_count=len(turns_scene.messages))))
+
+    last = players.requests[0][-1]["content"]
+    now = last.index("# Adesso")
+    assert now > last.index("Lia") and last.count("Berto mi ha chiesto del ponte") == 1
+    assert last.index("Berto mi ha chiesto del ponte") < last.index("Umore: inquieta")
+    assert last.index("Umore: inquieta") < last.index(prompt_text("turns.answer", "it")) < last.index("Scrivi adesso")
+
+
+def test_who_you_are_is_one_block_from_the_campaign_card(project, turns_scene, berto):
+    path = project.card_path(turns_scene.cards, "lia")
+    path.write_text("""---
+reputation:
+  - place: everywhere
+    text: Una guardia severa.
+weakness: non sa tenere un segreto
+speech: secco e breve
+ambition: diventare capitano
+tensions:
+  - ho mentito a Berto e mi pesa
+relations:
+  - character: berto
+    bond: collega
+    feeling: si fida di lui
+  - name: Milo
+    bond: fratello
+---
+
+# Lia
+
+Una guardia di Valdombra.
+
+## Aspetto
+
+Capelli corti e cicatrice sul mento.
+
+## Carattere
+
+Scrupolosa.
+""", encoding="utf-8")
+    block = who_you_are(project, turns_scene, "lia", "it")
+    assert block.startswith("## Chi sei\n\nUna guardia di Valdombra.\n\n### Carattere\nScrupolosa.")
+    assert "cicatrice" not in block and "Una guardia severa." not in block
+    assert prompt_text("turns.weakness", "it", text="non sa tenere un segreto") in block
+    assert "## Cosa ti muove\nAmbizione: diventare capitano\nTensioni:\n- ho mentito a Berto e mi pesa" in block
+    assert block.endswith(prompt_text("turns.people", "it", people="Milo (fratello)"))
 
 def test_npc_prompts_share_the_transcript_and_end_with_the_character(project, turns_scene, berto):
     players = Players("«Ben arrivato,» *dice Lia.*", "*Berto asciuga un boccale.*")

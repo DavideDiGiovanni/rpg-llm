@@ -87,6 +87,19 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
     assert read_scene_archive(project, scene).entries[-1].story_date == campaign.date
 
 
+
+def test_proposing_again_knows_the_dismissed_actions(project, make_scene):
+    scene = make_scene([])
+    since = project.campaign(scene.campaign).date
+    project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
+    game = Settings.read(project.settings_path).game
+    dismissed = ["Il Viandante ha raccontato a Lia dei sacchi."]
+    request = OffscreenRequest(since=since, dismissed=dismissed)
+    propose_offscreen(project, scene, request, game, lambda _profile: provider, language="it")
+    assert provider.requests[0]["dismissed_actions"] == dismissed
+    assert "dismissed_actions" in provider.system_prompts[0]
+
 def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(project, make_scene):
     scene = make_scene([])
     project.end_scene(scene.id, TimeAdvance(kind="giorni", days=2, moment="mattina"))
@@ -236,7 +249,8 @@ def test_failed_next_opening_allows_trying_end_scene_again(project, campaign, ma
     ended = end(scene.id, advance)
     assert ended.session.closed and ended.next_session.date == StoryDate(day=2)
     assert project.read(ended.next_session.id) == ended.next_session
-    assert text in provider.openings[-1][0]["content"]
+    # The second opening; Lia then updates how she is now, from the memory of her action.
+    assert text in provider.openings[1][0]["content"]
     assert read_scene_world(project, scene).events[-1].text == text
     autosave = list_checkpoints(project, ended.campaign)[-1]
     loaded = load_checkpoint(project, ended.campaign, autosave.id)

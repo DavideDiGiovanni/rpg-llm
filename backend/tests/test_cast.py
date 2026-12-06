@@ -60,7 +60,7 @@ def test_cast_counts_scenes_and_approved_memories(project, campaign, make_scene,
 def test_sheet_shows_the_profile_in_force(project, campaign, make_scene):
     scene = make_scene([])
     save_archive(project, scene.cards, scene.character, MemoryArchive(profile=[ProfileVersion(
-        id="p", text="Lia ora diffida dei viandanti.", origin="manual", status="approved",
+        id="p", person="Viandante", text="Lia ora diffida dei viandanti.", origin="manual", status="approved",
         created_at="2026-01-01T00:00:00Z",
     )]))
     sheet = routes(project)["/api/campaigns/{campaign_id}/characters/{character}"](campaign.id, "lia")

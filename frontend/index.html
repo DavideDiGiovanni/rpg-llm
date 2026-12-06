@@ -366,7 +366,7 @@
           </section>
           <form class="profile-editor" id="profile-editor" hidden>
             <label for="profile-person" data-i18n="character.profile_person"></label>
-            <input type="text" id="profile-person" maxlength="80" autocomplete="off">
+            <input type="text" id="profile-person" maxlength="80" autocomplete="off" required>
             <label for="profile-bond" data-i18n="character.profile_bond"></label>
             <input type="text" id="profile-bond" maxlength="40" autocomplete="off">
             <label for="profile-text" data-i18n="character.profile_text"></label>
@@ -397,10 +397,6 @@
               <button class="secondary" type="button" id="cancel-memory" data-i18n="common.cancel"></button>
             </div>
           </form>
-          <section class="panel-section" id="profile-now" hidden>
-            <h3 data-i18n="common.who_now"></h3>
-            <ul class="memory-list"></ul>
-          </section>
           <section class="panel-section" id="profile-people" hidden>
             <h3 data-i18n="character.what_they_think"></h3>
             <ul class="memory-list"></ul>

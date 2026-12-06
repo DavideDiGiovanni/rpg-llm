@@ -146,12 +146,18 @@ def test_deleted_merge_takes_its_sources_with_it(project, campaign):
 def test_profile_is_written_and_a_section_deleted_with_every_version(project, campaign):
     endpoints = routes(project)
     add = endpoints["POST profile/manual"]
-    add(campaign.id, "lia", ManualProfile(text="Lia è una guardia scrupolosa e riservata."))
     add(campaign.id, "lia", ManualProfile(person="Milo Ferri", bond="amico", text="Milo è il suo compagno di ronda."))
     archive = stored(project, campaign)
-    archive.profile.append(ProfileVersion(
-        id="pending", person="Milo Ferri", text="Milo la delude spesso.", origin="model", created_at=datetime.now(UTC),
-    ))
+    archive.profile += [
+        ProfileVersion(
+            id="pending", person="Milo Ferri", text="Milo la delude spesso.", origin="model", created_at=datetime.now(UTC),
+        ),
+        # A «who they are now» section of an older archive.
+        ProfileVersion(
+            id="now", text="Lia è una guardia scrupolosa e riservata.", origin="manual", status="approved",
+            created_at=datetime.now(UTC),
+        ),
+    ]
     save_archive(project, campaign.cards, "lia", archive)
     remove = endpoints["DELETE profile/sections"]
     assert [version.person for version in remove(campaign.id, "lia", "Milo Ferri").profile] == [None]

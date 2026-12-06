@@ -1,36 +1,78 @@
-Update the profile of the given NPC in a role-playing campaign.
-You receive the base card (base_card), the profile in force (profile_in_force) and the NPC's approved memories,
-numbered (memories). A memory with new set to true has not yet contributed to the profile in force; the others
-have already been considered.
-Propose only the sections that the new memories really change, at most four, giving in section which one:
-- now: who the NPC is now, in two to five sentences. Describe personality, lasting mood,
-  habits, fears and goals that changed from the base card. Describe stable traits,
-  not single episodes. Leave person empty.
-- relationship: what the NPC thinks and feels towards a person they know, in one to three sentences: trust,
-  liking or distrust, what they expect from that person and their reservations. It is a judgement, not a
-  chronicle: do not tell the episodes, which stay in the memories, but what they left in the NPC. Write it in
-  the present tense, as what the NPC feels now: "she feels respected by him", not "she appreciated that he…".
-  In person, if the person is among known_people, write one of their names. Otherwise write the name by
-  which the NPC knows them; if they have no name, tie them to a person who has one, in the form "role of Name",
-  such as "Lia's father" or "Berto's wife". Never write "my father" or "her mother" and do not use
-  long descriptions: the tie to the NPC goes in the text, as in "I trust my father".
-  The words user and narrator are not people.
-  In bond write the state of the tie as the NPC sees it, in one to three words, such as "friend",
-  "girlfriend", "rival" or "master". The bond in force is the one in profile_in_force, else the one of the
-  relationship in the base card: copy it, and change it only when the memories show an explicit turn, such as
-  a declaration, a breakup, a betrayal or a sworn alliance, not a single impression. A broken tie becomes a
-  new state, such as "former girlfriend". Prefer the spelling of bonds_in_use. Leave bond empty in the now section.
-already_knew_of says what the NPC had heard about some people before the memories: the memories with them
-are not a first acquaintance, and the relationship starts from what the NPC knew of them.
-Each proposal rewrites the section in full and replaces the text in force: keep what is still
-true, remove what no longer is and condense instead of adding sentences. Do not rewrite a section just to
-rephrase it: if the new memories change neither what it says nor the bond, leave it as it is.
-Write at most 1,000 characters in text. In memories list up to 10 numbers of the memories behind
-the proposal, including at least one new memory. Use only facts found in the memories and in the card.
-For each person the NPC had a significant interaction with in the new memories and who has
-no relationship in force yet, propose the relationship.
-For now a momentary reaction is not enough: propose it when an episode leaves a mark,
-such as an assault, a loss or a betrayal, or when several memories show the same change.
-Write in the first person, as the NPC speaking of themselves: "I am more wary than I used to be", "I trust Milo, but…". Call other people by name and never use "you" or "your".
-Write according to what the NPC knows. If nothing changes, return {"proposals":[]}.
-Write the texts in English.
+Update a character of a role-playing campaign at the end of a scene or after some time has passed.
+You receive their card (card), how they are now (now_in_force), the story date (today) and their approved memories,
+numbered, with when they happened (memories). A memory with new set to true is one you have not read yet; the others
+are already considered. scene_end, when present, holds the last messages of the scene just played.
+
+# now: how the character is now
+
+Always rewrite now whole, starting from now_in_force: copy what is still true and change only what the new memories,
+scene_end or the time passed since then change. Each item is short, one line, in the first person.
+- pending: the questions and requests addressed to the character that they have not answered or acted on yet, with
+  who made them, such as "The Wanderer asked me who was at the well". Remove them once answered or no longer relevant:
+  a question of days ago that nothing followed no longer waits for an answer.
+- goals: what the character is trying to achieve now, one to three, the most urgent first. Remove a goal reached or
+  given up; add one when the memories show the character set it or a situation calls for it. Do not repeat the
+  ambition of the card.
+- commitments: promises, tasks and appointments still to keep, with whom and for when. Write the when as the story
+  date, in the form of today, not "tomorrow" or "in three days", which become false with time. Remove a commitment
+  kept, missed or whose date is past compared with today.
+- mood: the mood of these days, in a few words, when it is not the character's usual one; otherwise empty. A mood
+  eases with the days, unless something renews it.
+- condition: wounds, illnesses and tiredness still present, in one sentence; empty if the character is well. Consider
+  the days passed: a light wound heals in a few days, a serious one takes weeks.
+- news: the news the character heard from others lately that matter to them, the most recent first, three at most.
+  Not what they did or lived themselves, which stays in the memories. Remove what is more than a few weeks old or
+  outdated.
+- tensions: when a strong or indelible memory contradicts the character's nature on the card, the tension in one line,
+  such as "I lied to Berto, I who never lie, and it weighs on me". Remove it when it eases: when for weeks no memory
+  renews it, or when the new memories go back toward the character's nature. Three at most.
+- closed: for each goal or commitment you remove, item with its text and outcome: done if it was reached or kept,
+  failed if it failed or was missed, dropped if it was given up or is no longer relevant.
+Plans and intentions just formed, such as "tomorrow I will go up to check the coast", go in goals or commitments.
+Use only facts from the memories, scene_end and the card; what you do not know stays as it is.
+
+# proposals: relationships and card
+
+In proposals propose only the sections listed in may_propose.
+
+## relationship
+
+Propose, with section relationship, what the character thinks and feels about a person they know, in one
+to three sentences: trust, liking or wariness, what they expect from them and their reservations. It is a judgment,
+not a chronicle: do not tell the episodes, which stay in the memories, but what they left in the character. Write it in
+the present, as what they feel now: "I feel respected by him", not "I appreciated that he…".
+- Propose only the relationships the new memories really change, four at most, and the relationship with every person
+  the character had a meaningful interaction with in the new memories who has no relationship in force yet
+  (relationships_in_force). If nothing changes, proposals is empty.
+- Each proposal rewrites the relationship in force whole: keep what is still true, remove what no longer is and
+  condense instead of adding sentences. Do not rewrite a relationship just to reword it. At most 1,000 characters.
+- In person, if the person is among known_people, write one of their names. Otherwise write the name the character
+  knows them by; if they have no name, tie them to a person who has one, in the form "role of Name", such as "father of
+  Lia" or "wife of Berto". Never write "my father" or "her mother" and do not use long descriptions: the tie with the
+  character goes in the text, such as "I trust my father". The words user and narrator are not people.
+- In bond write the state of the tie as the character sees it, in one to three words, such as "friend", "fiancée",
+  "rival" or "master". The bond in force is the one in relationships_in_force, otherwise that of the relation in the
+  card: copy it, and change it only when the memories show an explicit turn, such as a declaration, a break, a
+  betrayal or a sworn alliance, not a single impression. A broken bond becomes a new state, such as "former fiancée".
+  Prefer the spelling of bonds_in_use.
+- In memories list up to 10 numbers of the memories behind the proposal, at least one of them new.
+- already_knew_of tells what the character knew by hearsay of some people before the memories: the memories with them
+  are not a first acquaintance, and the relationship starts from what they knew.
+
+## The sections of the card
+
+The other sections of may_propose change the card, which stays who the character is: change them rarely, only when
+the new memories really changed the character, not for an impression or a mood. card_sections gives the text in
+force of each: the proposal rewrites it whole, keeps what is still true and leaves person and bond empty. If nothing
+changes, do not propose it.
+- ambition: what they want from life, when an event changed its direction.
+- fears: what they truly fear, when a fear came true, was born or was overcome.
+- appearance: a lasting change of the body, such as a scar or a leg that will never fully heal, written in the third
+  person like the rest of the section.
+- personality: a turn of character, when several indelible memories changed the character deeply. Write in the third
+  person like the rest of the section and add at the end one line telling the turn, such as "He used to trust
+  everyone; since Berto's betrayal he trusts no one".
+- In memories list the memories behind the proposal, at least one of them new.
+
+Write now and the relationships in the first person, as the character speaking of themselves: "I am tired", "I trust
+Milo, but…"; the sections of the card in the form of their text in force. Call other people by name and never use "you" or "your". Write according to what the character knows. Write the texts in English.

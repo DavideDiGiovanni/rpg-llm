@@ -179,6 +179,23 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     byId("end-update-again").hidden = !proposals.some((proposal) => !isProfile(proposal));
   }
 
+  /** Load the profile step; the first time, update how each character is now and propose its relationships. */
+  async function enterProfile() {
+    await loadProfile();
+    if (draft.profileUpdated || !profileCandidates.length) return;
+    draft.profileUpdated = true;
+    persist();
+    showVeil(t("end_scene.proposing_profile"));
+    try {
+      await analyzeProfiles(false);
+    } finally {
+      await loadProfile();
+    }
+  }
+
+  const analyzeProfiles = (again) => analyzeReviewPaths(profileCandidates.map((character) =>
+    `${sceneMemories(scene.id, character, "profile/analyze")}${again ? "&again=true" : ""}`));
+
   async function loadProfile() {
     let proposals;
     ({ proposals, profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile, loadProfile));
@@ -391,9 +408,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     } else if (step === "npcs") {
       void run(t("end_scene.loading_npcs"), loadNpcs);
     } else if (step === "profile") {
-      void run(t("end_scene.loading_profile"), async () => {
-        await loadProfile();
-      });
+      void run(t("end_scene.loading_profile"), enterProfile);
     } else if (step === "offscreen") {
       renderOffscreen();
       if (draft.plan === null && !restore) proposeOffscreen();
@@ -463,6 +478,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     if (previous && (previous.enabled !== current.enabled || previous.note !== current.note
       || JSON.stringify(previous.advance) !== JSON.stringify(current.advance))) {
       draft.plan = null;
+      draft.dismissed = [];
       draft.reviewed = false;
     }
     draft.time = current;
@@ -607,8 +623,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function proposeOffscreen() {
     void run(t("end_scene.imagining"), async () => {
+      // The actions dismissed so far did not happen: the new proposal leaves them out, and so do the others.
+      const dismissed = (draft.plan ?? []).filter(({ ignored }) => ignored).map(({ text }) => text.trim());
+      draft.dismissed = [...new Set([...(draft.dismissed ?? []), ...dismissed])].filter(Boolean).slice(-20);
       const plan = await api(sceneApi(scene.id, "offscreen"), {
-        since: draft.since, note: draft.time.note.trim(), advance: draft.time.advance,
+        since: draft.since, note: draft.time.note.trim(), advance: draft.time.advance, dismissed: draft.dismissed,
       });
       draft.plan = plan.actions;
       draft.reviewed = false;
@@ -691,15 +710,14 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     void run(t("end_scene.loading_npcs"), async () => {
       const waiting = await loadNpcs();
       show(waiting || createdNpcs.size ? "npcs" : "profile");
-      if (!waiting && !createdNpcs.size) await loadProfile();
+      if (!waiting && !createdNpcs.size) await enterProfile();
     });
   });
   byId("end-npcs-review").addEventListener("click", () => visit("review"));
   byId("end-npcs-next").addEventListener("click", () => visit("profile"));
   const proposeProfile = (again) => run(t("end_scene.proposing_profile"), async () => {
     try {
-      await analyzeReviewPaths(profileCandidates.map((character) =>
-        `${sceneMemories(scene.id, character, "profile/analyze")}${again ? "&again=true" : ""}`));
+      await analyzeProfiles(again);
     } finally {
       await loadProfile();
     }

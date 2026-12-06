@@ -3,16 +3,15 @@
 // The memories and profile of a character as panel items, shared by the scene's character panel and the Memories tab
 // of the Campaign window. Each caller gives the actions of an item.
 
-/** The version in force for each profile section: who the character is now first, then people by name. */
+/** The relationship in force with each person, by name; how the character is now is on the campaign's card. */
 function profileInForce(profile) {
   const inForce = new Map();
   for (const version of profile) {
-    if (version.status !== "approved") continue;
+    if (version.status !== "approved" || version.person === null) continue;
     const bond = version.bond || inForce.get(version.person)?.bond || null;
     inForce.set(version.person, { ...version, bond });
   }
-  return [...inForce.values()].sort((a, b) => (a.person !== null) - (b.person !== null)
-    || (a.person ?? "").localeCompare(b.person ?? "", locale));
+  return [...inForce.values()].sort((a, b) => a.person.localeCompare(b.person, locale));
 }
 
 /** A profile section; the memories it cites that no longer exist are left out of its note. */

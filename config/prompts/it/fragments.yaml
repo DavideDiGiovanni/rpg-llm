@@ -96,6 +96,16 @@ turns.unknown: "Non ne sai nulla oltre a ciò che vedi o scopri in gioco."
 turns.shared: "Ciò che ricordi che riguarda questa persona:"
 turns.last_met: "L'ultima volta che vi siete visti: {when}, {place}."
 turns.yours: "# Il tuo turno: sei {name}"
+turns.who: "## Chi sei"
+turns.strengths: "Ciò in cui sei bravo: {text}"
+turns.weakness: "Il tuo punto debole, che agisce anche quando non vorresti: {text}"
+turns.speech: "La tua voce, come tono e non come frasi da ripetere: {text}"
+turns.drives: "## Cosa ti muove"
+turns.people: "Le tue persone, assenti: {people}."
+turns.now: |-
+  # Adesso
+  Come sei e che cosa ti preme in questo momento.
+turns.answer: "Se dal tuo ultimo turno qualcuno ti ha rivolto una domanda o una richiesta, rispondi o reagisci."
 turns.write: "Scrivi adesso il turno di {name} in prima persona, come {name}, oppure passa."
 turn_entrance.now: "Fai entrare in scena adesso {names}. Riparti dall'ultimo istante narrato e dai fatti già stabiliti. La richiesta è fuori gioco."
 turn_entrance.after: "Risolvi prima i tentativi rimasti aperti. Poi, nella stessa risposta, fai entrare in scena {names}."
@@ -143,9 +153,8 @@ shorten.limit: "- {field}: al massimo {limit} caratteri."
 memories.heading: |-
   # Memorie di {npc}
 
-  Ricordi e opinioni soggettivi di {npc} in questa campagna; gli altri personaggi conoscono soltanto ciò che hanno appreso. Quando il profilo contrasta con la scheda di base, vale il profilo.
+  Ricordi e opinioni soggettivi di {npc} in questa campagna; gli altri personaggi conoscono soltanto ciò che hanno appreso. Quando un rapporto contrasta con la scheda, vale il rapporto.
 memories.first_person: "Le parti in prima persona le ha scritte {npc}: «io» è {npc}."
-memories.now: "## Chi è ora"
 memories.relationships: "## Cosa pensa di…"
 memories.pinned: "## Ricordi importanti"
 memories.list: "## Ricordi"

@@ -8,14 +8,15 @@ The fields hold plain text: one line per list item and a blank line between para
 
 import re
 from collections.abc import Callable
+from hashlib import sha256
 from pathlib import Path
-from threading import Lock
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.core.cards import (
+    CARD_LOCK,
     EVERYWHERE,
     FIRST_HEADING,
     NPC_KEYS,
@@ -42,6 +43,8 @@ from app.core.storage import (
 )
 from app.i18n import AppError, Language, translate
 from app.llm.settings_api import interface_language
+from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
+from app.memories.now import record_change
 from app.world.aliases import CardLink, keep_former_name
 
 
@@ -53,7 +56,7 @@ BOLD = re.compile(r"\*\*(.+?)\*\*")
 WORLDS = "/api/editor/worlds"
 CAMPAIGNS = "/api/editor/campaigns"
 # Guards every save: a character's save also rewrites the cards of the people it relates to.
-EDITOR_LOCK = Lock()
+EDITOR_LOCK = CARD_LOCK
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40000)]
@@ -110,10 +113,18 @@ class CharacterForm(BaseModel):
     goals: list[Line] = Field(default_factory=list)
     fears: Line = ""
     commitments: list[Line] = Field(default_factory=list)
+    # How the character is now, on a campaign's copy only: the app rewrites it at the end of each scene.
+    pending: list[Line] = Field(default_factory=list)
+    mood: Line = ""
+    condition: Line = ""
+    news: list[Line] = Field(default_factory=list)
+    tensions: list[Line] = Field(default_factory=list)
     public: PublicForm = Field(default_factory=PublicForm)
     relations: list[RelationForm] = Field(default_factory=list)
     # The card's sections the editor has no field for.
     sections: list[CardSection] = Field(default_factory=list)
+    # The card as it was read, so that a save does not overwrite a change made since; None skips the check.
+    revision: str | None = None
 
 
 class LocationForm(BaseModel):
@@ -184,6 +195,10 @@ class WorldEditor(BaseModel):
 
 
 Issues = list[EditorCheck]
+
+
+def card_revision(card: Card) -> str:
+    return sha256(render_card(card, NPC_KEYS).encode()).hexdigest()[:16]
 
 
 def joined(*blocks: str) -> str:
@@ -269,6 +284,9 @@ class WorldCards:
             weakness=one_line(data.weakness), speech=one_line(data.speech), ambition=one_line(data.ambition),
             goals=[one_line(goal) for goal in data.goals], fears=one_line(data.fears),
             commitments=[one_line(commitment) for commitment in data.commitments],
+            pending=[one_line(item) for item in data.pending], mood=one_line(data.mood),
+            condition=one_line(data.condition), news=[one_line(item) for item in data.news],
+            tensions=[one_line(item) for item in data.tensions], revision=card_revision(card),
             public=self.public_form(slug, data, issues),
             relations=[self.relation_row(relation) for relation in data.relations],
         )
@@ -463,6 +481,8 @@ class WorldCards:
             "ambition": form.ambition, "goals": [goal for goal in form.goals if goal], "fears": form.fears,
             "commitments": [commitment for commitment in form.commitments if commitment],
             "relations": [self.relation(row) for row in form.relations if written(row)],
+            **{key: [item for item in getattr(form, key) if item] for key in ("pending", "news", "tensions")},
+            "mood": form.mood, "condition": form.condition,
         })
         return render_card(Card(data=data, body=joined(*blocks)), NPC_KEYS)
 
@@ -472,6 +492,8 @@ class WorldCards:
     def save_character(self, slug: Slug | None, form: CharacterForm) -> Slug:
         self.validate_public(form.public)
         card = self.card_path(slug, form.name)
+        if slug is not None and form.revision is not None and form.revision != card_revision(self.existing_card(card)):
+            raise AppError("error.editor.card_changed", status_code=409)
         markdown = self.render_character(card, form)
         others = {}
         this = CardLink(id=card.parent.name)
@@ -487,6 +509,7 @@ class WorldCards:
         if slug is None:
             slug = self.project.create_cast_card(self.cards, markdown.strip()).id
         else:
+            self.record_manual_change(slug, card, markdown)
             self.write(card, markdown)
         self.titles[slug] = form.name
         if self.cards.campaign is not None and former is not None and name_key(former) != name_key(form.name):
@@ -496,6 +519,16 @@ class WorldCards:
             path = self.project.card_path(self.cards, other_slug)
             self.write(path, self.render_character(path, other))
         return slug
+
+    def record_manual_change(self, slug: Slug, card: Path, markdown: str) -> None:
+        """Keep a campaign card as it was before the player's change, in the character's history."""
+        if self.cards.campaign is None:
+            return
+        with ARCHIVE_LOCK:
+            archive = read_archive(self.project, self.cards, slug)
+            before = card.read_text(encoding="utf-8")
+            if record_change(archive, before, markdown, "manual", story_date=self.project.campaign(self.cards.campaign).date):
+                save_archive(self.project, self.cards, slug, archive)
 
     def validate_public(self, public: PublicForm) -> None:
         if any(not entry.everywhere and entry.place is None and entry.text for entry in public.fame):

@@ -114,11 +114,9 @@ def test_a_large_profile_leaves_room_for_pinned_memories(project, scene):
               for index in range(8)]
     save_archive(project, scene.cards, scene.character, MemoryArchive(
         entries=[entry("pinned", "Milo Ferri ha consegnato a Lia un astrolabio", scene, pinned=True)],
-        profile=[version("now", None, "Lia è la guardia del ponte."), version("berto", "Berto", "Lia si fida di Berto."),
-                 *absent],
+        profile=[version("berto", "Berto", "Lia si fida di Berto."), *absent],
     ))
     context = memory_context(project, project.read(scene.id), 200, "it")
-    assert "Lia è la guardia del ponte." in context
     assert "astrolabio" in context
     assert "Lia si fida di Berto." in context
     assert "Persona7 Lontana" not in context
@@ -256,3 +254,29 @@ def test_end_scene_reorganizes_only_past_the_threshold(project, scene, count, re
         scene.id, ReorganizeRequest(automatic=True),
     )
     assert len(provider.requests) == requests
+
+
+def test_old_memories_away_from_the_scene_enter_as_their_short_line(project, scene):
+    session = project.read(scene.id)
+    today = session.date
+
+    def dated_entry(identifier, text, days, gist, **fields):
+        date = StoryDate(day=1) if days else today
+        return entry(identifier, text, scene, gist=gist, story_date=date, intensity="light", **fields)
+
+    campaign = project.campaign(scene.campaign)
+    campaign.date = today.advance(40, today.moment)
+    project.save_campaign(campaign)
+    session.date = campaign.date
+    project.save(session)
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
+        dated_entry("faded", "Ho perso al mercato una borsa di monete, rovesciata in una pozzanghera.", 40,
+                    "Ho perso una borsa di monete."),
+        dated_entry("berto", "Berto mi ha restituito la lanterna e abbiamo parlato a lungo del ponte crollato.", 40,
+                    "Berto mi ha restituito la lanterna.", pinned=True),
+        dated_entry("old", "Ho riparato il tetto della torre con due assi prese al mulino abbandonato.", 40, None),
+    ]))
+    context = memory_context(project, project.read(scene.id), 1024, "it")
+    assert "Ho perso una borsa di monete." in context and "pozzanghera" not in context
+    assert "parlato a lungo del ponte crollato" in context
+    assert "due assi prese al mulino" not in context

@@ -17,7 +17,7 @@ from app.i18n import AppError, Language, story_date_text, weather_text
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
-from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, current_profile, read_scene_archive, save_archive
+from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, read_scene_archive, save_archive
 from app.memories.models import Intensity, MemoryEntry, MemoryText
 from app.scenes.transcript import message_label
 from app.world.aliases import name_key
@@ -67,6 +67,8 @@ class OffscreenRequest(BaseModel):
     since: StoryDate
     note: TimeNote = ""
     advance: TimeAdvance | None = None
+    # The actions the player dismissed from an earlier proposal: they did not happen.
+    dismissed: Annotated[list[Annotated[str, StringConstraints(max_length=600)]], Field(max_length=20)] = []
 
 
 class OffscreenResult(BaseModel):
@@ -98,6 +100,7 @@ def action_limit(since: StoryDate, until: StoryDate, note: str) -> int:
 
 def offscreen_messages(
     project: Project, session: Session, since: StoryDate, campaign: Campaign, note: str, language: Language,
+    dismissed: list[str] | None = None,
 ) -> tuple[list[ChatMessage], list[str]]:
     """Build the request and return the names of the characters who may act."""
     until = campaign.date
@@ -105,10 +108,8 @@ def offscreen_messages(
     facts = facts_in_force(world)
     characters = []
     for slug, name in campaign_npcs(project, session).items():
-        archive = read_scene_archive(project, session, slug)
-        profile = [version.text for version in current_profile(archive) if version.person is None]
         sheet = without_title(project.card(session.cards, slug, language))
-        characters.append({"name": name, "card": sheet, "who_they_are_now": profile[0] if profile else ""})
+        characters.append({"name": name, "card": sheet})
     listed = {name_key(character["name"]) for character in characters}
     characters += [
         {"name": fact.subject, "situation": fact.text}
@@ -129,6 +130,7 @@ def offscreen_messages(
         "days_passed": until.ordinal - since.ordinal,
         "weather_on_arrival": weather_text(language, campaign.weather(until)),
         "player_note": note,
+        **({"dismissed_actions": dismissed} if dismissed else {}),
         "max_actions": action_limit(since, until, note),
     }
     names = [character["name"] for character in characters]
@@ -147,7 +149,9 @@ def propose_offscreen(
     until = campaign.date
     if request.since.position >= until.position:
         return OffscreenPlan(actions=[])
-    messages, names = offscreen_messages(project, session, request.since, campaign, request.note, language)
+    messages, names = offscreen_messages(
+        project, session, request.since, campaign, request.note, language, request.dismissed,
+    )
     schema = deepcopy(OFFSCREEN_SCHEMA)
     if names:
         schema["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] = names

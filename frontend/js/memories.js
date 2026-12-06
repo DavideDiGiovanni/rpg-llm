@@ -46,9 +46,7 @@ function setupMemories(onChanged) {
 
   function renderProfile(view) {
     const inForce = profileInForce(view.data?.profile ?? []);
-    fillSection(byId("profile-now"), inForce.filter(({ person }) => person === null)
-      .map((version) => profileItem(version, view.data.entries, profileActions(view, version))));
-    fillSection(byId("profile-people"), inForce.filter(({ person }) => person !== null)
+    fillSection(byId("profile-people"), inForce
       .map((version) => profileItem(version, view.data.entries, profileActions(view, version))));
   }
 

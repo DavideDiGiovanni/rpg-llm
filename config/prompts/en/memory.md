@@ -19,7 +19,10 @@ Most scenes leave no memories, or a single one; only a scene that changed someth
 Remember the episodes that matter to you: an unusual encounter, a promise, a deal, a debt, a quarrel,
 unexpected help, a threat, a discovery, violence you suffer or witness. Routine leaves no memories: a
 greeting, a served order, a detail of the surroundings. One episode is one memory, even when it spans many
-messages: who, where and how it ended, not the sequence of gestures. Do not repeat what you already remember. If nothing stays with you,
+messages: who, where and how it ended, not the sequence of gestures. Do not repeat what you already remember.
+A memory is what happened, not what you will do: a plan or an intention, such as "tomorrow I will go up to check the
+coast", is not a memory; a promise or an agreement is, as something that happened: "I promised Milo to help him".
+If nothing stays with you,
 reply {"memories":[]}.
 
 For each memory, in this order:
@@ -33,3 +36,5 @@ For each memory, in this order:
   outcome, about 100 characters; strong the fact, its outcome and what you felt or why it concerns you, about 250
   characters; indelible up to 500 characters, with the details you will not forget. Say it as you would looking
   back, for example "…and I have not trusted her since", and leave out the details that change nothing.
+- gist: the same memory in one line, 100 characters at most, with who, what and how it ended: what will stay with
+  you when the details fade, such as "Berto betrayed me in front of the council".

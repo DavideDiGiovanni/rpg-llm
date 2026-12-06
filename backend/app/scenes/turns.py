@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal
 
-from app.core.cards import Relation
+from app.core.cards import Relation, body_field, split_card
 from app.core.models import ProjectDataError, Session, Slug, Verbosity
 from app.core.names import name_key, plain
 from app.core.prompts import prompt_rules, prompt_text
-from app.core.storage import Project, without_title
+from app.core.storage import Project, list_text
 from app.core.story_time import StoryDate
-from app.i18n import Language
+from app.i18n import Language, translate
 from app.llm.provider import Settings
 from app.llm.tokens import text_tokens
 from app.memories.archive import current_profile, dated, faded, read_scene_archive, time_ago
@@ -165,6 +165,48 @@ def who_is_here(project: Project, session: Session, character: Slug, language: L
     return "\n\n".join([prompt_text("turns.here", language), *blocks]), used
 
 
+def who_you_are(project: Project, session: Session, character: Slug, language: Language) -> str:
+    """Who the NPC is, from the campaign's card, as one block: presentation, nature, way of speaking, what drives it.
+
+    The appearance of a character present is already among those of the scene, how it is now comes last in the
+    prompt, and of its relationships only the people absent are named: those present are in Who is here.
+    """
+    text = partial(prompt_text, language=language)
+    label = partial(translate, language)
+    data = project.card_data(session.cards, character)
+    _title, intro, sections = split_card(project.card_body(session.cards, character))
+    present = session.present_characters()
+    lines = [text("turns.who")]
+    if intro:
+        lines.append(intro)
+    lines += [
+        f"### {heading}\n{body}" for heading, body in sections
+        if body and not (character in present and body_field(heading) == "appearance")
+    ]
+    traits = [
+        text(key, text=value) for key, value in (
+            ("turns.strengths", data.strengths), ("turns.weakness", data.weakness), ("turns.speech", data.speech),
+        ) if value
+    ]
+    if data.home:
+        traits.append(f"{label('card.home')}: {project.place_name(session.cards, data.home)}")
+    if traits:
+        lines.append("\n".join(traits))
+    drives = [f"{label(key)}: {value}" for key, value in (("card.ambition", data.ambition), ("card.fears", data.fears)) if value]
+    if data.tensions:
+        drives.append(list_text(label("card.tensions"), data.tensions))
+    if drives:
+        lines.append("\n".join([text("turns.drives"), *drives]))
+    absent = [
+        f"{project.person_name(session.cards, relation)} ({relation.bond})" if relation.bond
+        else project.person_name(session.cards, relation)
+        for relation in data.relations if relation.character not in present
+    ]
+    if absent:
+        lines.append(text("turns.people", people=", ".join(absent)))
+    return "\n\n".join(lines)
+
+
 @dataclass(frozen=True)
 class CharacterMemories:
     """The memories part of an NPC's turn, with its budget and the ids of the profile sections and memories it holds."""
@@ -203,24 +245,24 @@ def character_turn(
     entering: bool = False, verbosity: Verbosity = "balanced",
 ) -> str:
     """The last part of an NPC's prompt: who it is, its card, what it knows of who is here, its profile and memories,
-    and the request for its turn.
+    how it is now and the request for its turn.
 
     When leaving, the turn is the NPC's exit from the scene; when entering, its entrance. A length other than balanced is recalled in the request
     itself: as a separate last line, it made local models answer like a transcript line, with their name label.
     """
     name = project.npc_name(session, character)
-    sections = [
-        prompt_text("turns.yours", language, name=name),
-        without_title(project.card(session.cards, character, language)),
-    ]
+    sections = [prompt_text("turns.yours", language, name=name), who_you_are(project, session, character, language)]
     if memories:
         sections.append(memories)
+    # How the character is now comes last, beside the request, where the model follows it best.
+    if now := project.now_text(project.card_data(session.cards, character), language):
+        sections.append(f"{prompt_text('turns.now', language)}\n\n{now}")
     if leaving:
         sections.append(prompt_rules("turn_leaving", language, name=name))
     elif entering:
         sections.append(prompt_rules("turn_entering", language, name=name))
     else:
-        sections.append(prompt_text("turns.write", language, name=name))
+        sections.append(f"{prompt_text('turns.answer', language)}\n{prompt_text('turns.write', language, name=name)}")
     if verbosity != "balanced":
         sections[-1] += " " + prompt_text(f"length.reminder.character.{verbosity}", language)
     return "\n\n".join(sections)

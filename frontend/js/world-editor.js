@@ -425,7 +425,8 @@ function setupWorldEditor({ onChanged, openImages }) {
   const emptyCharacter = () => ({
     name: "", intro: "", appearance: "", personality: "", strengths: "", weakness: "", speech: "",
     ambition: "", goals: [], fears: "", commitments: [],
-    public: { home: null, fame: [] }, relations: [], sections: [],
+    pending: [], mood: "", condition: "", news: [], tensions: [],
+    public: { home: null, fame: [] }, relations: [], sections: [], revision: null,
   });
 
   /** Save an NPC's card with some fields changed; the other NPCs' cards change only from the Relations tab. */
@@ -464,8 +465,11 @@ function setupWorldEditor({ onChanged, openImages }) {
       ambition: textarea(form.ambition, 2),
       fears: textarea(form.fears, 2),
     };
-    // One goal or commitment per line.
-    const lists = { goals: textarea(form.goals.join("\n"), 3), commitments: textarea(form.commitments.join("\n"), 3) };
+    // How the character is now: only a campaign's copy has it, and the app rewrites it at the end of each scene.
+    if (campaign) Object.assign(fields, { mood: textarea(form.mood, 1), condition: textarea(form.condition, 1) });
+    // One item per line.
+    const lists = Object.fromEntries(["goals", "commitments", ...(campaign ? ["pending", "news", "tensions"] : [])]
+      .map((key) => [key, textarea(form[key].join("\n"), 3)]));
     const sections = sectionList(form.sections);
     return formElement(() => {
       const values = Object.fromEntries(Object.entries(fields).map(([key, control]) => [key, control.value]));
@@ -487,12 +491,53 @@ function setupWorldEditor({ onChanged, openImages }) {
       node("legend", {}, t("card.inner_life")),
       node("p", { class: "notice" }, t("editor.inner_life_hint")),
       field(t("card.ambition"), fields.ambition, t("editor.ambition_hint")),
-      field(t("card.goals"), lists.goals, t("editor.goals_hint")),
+      campaign ? null : field(t("card.goals"), lists.goals, t("editor.goals_hint")),
       field(t("card.fears"), fields.fears),
-      field(t("card.commitments"), lists.commitments, t("editor.commitments_hint"))),
+      campaign ? field(t("card.tensions"), lists.tensions, t("editor.tensions_hint"))
+        : field(t("card.commitments"), lists.commitments, t("editor.commitments_hint"))),
+    campaign ? node("fieldset", { class: "editor-inner-life" },
+      node("legend", {}, t("card.now")),
+      node("p", { class: "notice" }, t("editor.now_hint")),
+      field(t("card.pending"), lists.pending, t("editor.lines_hint")),
+      field(t("card.goals"), lists.goals, t("editor.goals_hint")),
+      field(t("card.commitments"), lists.commitments, t("editor.commitments_hint")),
+      field(t("card.mood"), fields.mood),
+      field(t("card.condition"), fields.condition),
+      field(t("card.news"), lists.news, t("editor.lines_hint")),
+      id ? cardHistory(id) : null) : null,
     node("details", { class: "editor-notes", open: Boolean(form.sections.length) },
       node("summary", {}, t("editor.notes")), node("p", { class: "notice" }, t("editor.notes_hint")), sections.element),
     actions(submitButton(id ? t("common.save") : t("editor.create"))));
+  }
+
+  /** The latest changes of a campaign card, by the app or by hand; the most recent can be undone. */
+  function cardHistory(id) {
+    const list = node("ul", { class: "memory-list" });
+    const details = node("details", { class: "memory-group" }, node("summary", {}, t("editor.card_history")), list);
+    const path = `/api/campaigns/${encodeURIComponent(campaign.id)}/characters/${encodeURIComponent(id)}/card-history`;
+    const fill = (changes) => list.replaceChildren(...(changes.length ? changes.map((change) => {
+      const labels = { body: "editor.card_text", reputation: "card.public" };
+      const fields = change.fields.map((key) => t(labels[key] ?? `card.${key}`)).join(", ");
+      const when = change.story_date ? `${storyDateLabel(change.story_date)} · ` : "";
+      const undo = change.undoable ? node("button", { type: "button", class: "secondary" }, t("common.undo")) : null;
+      undo?.addEventListener("click", () => {
+        if (!leave()) return;
+        void work(t("editor.saving"), async () => {
+          fill(await api(`${path}/${encodeURIComponent(change.id)}/undo`, {}));
+          data = await api(worldPath());
+          changed = true;
+          render();
+        });
+      });
+      return node("li", { class: "memory-item" },
+        node("p", {}, `${when}${t(change.origin === "model" ? "editor.changed_by_app" : "editor.changed_by_hand")}: ${fields}`),
+        change.closed.length ? node("p", { class: "notice" }, change.closed.join("; ")) : null,
+        undo);
+    }) : [node("li", { class: "notice" }, t("editor.no_card_changes"))]));
+    details.addEventListener("toggle", () => {
+      if (details.open) void api(path).then(fill, () => fill([]));
+    }, { once: true });
+    return details;
   }
 
   // Knowledge
@@ -966,8 +1011,7 @@ function setupWorldEditor({ onChanged, openImages }) {
       summary ? node("p", { class: "notice" }, summary) : null,
       pending ? node("p", { class: "notice" }, t("memories.pending_in_scene", { count: pending })) : null,
       form ?? actions(addMemory, addProfile),
-      memorySection(t("common.who_now"), inForce.filter(({ person }) => person === null).map(section)),
-      memorySection(t("character.what_they_think"), inForce.filter(({ person }) => person !== null).map(section)),
+      memorySection(t("character.what_they_think"), inForce.map(section)),
       memorySection(t("character.key_memories"), approved.filter(({ pinned }) => pinned).map(item)),
       memorySection(t("character.memories"), approved.filter(({ pinned }) => !pinned).map(item)),
       approved.length ? null : node("p", { class: "notice" }, t("character.no_memories")),
@@ -1023,13 +1067,12 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   /** A profile section written by hand: a new version in force at once. */
   function profileForm(id, version) {
-    const person = input(version?.person, { maxlength: 80 });
+    const person = input(version?.person, { maxlength: 80, required: true });
     const bond = input(version?.bond, { maxlength: 40 });
     const text = textarea(version?.text, 5, { required: true, minlength: 20, maxlength: 1000 });
     return formElement(() => {
-      const who = person.value.trim() || null;
       changeMemories(id, () => api(memoriesPath(id, "profile/manual"), {
-        person: who, bond: who ? bond.value.trim() : "", text: text.value.trim(),
+        person: person.value.trim(), bond: bond.value.trim(), text: text.value.trim(),
       }));
     },
     node("h3", {}, t(version ? "memories.edit_profile" : "memories.add_to_profile")),

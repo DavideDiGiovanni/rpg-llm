@@ -21,6 +21,9 @@ WORLD_REPLY = {
     "characters": [], "locations": [],
 }
 
+NOW = {
+    "pending": [], "goals": [], "commitments": [], "mood": "", "condition": "", "news": [], "tensions": [], "closed": [],
+}
 
 def records(path):
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
@@ -71,7 +74,7 @@ def test_a_profile_review_joins_the_training_data(project, scene):
     )])
     save_archive(project, scene.cards, scene.character, archive)
     settings = settings_for(project, True)
-    provider = JsonProvider({"proposals": [{
+    provider = JsonProvider({"now": NOW, "proposals": [{
         "section": "relationship", "person": "Viandante", "bond": "", "text": "Lia si fida del viandante e vuole aiutarlo.",
         "memories": [1],
     }]})
@@ -111,7 +114,7 @@ def test_the_export_drops_a_dismissed_profile_proposal(project, scene):
     counts = export(project.root)
     assert (counts["used: profile"], counts["preference pairs"]) == (1, 1)
     example, = exported(project)
-    assert chosen(example) == {"proposals": []}
+    assert chosen(example) == {"now": NOW, "proposals": []}
     pair, = exported(project, "dpo.jsonl")
     assert "Lia si fida del viandante" in pair["rejected"]
 

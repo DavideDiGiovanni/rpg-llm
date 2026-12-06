@@ -65,6 +65,8 @@ def edit_text(archive: MemoryArchive, entry_id: Slug, edit: MemoryEdit) -> Memor
     if (entry.text, entry.source) != (edit.text, edit.source):
         entry.proposed_text = entry.proposed_text or entry.text
         entry.text, entry.source = edit.text, edit.source
+        # The short line was the model's for the former text.
+        entry.gist = None
         changed = True
     if edit.intensity is not None and edit.intensity != entry.intensity:
         entry.intensity = edit.intensity

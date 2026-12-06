@@ -169,7 +169,8 @@ def profile_reply(record: Record, reply: Record, reviews: Reviews) -> Record:
         if outcome["outcome"] == "accepted" and (review := kept(reviews, "profile", entry_id(outcome))):
             bond = {"bond": review.get("bond") or ""} if "bond" in item else {}
             chosen.append({**item, "text": review.get("text", item["text"]), **bond})
-    return {"proposals": chosen}
+    # «Now» is applied without a review: the model's own is kept as it is.
+    return {**({"now": reply["now"]} if "now" in reply else {}), "proposals": chosen}
 
 
 def aliases_reply(record: Record, reply: Record, reviews: Reviews) -> Record:

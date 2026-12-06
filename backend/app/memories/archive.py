@@ -126,13 +126,14 @@ def archive_markdown(
 
 
 def current_profile(archive: MemoryArchive) -> list[ProfileVersion]:
-    """The version in force for each section: who the NPC is now first, then people by name.
+    """The relationship in force with each person, by name.
 
-    A relationship without a bond keeps the bond of its previous approved version.
+    A relationship without a bond keeps the bond of its previous approved version. The «who they are now» sections
+    of older archives are left out: the campaign's card says it.
     """
     current: dict[str | None, ProfileVersion] = {}
     for version in archive.profile:
-        if version.status != "approved":
+        if version.status != "approved" or version.person is None:
             continue
         previous = current.get(version.person)
         if not version.bond and previous is not None and previous.bond:
@@ -181,9 +182,6 @@ def memory_markdown(
     lines = [text("memories.heading")]
     if any(item.voice == "first" for item in [*profile, *entries]):
         lines += ["", text("memories.first_person")]
-    now = [version for version in profile if version.person is None]
-    if now:
-        lines += ["", text("memories.now"), "", now[0].text]
     people = [version for version in profile if version.person is not None]
     if people:
         lines += ["", text("memories.relationships")]

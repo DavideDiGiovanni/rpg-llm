@@ -18,7 +18,15 @@ from app.memories.checks import (
     names_itself,
     repeats_known,
 )
-from app.memories.models import MemoryEntry, MemoryEvidence, MemoryState, RecalledMemory, Recollection, memory_id
+from app.memories.models import (
+    GIST_LENGTH,
+    MemoryEntry,
+    MemoryEvidence,
+    MemoryState,
+    RecalledMemory,
+    Recollection,
+    memory_id,
+)
 from app.scenes.context import cut_points
 from app.scenes.transcript import (
     STORED_QUOTE_LENGTH,
@@ -69,6 +77,12 @@ def shortener(shortened: set[str]) -> Callable[[Any], Any]:
     return shorten
 
 
+def short_line(gist: str) -> str | None:
+    if not gist:
+        return None
+    return gist if len(gist) <= GIST_LENGTH else cut_to_length(gist, GIST_LENGTH)
+
+
 def recalled_entry(
     memory: RecalledMemory, session: Session, index: int, language: Language, npc: str = "", shortened: bool = False,
 ) -> MemoryEntry:
@@ -84,7 +98,7 @@ def recalled_entry(
     excerpt = content.strip()[:STORED_QUOTE_LENGTH]
     return MemoryEntry(
         id=memory_id(memory.memory), text=memory.memory, source=prompt_text("memory.lived", language),
-        intensity=memory.intensity,
+        intensity=memory.intensity, gist=short_line(memory.gist),
         evidence=[MemoryEvidence(message_number=index + 1, quote=excerpt)] if len(excerpt) >= 8 else [],
         session=session.id, message_numbers=[index + 1], story_date=session.date_at(index + 1),
         flagged_by=next((check for check, failed in checks if failed), None), voice="first",

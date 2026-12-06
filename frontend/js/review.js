@@ -139,12 +139,14 @@ async function pendingNpcProposals(scene, character) {
       group,
       kind: "profile",
       path: memories(`profile/${encodeURIComponent(version.id)}`),
-      title: t("review.profile", { person: version.person ?? t("common.who_now") }),
+      title: version.section === "relationship"
+        ? t("review.profile", { person: version.person ?? t("common.who_now") })
+        : t("review.card_change", { section: t(`card.${version.section}`) }),
       text: version.text,
       edited: Boolean(version.proposed_text),
       editor: { min: 20, max: 1000 },
       relationship: version.person === null ? null : { bond: version.bond ?? "", before: version.bond_before ?? "" },
-      previous: profileInForce.get(version.person)?.text,
+      previous: version.section === "relationship" ? profileInForce.get(version.person)?.text : version.text_before,
       extra: citedMemories(version.memories.map((id) => memoryTexts.get(id)).filter(Boolean)),
     })),
   ];

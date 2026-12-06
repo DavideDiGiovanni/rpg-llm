@@ -14,6 +14,8 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
 - Scegli al più max_actions azioni in tutto, per i personaggi a cui il tempo trascorso cambia qualcosa:
   gli altri non compaiono. Un personaggio ha al più un'azione, due solo se il tempo trascorso è lungo.
 - Fai agire soltanto i personaggi elencati in characters.
+- dismissed_actions, quando c'è, elenca azioni proposte prima e scartate dal giocatore: non sono avvenute. Non
+  riproporle e non farvi riferimento nelle altre azioni, nemmeno come cosa saputa o detta da qualcuno.
 - player_note, quando c'è, dice che cosa è successo nel frattempo: è un fatto della storia, con
   le conseguenze che merita. Ogni personaggio toccato dal fatto, per ruolo, luogo, interessi o legami,
   reagisce in proporzione alla sua portata: un fatto grave, come una rivolta o una guerra, cambia i piani
@@ -23,6 +25,9 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
   rimasta aperta nella scena, negli eventi recenti o nella sua situazione: una risposta attesa, un incarico,
   un sospetto, una promessa, un debito. Un gesto di routine o di contorno, che non cambia nulla per il
   seguito, non è un'azione: in quel caso il personaggio non compare.
+- Le debolezze della scheda agiscono anche fuori scena, come tendenze: chi non sa tenere un segreto finisce per
+  lasciarselo sfuggire con qualcuno, chi è avido cede a un guadagno facile. Gli impegni, gli obiettivi e le
+  richieste in attesa nella sezione Adesso della scheda sono le questioni aperte del personaggio.
 - Ogni azione è coerente con la situazione del personaggio, con gli eventi recenti, con il tempo trascorso
   e con le altre azioni: due personaggi che agiscono insieme lo fanno nello stesso luogo e allo stesso
   modo nei due racconti. Le conseguenze sono proporzionate al tempo trascorso: evita morti, fughe

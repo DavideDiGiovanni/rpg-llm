@@ -8,6 +8,7 @@ named by location id and people by card id. The body after it, from the `#` titl
 
 import re
 from dataclasses import dataclass, field
+from threading import RLock
 from typing import Annotated, Literal
 
 import yaml
@@ -21,6 +22,8 @@ from app.i18n import CATALOGS, translate
 FIRST_HEADING = re.compile(r"^#[ \t]+([^\n]+)\n?", re.MULTILINE)
 SECTION_HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 FRONT_MATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)^---[ \t]*$\n?", re.DOTALL | re.MULTILINE)
+# Guards every write of a card: the World window's saves and the app's own updates of a campaign's cards.
+CARD_LOCK = RLock()
 # The place of what is said everywhere.
 EVERYWHERE = "everywhere"
 
@@ -70,10 +73,23 @@ class CardData(BaseModel):
     fears: Text = ""
     commitments: list[Text] = Field(default_factory=list)
     relations: list[Relation] = Field(default_factory=list)
+    # How the character is now, kept only on a campaign's copy and rewritten by the app at the end of each scene,
+    # with goals and commitments: lasting mood, passing wounds and tiredness, what others asked and still waits for
+    # an answer, what the character learned lately.
+    mood: Text = ""
+    condition: Text = ""
+    pending: list[Text] = Field(default_factory=list)
+    news: list[Text] = Field(default_factory=list)
+    # Where recent memories pull against the character's nature; they fade unless more memories confirm them.
+    tensions: list[Text] = Field(default_factory=list)
 
     @property
     def inner_life(self) -> bool:
         return bool(self.ambition or self.goals or self.fears or self.commitments)
+
+    @property
+    def state(self) -> bool:
+        return bool(self.mood or self.condition or self.pending or self.news or self.tensions)
 
 
 @dataclass(frozen=True)

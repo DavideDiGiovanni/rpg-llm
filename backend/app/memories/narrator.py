@@ -16,6 +16,8 @@ from app.world.aliases import campaign_people, read_aliases
 
 
 logger = logging.getLogger(__name__)
+# Story days within which a memory enters whole even when it is not about the scene.
+RECENT_DAYS = 7
 ContextItem = ProfileVersion | MemoryEntry | str
 
 
@@ -28,15 +30,31 @@ class CharacterContext:
     focus: SceneFocus
     language: Language
     today: StoryDate | None = None
+    # The ids of the memories whose detail has faded: only their short line is left.
+    faded: frozenset[str] = frozenset()
 
     def rank(self, item: ContextItem) -> int:
-        if isinstance(item, str) or (isinstance(item, ProfileVersion) and item.person is None):
+        if isinstance(item, str):
             return 0
         if isinstance(item, ProfileVersion):
             return 1 if self.focus.mentions(item.person) else 3
         if item.pinned:
             return 1
-        return 2 if self.focus.mentions(item.text) else 4
+        if item.id in self.faded:
+            return 5
+        if self.focus.mentions(item.text):
+            return 2
+        # The line of an indelible memory comes before the others; off-screen ones carry that intensity by default.
+        return 3 if item.intensity == "indelible" and item.origin != "offscreen" else 4
+
+    def detailed(self, entry: MemoryEntry) -> bool:
+        """Whether a memory enters whole: pinned, about the scene or recent; the others enter as their short line."""
+        if entry.id in self.faded:
+            return False
+        recent = self.today is not None and entry.story_date is not None and (
+            self.today.ordinal - entry.story_date.ordinal <= RECENT_DAYS
+        )
+        return entry.pinned or recent or self.focus.mentions(entry.text)
 
     def candidates(self) -> list[ContextItem]:
         items: list[ContextItem] = [*self.profile, *reversed(self.memories)]
@@ -46,9 +64,13 @@ class CharacterContext:
         ids = {item.id for item in items if not isinstance(item, str)}
         sections = []
         if ids:
+            entries = [
+                entry if self.detailed(entry) else entry.model_copy(update={"text": entry.line})
+                for entry in self.memories if entry.id in ids
+            ]
             sections.append(memory_markdown(
-                self.name, [version for version in self.profile if version.id in ids],
-                [entry for entry in self.memories if entry.id in ids], self.language, self.today,
+                self.name, [version for version in self.profile if version.id in ids], entries, self.language,
+                self.today,
             ))
         if self.notes and self.notes in items:
             sections.append(f"{prompt_text('memories.notes', self.language, npc=self.name)}\n\n{self.notes}")
@@ -91,14 +113,16 @@ def memory_selection(
         except (OSError, ProjectDataError) as error:
             logger.warning("Could not load memories for %s in scene %s. %s", character, session.id, error)
             continue
+        # A faded memory keeps its short line, when it has one.
         remembered = [
             entry for entry in archive.entries
-            if entry.status == "approved" and not faded(entry, session.date) and entry.id not in exclude
+            if entry.status == "approved" and entry.id not in exclude and (entry.gist or not faded(entry, session.date))
         ]
         profile = [version for version in current_profile(archive) if version.id not in exclude]
         contexts.append(CharacterContext(
             npc, profile, remembered, notes,
             scene_focus(project, session, location, npc, character, people=people), language, session.date,
+            frozenset(entry.id for entry in remembered if faded(entry, session.date)),
         ))
 
     candidates = [sorted(context.candidates(), key=context.rank) for context in contexts]

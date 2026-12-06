@@ -29,6 +29,7 @@ from app.core.tasks import campaign_change, whole_campaign
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
+from app.memories.profiles import update_after_offscreen
 from app.scenes.prompting import adapt_opening
 from app.world.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, apply_offscreen
 from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, WORLD_STATE_PAGE
@@ -223,13 +224,26 @@ def campaigns_router(
                 prune_autosaves(project, campaign)
             return SceneTime(session=session, campaign=arrived, next_session=next_session)
 
+    def after_offscreen(session_id: Slug, advance: TimeProgress, arrived: Campaign) -> None:
+        """The characters who acted in the meantime update how they are now, with the memories of their actions."""
+        if not advance.actions:
+            return
+        session = project.read(session_id).model_copy(update={"date": arrived.date})
+        actors = action_actors(project, session)
+        acted = dict.fromkeys(slug for action in advance.actions if (slug := actors.get(action.who.casefold())))
+        update_after_offscreen(project, read_settings(), provider_factory, session, acted)
+
     @router.post("/api/sessions/{session_id}/end")
     def end_scene(session_id: Slug, advance: EndSceneProgress) -> SceneTime:
-        return move_time(session_id, advance, ending=True, next_scene=advance.next_scene)
+        result = move_time(session_id, advance, ending=True, next_scene=advance.next_scene)
+        after_offscreen(session_id, advance, result.campaign)
+        return result
 
     @router.post("/api/sessions/{session_id}/time")
     def pass_time(session_id: Slug, skip: TimeProgress) -> SceneTime:
-        return move_time(session_id, skip)
+        result = move_time(session_id, skip)
+        after_offscreen(session_id, skip, result.campaign)
+        return result
 
     @router.post("/api/campaigns", status_code=status.HTTP_201_CREATED)
     def start_campaign(request: CampaignRequest) -> Campaign:

@@ -13,6 +13,9 @@ for example "Lia asked the commander for two days of rest".
 - Choose at most max_actions actions in all, for the characters whom the time passed changes something for:
   the others do not appear. A character has at most one action, two only if the time passed is long.
 - Only the characters listed in characters act.
+- dismissed_actions, when present, lists actions proposed earlier and dismissed by the player: they did not happen.
+  Do not propose them again and do not refer to them in the other actions, not even as something someone learned or
+  said.
 - player_note, when present, says what happened in the meantime: it is a fact of the story, with the
   consequences it deserves. Every character touched by the fact, through role, place, interests or ties,
   reacts in proportion to its scale: a serious fact, such as a revolt or a war, changes the plans
@@ -21,6 +24,9 @@ for example "Lia asked the commander for two days of rest".
   scene, in the recent events or in their situation: an awaited answer, a task, a suspicion, a promise, a debt.
   A routine or incidental gesture, which changes nothing for what follows, is not an action: in that case the
   character does not appear.
+- The weaknesses of the card act off screen too, as tendencies: who cannot keep a secret ends up letting it slip
+  to someone, the greedy give in to easy gain. The commitments, goals and requests awaiting an answer in the Now
+  section of the card are the character's open matters.
 - Each action is consistent with the character's situation, with the recent events, with the time passed and
   with the other actions: two characters acting together do so in the same place and in the same way in both
   accounts. The consequences are proportionate to the time passed: avoid deaths, final escapes and drastic

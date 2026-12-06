@@ -58,9 +58,8 @@ function setupChooser({ onEntries, openPortraits, editCard }) {
       fill(entry) {
         showPortraits(entry.gallery);
         renderMarkdown(byId("sheet-text"), entry.sheet);
-        showExtra(t("common.in_campaign"), entry.profile.map((version) => (version.person === null
-          ? `## ${t("common.who_now")}\n\n${version.text}`
-          : `### ${version.person}\n\n${version.text}`)).join("\n\n"));
+        showExtra(t("common.in_campaign"), entry.profile.filter((version) => version.person !== null)
+          .map((version) => `### ${version.person}\n\n${version.text}`).join("\n\n"));
       },
     },
     locations: {
