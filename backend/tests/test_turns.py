@@ -20,6 +20,7 @@ from app.scenes.routes import (
     Regeneration,
     ReplyEdit,
     SceneCharacters,
+    SceneDirectionChange,
     SceneExit,
     TurnMessage,
     TurnMove,
@@ -923,3 +924,22 @@ def test_a_scene_exports_as_a_transcript_to_read(project, turns_scene, berto):
     assert text.startswith("# Valdombra\n") and "**Narratore**" in text and "**Lia**\n\n«Chi va là?»" in text
     assert "Berto" in text.splitlines()[2]
     assert not any(message.content in text for message in project.read(turns_scene.id).messages if message.turn_request)
+
+
+def test_the_scene_direction_reaches_every_turn_until_cleared(project, turns_scene):
+    set_direction = routes(project)["/api/sessions/{session_id}/direction"]
+    scene = set_direction(turns_scene.id, SceneDirectionChange(expected_message_count=1, direction="Si parla solo di lavoro."))
+    players = Players("*Il fuoco crepita.*", "«Il ferro è pronto.»", "*Piove.*")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+
+    scene = Session.model_validate(drain(play(scene.id, TurnPlay(expected_message_count=1)))[-1]["session"])
+    scene = Session.model_validate(drain(play(scene.id, TurnPlay(
+        expected_message_count=len(scene.messages), direction="Lia sorride.",
+    )))[-1]["session"])
+
+    narrator_request, lia_request = (request[-1]["content"] for request in players.requests)
+    assert "Si parla solo di lavoro." in narrator_request
+    assert lia_request.index("Si parla solo di lavoro.") < lia_request.index("Lia sorride.")
+
+    scene = set_direction(scene.id, SceneDirectionChange(expected_message_count=len(scene.messages)))
+    assert scene.scene_direction == ""

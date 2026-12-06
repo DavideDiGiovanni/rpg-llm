@@ -59,6 +59,11 @@ regenerate.direction: |-
   Scrivi la risposta seguendo questa indicazione di regia: {direction}
   La regia ha la precedenza sui tuoi obiettivi, sui tuoi ricordi e sugli argomenti in corso: fai ciò che chiede in questa risposta, nel modo e con la voce di chi interpreti, anche se di solito si comporterebbe diversamente.
 
+scene.direction: |-
+  # Regia della scena
+  Il giocatore chiede questo per tutta la scena: {direction}
+  Seguila anche in questo turno, nel modo e con la voce di chi interpreti; ha la precedenza sui tuoi obiettivi e sugli argomenti in corso.
+
 # Scenes in turns
 turns.heading: "# Scena a turni"
 turns.cast: "Non far parlare né agire {names}: dici soltanto ciò che si percepisce di loro e gli esiti dei loro tentativi."

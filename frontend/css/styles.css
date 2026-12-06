@@ -1434,7 +1434,7 @@ select {
 }
 
 .composer form, .composer .turn-panel, .composer .error, .composer .progress,
-.composer .scene-context {
+.composer .scene-context, .composer .direction-note {
   max-width: var(--reading-width);
   margin-inline: auto;
 }

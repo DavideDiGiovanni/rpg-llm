@@ -154,6 +154,7 @@
           </div>
           <div class="scene-actions">
             <button class="secondary" id="pass-time" type="button" hidden data-i18n="scene.pass_time"></button>
+            <button class="secondary" id="open-scene-direction" type="button" aria-haspopup="dialog" hidden data-i18n="scene.direction"></button>
             <button class="secondary" id="end-scene" type="button" hidden data-i18n="scene.end_scene"></button>
             <button class="secondary" id="remove-scene" type="button" hidden data-i18n="scene.remove"></button>
             <button class="secondary" id="export-scene" type="button" hidden data-i18n="scene.export"></button>
@@ -198,6 +199,7 @@
         <p class="error" id="error" role="alert" hidden></p>
         <p class="progress" id="progress" role="status"></p>
         <p class="notice" id="closed-notice" hidden data-i18n="stage.closed_notice"></p>
+        <p class="direction-note" id="scene-direction-note" hidden></p>
         <div class="turn-panel" id="turn-panel" hidden>
           <p class="turn-panel-who" id="turn-panel-who" role="status"></p>
           <p class="notice" id="turn-everyone-left" hidden data-i18n="turns.everyone_left"></p>
@@ -1019,6 +1021,23 @@
         <div class="modal-actions">
           <button class="primary" id="name-confirm" type="submit" value="confirm"></button>
           <button class="secondary" type="submit" value="cancel" formnovalidate data-i18n="common.cancel"></button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="modal name-dialog" id="scene-direction-dialog" aria-labelledby="scene-direction-title">
+    <header class="modal-header">
+      <h2 id="scene-direction-title" data-i18n="scene.direction"></h2>
+    </header>
+    <div class="modal-content">
+      <form class="campaign-form" method="dialog">
+        <label for="scene-direction-field" data-i18n="scene.direction_hint"></label>
+        <textarea id="scene-direction-field" rows="3" maxlength="1200" data-i18n-placeholder="scene.direction_placeholder"></textarea>
+        <div class="modal-actions">
+          <button class="primary" type="submit" value="save" data-i18n="common.save"></button>
+          <button class="secondary" type="submit" value="clear" data-i18n="scene.direction_clear"></button>
+          <button class="secondary" type="submit" value="cancel" data-i18n="common.cancel"></button>
         </div>
       </form>
     </div>

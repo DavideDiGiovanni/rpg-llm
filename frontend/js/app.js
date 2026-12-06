@@ -265,6 +265,7 @@ function updateControls() {
   byId("end-scene").disabled = busy();
   byId("remove-scene").disabled = busy();
   byId("export-scene").disabled = busy();
+  byId("open-scene-direction").disabled = busy();
   byId("pass-time").disabled = busy();
   // Time passes between scenes only: an open one moves it with End scene.
   byId("pass-time").hidden = !selectedCampaign() || hasOpenScene(state.sessions, campaignField.value);
@@ -984,6 +985,10 @@ function renderScene(visibleMessages = state.scene.messages) {
   byId("end-scene").hidden = scene.closed;
   byId("remove-scene").hidden = scene.closed;
   byId("export-scene").hidden = !scene.messages.length;
+  byId("open-scene-direction").hidden = scene.closed;
+  const directionNote = byId("scene-direction-note");
+  directionNote.hidden = scene.closed || !scene.scene_direction;
+  directionNote.textContent = scene.scene_direction ? t("scene.direction_note", { text: scene.scene_direction }) : "";
   byId("empty-message").textContent = t(scene.closed ? "stage.scene_closed"
     : scene.played === NARRATOR_SEAT ? "stage.write_opening" : "stage.scene_ready");
   renderOpeningNotes(scene);
@@ -1119,7 +1124,8 @@ function closeScene() {
   contextRequest?.abort();
   characterNotesRequest?.abort();
   renderStageTitle();
-  for (const id of ["scene-meta", "end-scene", "remove-scene", "export-scene", "messages", "turn", "turn-panel",
+  for (const id of ["scene-meta", "open-scene-direction", "scene-direction-note", "end-scene", "remove-scene",
+    "export-scene", "messages", "turn", "turn-panel",
     "turn-portrait", "closed-notice", "scene-context", "character-sidebar"]) {
     byId(id).hidden = true;
   }
@@ -1699,6 +1705,26 @@ byId("end-scene").addEventListener("click", () => {
     updateCampaign(campaign);
     if (current.updated_at !== scene.updated_at) showScene(current, { collapseTools: false });
     if (!current.closed) openEndScene(current);
+  });
+});
+const sceneDirectionDialog = byId("scene-direction-dialog");
+byId("open-scene-direction").addEventListener("click", () => {
+  const scene = state.scene;
+  if (!scene || scene.closed || busy()) return;
+  byId("scene-direction-field").value = scene.scene_direction;
+  sceneDirectionDialog.returnValue = "";
+  sceneDirectionDialog.showModal();
+});
+sceneDirectionDialog.addEventListener("close", () => {
+  const scene = state.scene;
+  const action = sceneDirectionDialog.returnValue;
+  if (!scene || (action !== "save" && action !== "clear")) return;
+  const direction = action === "save" ? byId("scene-direction-field").value.trim() : "";
+  void perform("", async () => {
+    const updated = await api(`/api/sessions/${encodeURIComponent(scene.id)}/direction`, {
+      expected_message_count: scene.messages.length, direction,
+    }, "PUT");
+    showScene(updated, { collapseTools: false });
   });
 });
 byId("export-scene").addEventListener("click", () => {

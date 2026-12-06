@@ -89,6 +89,7 @@ class TimeAdvance(BaseModel):
 
 
 TimeNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1200)]
+SceneDirection = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1200)]
 
 
 class TimeSkip(TimeAdvance):
@@ -315,8 +316,10 @@ class Session(SessionSummary):
     # In a scene in turns, the order of a round, which lasts across rounds, and the position of whoever plays now.
     turn_order: list[str] | None = None
     turn_index: Annotated[int, Field(ge=0)] = 0
-    # With the narrator played: the material for the opening they write.
+    # The material of the opening: for the narrator played to write it, for the narrator's model to adapt it again.
     opening_notes: OpeningNotes | None = None
+    # The player's direction for the whole scene, given to every turn of the narrator and of the characters.
+    scene_direction: SceneDirection = ""
 
     def add_character(self, character: Slug, start: MessageIndex, *, after_current: bool = False) -> None:
         """Bring an NPC into the scene, or back into it after an exit.

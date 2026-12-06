@@ -59,6 +59,11 @@ regenerate.direction: |-
   Write the reply following this stage direction: {direction}
   The direction takes precedence over your goals, your memories and the topics under way: do what it asks in this reply, in the manner and voice of whoever you play, even if they would usually act otherwise.
 
+scene.direction: |-
+  # Direction for the whole scene
+  The player asks this of the whole scene: {direction}
+  Follow it in this turn too, in the manner and voice of whoever you play; it takes precedence over your goals and the topics under way.
+
 # Scenes in turns
 turns.heading: "# Scene in turns"
 turns.cast: "Do not have {names} speak or act: say only what can be perceived of them and the outcomes of their attempts."

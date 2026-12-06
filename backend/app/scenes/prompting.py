@@ -68,7 +68,7 @@ def scene_prompt(
 def adapt_opening(
     project: Project, read_settings: Callable[[], Settings],
     provider_factory: Callable[[GameProfile], ChatProvider],
-    session: Session, opening: str, actions: Sequence[BaseModel] = (), direction: str = "",
+    session: Session, opening: str, actions: Sequence[BaseModel] = (), direction: str = "", scene_direction: str = "",
 ) -> str:
     """The narrator's opening of the scene, adapted from the location's opening and the off-screen actions."""
     settings = read_settings()
@@ -81,6 +81,8 @@ def adapt_opening(
     first_action = text("opening.first_action_turns")
     task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language, first_action=first_action)}"
     request = text("opening.request", location=location, opening=opening)
+    if scene_direction:
+        request += "\n\n" + text("scene.direction", direction=scene_direction)
     if direction:
         request += "\n\n" + text("regenerate.direction", direction=direction)
     messages: list[ChatMessage] = [

@@ -16,6 +16,7 @@ from app.core.models import (
     Message,
     MessageIndex,
     PlayedSeat,
+    SceneDirection,
     SceneSelection,
     Session,
     SessionSummary,
@@ -136,6 +137,11 @@ class TurnPlay(BaseModel):
         if len(set(self.character_intros)) != len(self.character_intros):
             raise ValueError("Ogni PNG può comparire una sola volta.")
         return self
+
+
+class SceneDirectionChange(BaseModel):
+    expected_message_count: MessageCount
+    direction: SceneDirection = ""
 
 
 class TurnMove(BaseModel):
@@ -329,9 +335,13 @@ def scenes_router(
                     content += "\n\n" + reminder
                 else:
                     system += "\n\n" + reminder
-            if direction:
-                # Small models follow a direction only when it closes the last message.
-                content = "\n\n".join(part for part in (content, text("regenerate.direction", direction=direction)) if part)
+            # Small models follow a direction only when it closes the last message; the turn's own comes last.
+            directions = [
+                *([text("scene.direction", direction=history.scene_direction)]
+                  if history.scene_direction and not turn.out_of_game else []),
+                *([text("regenerate.direction", direction=direction)] if direction else []),
+            ]
+            content = "\n\n".join(part for part in (content, *directions) if part)
             if needs_compaction(system, history, content, settings, authors, present_from):
                 consolidate_scene(project, provider_factory, session_id, settings, len(history.messages))
             summary_log = partial(record_summary, project, session_id) if settings.memory_data_collection else None
@@ -523,6 +533,16 @@ def scenes_router(
             entering=entering,
         )
 
+    @router.put("/api/sessions/{session_id}/direction")
+    def set_scene_direction(session_id: Slug, request: SceneDirectionChange) -> Session:
+        """Set or clear the direction that every following turn of the scene receives."""
+        with scene_turn(session_id):
+            session = open_session(session_id, request.expected_message_count)
+            session.scene_direction = request.direction
+            session.updated_at = datetime.now(UTC)
+            project.save(session)
+            return session
+
     @router.post("/api/sessions/{session_id}/opening/regenerate")
     def regenerate_opening(session_id: Slug, request: Regeneration) -> Session:
         """A new version of the narrator's opening, alone in the scene, from what the first one adapted."""
@@ -535,6 +555,7 @@ def scenes_router(
             direction = request.direction or ""
             add_variant(opening, adapt_opening(
                 project, read_settings, provider_factory, session, notes.location, notes.actions, direction=direction,
+                scene_direction=session.scene_direction,
             ), direction)
             session.updated_at = datetime.now(UTC)
             project.save(session)
