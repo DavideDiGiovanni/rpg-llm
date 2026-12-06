@@ -527,6 +527,7 @@ MESSAGES = {
     "review.flagged": "A check would have discarded it: {check}",
     "review.warning": "To check: {check}",
     "review.check.second_person": "second person",
+    "review.check.third_person": "speaks of itself in the third person",
     "review.check.narrator_source": "source naming the narrator",
     "review.check.copied_words": "words copied from the narration",
     "review.check.not_known": "the quote says the NPC does not know",

@@ -527,6 +527,7 @@ MESSAGES = {
     "review.flagged": "Un controllo l'avrebbe scartata: {check}",
     "review.warning": "Da controllare: {check}",
     "review.check.second_person": "seconda persona",
+    "review.check.third_person": "parla di sé in terza persona",
     "review.check.narrator_source": "fonte che nomina il narratore",
     "review.check.copied_words": "parole ricopiate dalla narrazione",
     "review.check.not_known": "la citazione dice che il PNG non sa",

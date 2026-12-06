@@ -3,8 +3,8 @@ import json
 import pytest
 
 from app.llm.provider import ChatResult, Settings
-from app.memories.archive import memory_markdown
-from app.memories.models import MemoryEntry, Recollection, memory_id
+from app.memories.archive import memory_markdown, save_archive
+from app.memories.models import MemoryArchive, MemoryEntry, Recollection, memory_id
 from app.memories.recall import RECALL_SCHEMA
 from app.memories.routes import memories_router
 from app.training.collection import training_dir
@@ -114,3 +114,26 @@ def test_a_recollection_keeps_the_six_most_intense_memories_without_telling_the_
 
     assert [memory.message for memory in recollection.memories] == [1, 2, 3, 4, 6, 8]
     assert "maxItems" not in json.dumps(RECALL_SCHEMA)
+
+
+def test_copies_of_memories_already_held_are_dropped_and_the_third_person_is_flagged(project, make_scene):
+    scene = make_scene(TURNS)
+    held = MemoryEntry(
+        id="held", text="Alla locanda ho visto della polvere bianca impigliata in uno spago sotto la porta di cucina.",
+        source="vissuto in prima persona", intensity="strong", evidence=[], session="earlier", message_numbers=[2],
+        status="approved", voice="first",
+    )
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[held]))
+    advice = "Il viandante mi ha chiesto un consiglio e gli ho indicato il sentiero lungo il canale."
+    provider = RecallProvider([
+        recalled("Alla locanda avevo visto della polvere bianca impigliata in uno spago sotto la porta di cucina.", 1),
+        recalled(advice, 3),
+        recalled("Il viandante mi aveva chiesto un consiglio e gli avevo indicato il sentiero lungo il canale.", 3),
+        recalled("Lia è tornata al banco sorridendo.", 5, "light"),
+    ])
+
+    result = analyze(project, provider)(scene.id)
+
+    proposed = {entry.text: entry.flagged_by for entry in result.entries if entry.session == scene.id}
+    assert proposed == {advice: None, "Lia è tornata al banco sorridendo.": "third_person"}
+    assert result.rejected_proposals == 2

@@ -10,7 +10,7 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile
 from app.llm.structured import generate_with_output_retry, json_request, parse_reply
 from app.llm.tokens import estimate_tokens
 from app.memories.batches import MEMORY_CARRY_MESSAGES, RECENT_MEMORY_LIMIT, BatchResult, MemoryLog
-from app.memories.checks import SECOND_PERSON
+from app.memories.checks import SECOND_PERSON, names_itself, repeats_known
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryState, RecalledMemory, Recollection, memory_id
 from app.scenes.context import cut_points
 from app.scenes.transcript import (
@@ -49,12 +49,13 @@ def recall_messages(
 
 
 def recalled_entry(
-    memory: RecalledMemory, session: Session, index: int, language: Language,
+    memory: RecalledMemory, session: Session, index: int, language: Language, npc: str = "",
 ) -> MemoryEntry:
     """The pending memory of a recollection; the heuristic checks only flag it, as warnings for the review."""
     content = session.messages[index].content
     checks = [
         ("second_person", SECOND_PERSON.search(memory.memory)),
+        ("third_person", bool(npc) and names_itself(memory.memory, npc)),
         ("copied_words", copies_words(memory.memory, content)),
     ]
     excerpt = content.strip()[:STORED_QUOTE_LENGTH]
@@ -70,9 +71,13 @@ def recalled_entry(
 def recall_batch(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider], session: Session,
     messages: list[ChatMessage], start: int, end: int, carry: int, known_ids: set[str], log: MemoryLog,
-    *, language: Language,
+    *, language: Language, npc: str = "", known_texts: list[str] | None = None,
 ) -> BatchResult:
-    """Ask the NPC to recall the messages, keeping each memory whose message lies within them."""
+    """Ask the NPC to recall the messages, keeping each memory whose message lies within them.
+
+    A memory that mostly repeats one the NPC already holds, or one proposed earlier in this recollection, is dropped.
+    """
+    known_texts = list(known_texts or [])
     numbers = story_message_numbers(session, start, end)
     if not numbers:
         return BatchResult(end=end, additions=[], rejected=0)
@@ -91,11 +96,16 @@ def recall_batch(
                 rejected += 1
                 outcomes.append({**outcome, "outcome": "rejected", "check": "message_range"})
                 continue
-            entry = recalled_entry(memory, session, index, language)
+            entry = recalled_entry(memory, session, index, language, npc)
             if entry.id in known_ids:
                 outcomes.append({**outcome, "outcome": "known"})
                 continue
+            if repeats_known(entry.text, known_texts):
+                rejected += 1
+                outcomes.append({**outcome, "outcome": "rejected", "check": "known_similar"})
+                continue
             known_ids.add(entry.id)
+            known_texts.append(entry.text)
             additions.append(entry)
             outcomes.append({**outcome, **({"outcome": "flagged", "check": entry.flagged_by} if entry.flagged_by
                                            else {"outcome": "accepted"})})
@@ -133,7 +143,9 @@ def recall(
         known = known_entries + additions
         result = recall_batch(
             profile, provider_factory, session, request(known, first, last, carry_from(first)), first, last,
-            carry_from(first), known_ids, log, language=language, )
+            carry_from(first), known_ids, log, language=language, npc=npc,
+            known_texts=[entry.text for entry in known],
+        )
         additions.extend(result.additions)
         return result
 
