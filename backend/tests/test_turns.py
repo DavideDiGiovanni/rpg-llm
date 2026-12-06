@@ -773,6 +773,9 @@ def test_each_turn_is_logged_with_the_size_of_its_prompt(project, turns_scene):
     record = json.loads((project.root / ".local" / "logs" / "turns.jsonl").read_text(encoding="utf-8"))
     assert (record["session"], record["seat"]) == (turns_scene.id, "lia")
     assert set(record["estimated"]) == {"rules", "memories", "turn", "transcript"} and record["seconds"] >= 0
+    prompt = (project.root / record["prompt"]).read_text(encoding="utf-8")
+    assert prompt.startswith("# lia · ") and "## 1. system" in prompt
+    assert "Il tuo turno: sei Lia" in prompt and prompt.rstrip().endswith("«Chi va là?»\n~~~~~")
 
 
 def test_the_narrator_played_keeps_its_seat_when_passing(project, narrator_scene, berto):

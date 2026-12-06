@@ -31,7 +31,7 @@ from app.i18n import AppError, translate
 from app.llm.provider import ChatProvider, GameProfile, Settings, stream_chat
 from app.llm.settings_api import interface_language
 from app.llm.tokens import estimate_tokens, text_tokens
-from app.llm.turn_log import append_turn_log
+from app.llm.turn_log import append_turn_log, write_turn_prompt
 from app.memories.archive import read_memories
 from app.scenes.context import (
     ContextUsage,
@@ -370,11 +370,13 @@ def scenes_router(
                 finish(session, text)
             session.compaction = prepared.compaction
             record_prompt_usage(session, prepared, settings, prompt_tokens)
-            append_turn_log(project, {
+            record = {
                 "time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id, "seat": author or NARRATOR_SEAT,
                 "model": settings.game.model, "seconds": round(monotonic() - started, 1), "estimated": parts,
                 "prompt_tokens": prompt_tokens, "reply_tokens": text_tokens(text),
-            })
+            }
+            prompt = write_turn_prompt(project, record, prepared.messages, text)
+            append_turn_log(project, {**record, "prompt": prompt.relative_to(project.root).as_posix()})
             session.updated_at = datetime.now(UTC)
             project.save(session)
             return session
