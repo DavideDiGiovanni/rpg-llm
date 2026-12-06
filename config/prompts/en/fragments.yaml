@@ -108,6 +108,7 @@ turns.people: "Your people, absent: {people}."
 turns.hearsay: |-
   ## What you have heard
   Things you learned from others some time ago about whoever or whatever the scene concerns. A rumor may be inaccurate.
+offscreen.scene_ending: "the end of the scene ({location})"
 news.told: "from {name}"
 news.heard: "rumor"
 news.seen: "seen"

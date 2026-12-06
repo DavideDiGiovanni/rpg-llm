@@ -108,6 +108,7 @@ turns.people: "Le tue persone, assenti: {people}."
 turns.hearsay: |-
   ## Ciò che hai sentito dire
   Cose sapute da altri, tempo fa, su chi o che cosa c'entra con la scena. Una voce può essere imprecisa.
+offscreen.scene_ending: "la fine della scena ({location})"
 news.told: "da {name}"
 news.heard: "si dice"
 news.seen: "visto"

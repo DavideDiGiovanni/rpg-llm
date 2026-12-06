@@ -179,13 +179,36 @@ def scene_ending(project: Project, session: Session) -> list[dict[str, str]]:
     ]
 
 
+def moment_scenes(project: Project, session: Session) -> list[Session]:
+    """The scenes of the campaign played at the same moment as this one, closed before it, then this one: the time
+    that passes starts from all of them."""
+    if session.date is None:
+        return [session]
+    others = [
+        project.read(scene.id) for scene in project.summaries()
+        if scene.campaign == session.campaign and scene.id != session.id and scene.closed and scene.date == session.date
+    ]
+    return [*sorted(others, key=lambda scene: scene.updated_at), session]
+
+
+def scene_endings(project: Project, session: Session) -> list[tuple[Session, list[dict[str, str]]]]:
+    """Each scene of the moment with its last messages, when it has any."""
+    return [(scene, ending) for scene in moment_scenes(project, session) if (ending := scene_ending(project, scene))]
+
+
 def choose_cast(
     project: Project, session: Session, since: StoryDate, until: StoryDate, note: str, language: Language,
 ) -> OffscreenCast:
     world = read_scene_world(project, session)
+    present = {
+        slug for scene in moment_scenes(project, session) for slug in (*scene.characters, scene.played) if slug
+    }
+    endings = [
+        prompt_text("offscreen.scene_ending", language, location=" › ".join(project.scene_location_names(scene)))
+        for scene, _ in scene_endings(project, session)
+    ]
     return offscreen_cast(
-        project, session, world, campaign_npcs(project, session), since, until, note,
-        bool(scene_ending(project, session)), language,
+        project, session, world, campaign_npcs(project, session), since, until, note, present, endings, language,
     )
 
 
@@ -214,8 +237,10 @@ def offscreen_messages(
         "known_secrets": [
             {"number": number, "text": event.text} for number, (event, _) in enumerate(secrets, start=1)
         ],
-        **({"scene_ending": {"number": cast.scene_question, "messages": scene_ending(project, session)}}
-           if cast.scene_question else {}),
+        **({"scene_endings": [
+            {"number": number, "location": " › ".join(project.scene_location_names(scene)), "messages": ending}
+            for number, (scene, ending) in zip(cast.scene_questions, scene_endings(project, session), strict=True)
+        ]} if cast.scene_questions else {}),
         **({"player_note": {"number": cast.note_question, "text": note}} if cast.note_question else {}),
         "since": story_date_text(language, since),
         "until": story_date_text(language, until),

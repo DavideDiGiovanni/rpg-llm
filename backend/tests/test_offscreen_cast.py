@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.models import TimeAdvance
+from app.core.models import Message, SceneSelection, TimeAdvance
 from app.core.story_time import StoryDate
 from app.llm.provider import Settings
 from app.memories.archive import read_scene_archive
@@ -110,7 +110,7 @@ def test_an_action_follows_open_questions_and_closes_what_the_time_settled(proje
     plan, provider = propose(project, scene, since, reply)
 
     request = provider.requests[0]
-    assert request["scale"] == "macro" and request["scene_ending"]["number"] == 1
+    assert request["scale"] == "macro" and request["scene_endings"][0]["number"] == 1
     assert questions(request, "Lia") == {
         "pending": (2, "Domani parlare con il Viandante alla locanda"), "goal": (3, "Portare i sacchi di farina al mulino"),
     }
@@ -136,3 +136,27 @@ def test_an_action_follows_open_questions_and_closes_what_the_time_settled(proje
     assert (event.witnesses, event.place, event.story_date) == (["lia", "viandante"], "valdombra", action.when)
     helper = read_scene_archive(project, scene, "viandante").entries[-1]
     assert (helper.text, helper.voice, helper.story_date) == ("Ho aiutato Lia con i sacchi.", "first", action.when)
+
+
+def test_the_time_passing_starts_from_every_scene_of_the_same_moment(project, campaign):
+    write_card(project, campaign, "berto", "", "# Berto\n\nL'oste.")
+    scenes = []
+    for character, line in (("berto", "*Berto asciuga i boccali.*"), ("lia", "*Lia fa la ronda.*")):
+        scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character=character))
+        scene.messages += [Message(role="user", content="Ciao."), Message(role="assistant", content=line)]
+        project.save(scene)
+        scenes.append(scene)
+        if character == "berto":
+            project.close_scene(scene)
+    since = scenes[-1].date
+    project.end_scene(scenes[-1].id, TimeAdvance(kind="giorni"))
+
+    _plan, provider = propose(project, scenes[-1], since, {"actions": [], "settled": []})
+
+    request = provider.requests[0]
+    endings = request["scene_endings"]
+    assert [(ending["number"], ending["messages"][-1]["content"]) for ending in endings] == [
+        (1, "*Berto asciuga i boccali.*"), (2, "*Lia fa la ronda.*"),
+    ]
+    # Berto, of the scene closed earlier at the same moment, is among those present.
+    assert {"Berto", "Lia"} <= {character["name"] for character in request["characters"]}

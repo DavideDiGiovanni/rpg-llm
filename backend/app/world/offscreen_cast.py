@@ -89,7 +89,8 @@ class OffscreenCast:
     characters: list[dict[str, Any]] = field(default_factory=list)
     slugs: dict[str, Slug] = field(default_factory=dict)
     questions: dict[int, Question] = field(default_factory=dict)
-    scene_question: int | None = None
+    # The question of the end of each scene played at the moment time starts passing, in the order of the scenes.
+    scene_questions: list[int] = field(default_factory=list)
     note_question: int | None = None
 
     @property
@@ -132,10 +133,14 @@ def recent_events(news: CampaignNews, today: StoryDate) -> list[WorldEvent]:
 
 def offscreen_cast(
     project: Project, session: Session, world: WorldArchive, met: dict[Slug, str], since: StoryDate,
-    until: StoryDate, note: str, scene_ending: bool, language: Language,
+    until: StoryDate, note: str, present: set[Slug], endings: list[str], language: Language,
 ) -> OffscreenCast:
     """The characters who may act from since to until, at most CAST_LIMIT, the most concerned first, with their
-    open questions numbered in a single series after the scene and the note."""
+    open questions numbered in a single series after the scenes and the note.
+
+    Present are the characters of the scenes played at the moment time starts passing; endings names, for each of
+    those scenes with messages, how it ended.
+    """
     scale = time_scale(since, until)
     kinds = SCALE_KINDS[scale]
     cards = session.cards
@@ -151,7 +156,6 @@ def offscreen_cast(
         pattern = patterns.get(slug)
         return bool(text and pattern and pattern.search(plain(text)))
 
-    present = {*session.characters, *([session.played] if session.played else [])}
     datas = {entry.id: project.card_data(cards, entry.id) for entry in project.cast(cards)}
     touching: dict[Slug, list[str]] = {}
     for slug in datas:
@@ -224,8 +228,7 @@ def offscreen_cast(
         cast.questions[number] = Question(number, kind, text, character)
         return number
 
-    if scene_ending:
-        cast.scene_question = ask("scene", "")
+    cast.scene_questions = [ask("scene", ending) for ending in endings]
     if note:
         cast.note_question = ask("note", note)
     chosen_slugs = {item.slug for item in chosen if item.slug}

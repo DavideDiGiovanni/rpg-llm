@@ -3,7 +3,7 @@ indicato in until è passato del tempo fuori scena: racconta che cosa hanno fatt
 in quel tempo i personaggi del mondo. Non continuare la scena e non descrivere gesti o reazioni
 immediate: ogni azione è già conclusa al momento indicato in until e si scrive al passato prossimo,
 per esempio «Lia ha chiesto due giorni di riposo al comandante».
-- Ogni personaggio di characters ha in open le sue questioni aperte, numerate in un'unica serie con scene_ending e
+- Ogni personaggio di characters ha in open le sue questioni aperte, numerate in un'unica serie con scene_endings e
   player_note: ciò che altri aspettano da lui (pending), i suoi impegni (commitment), i suoi obiettivi (goal), ciò
   che ha sentito dire di recente (news), un fatto recente che lo tocca perché lo nomina, l'ha visto, gliel'hanno
   raccontato o riguarda una persona a lui legata (event), e nei tempi lunghi anche ambizione, paure e tensioni
@@ -27,8 +27,10 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
   giorni prende il giorno del suo passo decisivo.
 - place: l'id del luogo dove avviene l'azione, fra quelli di locations; una stringa vuota per la casa del
   personaggio.
-- scene_ending riporta gli ultimi messaggi della scena giocata prima del salto: le azioni partono
-  da com'erano rimasti i personaggi, nel luogo e nelle condizioni in cui la scena li ha lasciati.
+- scene_endings riporta, per ogni scena giocata nel momento in cui il tempo comincia a passare, il luogo e gli ultimi
+  messaggi; più scene sono avvenute nello stesso momento in luoghi diversi. Le azioni partono da com'erano rimasti i
+  personaggi, nel luogo e nelle condizioni in cui la loro scena li ha lasciati, e un'azione che parte da una scena ne
+  mette il numero in follows.
 - Scegli al più max_actions azioni in tutto e al più max_actions_per_character per personaggio. Fai agire soltanto
   i personaggi elencati in characters.
 - participants: i personaggi dell'elenco che prendono parte all'azione oltre a chi agisce, ciascuno con come la

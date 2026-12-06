@@ -3,7 +3,7 @@ given in until, time has passed off screen: tell what the characters of the worl
 did in that time. Do not continue the scene and do not describe gestures or immediate reactions:
 every action is already concluded at the moment given in until and is written in the past tense,
 for example "Lia asked the commander for two days of rest".
-- Each character in characters has open questions in open, numbered in a single series with scene_ending and
+- Each character in characters has open questions in open, numbered in a single series with scene_endings and
   player_note: what others are waiting for from them (pending), their commitments (commitment), their goals (goal),
   what they heard lately (news), a recent event that touches them because it names them, they saw it, they were told
   of it or it concerns someone close to them (event), and over long times also their ambition, fears and tensions
@@ -26,8 +26,10 @@ for example "Lia asked the commander for two days of rest".
   takes the day of its decisive step.
 - place: the id of the location where the action happens, among those of locations; an empty string for the
   character's home.
-- scene_ending holds the last messages of the scene played before the time skip: the actions start from where
-  the characters were left, in the place and conditions in which the scene left them.
+- scene_endings holds, for each scene played at the moment time starts passing, its location and last messages;
+  several scenes may have taken place at the same moment in different places. The actions start from where the
+  characters were left, in the place and conditions in which their scene left them, and an action that starts from a
+  scene puts its number in follows.
 - Choose at most max_actions actions in all and at most max_actions_per_character for each character. Only the
   characters listed in characters act.
 - participants: the characters of the list who take part in the action, besides whoever acts, each with how they
