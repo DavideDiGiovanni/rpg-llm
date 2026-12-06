@@ -56,9 +56,10 @@ class RecalledMemory(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    memory: MemoryText
-    message: Annotated[int, Field(strict=True, gt=0)]
+    # Structured output follows this order: the weight is decided first and sets how long the memory is.
     intensity: Intensity
+    message: Annotated[int, Field(strict=True, gt=0)]
+    memory: MemoryText
 
 
 class Recollection(BaseModel):

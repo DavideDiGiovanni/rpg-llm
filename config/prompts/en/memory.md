@@ -22,12 +22,14 @@ greeting, a served order, a detail of the surroundings. One episode is one memor
 messages: who, where and how it ended, not the sequence of gestures. Do not repeat what you already remember. If nothing stays with you,
 reply {"memories":[]}.
 
-For each memory:
-- memory: one or two sentences, at most 500 characters, written by the rules at the end: first the fact and
-  its outcome, then what you felt or why it concerns you, as you would say it looking back, for example "…and I
-  have not trusted her since". Leave out the details that change nothing.
+For each memory, in this order:
+- intensity: decide it first: how much it will stay with you, judged by who you are and what you have at stake.
+  light if it will soon fade: most memories, even of eventful things that are part of your life, such as a brawl
+  for a guard. strong if it touches your goals, your fears, your health or the people you care about. indelible
+  if it changes your life or makes one of your fears come true: a serious wound, a betrayal, a loss, a
+  declaration of love.
 - message: the number of the scene message where the main fact happens.
-- intensity: how much it will stay with you, judged by who you are and what you have at stake. light if it
-  will soon fade: most memories, even of eventful things that are part of your life, such as a brawl for a guard.
-  strong if it touches your goals, your fears, your health or the people you care about. indelible if it changes your
-  life or makes one of your fears come true: a serious wound, a betrayal, a loss, a declaration of love.
+- memory: written by the rules at the end, as long as it weighs: light one short sentence with the fact and its
+  outcome, about 100 characters; strong the fact, its outcome and what you felt or why it concerns you, about 250
+  characters; indelible up to 500 characters, with the details you will not forget. Say it as you would looking
+  back, for example "…and I have not trusted her since", and leave out the details that change nothing.
