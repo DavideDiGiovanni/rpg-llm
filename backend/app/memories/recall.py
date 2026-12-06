@@ -7,10 +7,17 @@ from app.core.models import Session
 from app.core.prompts import prompt_text
 from app.i18n import AppError, Language
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile
-from app.llm.structured import generate_with_output_retry, json_request, parse_reply
+from app.llm.structured import generate_with_output_retry, json_request, parse_items
 from app.llm.tokens import estimate_tokens
 from app.memories.batches import MEMORY_CARRY_MESSAGES, RECENT_MEMORY_LIMIT, BatchResult, MemoryLog
-from app.memories.checks import SECOND_PERSON, names_itself, repeats_known
+from app.memories.checks import (
+    SECOND_PERSON,
+    TOLERATED_LENGTH,
+    anchored,
+    cut_to_length,
+    names_itself,
+    repeats_known,
+)
 from app.memories.models import MemoryEntry, MemoryEvidence, MemoryState, RecalledMemory, Recollection, memory_id
 from app.scenes.context import cut_points
 from app.scenes.transcript import (
@@ -22,6 +29,8 @@ from app.scenes.transcript import (
 
 
 RECALL_SCHEMA = Recollection.model_json_schema()
+# The length is asked in the prompt; in the schema the model would read it as a target.
+MEMORY_LIMIT = RECALL_SCHEMA["$defs"]["RecalledMemory"]["properties"]["memory"].pop("maxLength")
 
 
 def recall_messages(
@@ -48,8 +57,20 @@ def recall_messages(
     return json_request(instructions, sources)
 
 
+def shortener(shortened: set[str]) -> Callable[[Any], Any]:
+    """Cut a memory a little over its limit at the end of a sentence, so it reaches the review rather than being lost;
+    the texts cut are added to shortened."""
+    def shorten(item: Any) -> Any:
+        text = item.get("memory") if isinstance(item, dict) else None
+        if isinstance(text, str) and MEMORY_LIMIT < len(text.strip()) <= MEMORY_LIMIT * TOLERATED_LENGTH:
+            item = {**item, "memory": cut_to_length(text.strip(), MEMORY_LIMIT)}
+            shortened.add(item["memory"])
+        return item
+    return shorten
+
+
 def recalled_entry(
-    memory: RecalledMemory, session: Session, index: int, language: Language, npc: str = "",
+    memory: RecalledMemory, session: Session, index: int, language: Language, npc: str = "", shortened: bool = False,
 ) -> MemoryEntry:
     """The pending memory of a recollection; the heuristic checks only flag it, as warnings for the review."""
     content = session.messages[index].content
@@ -57,6 +78,8 @@ def recalled_entry(
         ("second_person", SECOND_PERSON.search(memory.memory)),
         ("third_person", bool(npc) and names_itself(memory.memory, npc)),
         ("copied_words", copies_words(memory.memory, content)),
+        ("unanchored", not anchored(memory.memory, session, index)),
+        ("shortened", shortened),
     ]
     excerpt = content.strip()[:STORED_QUOTE_LENGTH]
     return MemoryEntry(
@@ -88,7 +111,12 @@ def recall_batch(
     additions: list[MemoryEntry] = []
     rejected = 0
     try:
-        recollection = parse_reply(result, Recollection)
+        shortened: set[str] = set()
+        recalled, dropped = parse_items(result, RecalledMemory, "memories", prepare=shortener(shortened))
+        for problem in dropped:
+            rejected += 1
+            outcomes.append({**problem, "outcome": "rejected", "check": "invalid"})
+        recollection = Recollection(memories=recalled)
         for memory in recollection.memories:
             outcome: dict[str, Any] = {"id": memory_id(memory.memory), "text": memory.memory}
             index = memory.message - 1
@@ -96,7 +124,7 @@ def recall_batch(
                 rejected += 1
                 outcomes.append({**outcome, "outcome": "rejected", "check": "message_range"})
                 continue
-            entry = recalled_entry(memory, session, index, language, npc)
+            entry = recalled_entry(memory, session, index, language, npc, memory.memory in shortened)
             if entry.id in known_ids:
                 outcomes.append({**outcome, "outcome": "known"})
                 continue

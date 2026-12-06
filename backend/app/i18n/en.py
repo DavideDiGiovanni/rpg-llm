@@ -527,6 +527,8 @@ MESSAGES = {
     "review.flagged": "A check would have discarded it: {check}",
     "review.warning": "To check: {check}",
     "review.check.second_person": "second person",
+    "review.check.unanchored": "does not match the cited message",
+    "review.check.shortened": "shortened by the app: check that nothing is missing",
     "review.check.third_person": "speaks of itself in the third person",
     "review.check.narrator_source": "source naming the narrator",
     "review.check.copied_words": "words copied from the narration",

@@ -527,6 +527,8 @@ MESSAGES = {
     "review.flagged": "Un controllo l'avrebbe scartata: {check}",
     "review.warning": "Da controllare: {check}",
     "review.check.second_person": "seconda persona",
+    "review.check.unanchored": "non corrisponde al messaggio citato",
+    "review.check.shortened": "accorciato dall'app: controlla che non manchi nulla",
     "review.check.third_person": "parla di sé in terza persona",
     "review.check.narrator_source": "fonte che nomina il narratore",
     "review.check.copied_words": "parole ricopiate dalla narrazione",

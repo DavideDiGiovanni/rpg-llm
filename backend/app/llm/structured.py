@@ -70,6 +70,36 @@ def parse_reply[M: BaseModel](
         raise ProviderError(UNREADABLE_ANALYSIS) from error
 
 
+def parse_items[M: BaseModel](
+    result: ChatResult, item_model: type[M], field: str, *, truncated: str = "error.memory_profile.truncated",
+    prepare: Callable[[Any], Any] = lambda item: item,
+) -> tuple[list[M], list[dict[str, Any]]]:
+    """Read the list in a structured reply item by item: an invalid item is dropped and reported, the others kept.
+
+    prepare may mend an item before it is validated. The reply is unreadable only when it was cut short, is not JSON
+    or has no list in field.
+    """
+    if result.done_reason == "length":
+        raise ProviderError(truncated)
+    try:
+        data = json.loads(result.content)
+    except json.JSONDecodeError as error:
+        raise ProviderError(UNREADABLE_ANALYSIS) from error
+    items = data.get(field) if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise ProviderError(UNREADABLE_ANALYSIS)
+    kept: list[M] = []
+    dropped: list[dict[str, Any]] = []
+    for number, item in enumerate(items, start=1):
+        try:
+            kept.append(item_model.model_validate(prepare(item)))
+        except ValidationError as error:
+            problems = error.errors(include_url=False, include_input=False)
+            dropped.append({"item": number, "errors": [{"field": problem["loc"], "message": problem["msg"]}
+                                                       for problem in problems]})
+    return kept, dropped
+
+
 def ask_structured[M: BaseModel](
     project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
     messages: list[ChatMessage], schema: dict,

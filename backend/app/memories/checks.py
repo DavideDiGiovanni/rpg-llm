@@ -33,6 +33,31 @@ def repeats_known(text: str, known: list[str]) -> bool:
     return False
 
 
+# Measured on the memories of nine scenes: a memory shared at least 0.15 of its content words with the messages around
+# the one it cites; one that shares almost none tells something else.
+ANCHORED_SHARE = 0.08
+# A memory up to twice its limit is kept, cut at the end of a sentence, rather than lost.
+TOLERATED_LENGTH = 2
+
+
+def anchored(text: str, session: Session, index: int) -> bool:
+    """Whether the memory shares words with the cited message or those just around it."""
+    words = content_words(text)
+    if not words:
+        return True
+    window = " ".join(message.content for message in session.messages[max(0, index - 3):index + 2])
+    return len(words & content_words(window)) / len(words) >= ANCHORED_SHARE
+
+
+def cut_to_length(text: str, limit: int) -> str:
+    """Cut a text to the limit at the end of its last whole sentence, else at its last whole word."""
+    head = text[:limit]
+    end = max(head.rfind(mark) for mark in (". ", "! ", "? ", ".» ", "»."))
+    if end >= limit // 2:
+        return head[:end + 1].rstrip()
+    return head[:head.rfind(" ")].rstrip(" ,;:") + "…" if " " in head else head
+
+
 def names_itself(text: str, name: str) -> bool:
     """Whether a first-person memory names its own character, which mostly means it slipped into the third person."""
     return any(

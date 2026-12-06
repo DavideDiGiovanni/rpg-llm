@@ -137,3 +137,23 @@ def test_copies_of_memories_already_held_are_dropped_and_the_third_person_is_fla
     proposed = {entry.text: entry.flagged_by for entry in result.entries if entry.session == scene.id}
     assert proposed == {advice: None, "Lia è tornata al banco sorridendo.": "third_person"}
     assert result.rejected_proposals == 2
+
+
+def test_each_memory_is_read_on_its_own_and_long_or_unanchored_ones_reach_the_review_flagged(project, make_scene):
+    scene = make_scene(TURNS)
+    advice = "Il viandante mi ha chiesto un consiglio e gli ho indicato il sentiero lungo il canale."
+    long_memory = advice + " " + " ".join(["Ci ho ripensato a lungo, mentre tornavo al banco."] * 12)
+    provider = RecallProvider([
+        {"memory": "Un ricordo senza numero di messaggio.", "message": "tre", "intensity": "light"},
+        recalled(long_memory, 3),
+        recalled("Ho sognato un drago d'argento sopra le montagne lontane.", 5, "light"),
+    ])
+
+    result = analyze(project, provider)(scene.id)
+
+    proposed = {entry.text: entry.flagged_by for entry in result.entries if entry.session == scene.id}
+    shortened = next(text for text in proposed if text.startswith(advice))
+    assert len(shortened) <= 500 and shortened.endswith(".") and proposed[shortened] == "shortened"
+    assert proposed["Ho sognato un drago d'argento sopra le montagne lontane."] == "unanchored"
+    assert result.rejected_proposals == 1
+    assert "maxLength" not in json.dumps(provider.schemas[0]["$defs"]["RecalledMemory"]["properties"]["memory"])
