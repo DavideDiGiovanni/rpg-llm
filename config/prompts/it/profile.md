@@ -20,9 +20,6 @@ ricordi nuovi, scene_end o il tempo passato da allora cambiano. Ogni voce è bre
   Un umore si attenua con i giorni, se nulla lo rinnova.
 - condition: ferite, malattie e stanchezza ancora presenti, in una frase; vuoto se il personaggio sta bene. Tieni
   conto dei giorni passati: una ferita leggera guarisce in pochi giorni, una grave richiede settimane.
-- news: le notizie che il personaggio ha sentito da altri di recente e che contano per lui, dalla più recente, al
-  massimo tre. Non ciò che ha fatto o vissuto lui, che resta nei ricordi. Togli ciò che ha più di qualche settimana o
-  è superato.
 - tensions: quando un ricordo forte o indelebile contraddice il carattere della scheda, la tensione in una riga, come
   «Ho mentito a Berto, io che non mento mai, e mi pesa». Toglila quando si attenua: se per settimane nessun ricordo la
   rinnova o se i ricordi nuovi tornano verso il carattere. Al massimo tre.

@@ -31,7 +31,7 @@ from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
 from app.memories.profiles import update_after_offscreen
 from app.scenes.prompting import adapt_opening
-from app.world.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, apply_offscreen
+from app.world.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, actor_of, apply_offscreen
 from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, WORLD_STATE_PAGE
 
 
@@ -80,7 +80,7 @@ def time_files(project: Project, session: Session, actions: list[OffscreenAction
     if actions:
         paths.extend(folder / filename for filename in (WORLD_STATE_FILE, WORLD_STATE_PAGE))
         actors = action_actors(project, session)
-        affected = {actors[action.who.casefold()] for action in actions if action.who.casefold() in actors}
+        affected = {slug for action in actions if (slug := actor_of(actors, action.who))}
         for character in sorted(affected):
             memory = memory_dir(project, session.cards, character)
             paths.extend(memory / filename for filename in (MEMORY_FILE, MEMORY_PAGE))

@@ -553,6 +553,7 @@ MESSAGES = {
     "review.dismiss_reason.duplicate": "Duplicato",
     "review.dismiss_reason.trivial": "Banale",
     "review.dismiss_reason.wording": "Scritto male",
+    "known_by.loud": "clamoroso, noto ovunque",
     "known_by.public": "noto a tutti",
     "known_by.present": "noto solo ai presenti",
     "known_by.secret": "segreto",
@@ -646,6 +647,11 @@ MESSAGES = {
     "world.day": "Giorno",
     "world.season": "Stagione",
     "world.year": "Anno",
+    "world.knowers": "Lo sanno: {names}",
+    "world.told_by": "da {name}",
+    "world.how.seen": "visto",
+    "world.how.told": "raccontato",
+    "world.how.heard": "si dice",
     "world.known_by": "Chi lo sa",
     # cards
     # chooser
@@ -987,6 +993,8 @@ MESSAGES = {
     "editor.no_characters_yet": "Non ci sono ancora personaggi.",
     "editor.home": "Vive a",
     "editor.elsewhere": "Altrove",
+    "editor.rumors": "Si dice",
+    "editor.rumors_hint": "Di che cosa si parla qui quando inizia una campagna, una voce per riga. In gioco sbiadiscono man mano che arrivano notizie più fresche.",
     "editor.known_by": "Lo sa chi vive qui: {names}.",
     "editor.known_by_nobody": "Nessuno vive ancora qui.",
     "editor.known_by_everyone": "Lo sanno tutti, ovunque vivano.",

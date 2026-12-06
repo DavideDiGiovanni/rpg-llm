@@ -75,13 +75,14 @@ class CardData(BaseModel):
     relations: list[Relation] = Field(default_factory=list)
     # How the character is now, kept only on a campaign's copy and rewritten by the app at the end of each scene,
     # with goals and commitments: lasting mood, passing wounds and tiredness, what others asked and still waits for
-    # an answer, what the character learned lately.
+    # an answer. What the character learned lately comes from the world's events.
     mood: Text = ""
     condition: Text = ""
     pending: list[Text] = Field(default_factory=list)
-    news: list[Text] = Field(default_factory=list)
     # Where recent memories pull against the character's nature; they fade unless more memories confirm them.
     tensions: list[Text] = Field(default_factory=list)
+    # On a location's card: what is said there when a campaign starts.
+    rumors: list[Text] = Field(default_factory=list)
 
     @property
     def inner_life(self) -> bool:
@@ -89,7 +90,7 @@ class CardData(BaseModel):
 
     @property
     def state(self) -> bool:
-        return bool(self.mood or self.condition or self.pending or self.news or self.tensions)
+        return bool(self.mood or self.condition or self.pending or self.tensions)
 
 
 @dataclass(frozen=True)

@@ -553,6 +553,7 @@ MESSAGES = {
     "review.dismiss_reason.duplicate": "Duplicate",
     "review.dismiss_reason.trivial": "Trivial",
     "review.dismiss_reason.wording": "Badly written",
+    "known_by.loud": "loud, known everywhere",
     "known_by.public": "known to everyone",
     "known_by.present": "known only to those present",
     "known_by.secret": "secret",
@@ -646,6 +647,11 @@ MESSAGES = {
     "world.day": "Day",
     "world.season": "Season",
     "world.year": "Year",
+    "world.knowers": "Known to: {names}",
+    "world.told_by": "from {name}",
+    "world.how.seen": "seen",
+    "world.how.told": "told",
+    "world.how.heard": "rumor",
     "world.known_by": "Who knows it",
     # cards
     # chooser
@@ -989,6 +995,8 @@ MESSAGES = {
     "editor.no_characters_yet": "There are no characters yet.",
     "editor.home": "Lives in",
     "editor.elsewhere": "Elsewhere",
+    "editor.rumors": "Rumors",
+    "editor.rumors_hint": "What people talk about here when a campaign starts, one per line. In play they fade as fresher news arrives.",
     "editor.known_by": "Known to whoever lives here: {names}.",
     "editor.known_by_nobody": "Nobody lives here yet.",
     "editor.known_by_everyone": "Everyone knows it, wherever they live.",

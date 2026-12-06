@@ -24,9 +24,9 @@ from app.memories.models import CardChange, MemoryArchive, ProfileSection
 # The changes kept for each character, oldest dropped first.
 HISTORY_LIMIT = 20
 # The «Now» fields of a card, in the order the prompts read them.
-NOW_FIELDS = ("pending", "goals", "commitments", "mood", "condition", "news", "tensions")
+NOW_FIELDS = ("pending", "goals", "commitments", "mood", "condition", "tensions")
 # The most items each list keeps; the model is not told, since a cap in the schema reads as a target.
-NOW_LIMITS = {"pending": 5, "goals": 3, "commitments": 6, "news": 3, "tensions": 3}
+NOW_LIMITS = {"pending": 5, "goals": 3, "commitments": 6, "tensions": 3}
 BODY = "body"
 
 NowLine = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
@@ -49,7 +49,6 @@ class NowUpdate(BaseModel):
     commitments: list[NowLine]
     mood: NowLine
     condition: NowLine
-    news: list[NowLine]
     tensions: list[NowLine]
     closed: list[ClosedItem]
 
@@ -57,7 +56,7 @@ class NowUpdate(BaseModel):
     def keep_limits(self) -> Self:
         for key, limit in NOW_LIMITS.items():
             items = [item for item in getattr(self, key) if item]
-            # The most recent news come first; for the other lists the first ones are the most pressing.
+            # The first items are the most pressing.
             setattr(self, key, items[:limit])
         return self
 

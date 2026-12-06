@@ -22,7 +22,7 @@ WORLD_REPLY = {
 }
 
 NOW = {
-    "pending": [], "goals": [], "commitments": [], "mood": "", "condition": "", "news": [], "tensions": [], "closed": [],
+    "pending": [], "goals": [], "commitments": [], "mood": "", "condition": "", "tensions": [], "closed": [],
 }
 
 def records(path):

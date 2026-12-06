@@ -236,7 +236,7 @@ class OpeningAction(BaseModel):
 
     who: str
     text: str
-    known_by: Literal["public", "present", "secret"] | None = None
+    known_by: Literal["loud", "public", "present", "secret"] | None = None
     situation: str = ""
 
 
@@ -278,6 +278,13 @@ class SessionSummary(SceneSelection):
 
     def present_characters(self) -> list[Slug]:
         return [character for character in self.characters if character not in self.character_exits]
+
+    def present_at(self, index: int) -> list[Slug]:
+        """The characters present at the transcript message with this index, counted from zero."""
+        return [
+            character for character in self.characters
+            if self.character_starts.get(character, 0) <= index < self.character_exits.get(character, index + 1)
+        ]
 
 
 class SceneCompaction(BaseModel):

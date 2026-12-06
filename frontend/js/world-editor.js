@@ -60,6 +60,8 @@ function setupWorldEditor({ onChanged, openImages }) {
   let memoryForm = null;
   // The campaign's world state, read when the Campaign tab is first shown, and the fact or event form open in it.
   let worldState = null;
+  // Who knows each event today, by event id.
+  let worldKnowers = {};
   let worldForm = null;
   let onClose = null;
 
@@ -383,12 +385,13 @@ function setupWorldEditor({ onChanged, openImages }) {
 
   function locationForm(id) {
     const location = data.locations.find((entry) => entry.id === id);
-    const form = location?.form ?? { name: "", description: "", playable: true, opening: "" };
+    const form = location?.form ?? { name: "", description: "", playable: true, opening: "", rumors: [] };
     const name = input(form.name, { required: true, maxlength: 200 });
     const parent = location ? null : locationSelect("", { empty: t("editor.top_level") });
     const description = textarea(form.description, 6);
     const playable = node("input", { type: "checkbox", ".checked": form.playable });
     const opening = textarea(form.opening, 4, { maxlength: 4000 });
+    const rumors = textarea((form.rumors ?? []).join("\n"), 3);
     const openingField = field(t("editor.opening"), opening, t("editor.opening_hint"));
     const suspended = node("p", { class: "notice" }, t("editor.opening_suspended"));
     // A location that is no longer playable keeps its opening, read-only, for when it is playable again.
@@ -401,7 +404,10 @@ function setupWorldEditor({ onChanged, openImages }) {
     playable.addEventListener("change", showOpening);
     showOpening();
     return formElement(() => {
-      const body = { name: name.value, description: description.value, playable: playable.checked, opening: opening.value };
+      const body = {
+        name: name.value, description: description.value, playable: playable.checked, opening: opening.value,
+        rumors: rumors.value.split("\n").map((line) => line.trim()).filter(Boolean),
+      };
       if (location) {
         save(() => api(`${worldPath()}/locations/${id.split("/").map(encodeURIComponent).join("/")}`, body, "PUT"));
       } else {
@@ -417,6 +423,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     field(t("editor.description"), description, t("editor.location_hint")),
     node("label", { class: "end-option" }, playable, node("span", {}, t("editor.playable"))),
     openingField, suspended,
+    field(t("editor.rumors"), rumors, t("editor.rumors_hint")),
     actions(submitButton(location ? t("common.save") : t("editor.create"))));
   }
 
@@ -425,7 +432,7 @@ function setupWorldEditor({ onChanged, openImages }) {
   const emptyCharacter = () => ({
     name: "", intro: "", appearance: "", personality: "", strengths: "", weakness: "", speech: "",
     ambition: "", goals: [], fears: "", commitments: [],
-    pending: [], mood: "", condition: "", news: [], tensions: [],
+    pending: [], mood: "", condition: "", tensions: [],
     public: { home: null, fame: [] }, relations: [], sections: [], revision: null,
   });
 
@@ -468,7 +475,7 @@ function setupWorldEditor({ onChanged, openImages }) {
     // How the character is now: only a campaign's copy has it, and the app rewrites it at the end of each scene.
     if (campaign) Object.assign(fields, { mood: textarea(form.mood, 1), condition: textarea(form.condition, 1) });
     // One item per line.
-    const lists = Object.fromEntries(["goals", "commitments", ...(campaign ? ["pending", "news", "tensions"] : [])]
+    const lists = Object.fromEntries(["goals", "commitments", ...(campaign ? ["pending", "tensions"] : [])]
       .map((key) => [key, textarea(form[key].join("\n"), 3)]));
     const sections = sectionList(form.sections);
     return formElement(() => {
@@ -503,7 +510,6 @@ function setupWorldEditor({ onChanged, openImages }) {
       field(t("card.commitments"), lists.commitments, t("editor.commitments_hint")),
       field(t("card.mood"), fields.mood),
       field(t("card.condition"), fields.condition),
-      field(t("card.news"), lists.news, t("editor.lines_hint")),
       id ? cardHistory(id) : null) : null,
     node("details", { class: "editor-notes", open: Boolean(form.sections.length) },
       node("summary", {}, t("editor.notes")), node("p", { class: "notice" }, t("editor.notes_hint")), sections.element),
@@ -759,6 +765,7 @@ function setupWorldEditor({ onChanged, openImages }) {
   function changeWorld(request) {
     void work(t("editor.saving"), async () => {
       worldState = await request();
+      worldKnowers = await api(campaignWorldPath("knowers")).catch(() => ({}));
       worldForm = null;
       changed = true;
       render();
@@ -802,6 +809,14 @@ function setupWorldEditor({ onChanged, openImages }) {
     });
   }
 
+  /** Who knows the event today: «Rowena (seen), Brom (from Tobren), Elowen (rumor)». */
+  function knowersNote(event) {
+    const knowers = worldKnowers[event.id] ?? [];
+    if (!knowers.length) return "";
+    const how = ({ how, source }) => (how === "told" && source ? t("world.told_by", { name: source }) : t(`world.how.${how}`));
+    return t("world.knowers", { names: knowers.map((knower) => `${knower.name} (${how(knower)})`).join(", ") });
+  }
+
   function eventItem(event) {
     const remove = () => {
       if (window.confirm(t("world.delete_event_confirm"))) {
@@ -810,7 +825,8 @@ function setupWorldEditor({ onChanged, openImages }) {
     };
     return panelItem({
       text: event.text,
-      note: [recordedDayLabel(event), KNOWN_BY[event.known_by], originNote(event)].filter(Boolean).join(" · "),
+      note: [recordedDayLabel(event), KNOWN_BY[event.known_by], originNote(event), knowersNote(event)]
+        .filter(Boolean).join(" · "),
       actions: [[t("common.edit"), () => openWorldForm("event", event)], [t("common.delete"), remove]],
     });
   }
@@ -818,8 +834,9 @@ function setupWorldEditor({ onChanged, openImages }) {
   /** The world state of the campaign: the facts in force and the approved events, by date. */
   function worldStateView() {
     if (!worldState) {
-      void api(campaignWorldPath()).then((loaded) => {
+      void Promise.all([api(campaignWorldPath()), api(campaignWorldPath("knowers")).catch(() => ({}))]).then(([loaded, knowers]) => {
         worldState = loaded;
+        worldKnowers = knowers;
         if (tab === "campaign" && !dirty) render();
       }, (failure) => {
         error.textContent = failure instanceof ApiError ? failure.message : t("world.update_failed");
@@ -879,19 +896,20 @@ function setupWorldEditor({ onChanged, openImages }) {
     const day = node("input", { type: "number", min: 1, max: DAYS_PER_SEASON, step: 1, required: true,
       ".value": start.day, "aria-label": t("world.day") });
     const knownBy = node("select", {}, Object.entries(KNOWN_BY).map(([code, label]) => new Option(label, code)));
+    knownBy.value = event?.known_by ?? "public";
     return formElement(() => {
       const storyDate = {
         year: Number(year.value), season: season.value, day: Number(day.value), moment: start.moment ?? "mattina",
       };
-      const body = { text: text.value.trim(), story_date: storyDate };
+      const body = { text: text.value.trim(), story_date: storyDate, known_by: knownBy.value };
       changeWorld(event
         ? () => api(campaignWorldPath(`events/${encodeURIComponent(event.id)}`), { ...body, expected_text: event.text }, "PATCH")
-        : () => api(campaignWorldPath("events/manual"), { ...body, known_by: knownBy.value }));
+        : () => api(campaignWorldPath("events/manual"), body));
     },
     node("h3", {}, t(event ? "world.edit_event" : "world.add_event")),
     field(t("world.event"), text),
     node("div", { class: "editor-field" }, node("span", {}, t("world.date")), node("div", { class: "editor-date" }, day, season, year)),
-    event ? null : field(t("world.known_by"), knownBy),
+    field(t("world.known_by"), knownBy),
     actions(submitButton(t("common.save")), cancelWorldForm()));
   }
 

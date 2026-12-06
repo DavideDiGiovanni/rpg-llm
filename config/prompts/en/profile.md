@@ -20,9 +20,6 @@ scene_end or the time passed since then change. Each item is short, one line, in
   eases with the days, unless something renews it.
 - condition: wounds, illnesses and tiredness still present, in one sentence; empty if the character is well. Consider
   the days passed: a light wound heals in a few days, a serious one takes weeks.
-- news: the news the character heard from others lately that matter to them, the most recent first, three at most.
-  Not what they did or lived themselves, which stays in the memories. Remove what is more than a few weeks old or
-  outdated.
 - tensions: when a strong or indelible memory contradicts the character's nature on the card, the tension in one line,
   such as "I lied to Berto, I who never lie, and it weighs on me". Remove it when it eases: when for weeks no memory
   renews it, or when the new memories go back toward the character's nature. Three at most.

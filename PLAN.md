@@ -38,6 +38,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To try in the browser:** the **Memories** tab of the Campaign window (31h2, 2026-12-04): reading without a scene, **Add memory** with and without scene and reply, **Delete** on a memory and on a merge, **Delete** on a profile section, the character played, the count of pending proposals, the «Written by hand» note in the scene's panel.
 - **To try in the browser:** the **Campaign** tab of the Campaign window (31h3, 2026-12-04): the window opening on it, name and direction saved and shown in the column, the form gone from **Options**, facts in force with **Edit**, **Delete** and **Add entry**, events by date with **Add event** (date and who knows it), **Edit** of text and date and **Delete**, the count of pending proposals, the scene's **World** panel refreshed after closing the window.
 - **To verify in play:** how a character is now, added on 2026-12-06: the campaign card's **Now** fields rewritten at the end of each scene and after **Meanwhile**, with the card's history and **Undo** in the Campaign window; the **Who you are** block of the turns; tensions and the slow changes of the card (ambition, fears, appearance, turn of character) proposed above thresholds; **Propose again** in **Meanwhile** aware of the dismissed actions; the short line of each memory ([Memories](docs/design/memories.md#how-a-character-is-now)).
+- **To verify in play:** what characters know of the events, added on 2026-12-06 ([World and characters](docs/design/world-and-characters.md#what-characters-know-of-the-events)): witnesses, places and four reaches (loud, public, present, secret), news spreading where people live, secrets told in scenes and off screen, overheard ones included, what is seen from afar, the rumors of the locations' cards in the openings, news in **Now** with their source, and who knows each event in the Campaign window.
 - **To try in the browser:** **No time skip** in the Time step of **End scene**, added on 2026-12-04: the next scene opens at the same moment, without **Meanwhile** ([Scenes and time](docs/design/scenes-and-time.md)).
 
 ## Next phases
@@ -122,8 +123,7 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
   2. first person for off-screen actions, memories added by hand and the Who they are now and What they think of… labels;
   3. conversion of existing archives, approved by the player, with **Improve memories** or a dedicated step;
   4. design documents, README and tests.
-- **Dynamic reputations**: what is said of a character changes during the campaign and spreads through testimonies, rumors and public events. It starts from the reputation of the cards, place by place (phases 27 and 28), and covers the public-event memories listed under [Campaign world state, aliases and characters](#campaign-world-state-aliases-and-characters). To design.
-- Simplify the world analysis (`config/prompts/{en,it}/world_update.md`) as done for memories: it still asks for an exact quote and for events, characters and locations in one reply.
+- **Dynamic reputations**: the first part is done (2026-12-06): what is said in a place is its public events, which spread to whoever lives there and enter the turns as news or as what a character has heard of the people present ([World and characters](docs/design/world-and-characters.md#what-characters-know-of-the-events)). Still to design: the reputation of the cards changing with the events, and rumors that change as they spread.
 - Review the narrator, compaction summary (`scene_summary.md`) and name linking (`alias_links.md`) prompts for a 12b model: fewer constraints at once, concrete examples with neutral names, no names from a campaign.
 
 ### Technical
@@ -178,7 +178,6 @@ Design: [memories.md](docs/design/memories.md).
 
 Design: [world-and-characters.md](docs/design/world-and-characters.md).
 
-- To discuss before designing, raised on 2026-12-03: **common knowledge of a place**. What happens in a place, for example the assault at the inn, must reach everyone there. Preferred direction: keep it as knowledge shared by the town, with individual memories only for those directly involved. It replaces the earlier idea of proposing a memory with source «voce» ("rumor") or «sentito da…» ("heard from…") to each NPC who would hear of a public event. Related to **Dynamic reputations** under [Decided, to implement](#decided-to-implement). Requirement added on 2026-12-03: who knows a fact changes over time. When a specific piece of news, such as an assault, is talked about during **Meanwhile**, it becomes known to all, also if it was known only to those present. Memories are a critical area that needs more work.
 - To implement: the **Profile** step of **End scene** says when memories are still waiting for approval, because the profile and the relationships change only with new approved memories; today **Propose profile** then proposes nothing, without saying why. Offer the way back to the review, as the **New NPCs** step does.
 - To evaluate: **Identity proposal**, modeled on the Nemesis system. During the world update, for a character without a card the player has interacted with at length, the model proposes a card modeled on the existing ones: introduction, appearance, personality, weakness, way of speaking and relationships.
   - The signal for proposing it: the lines addressed to the character, its presence in several events or in several scenes.
@@ -187,7 +186,6 @@ Design: [world-and-characters.md](docs/design/world-and-characters.md).
   - It requires the campaign aliases, to link the names the character was referred to by before it had one. The card starts without a portrait.
 - To evaluate: a numeric value for each NPC's relationship with the player's character, positive or negative, as a level of "nemesis" or alliance. It would be updated with the approved memories and would accompany the relationship in the NPC's profile.
 - To evaluate: extras. People without a card are the placeholders of extras. The app counts the scenes in which one of their aliases appears, from the transcripts, without a separate file. After a number of appearances, for example when the story returns several times to the same inn, an extra joins the candidates of **New NPCs** in **End scene**, even without a strong interaction. When the card is created, its aliases move to the card, as for the world-state characters.
-- To evaluate: pass the aliases to the world state analysis, so the subjects of the Characters section use a single name per person.
 
 ### Scenes and campaign time
 

@@ -17,6 +17,7 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderErr
 from app.llm.tokens import estimate_tokens
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import ContextError, out_of_game_tag
+from app.world.news import scene_news
 from app.world.state import analyze_scene_world, world_context
 
 
@@ -50,10 +51,25 @@ def recorded_state(project: Project, session: Session, settings: Settings) -> st
     """What the narrator receives from the campaign: the world state. The NPCs' memories reach only their own turns."""
     budget = min(1024, settings.game.options.num_ctx // 10)
     try:
-        return world_context(project, session, budget, settings.language)
+        news = scene_news(project, session)
+        names = {character: project.npc_name(session, character) for character in news.residents}
+        knowers = {
+            event.id: [names.get(character, character) for character in news.knowers(event.id)]
+            for event in news.events
+        }
+        return world_context(project, session, budget, settings.language, knowers)
     except (ProjectDataError, OSError) as error:
         logger.warning("Could not load world state for scene %s. %s", session.id, error)
         return ""
+
+
+def place_talk(project: Project, session: Session) -> list[str]:
+    """What is talked about at the scene's place these days."""
+    try:
+        return [event.text for event in scene_news(project, session).talk_of(session.location)]
+    except (ProjectDataError, OSError) as error:
+        logger.warning("Could not read what is said at the place of scene %s. %s", session.id, error)
+        return []
 
 
 def scene_prompt(
@@ -78,6 +94,8 @@ def adapt_opening(
     if actions:
         changes = json.dumps([action.model_dump(exclude_none=True) for action in actions], ensure_ascii=False)
         system += f"\n\n{text('opening.actions')}\n{changes}"
+    if talk := place_talk(project, session):
+        system += f"\n\n{text('opening.rumors')}\n" + "\n".join(f"- {line}" for line in talk)
     first_action = text("opening.first_action_turns")
     task = f"{text('opening.task')}\n{prompt_rules('opening', settings.language, first_action=first_action)}"
     request = text("opening.request", location=location, opening=opening)

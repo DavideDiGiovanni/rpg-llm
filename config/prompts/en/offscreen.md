@@ -38,8 +38,13 @@ for example "Lia asked the commander for two days of rest".
   then what they did, for example "Lia went back to her father's house to tend her wound". Never use "you" or
   "your". To identify a character use the given name or an alias found in the sources. Credit a character
   with knowing someone's name only if the sources show it.
-- known_by: public if the community knows or will know, present if only those involved know, secret
-  if whoever acts keeps it hidden.
+- known_by: loud if it is serious or sensational and the whole region will talk of it, public if the community
+  knows or will know, present if only those involved know, secret if whoever acts keeps it hidden.
+- known_secrets lists, numbered, the facts known only to some; a character's knows_secrets says which they know.
+  If in the action the character tells one of them, out of weakness, interest, trust or by mistake, put its number in
+  reveals and in told_to the names of whoever heard it, eavesdroppers included; otherwise reveals is null and told_to
+  is empty. A secret told in public, for example at the tavern, has known_by public. Whoever promised silence and can
+  keep a secret usually stays silent; whoever cannot keep one talks sooner or later.
 - situation: where the character is at the moment given in until and in what condition, that is health,
   wounds, tiredness, important objects and ongoing commitments, rewritten in full in at most 800 characters,
   keeping what is still true. Do not describe character, feelings or habits, which are in the card and the

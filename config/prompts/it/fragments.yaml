@@ -38,6 +38,9 @@ opening.request: |-
   # Testo base del luogo
 
   {opening}
+opening.rumors: |-
+  # Si dice qui
+  Le chiacchiere del posto in questi giorni. Sono sfondo: falle sentire solo se viene naturale.
 opening.past: "# Apertura già avvenuta"
 opening.first_action_turns: "Non far parlare né agire i personaggi che giocano i propri turni: la prima azione, le parole e le decisioni sono loro."
 
@@ -102,6 +105,12 @@ turns.weakness: "Il tuo punto debole, che agisce anche quando non vorresti: {tex
 turns.speech: "La tua voce, come tono e non come frasi da ripetere: {text}"
 turns.drives: "## Cosa ti muove"
 turns.people: "Le tue persone, assenti: {people}."
+turns.hearsay: |-
+  ## Ciò che hai sentito dire
+  Cose sapute da altri, tempo fa, su chi o che cosa c'entra con la scena. Una voce può essere imprecisa.
+news.told: "da {name}"
+news.heard: "si dice"
+news.seen: "visto"
 turns.now: |-
   # Adesso
   Come sei e che cosa ti preme in questo momento.
@@ -137,6 +146,8 @@ world.no_events: "Nessun evento approvato."
 world.known_by.public: "noto a tutti"
 world.known_by.present: "noto solo ai presenti"
 world.known_by.secret: "segreto"
+world.known_by.loud: "clamoroso, noto ovunque"
+world.knowers: "lo sanno: {names}"
 
 # Memory analysis
 memory.lived: "vissuto in prima persona"

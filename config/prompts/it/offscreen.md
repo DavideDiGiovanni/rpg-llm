@@ -39,8 +39,13 @@ per esempio «Lia ha chiesto due giorni di riposo al comandante».
   che cosa ha fatto, per esempio «Lia è tornata a casa del padre per curarsi la ferita». Non usare
   mai «tu», «te» o «ti». Per identificare un personaggio usa il nome indicato o un alias attestato nelle
   fonti. Attribuisci a un personaggio la conoscenza del nome di qualcuno soltanto se le fonti lo mostrano.
-- known_by: public se lo sa o lo saprà la comunità, present se lo sanno solo i coinvolti, secret
-  se chi agisce lo tiene nascosto.
+- known_by: loud se è grave o clamoroso e ne parlerà tutta la regione, public se lo sa o lo saprà la comunità,
+  present se lo sanno solo i coinvolti, secret se chi agisce lo tiene nascosto.
+- known_secrets elenca, numerati, i fatti che sanno solo alcuni; knows_secrets di un personaggio dice quali sa lui.
+  Se nell'azione il personaggio ne racconta uno, per debolezza, interesse, fiducia o per sbaglio, metti il suo numero
+  in reveals e in told_to i nomi di chi lo ha sentito, anche chi ha origliato; altrimenti reveals è null e told_to è
+  vuoto. Un segreto raccontato in pubblico, per esempio all'osteria, ha known_by public. Chi ha promesso di tacere
+  e sa tenere un segreto di solito tace; chi non lo sa tenere prima o poi parla.
 - situation: dove si trova il personaggio al momento indicato in until e in che condizioni, cioè salute, ferite, stanchezza, oggetti
   importanti e impegni in corso, riscritta per intero in al massimo 800 caratteri, conservando ciò che resta
   vero. Non descrivere carattere, sentimenti o abitudini, che stanno nella scheda e nel profilo, anche se

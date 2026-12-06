@@ -31,7 +31,7 @@ from tests.conftest import JsonProvider
 
 pytestmark = pytest.mark.usefixtures("italian")
 EMPTY_NOW = {
-    "pending": [], "goals": [], "commitments": [], "mood": "", "condition": "", "news": [], "tensions": [], "closed": [],
+    "pending": [], "goals": [], "commitments": [], "mood": "", "condition": "", "tensions": [], "closed": [],
 }
 
 

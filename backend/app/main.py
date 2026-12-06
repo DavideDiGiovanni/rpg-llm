@@ -41,6 +41,7 @@ from app.paths import FRONTEND_DIR, REPO_ROOT
 from app.scenes.routes import scenes_router
 from app.world.alias_links import aliases_router
 from app.world.editor import editor_router
+from app.world.news import knowers_router
 from app.world.npcs import npcs_router
 from app.world.offscreen import offscreen_router
 from app.world.people import people_router
@@ -130,6 +131,7 @@ def create_app(
     app.include_router(reorganize_router(project, read_settings, provider_factory))
     app.include_router(world_router(project, read_settings, provider_factory))
     app.include_router(campaign_world_router(project, read_settings))
+    app.include_router(knowers_router(project))
     app.include_router(memories_router(project, read_settings, provider_factory))
     app.include_router(campaign_memories_router(project, read_settings))
     app.include_router(offscreen_router(project, read_settings, provider_factory))

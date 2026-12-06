@@ -38,6 +38,9 @@ opening.request: |-
   # Base text of the location
 
   {opening}
+opening.rumors: |-
+  # Talk of the place
+  What people here are talking about these days. It is background: let it show only where it comes naturally.
 opening.past: "# Opening already happened"
 opening.first_action_turns: "Do not have the characters who play their own turns speak or act: their first action, words and decisions are their own."
 
@@ -102,6 +105,12 @@ turns.weakness: "Your weak side, which acts even when you would rather it did no
 turns.speech: "Your voice, as a tone and not as phrases to repeat: {text}"
 turns.drives: "## What drives you"
 turns.people: "Your people, absent: {people}."
+turns.hearsay: |-
+  ## What you have heard
+  Things you learned from others some time ago about whoever or whatever the scene concerns. A rumor may be inaccurate.
+news.told: "from {name}"
+news.heard: "rumor"
+news.seen: "seen"
 turns.now: |-
   # Now
   How you are and what presses on you at this moment.
@@ -137,6 +146,8 @@ world.no_events: "No approved events."
 world.known_by.public: "known to everyone"
 world.known_by.present: "known only to those present"
 world.known_by.secret: "secret"
+world.known_by.loud: "loud, known everywhere"
+world.knowers: "known to: {names}"
 
 # Memory analysis
 memory.lived: "experienced firsthand"

@@ -287,8 +287,9 @@ class Project:
         return "\n\n".join(lines)
 
     @staticmethod
-    def now_text(data: CardData, language: Language) -> str:
-        """How the character is now: what waits for an answer first, then goals, commitments, mood, condition, news."""
+    def now_text(data: CardData, language: Language, news: list[str] | None = None) -> str:
+        """How the character is now: what waits for an answer first, then goals, commitments, mood, condition, and
+        the news the character heard, given by the caller."""
         lines = []
         for key, items in (("card.pending", data.pending), ("card.goals", data.goals), ("card.commitments", data.commitments)):
             if items:
@@ -296,8 +297,8 @@ class Project:
         for key, value in (("card.mood", data.mood), ("card.condition", data.condition)):
             if value:
                 lines.append(f"{translate(language, key)}: {value}")
-        if data.news:
-            lines.append(list_text(translate(language, "card.news"), data.news))
+        if news:
+            lines.append(list_text(translate(language, "card.news"), news))
         return "\n\n".join(lines)
 
     def relation_line(self, source: CardSource, relation: Relation) -> str:
@@ -453,8 +454,14 @@ class Project:
         return LocationEntry(id=location, name=name, selectable=selectable)
 
     def location_card(self, source: CardSource, location: LocationId) -> str:
+        """The location's card without its front matter."""
         path = self._location_file(source, location, CARD_FILE)
-        return read_text(path) if path is not None else ""
+        return without_front_matter(read_text(path)).strip() if path is not None else ""
+
+    def location_rumors(self, source: CardSource, location: LocationId) -> list[str]:
+        """What is said in the location when a campaign starts, from its card's front matter."""
+        path = self._location_file(source, location, CARD_FILE)
+        return parse_card(read_text(path), f"{location}/{CARD_FILE}").data.rumors if path is not None else []
 
     def location_name(self, source: CardSource, location: LocationId) -> str:
         path = self._location_file(source, location, CARD_FILE)

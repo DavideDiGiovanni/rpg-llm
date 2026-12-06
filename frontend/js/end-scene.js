@@ -639,8 +639,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function acceptedActions() {
     return meanwhile() && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
-      .map(({ who, text, known_by, situation, memory = "", intensity = null }) => ({
-        who, text: text.trim(), known_by, situation: situation.trim(), memory, intensity,
+      .map(({ who, text, known_by, situation, memory = "", intensity = null, reveals = null, told_to = [], revealed = null }) => ({
+        who, text: text.trim(), known_by, situation: situation.trim(), memory, intensity, reveals, told_to, revealed,
       })) : [];
   }
 

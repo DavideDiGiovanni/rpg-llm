@@ -117,7 +117,6 @@ class CharacterForm(BaseModel):
     pending: list[Line] = Field(default_factory=list)
     mood: Line = ""
     condition: Line = ""
-    news: list[Line] = Field(default_factory=list)
     tensions: list[Line] = Field(default_factory=list)
     public: PublicForm = Field(default_factory=PublicForm)
     relations: list[RelationForm] = Field(default_factory=list)
@@ -133,6 +132,8 @@ class LocationForm(BaseModel):
     playable: bool = False
     # The opening without the italic marks; a location no longer playable keeps it for when it is playable again.
     opening: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] = ""
+    # What is talked about there when a campaign starts, in the card's front matter.
+    rumors: list[Line] = Field(default_factory=list)
 
 
 class NewLocation(LocationForm):
@@ -239,6 +240,13 @@ def plain_text(markdown: str) -> str:
     return "\n\n".join(blocks)
 
 
+def location_card(form: LocationForm) -> str:
+    """A location's card: the rumors in its front matter, then its title and description."""
+    body = joined(f"# {form.name}", card_text(form.description))
+    rumors = [rumor for rumor in form.rumors if rumor]
+    return render_card(Card(data=CardData(rumors=rumors), body=body)) if rumors else body
+
+
 def card_text(text: str) -> str:
     """A field's plain text as card Markdown: a block of several lines is a list, a single line a paragraph."""
     blocks = []
@@ -285,7 +293,7 @@ class WorldCards:
             goals=[one_line(goal) for goal in data.goals], fears=one_line(data.fears),
             commitments=[one_line(commitment) for commitment in data.commitments],
             pending=[one_line(item) for item in data.pending], mood=one_line(data.mood),
-            condition=one_line(data.condition), news=[one_line(item) for item in data.news],
+            condition=one_line(data.condition),
             tensions=[one_line(item) for item in data.tensions], revision=card_revision(card),
             public=self.public_form(slug, data, issues),
             relations=[self.relation_row(relation) for relation in data.relations],
@@ -324,8 +332,9 @@ class WorldCards:
     def read_location(self, location: LocationId) -> LocationForm:
         folder = self.project.location_dir(self.cards) / location
         card = folder / CARD_FILE
-        title, body = "", ""
+        title, body, rumors = "", "", []
         if card.is_file():
+            rumors = parse_card(read_text(card), f"{location}/{CARD_FILE}").data.rumors
             heading = FIRST_HEADING.search(text := read_text(card))
             title = heading[1].strip() if heading else ""
             body = text[heading.end():].strip() if heading else text
@@ -337,7 +346,7 @@ class WorldCards:
             opening_text = opening or ""
         return LocationForm(
             name=title or self.project.location_name(self.cards, location), description=plain_text(body),
-            playable=opening is not None, opening=italic_text(opening_text),
+            playable=opening is not None, opening=italic_text(opening_text), rumors=rumors,
         )
 
     def read_lore(self) -> LoreForm:
@@ -481,7 +490,7 @@ class WorldCards:
             "ambition": form.ambition, "goals": [goal for goal in form.goals if goal], "fears": form.fears,
             "commitments": [commitment for commitment in form.commitments if commitment],
             "relations": [self.relation(row) for row in form.relations if written(row)],
-            **{key: [item for item in getattr(form, key) if item] for key in ("pending", "news", "tensions")},
+            **{key: [item for item in getattr(form, key) if item] for key in ("pending", "tensions")},
             "mood": form.mood, "condition": form.condition,
         })
         return render_card(Card(data=data, body=joined(*blocks)), NPC_KEYS)
@@ -538,7 +547,7 @@ class WorldCards:
         if location not in self.folders:
             raise AppError("error.editor.unknown_location", status_code=422, location=location)
         folder = self.project.location_dir(self.cards) / location
-        self.write(folder / CARD_FILE, joined(f"# {form.name}", card_text(form.description)))
+        self.write(folder / CARD_FILE, location_card(form))
         kept, dropped = (LOCATION_OPENING, SUSPENDED_OPENING) if form.playable else (SUSPENDED_OPENING, LOCATION_OPENING)
         if form.playable or form.opening:
             self.write(folder / kept, italic(form.opening))
@@ -548,7 +557,7 @@ class WorldCards:
 
     def add_location(self, form: NewLocation) -> LocationId:
         opening = italic(form.opening) if form.playable else None
-        description = joined(f"# {form.name}", card_text(form.description))
+        description = location_card(form)
         entry = self.project.create_location(self.cards, form.parent, description, opening)
         directory = self.project.location_dir(self.cards)
         if (directory / ORDER_FILE).is_file():

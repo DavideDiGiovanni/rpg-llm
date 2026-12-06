@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, StringConstraints
@@ -20,7 +20,8 @@ from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, read_scene_archive, save_archive
 from app.memories.models import Intensity, MemoryEntry, MemoryText
 from app.scenes.transcript import message_label
-from app.world.aliases import name_key
+from app.world.aliases import card_owners, name_key
+from app.world.news import CampaignNews
 from app.world.state import (
     RECENT_EVENTS,
     WORLD_FACT_LENGTH,
@@ -55,6 +56,11 @@ class OffscreenAction(BaseModel):
     # How whoever acts remembers it, in the first person; empty when the player rewrote the action.
     memory: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
     intensity: Intensity | None = None
+    # The number of a secret the actor tells in the action, from known_secrets, and to whom, overhearers included.
+    reveals: Annotated[int, Field(strict=True, gt=0)] | None = None
+    told_to: Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]], Field(max_length=8)] = []
+    # The event revealed, set by the app from reveals when the plan is proposed.
+    revealed: Slug | None = None
 
 
 class OffscreenPlan(BaseModel):
@@ -77,6 +83,17 @@ class OffscreenResult(BaseModel):
 
 
 OFFSCREEN_SCHEMA = OffscreenPlan.model_json_schema()
+del OFFSCREEN_SCHEMA["$defs"]["OffscreenAction"]["properties"]["revealed"]
+
+
+def known_secrets(project: Project, session: Session, today: StoryDate) -> list[tuple[WorldEvent, set[Slug]]]:
+    """The latest events known only to some, each with who knows it: the secrets the characters may tell."""
+    news = CampaignNews(project, session.cards, today)
+    secrets = [
+        (event, set(news.knowers(event.id))) for event in news.events
+        if event.known_by in ("present", "secret") and news.knowers(event.id)
+    ]
+    return secrets[-RECENT_EVENTS:]
 
 
 def campaign_npcs(project: Project, session: Session) -> dict[Slug, str]:
@@ -106,21 +123,36 @@ def offscreen_messages(
     until = campaign.date
     world = read_scene_world(project, session)
     facts = facts_in_force(world)
-    characters = []
+    secrets = known_secrets(project, session, since)
+    owners = card_owners(project, session.cards)
+    characters: list[dict[str, Any]] = []
+    by_slug: dict[Slug, dict[str, Any]] = {}
     for slug, name in campaign_npcs(project, session).items():
         sheet = without_title(project.card(session.cards, slug, language))
-        characters.append({"name": name, "card": sheet})
+        by_slug[slug] = {"name": name, "card": sheet}
+        knows = [number for number, (_, knowers) in enumerate(secrets, start=1) if slug in knowers]
+        if knows:
+            by_slug[slug]["knows_secrets"] = knows
+        characters.append(by_slug[slug])
     listed = {name_key(character["name"]) for character in characters}
-    characters += [
-        {"name": fact.subject, "situation": fact.text}
-        for fact in facts if fact.kind == "character" and name_key(fact.subject) not in listed
-    ]
+    for fact in facts:
+        if fact.kind != "character":
+            continue
+        # A situation recorded under an alias belongs to the character with that card.
+        owner = by_slug.get(owners.get(name_key(fact.subject), ""))
+        if owner is not None:
+            owner.setdefault("situation", fact.text)
+        elif name_key(fact.subject) not in listed:
+            characters.append({"name": fact.subject, "situation": fact.text})
     sources = {
         "lore": project.world_card(session.cards),
         "locations": [entry.name for entry in project.locations(session.cards)],
         "characters": characters,
         "locations_in_force": {fact.subject: fact.text for fact in facts if fact.kind == "location"},
         "recent_events": [event.text for event in world.events if event.status == "approved"][-RECENT_EVENTS:],
+        "known_secrets": [
+            {"number": number, "text": event.text} for number, (event, _) in enumerate(secrets, start=1)
+        ],
         "scene_ending": [
             {"role": message_label(message, authors=project.scene_authors(session)), "content": message.content}
             for message in session.messages[-SCENE_ENDING_MESSAGES:] if message.in_story
@@ -156,7 +188,9 @@ def propose_offscreen(
     if names:
         schema["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] = names
     # Optional in the model, for actions the player rewrote; the model always writes them.
-    schema["$defs"]["OffscreenAction"]["required"] = [*schema["$defs"]["OffscreenAction"]["required"], "memory", "intensity"]
+    schema["$defs"]["OffscreenAction"]["required"] = [
+        *schema["$defs"]["OffscreenAction"]["required"], "memory", "intensity", "reveals", "told_to",
+    ]
     plan, record = ask_structured(
         project, provider_factory, profile, messages, schema, OffscreenPlan,
         {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
@@ -164,11 +198,25 @@ def propose_offscreen(
     )
     append_memory_log(project, record)
     plan.actions = plan.actions[:action_limit(request.since, until, request.note)]
+    secrets = known_secrets(project, session, request.since)
+    for action in plan.actions:
+        if action.reveals is not None and action.reveals <= len(secrets):
+            action.revealed = secrets[action.reveals - 1][0].id
+        else:
+            action.reveals, action.told_to = None, []
     return plan
 
 
 def action_actors(project: Project, session: Session) -> dict[str, Slug]:
-    return {name.casefold(): slug for slug, name in campaign_npcs(project, session).items()}
+    """The card of each acting name: the characters of the campaign by name, and by alias."""
+    actors = {name.casefold(): slug for slug, name in campaign_npcs(project, session).items()}
+    for key, slug in card_owners(project, session.cards).items():
+        actors.setdefault(key, slug)
+    return actors
+
+
+def actor_of(actors: dict[str, Slug], name: str) -> Slug | None:
+    return actors.get(name.casefold()) or actors.get(name_key(name))
 
 
 def apply_offscreen(
@@ -179,6 +227,7 @@ def apply_offscreen(
         date = project.campaign(session.campaign).date
     day = date.ordinal
     now = datetime.now(UTC)
+    by_name = action_actors(project, session)
     with WORLD_LOCK:
         world = read_scene_world(project, session)
         known = {event.id for event in world.events}
@@ -186,10 +235,16 @@ def apply_offscreen(
         added = 0
         for action in plan.actions:
             event_id = identifier("fuori scena", action.text, str(day))
+            actor = actor_of(by_name, action.who)
             if event_id not in known:
+                told = [slug for name in action.told_to if (slug := actor_of(by_name, name))]
+                revealed = action.revealed if action.revealed in known else None
                 place_event(world.events, WorldEvent(
                     id=event_id, text=action.text, known_by=action.known_by, evidence=None, origin="offscreen",
                     status="approved", day=day, story_date=date,
+                    place=project.card_data(session.cards, actor).home if actor else None,
+                    witnesses=list(dict.fromkeys([*([actor] if actor else []), *told])),
+                    reveals=revealed, teller=actor if revealed else None,
                 ))
                 known.add(event_id)
                 added += 1
@@ -203,10 +258,9 @@ def apply_offscreen(
                 facts.add(fact_id)
         save_world(project, session.cards, world)
 
-    by_name = action_actors(project, session)
     remembered = 0
     for action in plan.actions:
-        slug = by_name.get(action.who.casefold())
+        slug = actor_of(by_name, action.who)
         if slug is None:
             continue
         memory_id = identifier("fuori scena", slug, action.text, str(day))

@@ -183,3 +183,21 @@ def present_aliases(people: list[PersonView], texts: list[str], npc: Slug | None
         if pattern and pattern.search(scene_text):
             keys += person_keys
     return keys
+
+
+def card_owners(project: Project, cards: CardSource) -> dict[str, Slug]:
+    """The card of each name of the campaign's people, by name key, aliases included."""
+    assert cards.campaign is not None
+    people = campaign_people(project, cards, read_aliases(project, cards.world, cards.campaign))
+    return {key: person.card.id for key, person in alias_owners(people).items() if person.card is not None}
+
+
+def other_names(project: Project, cards: CardSource, characters: list[Slug]) -> dict[str, list[str]]:
+    """The aliases of each character given, by card title, for those with more than one name."""
+    assert cards.campaign is not None
+    wanted = set(characters)
+    people = campaign_people(project, cards, read_aliases(project, cards.world, cards.campaign))
+    return {
+        person.name: person.aliases[1:] for person in people
+        if person.card is not None and person.card.id in wanted and len(person.aliases) > 1
+    }

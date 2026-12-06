@@ -132,8 +132,14 @@ relations:
   and tied to the world, such as «pagare il debito con Vargan prima del raccolto», not «essere felice». Ambition
   and fears are lasting; goals and commitments are what the NPC is busy with when the campaign starts, with
   whom and by when. The narrator of a scene in turns never sees them.
-- Do not write `pending`, `mood`, `condition`, `news` or `tensions` in a world's card: they belong to a
-  campaign's copy, where the app keeps how the character is now and rewrites them at the end of each scene.
+- Do not write `pending`, `mood`, `condition` or `tensions` in a world's card: they belong to a
+  campaign's copy, where the app keeps how the character is now and rewrites them at the end of each scene. What a
+  character has heard comes from the campaign's events, never from the card.
+- A location's card may start with a front matter holding `rumors`: what is talked about there when a campaign
+  starts, one short sentence each, such as «Di notte qualcuno ha visto una luce al vecchio mulino». They become
+  public events of the campaign's first day, known to whoever lives around the location, and fade as fresher news
+  arrives. Write the hooks of the world there, not in `world.md` or in the location's `opening.md`, where they would
+  stay in every prompt forever.
 - A place is a location id, its path under `locations/` (`borgo/locanda`), or `everywhere` in `reputation`.
   A person is the id of their card with `character:`, or `name:` with the plain name for a person without a card.
 - YAML: a value containing `: ` or starting with a quote, `[`, `{`, `#`, `*`, `&`, `!` or `-` goes between

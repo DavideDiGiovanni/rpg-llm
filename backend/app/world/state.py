@@ -22,7 +22,7 @@ from pydantic import (
     ValidationError,
 )
 
-from app.core.models import MAX_SCENE_NPCS, Campaign, CardSource, ProjectDataError, Session, Slug
+from app.core.models import MAX_SCENE_NPCS, Campaign, CardSource, LocationId, ProjectDataError, Session, Slug
 from app.core.prompts import prompt_rules, prompt_text
 from app.core.schemas import MarkdownText, ProposalReview
 from app.core.storage import Project, write_atomically
@@ -39,12 +39,16 @@ from app.scenes.context import cut_points
 from app.scenes.focus import scene_focus
 from app.scenes.transcript import STORED_QUOTE_LENGTH, find_quote, narrator_message_numbers, transcript_items
 from app.training.collection import append_review
-from app.world.aliases import name_key
+from app.world.aliases import card_owners, name_key, other_names
 
 
 # Archives written before English values used the Italian ones.
 LEGACY_VALUES = {"pubblico": "public", "presenti": "present", "segreto": "secret", "personaggio": "character", "luogo": "location"}
-KnownBy = Annotated[Literal["public", "present", "secret"], BeforeValidator(lambda value: LEGACY_VALUES.get(value, value))]
+# How far an event reaches: loud reaches the whole outermost area, public the area around its place, present and secret
+# only its witnesses and whoever is told.
+KnownBy = Annotated[
+    Literal["loud", "public", "present", "secret"], BeforeValidator(lambda value: LEGACY_VALUES.get(value, value)),
+]
 WORLD_STATE_FILE = "world_state.json"
 # The world state as Markdown, regenerated from WORLD_STATE_FILE.
 WORLD_STATE_PAGE = "world_state.md"
@@ -78,8 +82,14 @@ class WorldEvent(BaseModel):
     known_by: KnownBy
     # Off-screen events happened between scenes, and events written by hand need none: they have no transcript evidence.
     evidence: WorldEvidence | None
-    origin: Literal["scene", "offscreen", "manual"] = "scene"
+    origin: Literal["scene", "offscreen", "manual", "world"] = "scene"
     status: Status = "pending"
+    # Where it happened, and the characters who saw it: they know it from its date.
+    place: LocationId | None = None
+    witnesses: list[Slug] = Field(default_factory=list)
+    # An event that tells an earlier one: whoever knows it learns the earlier event from the teller.
+    reveals: Slug | None = None
+    teller: Slug | None = None
     # The ordinal day is kept for older archives and clients.
     day: PositiveInt | None = None
     story_date: StoryDate | None = None
@@ -153,6 +163,8 @@ class ManualEvent(BaseModel):
     text: EventText
     known_by: KnownBy
     story_date: StoryDate
+    place: LocationId | None = None
+    witnesses: list[Slug] = Field(default_factory=list)
 
 
 class EventChange(BaseModel):
@@ -161,6 +173,8 @@ class EventChange(BaseModel):
     text: EventText
     story_date: StoryDate | None = None
     expected_text: str | None = None
+    known_by: KnownBy | None = None
+    witnesses: list[Slug] | None = None
 
 
 class CampaignWorld(BaseModel):
@@ -183,6 +197,12 @@ class EventProposal(BaseModel):
     quote: Quote
     text: EventText
     known_by: KnownBy
+    # What could be seen or heard from afar, empty when nothing: it becomes a public event around the scene's place.
+    afar: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    # The number of an earlier event that someone tells in this one, with who tells it and who hears it.
+    reveals: Annotated[int, Field(strict=True, gt=0)] | None = None
+    teller: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
+    told_to: Annotated[list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]], Field(max_length=MAX_SCENE_NPCS + 2)] = []
 
 
 class FactProposal(BaseModel):
@@ -247,7 +267,10 @@ def facts_in_force(archive: WorldArchive) -> list[WorldFact]:
     return sorted(in_force.values(), key=lambda fact: (fact.kind != "character", fact.subject.casefold()))
 
 
-def world_markdown(facts: list[WorldFact], events: list[WorldEvent], language: Language) -> str:
+def world_markdown(
+    facts: list[WorldFact], events: list[WorldEvent], language: Language, knowers: dict[str, list[str]] | None = None,
+) -> str:
+    """The world state as Markdown; knowers names who knows each event that is not public."""
     text = partial(prompt_text, language=language)
     lines = [text("world.heading")]
     for kind in FACT_KINDS:
@@ -260,7 +283,11 @@ def world_markdown(facts: list[WorldFact], events: list[WorldEvent], language: L
     for event in events:
         label = event.date_label(language)
         when = f"{label}: " if label else ""
-        lines.append(f"- {when}{event.text} ({text(f'world.known_by.{event.known_by}')})")
+        reach = text(f"world.known_by.{event.known_by}")
+        names = (knowers or {}).get(event.id)
+        if names and event.known_by in ("present", "secret"):
+            reach += "; " + text("world.knowers", names=", ".join(names))
+        lines.append(f"- {when}{event.text} ({reach})")
     if not events:
         lines.append(text("world.no_events"))
     return "\n".join(lines)
@@ -290,7 +317,9 @@ def world_view(archive: WorldArchive, session: Session, rejected: int = 0) -> Wo
     )
 
 
-def world_context(project: Project, session: Session, budget: int, language: Language) -> str:
+def world_context(
+    project: Project, session: Session, budget: int, language: Language, knowers: dict[str, list[str]] | None = None,
+) -> str:
     """The world state as in world_state.md, filling the budget in order of priority.
 
     First the facts about the location, the cast, the player character and the people in the scene,
@@ -317,7 +346,7 @@ def world_context(project: Project, session: Session, budget: int, language: Lan
     def render(items: list[WorldFact | WorldEvent]) -> str:
         ids = {item.id for item in items}
         chosen_facts = [fact for fact in facts if fact.id in ids]
-        return world_markdown(chosen_facts, [event for event in events if event.id in ids], language)
+        return world_markdown(chosen_facts, [event for event in events if event.id in ids], language, knowers)
 
     chosen = fill_budget(sorted([*facts, *reversed(events)], key=rank), render, budget)
     return render(chosen) if chosen else ""
@@ -350,7 +379,11 @@ def world_messages(
         "in_force": {
             f"{kind}s": {fact.subject: fact.text for fact in facts if fact.kind == kind} for kind in FACT_KINDS
         },
-        "recent_events": [event.text for event in archive.events if event.status != "dismissed"][-RECENT_EVENTS:],
+        "known_events": [
+            {"number": number, "text": event.text, "known_by": event.known_by}
+            for number, event in enumerate(recent_events(archive), start=1)
+        ],
+        "other_names": other_names(project, session.cards, session.characters),
         "valid_numbers": narrator_message_numbers(session, start, end),
         "lead_in": transcript_items(session, carry, start, authors=project.scene_authors(session)),
         "new_messages": transcript_items(session, start, end, authors=project.scene_authors(session)),
@@ -368,7 +401,22 @@ def world_schema(session: Session, start: int, end: int) -> dict:
     numbers = narrator_message_numbers(session, start, end)
     for proposal in ("EventProposal", "FactProposal"):
         schema["$defs"][proposal]["properties"]["message_number"]["enum"] = numbers
+    event = schema["$defs"]["EventProposal"]
+    # Optional in the model, so older replies and tests stay valid; the model always writes them.
+    event["required"] = [*event["required"], "afar", "reveals", "teller", "told_to"]
     return schema
+
+
+def recent_events(archive: WorldArchive) -> list[WorldEvent]:
+    """The latest events not dismissed, as numbered for the analysis."""
+    return [event for event in archive.events if event.status != "dismissed"][-RECENT_EVENTS:]
+
+
+def outer_place(place: LocationId | None) -> LocationId | None:
+    """The location containing a place, or the place itself at the top."""
+    if place is None or "/" not in place:
+        return place
+    return place.rsplit("/", 1)[0]
 
 
 def evidence_for(session: Session, start: int, end: int, number: int, quote: str) -> WorldEvidence:
@@ -424,8 +472,15 @@ def find_item[T: (WorldEvent, WorldFact)](collection: list[T], item_id: Slug) ->
 
 def world_updates(
     analysis: WorldAnalysis, session: Session, archive: WorldArchive, start: int, end: int,
+    owners: dict[str, Slug] | None = None,
 ) -> tuple[list[WorldEvent], list[WorldFact], list[dict[str, Any]]]:
-    """Turn the model's proposals into pending events and facts, and describe the outcome of each."""
+    """Turn the model's proposals into pending events and facts, and describe the outcome of each.
+
+    The witnesses of an event are the characters present at the quoted message; when someone tells an earlier event,
+    the teller and those told, among the present, by their names or aliases in owners.
+    """
+    owners = owners or {}
+    numbered = recent_events(archive)
     known = {item.id for item in [*archive.events, *archive.facts]}
     in_force = {(fact.kind, fact.subject.casefold()): " ".join(fact.text.split()) for fact in facts_in_force(archive)}
     now = datetime.now(UTC)
@@ -450,12 +505,29 @@ def world_updates(
             outcome("event", proposal.text, "The event is already in the archive.")
             continue
         date = session.date_at(evidence.message_number)
+        present = session.present_at(evidence.message_number - 1)
+        witnesses, reveals, teller = present, None, None
+        if proposal.reveals is not None and proposal.reveals <= len(numbered):
+            reveals = numbered[proposal.reveals - 1].id
+            teller = owners.get(name_key(proposal.teller))
+            told = [owners.get(name_key(name)) for name in proposal.told_to]
+            # Whoever the model names among the present heard it; without names, everyone present did.
+            witnesses = [character for character in present if character in {teller, *told}] if told else present
+        dated = {"day": date.ordinal if date else None, "story_date": date}
         events.append(WorldEvent(
-            id=event_id, text=proposal.text, known_by=proposal.known_by, evidence=evidence,
-            day=date.ordinal if date else None, story_date=date,
+            id=event_id, text=proposal.text, known_by=proposal.known_by, evidence=evidence, place=session.location,
+            witnesses=witnesses, reveals=reveals, teller=teller, **dated,
         ))
         known.add(event_id)
         outcome("event", proposal.text, None, event_id)
+        afar_id = identifier("afar", proposal.afar)
+        if proposal.afar and afar_id not in known:
+            events.append(WorldEvent(
+                id=afar_id, text=proposal.afar, known_by="public", evidence=evidence, place=outer_place(session.location),
+                **dated,
+            ))
+            known.add(afar_id)
+            outcome("event", proposal.afar, None, afar_id)
 
     for kind, proposals in (("character", analysis.characters), ("location", analysis.locations)):
         for proposal in proposals:
@@ -564,7 +636,9 @@ def analyze_scene_world(
                 if latest.messages[:stop] != session.messages[:stop] or archive.analyzed.get(session_id, 0) != start:
                     raise AppError("error.world.scene_changed", status_code=409)
                 pending = {fact.id for fact in archive.facts if fact.status == "pending"}
-                events, facts, outcomes = world_updates(analysis, session, archive, start, end)
+                events, facts, outcomes = world_updates(
+                    analysis, session, archive, start, end, card_owners(project, session.cards),
+                )
                 if record is not None:
                     record_analysis(project, {**record, "proposals": outcomes}, collecting=collecting)
                 if collecting:
@@ -731,6 +805,7 @@ def campaign_world_router(project: Project, read_settings: Callable[[], Settings
             place_event(archive.events, WorldEvent(
                 id=identifier("manual", edit.text, now), text=edit.text, known_by=edit.known_by, evidence=None,
                 origin="manual", status="approved", day=edit.story_date.ordinal, story_date=edit.story_date,
+                place=edit.place, witnesses=edit.witnesses,
             ))
             return saved(campaign, archive)
 
@@ -744,6 +819,12 @@ def campaign_world_router(project: Project, read_settings: Callable[[], Settings
                 raise AppError("error.proposal.changed", status_code=409)
             rewritten = event.text != edit.text
             redated = edit.story_date is not None and edit.story_date != event.story_date
+            reached = {
+                key: value for key, value in (("known_by", edit.known_by), ("witnesses", edit.witnesses))
+                if value is not None and value != getattr(event, key)
+            }
+            for key, value in reached.items():
+                setattr(event, key, value)
             if rewritten:
                 if event.origin != "manual":
                     event.proposed_text = event.proposed_text or event.text
@@ -751,7 +832,7 @@ def campaign_world_router(project: Project, read_settings: Callable[[], Settings
             if redated:
                 event.story_date, event.day = edit.story_date, edit.story_date.ordinal
                 place_event(archive.events, event)
-            if not (rewritten or redated):
+            if not (rewritten or redated or reached):
                 return view(campaign, archive)
             state = saved(campaign, archive)
             # An approved analysis proposal corrected later: its review is written again with the new text.

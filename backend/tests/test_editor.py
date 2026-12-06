@@ -332,11 +332,11 @@ def test_a_renamed_world_character_gets_no_alias(endpoints, project, campaign):
 def test_a_campaign_card_keeps_how_the_character_is_now_and_its_history(endpoints, project, campaign):
     lia = next(view.form for view in endpoints[f"GET {CAMPAIGN_ROUTE}"](campaign.id).characters if view.id == "lia")
     editor = endpoints[f"PUT {CAMPAIGN_ROUTE}/characters/{{character}}"](campaign.id, "lia", lia.model_copy(update={
-        "mood": "inquieta", "pending": ["Milo mi ha chiesto del sigillo"], "news": [""],
+        "mood": "inquieta", "pending": ["Milo mi ha chiesto del sigillo"], "tensions": [""],
     }))
 
     data = project.card_data(campaign.cards, "lia")
-    assert (data.mood, data.pending, data.news) == ("inquieta", ["Milo mi ha chiesto del sigillo"], [])
+    assert (data.mood, data.pending, data.tensions) == ("inquieta", ["Milo mi ha chiesto del sigillo"], [])
     change, = read_archive(project, campaign.cards, "lia").card_history
     assert (change.origin, set(change.fields)) == ("manual", {"mood", "pending"})
     assert "mood" not in change.before

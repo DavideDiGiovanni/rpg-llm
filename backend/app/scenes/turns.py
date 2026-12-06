@@ -17,8 +17,10 @@ from app.llm.tokens import text_tokens
 from app.memories.archive import current_profile, dated, faded, read_scene_archive, time_ago
 from app.memories.models import MemoryEntry, ProfileVersion
 from app.memories.narrator import MemorySelection, memory_selection
+from app.scenes.focus import scene_focus
 from app.world.aliases import PersonView, alias_pattern, campaign_people, read_aliases
 from app.world.knowledge import PublicFace, known_text, public_face
+from app.world.news import scene_news
 
 
 # An NPC with nothing to add, or who leaves the scene, opens its reply with a marker, in either prompt language.
@@ -254,8 +256,18 @@ def character_turn(
     sections = [prompt_text("turns.yours", language, name=name), who_you_are(project, session, character, language)]
     if memories:
         sections.append(memories)
+    news: list[str] = []
+    try:
+        campaign_news = scene_news(project, session)
+        news = campaign_news.news(character, language)
+        location = project.scene_location_names(session)[0]
+        focus = scene_focus(project, session, location, name, character)
+        if heard := campaign_news.heard_about(character, focus.mentions, language):
+            sections.append("\n".join([prompt_text("turns.hearsay", language), *(f"- {line}" for line in heard)]))
+    except (ProjectDataError, OSError):
+        pass
     # How the character is now comes last, beside the request, where the model follows it best.
-    if now := project.now_text(project.card_data(session.cards, character), language):
+    if now := project.now_text(project.card_data(session.cards, character), language, news):
         sections.append(f"{prompt_text('turns.now', language)}\n\n{now}")
     if leaving:
         sections.append(prompt_rules("turn_leaving", language, name=name))
