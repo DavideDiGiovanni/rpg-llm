@@ -101,7 +101,7 @@ def test_off_screen_a_character_tells_a_secret_it_knows(project, campaign, make_
     provider = JsonProvider({"actions": [{
         "who": "Lia", "text": "Lia ha raccontato al Viandante del grano nascosto.", "known_by": "present",
         "situation": "", "memory": "Ho raccontato al Viandante del grano.", "intensity": "light",
-        "reveals": 1, "told_to": ["Viandante"],
+        "reveals": 1, "told_to": ["Viandante"], "follows": [{"question": 1, "outcome": "advanced"}],
     }]})
     game = Settings.read(project.settings_path).game
 

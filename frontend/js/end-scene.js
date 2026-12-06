@@ -478,6 +478,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     if (previous && (previous.enabled !== current.enabled || previous.note !== current.note
       || JSON.stringify(previous.advance) !== JSON.stringify(current.advance))) {
       draft.plan = null;
+      draft.settled = [];
       draft.dismissed = [];
       draft.reviewed = false;
     }
@@ -572,8 +573,11 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     text.addEventListener("input", () => {
       fitText(text);
       changeOffscreen(action, "text", text.value);
-      // The proposed memory tells the action as it was: a rewritten action is remembered as written.
+      // The proposed memories tell the action as it was: a rewritten action is remembered as written.
       if (action.memory) changeOffscreen(action, "memory", "");
+      if ((action.participants ?? []).some(({ memory }) => memory)) {
+        changeOffscreen(action, "participants", action.participants.map((person) => ({ ...person, memory: "" })));
+      }
     });
     text.setAttribute("aria-label", t("end_scene.what_they_do", { name: who }));
     const known = document.createElement("select");
@@ -595,7 +599,51 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       changeOffscreen(action, "situation", situation.value);
     });
     situationLabel.append(situation);
-    item.append(heading, text, known, situationLabel);
+    item.append(heading, ...actionNotes(action), text, known, situationLabel);
+    return item;
+  }
+
+  /** What the action follows, with what became of it, and who took part. */
+  function actionNotes({ follows = [], participants = [] }) {
+    const notes = [];
+    if (follows.length) {
+      notes.push(t("end_scene.follows", { items: follows.map(followText).join("; ") }));
+    }
+    if (participants.length) {
+      notes.push(t("end_scene.with", { names: participants.map(({ who }) => who).join(", ") }));
+    }
+    return notes.map((note) => {
+      const line = document.createElement("p");
+      line.className = "memory-evidence offscreen-follows";
+      line.textContent = note;
+      return line;
+    });
+  }
+
+  function followText({ text, outcome }) {
+    const question = text || t("end_scene.the_scene");
+    return outcome === "advanced" ? question : `${question} (${t(`card_history.${outcome}`)})`;
+  }
+
+  /** A goal, commitment or request the time settled without an action, kept unless ignored. */
+  function settledItem(follow) {
+    const item = document.createElement("li");
+    item.className = "memory-entry offscreen-action offscreen-settled";
+    const heading = document.createElement("label");
+    heading.className = "profile-title offscreen-heading";
+    const ignore = document.createElement("input");
+    ignore.type = "checkbox";
+    ignore.checked = Boolean(follow.ignored);
+    item.classList.toggle("ignored", ignore.checked);
+    ignore.addEventListener("change", () => {
+      item.classList.toggle("ignored", ignore.checked);
+      changeOffscreen(follow, "ignored", ignore.checked);
+    });
+    heading.append(follow.who || t("end_scene.settled"), " · ", ignore, ` ${t("end_scene.ignore")}`);
+    const line = document.createElement("p");
+    line.className = "offscreen-follows";
+    line.textContent = t("end_scene.settled_item", { item: followText(follow) });
+    item.append(heading, line);
     return item;
   }
 
@@ -614,11 +662,13 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function renderOffscreen() {
     const actions = draft.plan ?? [];
-    offscreenList.replaceChildren(...actions.map(offscreenItem));
+    const settled = draft.settled ?? [];
+    offscreenList.replaceChildren(...actions.map(offscreenItem), ...settled.map(settledItem));
     for (const area of offscreenList.querySelectorAll("textarea")) fitText(area);
-    byId("end-offscreen-empty").hidden = draft.plan === null || Boolean(actions.length);
-    byId("end-offscreen-confirm").hidden = !actions.length;
-    byId("end-offscreen-ignore").textContent = t(draft.plan?.length === 0 ? "common.next" : "end_scene.dismiss_all");
+    const nothing = !actions.length && !settled.length;
+    byId("end-offscreen-empty").hidden = draft.plan === null || !nothing;
+    byId("end-offscreen-confirm").hidden = nothing;
+    byId("end-offscreen-ignore").textContent = t(draft.plan !== null && nothing ? "common.next" : "end_scene.dismiss_all");
   }
 
   function proposeOffscreen() {
@@ -630,6 +680,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
         since: draft.since, note: draft.time.note.trim(), advance: draft.time.advance, dismissed: draft.dismissed,
       });
       draft.plan = plan.actions;
+      draft.settled = plan.settled ?? [];
       draft.reviewed = false;
       renderOffscreen();
       updateSteps();
@@ -639,9 +690,12 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   function acceptedActions() {
     return meanwhile() && draft.reviewed ? (draft.plan ?? []).filter(({ ignored }) => !ignored)
-      .map(({ who, text, known_by, situation, memory = "", intensity = null, reveals = null, told_to = [], revealed = null }) => ({
-        who, text: text.trim(), known_by, situation: situation.trim(), memory, intensity, reveals, told_to, revealed,
-      })) : [];
+      .map(({ ignored, ...action }) => ({ ...action, text: action.text.trim(), situation: action.situation.trim() })) : [];
+  }
+
+  function acceptedSettled() {
+    return meanwhile() && draft.reviewed ? (draft.settled ?? []).filter(({ ignored }) => !ignored)
+      .map(({ ignored, ...follow }) => follow) : [];
   }
 
   function finish(nextScene = null) {
@@ -651,7 +705,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       if (mode === modes.campaign) {
         onCampaign(await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/time`, advance));
       } else {
-        const request = { ...advance, expected_updated_at: draft.updatedAt, actions: acceptedActions(),
+        const request = { ...advance, expected_updated_at: draft.updatedAt, actions: acceptedActions(), settled: acceptedSettled(),
           note: draft.time.advance.kind === "nessuno" ? "" : draft.time.note.trim() };
         if (opening) request.next_scene = nextScene;
         const result = await api(sceneApi(scene.id, mode === modes.end ? "end" : "time"), request);
@@ -671,6 +725,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     }
     if (ignoreAll) {
       draft.plan = (draft.plan ?? []).map((action) => ({ ...action, ignored: true }));
+      draft.settled = (draft.settled ?? []).map((follow) => ({ ...follow, ignored: true }));
       renderOffscreen();
     }
     draft.reviewed = true;

@@ -15,7 +15,7 @@ from app.core.schemas import ProposalReview
 from app.core.storage import Project, without_title
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
-from app.i18n import AppError, Language, story_date_text, translate
+from app.i18n import AppError, Language, story_date_text
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
@@ -45,10 +45,10 @@ from app.memories.models import (
 )
 from app.memories.now import (
     NOW_FIELDS,
-    ClosedItem,
     NowUpdate,
     card_section,
     change_card_section,
+    closed_text,
     undo_change,
     update_card_data,
 )
@@ -308,10 +308,6 @@ def scene_end(project: Project, session: Session) -> list[dict[str, str]]:
         {"role": message_label(message, authors=authors), "content": message.content}
         for message in session.messages if message.in_story
     ][-SCENE_END_MESSAGES:]
-
-
-def closed_text(item: ClosedItem, language: Language) -> str:
-    return f"{item.item} ({translate(language, f'card_history.{item.outcome}')})"
 
 
 def update_profile(

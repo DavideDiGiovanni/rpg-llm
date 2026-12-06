@@ -31,7 +31,17 @@ from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
 from app.memories.profiles import update_after_offscreen
 from app.scenes.prompting import adapt_opening
-from app.world.offscreen import NOTE_LIMIT, OffscreenAction, OffscreenPlan, action_actors, actor_of, apply_offscreen
+from app.world.offscreen import (
+    NOTE_LIMIT,
+    SETTLED_LIMIT,
+    Follow,
+    OffscreenAction,
+    OffscreenPlan,
+    action_actors,
+    actor_of,
+    apply_offscreen,
+    involved,
+)
 from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, WORLD_STATE_PAGE
 
 
@@ -54,10 +64,11 @@ class TimeProgress(TimeSkip):
     since: StoryDate | None = None
     expected_updated_at: AwareDatetime | None = None
     actions: Annotated[list[OffscreenAction], Field(max_length=NOTE_LIMIT)] = Field(default_factory=list)
+    settled: Annotated[list[Follow], Field(max_length=SETTLED_LIMIT)] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_time_passes(self) -> Self:
-        if self.kind == "nessuno" and (self.actions or self.note):
+        if self.kind == "nessuno" and (self.actions or self.settled or self.note):
             raise ValueError("off-screen actions and a time note need some time to pass")
         return self
 
@@ -74,16 +85,15 @@ class PlayedChoice(BaseModel):
     played: PlayedSeat | None
 
 
-def time_files(project: Project, session: Session, actions: list[OffscreenAction]) -> list[Path]:
+def time_files(project: Project, session: Session, plan: OffscreenPlan) -> list[Path]:
     folder = project.campaign_dir(session.world, session.campaign)
     paths = [project.scene_path(session), folder / CAMPAIGN_FILE]
-    if actions:
+    if plan.actions or plan.settled:
         paths.extend(folder / filename for filename in (WORLD_STATE_FILE, WORLD_STATE_PAGE))
-        actors = action_actors(project, session)
-        affected = {slug for action in actions if (slug := actor_of(actors, action.who))}
-        for character in sorted(affected):
+        for character in sorted(involved(project, session, plan)):
             memory = memory_dir(project, session.cards, character)
             paths.extend(memory / filename for filename in (MEMORY_FILE, MEMORY_PAGE))
+            paths.append(project.card_path(session.cards, character))
     return paths
 
 
@@ -182,7 +192,8 @@ def campaigns_router(
 
             arrived = campaign.model_copy(update={"date": advance.apply(campaign.date)})
             next_session = None
-            files = time_files(project, session, advance.actions)
+            plan = OffscreenPlan(actions=advance.actions, settled=advance.settled)
+            files = time_files(project, session, plan)
             if next_scene is not None:
                 if next_scene.campaign != campaign_id:
                     raise AppError("error.scene.changed", status_code=409)
@@ -202,11 +213,8 @@ def campaigns_router(
 
                 if ending:
                     checkpoint(session, "Fine scena")
-                if advance.actions:
-                    apply_offscreen(
-                        project, session, OffscreenPlan(actions=advance.actions), language=read_settings().language,
-                        date=arrived.date,
-                    )
+                if plan.actions or plan.settled:
+                    apply_offscreen(project, session, plan, language=read_settings().language, date=arrived.date)
 
                 if ending:
                     # Closed first, so the autosave of the next scene never holds two open scenes.
@@ -225,12 +233,13 @@ def campaigns_router(
             return SceneTime(session=session, campaign=arrived, next_session=next_session)
 
     def after_offscreen(session_id: Slug, advance: TimeProgress, arrived: Campaign) -> None:
-        """The characters who acted in the meantime update how they are now, with the memories of their actions."""
+        """Who acted or took part in the meantime updates how they are now, from the memories of the actions."""
         if not advance.actions:
             return
         session = project.read(session_id).model_copy(update={"date": arrived.date})
         actors = action_actors(project, session)
-        acted = dict.fromkeys(slug for action in advance.actions if (slug := actors.get(action.who.casefold())))
+        names = [name for action in advance.actions for name in (action.who, *(person.who for person in action.participants))]
+        acted = dict.fromkeys(slug for name in names if (slug := actor_of(actors, name)))
         update_after_offscreen(project, read_settings(), provider_factory, session, acted)
 
     @router.post("/api/sessions/{session_id}/end")

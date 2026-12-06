@@ -64,6 +64,11 @@ class NowUpdate(BaseModel):
         return {key: getattr(self, key) for key in NOW_FIELDS}
 
 
+def closed_text(item: ClosedItem, language: Language) -> str:
+    """A goal, commitment or pending request taken off the card, with what became of it."""
+    return f"{item.item} ({translate(language, f'card_history.{item.outcome}')})"
+
+
 class CardChangeView(BaseModel):
     id: Slug
     created_at: datetime

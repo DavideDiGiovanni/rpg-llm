@@ -9,12 +9,23 @@ from app.i18n import AppError
 from app.llm.provider import ProviderError, Settings
 from app.main import create_app
 from app.memories.archive import read_scene_archive
-from app.world.offscreen import OffscreenAction, OffscreenPlan, OffscreenRequest, apply_offscreen, propose_offscreen
+from app.world.offscreen import (
+    Follow,
+    OffscreenAction,
+    OffscreenPlan,
+    OffscreenRequest,
+    apply_offscreen,
+    propose_offscreen,
+)
 from app.world.state import facts_in_force, read_scene_world
 from tests.conftest import JsonProvider, all_routes
 
 
 pytestmark = pytest.mark.usefixtures("italian")
+# A scene with an ending, so that its question, number 1, is there to follow.
+TURNS = [("Ciao.", "*Lia annuisce.*")]
+
+
 def plan_provider(actions):
     return JsonProvider({"actions": actions})
 
@@ -24,8 +35,9 @@ def routes(project, provider=None):
     return {route.path: route.endpoint for route in all_routes(app) if hasattr(route, "endpoint")}
 
 
-def action(who, text, situation=""):
-    return {"who": who, "text": text, "known_by": "public", "situation": situation}
+def action(who, text, situation="", **extra):
+    return {"who": who, "text": text, "known_by": "public", "situation": situation,
+            "follows": [{"question": 1, "outcome": "advanced"}], **extra}
 
 
 def test_time_does_not_pass_while_a_scene_is_open(project, campaign, make_scene):
@@ -37,9 +49,11 @@ def test_time_does_not_pass_while_a_scene_is_open(project, campaign, make_scene)
 
 
 def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_scene):
-    scene = make_scene([])
+    scene = make_scene(TURNS)
     project.end_scene(scene.id, TimeAdvance(kind="stesso_giorno", moment="sera"))
-    provider = plan_provider([action("Lia", f"Lia ha fatto la ronda numero {number}.") for number in range(4)])
+    provider = plan_provider([
+        action(who, f"{who} ha fatto la ronda numero {number}.") for number in range(3) for who in ("Lia", "Viandante")
+    ])
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(
         project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, lambda _profile: provider,
@@ -50,14 +64,15 @@ def test_the_model_proposes_within_the_limit_of_the_time_passed(project, make_sc
         project, project.read(scene.id), OffscreenRequest(since=StoryDate(), note="Il viandante dorme."),
         game, lambda _profile: provider, language="it",
     )
-    assert len(plan.actions) == 4
+    # One action each on the same day, even with a note.
+    assert [action.who for action in plan.actions] == ["Lia", "Viandante"]
     request = provider.requests[1]
-    assert request["max_actions"] == 8
-    assert request["player_note"] == "Il viandante dorme."
+    assert request["max_actions"] == 8 and request["max_actions_per_character"] == 1
+    assert request["player_note"] == {"number": 2, "text": "Il viandante dorme."}
     assert "player_character" not in request
-    # The character played acts off screen like the others.
-    assert [character["name"] for character in request["characters"]] == ["Lia", "Viandante"]
-    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] == ["Lia", "Viandante"]
+    # The character played acts off screen like the others, first when the note names them.
+    assert [character["name"] for character in request["characters"]] == ["Viandante", "Lia"]
+    assert provider.schemas[1]["$defs"]["OffscreenAction"]["properties"]["who"]["enum"] == ["Viandante", "Lia"]
     assert (request["since"], request["until"]) == ("Anno 1, primavera, giorno 1, mattina", "Anno 1, primavera, giorno 1, sera")
 
 
@@ -69,17 +84,17 @@ def test_no_proposal_when_no_time_passed(project, make_scene):
 
 
 def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(project, make_scene):
-    scene = make_scene([])
+    scene = make_scene(TURNS)
     campaign = project.campaign(scene.campaign)
     since = StoryDate(season="inverno", day=30, moment="notte")
     campaign.date = since
     project.save_campaign(campaign)
     _, campaign = project.end_scene(scene.id, TimeAdvance(kind="giorni"))
-    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.", day=1)])
     game = Settings.read(project.settings_path).game
     plan = propose_offscreen(project, scene, OffscreenRequest(since=since), game, lambda _profile: provider, language="it")
     request, = provider.requests
-    assert request["days_passed"] == 1 and request["max_actions"] == 5
+    assert request["days_passed"] == 1 and request["max_actions"] == 3 and request["scale"] == "micro"
     assert request["until"] == "Anno 2, primavera, giorno 1, mattina"
     assert request["weather_on_arrival"] == campaign.weather(campaign.date).label()
     apply_offscreen(project, scene, plan, language="it")
@@ -89,7 +104,7 @@ def test_offscreen_proposal_uses_elapsed_days_and_weather_across_new_year(projec
 
 
 def test_proposing_again_knows_the_dismissed_actions(project, make_scene):
-    scene = make_scene([])
+    scene = make_scene(TURNS)
     since = project.campaign(scene.campaign).date
     project.end_scene(scene.id, TimeAdvance(kind="giorni"))
     provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
@@ -129,7 +144,7 @@ def test_confirmed_actions_update_the_world_and_the_memories_of_who_acted(projec
 
 
 def test_who_acted_off_screen_remembers_it_in_the_first_person_with_its_weight(project, make_scene):
-    scene = make_scene([])
+    scene = make_scene(TURNS)
     project.end_scene(scene.id, TimeAdvance(kind="giorni", days=2, moment="mattina"))
     told = OffscreenAction(**action("Lia", "Lia è tornata a casa del padre."),
                            memory="Sono tornata a casa di mio padre e mi ha accolta in silenzio.", intensity="strong")
@@ -150,7 +165,7 @@ def test_who_acted_off_screen_remembers_it_in_the_first_person_with_its_weight(p
 
 
 def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_scene):
-    scene = make_scene([])
+    scene = make_scene(TURNS)
     project.end_scene(scene.id, TimeAdvance(kind="giorni"))
     text = "Lia ha fatto la ronda".ljust(499, "a") + "."
     situation = "Lia si trova a casa".ljust(799, "a") + "."
@@ -197,8 +212,8 @@ def test_campaign_time_is_available_before_any_scene(project, campaign, make_sce
 
 
 def test_offscreen_preview_can_be_retried_before_closing(project, campaign, make_scene):
-    scene = make_scene([])
-    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.")])
+    scene = make_scene(TURNS)
+    provider = plan_provider([action("Lia", "Lia ha fatto la ronda.", day=2)])
     endpoint = routes(project, provider)
     propose = endpoint["/api/sessions/{session_id}/offscreen"]
     request = OffscreenRequest(since=campaign.date, advance=TimeAdvance(kind="giorni", days=2))
@@ -314,3 +329,15 @@ def test_failed_time_write_restores_campaign_scene_and_actions(project, campaign
     assert project.read(scene.id) == scene and project.campaign(campaign.id).date == campaign.date
     assert read_scene_world(project, scene).events == [] and read_scene_archive(project, scene).entries == []
     assert list_checkpoints(project, campaign) == []
+
+
+def test_ending_a_scene_closes_the_questions_the_time_settled(project, campaign, make_scene):
+    card = project.card_path(campaign.cards, "lia")
+    card.write_text("---\npending:\n  - Rispondere al capitano\n---\n\n" + card.read_text(encoding="utf-8"), encoding="utf-8")
+    scene = make_scene([])
+    settled = Follow(question=1, outcome="failed", text="Rispondere al capitano", character="lia", card_list="pending")
+
+    routes(project)["/api/sessions/{session_id}/end"](scene.id, EndSceneProgress(kind="giorni", days=7, settled=[settled]))
+
+    assert project.card_data(campaign.cards, "lia").pending == []
+    assert read_scene_archive(project, scene).card_history[-1].closed == ["Rispondere al capitano (fallito)"]
