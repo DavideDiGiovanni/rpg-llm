@@ -1,9 +1,11 @@
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from shutil import rmtree
+from time import monotonic
 from typing import Annotated, Self
 
 from fastapi import APIRouter, status
@@ -27,7 +29,9 @@ from app.core.storage import CAMPAIGN_FILE, Project, write_atomically
 from app.core.story_time import StoryDate
 from app.core.tasks import campaign_change, whole_campaign
 from app.i18n import AppError
+from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatProvider, GameProfile, Settings
+from app.llm.structured import elapsed
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
 from app.memories.profiles import update_after_offscreen
 from app.scenes.prompting import adapt_opening
@@ -242,17 +246,28 @@ def campaigns_router(
         acted = dict.fromkeys(slug for name in names if (slug := actor_of(actors, name)))
         update_after_offscreen(project, read_settings(), provider_factory, session, acted)
 
+    def timed_time_change(
+        task: str, session_id: Slug, advance: TimeProgress, next_scene: SceneSelection | None = None,
+    ) -> SceneTime:
+        """Move the time and update who acted meanwhile, logging how long the player waits for each part."""
+        started = monotonic()
+        result = move_time(session_id, advance, ending=task == "end_scene", next_scene=next_scene)
+        moved = monotonic()
+        after_offscreen(session_id, advance, result.campaign)
+        append_memory_log(project, {
+            "time": datetime.now(UTC).isoformat(timespec="seconds"), "task": task, "session": session_id,
+            "actions": len(advance.actions), "opening": next_scene is not None,
+            "seconds_time": elapsed(started, moved), "seconds_now": elapsed(moved), "seconds": elapsed(started),
+        })
+        return result
+
     @router.post("/api/sessions/{session_id}/end")
     def end_scene(session_id: Slug, advance: EndSceneProgress) -> SceneTime:
-        result = move_time(session_id, advance, ending=True, next_scene=advance.next_scene)
-        after_offscreen(session_id, advance, result.campaign)
-        return result
+        return timed_time_change("end_scene", session_id, advance, advance.next_scene)
 
     @router.post("/api/sessions/{session_id}/time")
     def pass_time(session_id: Slug, skip: TimeProgress) -> SceneTime:
-        result = move_time(session_id, skip)
-        after_offscreen(session_id, skip, result.campaign)
-        return result
+        return timed_time_change("pass_time", session_id, skip)
 
     @router.post("/api/campaigns", status_code=status.HTTP_201_CREATED)
     def start_campaign(request: CampaignRequest) -> Campaign:

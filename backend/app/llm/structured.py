@@ -2,6 +2,7 @@ import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
+from time import monotonic
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -100,6 +101,11 @@ def parse_items[M: BaseModel](
     return kept, dropped
 
 
+def elapsed(started: float, until: float | None = None) -> float:
+    """The seconds from started to until, or to now."""
+    return round((monotonic() if until is None else until) - started, 1)
+
+
 def ask_structured[M: BaseModel](
     project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
     messages: list[ChatMessage], schema: dict,
@@ -121,6 +127,7 @@ def ask_structured[M: BaseModel](
         "prompt": messages, "schema": schema,
     }
 
+    started = monotonic()
     repairing = False
     while True:
         record = {**record, "prompt": messages}
@@ -131,10 +138,12 @@ def ask_structured[M: BaseModel](
                 else generate_structured_chat(provider_factory(profile), messages, schema)
             )
         except ProviderError as error:
-            record_analysis(project, {**record, "error": str(error)}, collecting=collecting)
+            record_analysis(project, {**record, "error": str(error), "seconds": elapsed(started)}, collecting=collecting)
             raise
 
-        result_record = {**record, "done_reason": result.done_reason, "response": result.content}
+        result_record = {
+            **record, "done_reason": result.done_reason, "response": result.content, "seconds": elapsed(started),
+        }
         try:
             return parse_reply(result, model, truncated=truncated), result_record
         except ProviderError as error:

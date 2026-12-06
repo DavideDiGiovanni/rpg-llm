@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
+from time import monotonic
 from typing import Any, get_args
 
 from pydantic import BaseModel
@@ -12,8 +13,9 @@ from app.core.models import ProjectDataError, Session, Slug
 from app.core.prompts import PromptName, names_text, prompt_rules, prompt_text
 from app.core.storage import Project
 from app.i18n import AppError, Language
-from app.llm.memory_log import record_analysis
+from app.llm.memory_log import append_memory_log, record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, ProviderError, Settings, generate_chat
+from app.llm.structured import elapsed
 from app.llm.tokens import estimate_tokens
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.context import ContextError, out_of_game_tag
@@ -109,7 +111,12 @@ def adapt_opening(
     ]
     if estimate_tokens(messages) > settings.game.options.num_ctx - settings.game.options.num_predict:
         raise ContextError("error.opening.context_too_small")
+    started = monotonic()
     result = generate_chat(provider_factory(settings.game), messages)
+    append_memory_log(project, {
+        "time": datetime.now(UTC).isoformat(timespec="seconds"), "model": settings.game.model, "task": "opening",
+        "session": session.id, "done_reason": result.done_reason, "seconds": elapsed(started),
+    })
     if result.done_reason == "length":
         raise ProviderError("error.opening.truncated")
     if not result.content.strip():
