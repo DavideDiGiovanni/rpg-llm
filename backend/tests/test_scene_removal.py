@@ -3,7 +3,9 @@ from pathlib import Path
 import pytest
 
 from app.campaign.checkpoints import SCENE_FILE, list_checkpoints, save_checkpoint
+from app.campaign.scene_removal import reset_scene_analyses
 from app.core.models import MissingFile, SceneClosed, SceneSelection, TimeAdvance
+from app.i18n import AppError
 from app.main import create_app
 from app.memories.archive import read_scene_archive, save_archive
 from app.memories.models import MemoryEntry, MemoryEvidence
@@ -104,3 +106,24 @@ def test_failed_scene_move_restores_autosave_and_pending_proposals(project, camp
     assert list_checkpoints(project, campaign) == [autosave]
     assert [entry.status for entry in read_scene_archive(project, scene).entries] == ["pending"]
     assert [event.status for event in read_scene_world(project, scene).events] == ["pending"]
+
+
+def test_the_analyses_of_a_scene_start_over_until_a_proposal_is_approved(project, make_scene):
+    other = make_scene([("Mostro la mappa a Lia.", "Lia guarda la mappa.")])
+    scene = make_scene([("Le mostro l'altra mappa.", "Lia guarda la mappa.")])
+    other = project.read(other.id)
+    record_entries(project, other, "pending")
+    record_entries(project, scene, "pending")
+
+    reset_scene_analyses(project, scene.id)
+
+    archive = read_scene_archive(project, scene)
+    world = read_scene_world(project, scene)
+    assert scene.id not in archive.analyzed and scene.id not in world.analyzed
+    assert [entry.session for entry in archive.entries] == [other.id]
+    assert [event.evidence.session for event in world.events] == [other.id]
+
+    record_entries(project, scene, "approved")
+    with pytest.raises(AppError) as error:
+        reset_scene_analyses(project, scene.id)
+    assert error.value.key == "error.scene.analyses_approved"

@@ -9,7 +9,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.campaign.checkpoints import prune_autosaves, save_checkpoint
-from app.campaign.scene_removal import trash_open_scene
+from app.campaign.scene_removal import reset_scene_analyses, trash_open_scene
 from app.core.models import (
     NARRATOR_SEAT,
     CharacterNotes,
@@ -532,6 +532,11 @@ def scenes_router(
             claim, session_id, session, history, message, finish, request.direction, author=author, leaving=leaving,
             entering=entering,
         )
+
+    @router.post("/api/sessions/{session_id}/analyses/reset", status_code=status.HTTP_204_NO_CONTENT)
+    def reset_analyses(session_id: Slug) -> None:
+        """Discard the pending memory and world proposals of the scene, to propose them again."""
+        reset_scene_analyses(project, session_id)
 
     @router.put("/api/sessions/{session_id}/direction")
     def set_scene_direction(session_id: Slug, request: SceneDirectionChange) -> Session:

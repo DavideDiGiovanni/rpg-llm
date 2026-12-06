@@ -176,11 +176,14 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     );
     reviewProposals = proposals;
     byId("end-approve-all").hidden = !proposals.length || collectingData();
+    byId("end-update-again").hidden = !proposals.some((proposal) => !isProfile(proposal));
   }
 
   async function loadProfile() {
-    ({ profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile, loadProfile));
+    let proposals;
+    ({ proposals, profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile, loadProfile));
     byId("end-propose-profile").hidden = !profileCandidates.length;
+    byId("end-profile-again").hidden = !profileCandidates.length || !proposals.length;
     byId("end-profile-ineligible").hidden = !sceneCharacters(scene).length || Boolean(profileCandidates.length);
   }
 
@@ -654,7 +657,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     else finish();
   }
 
-  byId("end-update").addEventListener("click", () => run(t("end_scene.processing_memories"), async () => {
+  /** Update the memories and the world from the scene; again first drops the pending proposals, to propose them anew. */
+  const update = (again) => run(t("end_scene.processing_memories"), async () => {
+    if (again) await api(`/api/sessions/${encodeURIComponent(scene.id)}/analyses/reset`, {});
     await updateScene(scene);
     // At the end of a scene the server also reorganizes large memory archives.
     if (mode.steps.includes("next")) {
@@ -663,7 +668,9 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       }
     }
     await loadReview();
-  }));
+  });
+  byId("end-update").addEventListener("click", () => update(false));
+  byId("end-update-again").addEventListener("click", () => update(true));
   byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
     try {
       for (const proposal of reviewProposals) await decideProposal(proposal, "approved");
@@ -685,13 +692,16 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   });
   byId("end-npcs-review").addEventListener("click", () => visit("review"));
   byId("end-npcs-next").addEventListener("click", () => visit("profile"));
-  byId("end-propose-profile").addEventListener("click", () => run(t("end_scene.proposing_profile"), async () => {
+  const proposeProfile = (again) => run(t("end_scene.proposing_profile"), async () => {
     try {
-      await analyzeReviewPaths(profileCandidates.map((character) => sceneMemories(scene.id, character, "profile/analyze")));
+      await analyzeReviewPaths(profileCandidates.map((character) =>
+        `${sceneMemories(scene.id, character, "profile/analyze")}${again ? "&again=true" : ""}`));
     } finally {
       await loadProfile();
     }
-  }));
+  });
+  byId("end-propose-profile").addEventListener("click", () => proposeProfile(false));
+  byId("end-profile-again").addEventListener("click", () => proposeProfile(true));
   // New names in the relations just approved are linked to their person; the proposals wait in the pending proposals box.
   byId("end-to-time").addEventListener("click", () => run(t("end_scene.linking_names"), async () => {
     await api(`${aliasesPath(scene.campaign)}/link`, { all: false });

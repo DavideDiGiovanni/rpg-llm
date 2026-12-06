@@ -1,4 +1,4 @@
-"""Move an unfinished scene and its automatic saves out of the campaign."""
+"""Move an unfinished scene and its automatic saves out of the campaign, or start its analyses over."""
 
 from collections.abc import Iterator
 from contextlib import ExitStack
@@ -11,6 +11,7 @@ from app.campaign.checkpoints import CHECKPOINTS, checkpoints_dir, list_checkpoi
 from app.core.models import SceneClosed, Session, Slug
 from app.core.storage import Project, write_atomically
 from app.core.tasks import whole_campaign
+from app.i18n import AppError
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, memory_dir, read_scene_archive
 from app.world.state import WORLD_LOCK, WORLD_STATE_FILE, read_scene_world
 
@@ -38,6 +39,34 @@ def archive_updates(project: Project, scene: Session) -> Iterator[tuple[Path, Ba
         if analyzed is not None or len(archive.entries) != len(kept):
             archive.entries = kept
             yield memory_dir(project, scene.cards, character) / MEMORY_FILE, archive
+
+
+def approved_from_scene(project: Project, scene: Session) -> bool:
+    """Whether a memory or world proposal drawn from the scene's transcript has already been approved."""
+    world = read_scene_world(project, scene)
+    if any(
+        proposal.status == "approved" and proposal.evidence and proposal.evidence.session == scene.id
+        for proposal in (*world.events, *world.facts)
+    ):
+        return True
+    return any(
+        entry.session == scene.id and entry.origin == "scene" and entry.status == "approved"
+        for character in scene.characters for entry in read_scene_archive(project, scene, character).entries
+    )
+
+
+def reset_scene_analyses(project: Project, scene_id: Slug) -> None:
+    """Drop the pending memory and world proposals of the scene and analyze it again from its start.
+
+    Refused once one of them is approved: analyzing again would propose it a second time.
+    """
+    campaign_id = project.read(scene_id).campaign
+    with whole_campaign(campaign_id), WORLD_LOCK, ARCHIVE_LOCK:
+        scene = project.read(scene_id)
+        if approved_from_scene(project, scene):
+            raise AppError("error.scene.analyses_approved", status_code=409)
+        for path, archive in archive_updates(project, scene):
+            write_json(project, path, archive)
 
 
 def trash_open_scene(project: Project, scene_id: Slug) -> Path:

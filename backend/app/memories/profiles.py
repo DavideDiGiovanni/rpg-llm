@@ -221,7 +221,8 @@ def profiles_router(
         return version
 
     @router.post("/analyze")
-    def analyze_profile(session_id: Slug, character: Slug | None = None) -> MemoryAnalysisResult:
+    def analyze_profile(session_id: Slug, character: Slug | None = None, again: bool = False) -> MemoryAnalysisResult:
+        """Propose new profile versions; again first drops the model's versions still pending, to propose them anew."""
         session = project.read(session_id)
         character = scene_character(session, character)
         if character is None:
@@ -231,6 +232,14 @@ def profiles_router(
             with ARCHIVE_LOCK:
                 session = project.read(session_id)
                 archive = read_scene_archive(project, session, character)
+                if again:
+                    kept = [
+                        version for version in archive.profile
+                        if not (version.origin == "model" and version.status == "pending")
+                    ]
+                    if len(kept) != len(archive.profile):
+                        archive.profile = kept
+                        save_archive(project, session.cards, character, archive)
             if not any(entry.status == "approved" for entry in archive.entries):
                 raise AppError("error.profile.no_approved_memories", status_code=422)
             # Without new memories the profile in force already says all they say.

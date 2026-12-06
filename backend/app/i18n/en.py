@@ -115,6 +115,7 @@ MESSAGES = {
     "error.scene.closed": "The scene is closed.",
     "error.scene.already_closed": "The scene is already closed.",
     "error.scene.remove_closed": "Only open scenes can be removed.",
+    "error.scene.analyses_approved": "Some proposals of this scene are already approved: propose again only before approving.",
     "error.scene.closed_open_new": "The scene is closed: open a new one to continue.",
     "error.scene.awaiting_reply": "The scene is waiting for the narrator's reply.",
     "error.scene.still_open": "“{scene}” is still open in this campaign. Close it with “End scene” before opening another scene.",

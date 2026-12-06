@@ -324,3 +324,23 @@ def test_the_profile_knows_the_campaign_people_and_approving_gives_a_new_name_it
     placeholders = [person for person in people if person.card is None]
     assert [[alias.name for alias in person.names] for person in placeholders] == [["padre di Lia"]]
     assert all(person.card is not None for person in people if person not in placeholders)
+
+
+def test_proposing_again_replaces_the_pending_versions_of_the_model(project, scene):
+    archive = read_scene_archive(project, scene)
+    archive.profile.append(ProfileVersion(
+        id="manual", text=REGARD, person="Milo Ferri", origin="manual", created_at=datetime.now(UTC),
+    ))
+    save_archive(project, scene.cards, scene.character, archive)
+    later = "Lia ha cominciato a tenere un registro dei documenti ritrovati."
+
+    def analyze(text, **options):
+        provider = profile_provider([{"section": "now", "person": "", "bond": "", "text": text, "memories": [1]}])
+        return routes(project, provider)["POST analyze"](scene.id, **options)
+
+    analyze(NOW)
+    assert [version.text for version in analyze(later).profile] == [REGARD, NOW, later]
+
+    again = analyze(NOW, again=True)
+
+    assert [(version.origin, version.text) for version in again.profile] == [("manual", REGARD), ("model", NOW)]

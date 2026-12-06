@@ -115,6 +115,7 @@ MESSAGES = {
     "error.scene.closed": "La scena è chiusa.",
     "error.scene.already_closed": "La scena è già chiusa.",
     "error.scene.remove_closed": "Puoi rimuovere solo le scene ancora aperte.",
+    "error.scene.analyses_approved": "Alcune proposte di questa scena sono già approvate: si propone di nuovo solo prima di approvare.",
     "error.scene.closed_open_new": "La scena è chiusa: aprine una nuova per continuare.",
     "error.scene.awaiting_reply": "La scena aspetta la risposta del narratore.",
     "error.scene.still_open": "In questa campagna è ancora aperta «{scene}». Chiudila con «Fine scena» prima di aprirne un'altra.",
