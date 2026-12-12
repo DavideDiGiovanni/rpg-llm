@@ -98,7 +98,7 @@ def test_truncated_recall_retries_with_more_output_tokens(project, make_scene):
     analyze = next(route.endpoint for route in router.routes if route.path.endswith("/analyze"))
     result = analyze(scene.id)
 
-    assert [limit for limit, _, _ in requests[:3]] == [1024, 2048, 4096]
+    assert [limit for limit, _, _ in requests[:3]] == [4096, 8192, 16384]
     assert requests[0][1:] == requests[1][1:] == requests[2][1:]
     assert [entry.text for entry in result.entries] == [ADVICE]
     assert result.analyzed_messages == len(scene.messages)

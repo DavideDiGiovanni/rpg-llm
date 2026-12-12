@@ -24,6 +24,9 @@ from app.llm.tokens import estimate_tokens
 
 
 OUTPUT_RETRIES = 2
+# JSON replies start with at least this output limit: the Reply limit of the profiles is sized for narration, and
+# off-screen actions, world analyses and reorganizations often need more.
+STRUCTURED_OUTPUT_LIMIT = 4096
 UNREADABLE_ANALYSIS = "error.memory_profile.unreadable"
 logger = logging.getLogger(__name__)
 
@@ -36,14 +39,24 @@ def json_request(instructions: str, sources: dict[str, Any]) -> list[ChatMessage
     ]
 
 
+def with_output_limit(profile: GameProfile, limit: int) -> GameProfile:
+    return profile.model_copy(update={"options": profile.options.model_copy(update={"num_predict": limit})})
+
+
 def generate_with_output_retry(
     profile: GameProfile, provider_factory: Callable[[GameProfile], ChatProvider],
     messages: list[ChatMessage], *, schema: dict | None = None,
 ) -> ChatResult:
-    """Retry truncated Memory replies with the original prompt and a larger request-local output limit."""
+    """Retry truncated replies with the original prompt and a larger request-local output limit.
+
+    A JSON reply, with a schema, starts from STRUCTURED_OUTPUT_LIMIT, as far as the context leaves room for it.
+    """
     options = profile.options
     output_limit = options.num_predict
     prompt_tokens = estimate_tokens(messages)
+    if schema is not None:
+        output_limit = max(output_limit, min(STRUCTURED_OUTPUT_LIMIT, options.num_ctx - prompt_tokens))
+        profile = with_output_limit(profile, output_limit)
     for attempt in range(OUTPUT_RETRIES + 1):
         provider = provider_factory(profile)
         result = generate_chat(provider, messages) if schema is None else generate_structured_chat(provider, messages, schema)
@@ -53,9 +66,9 @@ def generate_with_output_retry(
         next_limit = min(output_limit * 2, options.num_ctx - prompt_tokens)
         if next_limit <= output_limit:
             break
-        logger.info("Retrying a truncated Memory reply with %d output tokens (was %d)", next_limit, output_limit)
+        logger.info("Retrying a truncated reply with %d output tokens (was %d)", next_limit, output_limit)
         output_limit = next_limit
-        profile = profile.model_copy(update={"options": options.model_copy(update={"num_predict": output_limit})})
+        profile = with_output_limit(profile, output_limit)
     return result
 
 
@@ -110,7 +123,7 @@ def ask_structured[M: BaseModel](
     project: Project, provider_factory: Callable[[GameProfile], ChatProvider], profile: GameProfile,
     messages: list[ChatMessage], schema: dict,
     model: type[M], record: dict[str, Any], *, context_too_small: str = "error.memory_profile.context_too_small",
-    truncated: str = "error.memory_profile.truncated", retry_truncated: bool = True,
+    truncated: str = "error.memory_profile.truncated",
     shorten_language: Language | None = None, collecting: bool = False,
 ) -> tuple[M, dict[str, Any]]:
     """Ask the model for JSON matching the schema and read it as model.
@@ -132,11 +145,7 @@ def ask_structured[M: BaseModel](
     while True:
         record = {**record, "prompt": messages}
         try:
-            result = (
-                generate_with_output_retry(profile, provider_factory, messages, schema=schema)
-                if retry_truncated
-                else generate_structured_chat(provider_factory(profile), messages, schema)
-            )
+            result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
         except ProviderError as error:
             record_analysis(project, {**record, "error": str(error), "seconds": elapsed(started)}, collecting=collecting)
             raise

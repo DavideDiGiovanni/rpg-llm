@@ -341,7 +341,7 @@ def propose_offscreen(
     plan, record = ask_structured(
         project, provider_factory, profile, messages, schema, OffscreenPlan,
         {"task": "offscreen", "session": session.id, "since": request.since.label(), "until": until.label()},
-        context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated", retry_truncated=False,
+        context_too_small="error.offscreen.context_too_small", truncated="error.game_profile.truncated",
     )
     secrets = known_secrets(project, session, request.since)
     plan, dropped = checked_plan(plan, cast, request.since, until, request.note, secrets, places)

@@ -6,7 +6,8 @@ from app.core.models import NARRATOR_SEAT, OpeningAction, SceneSelection, SceneS
 from app.core.storage import Project
 from app.core.story_time import StoryDate
 from app.i18n import AppError
-from app.llm.provider import ProviderError, Settings
+from app.llm.provider import ChatResult, ProviderError, Settings
+from app.llm.structured import STRUCTURED_OUTPUT_LIMIT
 from app.main import create_app
 from app.memories.archive import read_scene_archive
 from app.world.offscreen import (
@@ -181,6 +182,32 @@ def test_long_offscreen_action_survives_proposal_and_confirmation(project, make_
     assert world.events[-1].text == text
     assert facts_in_force(world)[0].text == situation
     assert read_scene_archive(project, scene).entries[-1].text == text
+
+
+def test_a_truncated_proposal_is_asked_again_with_more_output(project, make_scene):
+    scene = make_scene(TURNS)
+    project.end_scene(scene.id, TimeAdvance(kind="giorni"))
+    limits = []
+
+    class Provider(JsonProvider):
+        def structured_chat(self, messages, schema):
+            limits.append(self.limit)
+            if len(limits) == 1:
+                return ChatResult(content='{"actions": [', done_reason="length")
+            return super().structured_chat(messages, schema)
+
+    def provider_factory(profile):
+        provider = Provider({"actions": [action("Lia", "Lia ha fatto la ronda.")]})
+        provider.limit = profile.options.num_predict
+        return provider
+
+    game = Settings.read(project.settings_path).game
+    plan = propose_offscreen(
+        project, project.read(scene.id), OffscreenRequest(since=StoryDate()), game, provider_factory, language="it",
+    )
+    assert [item.text for item in plan.actions] == ["Lia ha fatto la ronda."]
+    assert limits == [STRUCTURED_OUTPUT_LIMIT, 2 * STRUCTURED_OUTPUT_LIMIT]
+    assert game.options.num_predict == 1024
 
 
 def test_offscreen_actions_can_be_turned_off_for_a_campaign(project, campaign):
