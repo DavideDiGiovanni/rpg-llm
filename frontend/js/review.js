@@ -5,6 +5,8 @@
 const KNOWN_BY = Object.fromEntries(["loud", "public", "present", "secret"].map((code) => [code, t(`known_by.${code}`)]));
 const WORLD_GROUP = { key: "world", name: t("common.world") };
 const PEOPLE_GROUP = { key: "people", name: t("common.characters") };
+// How often the pending proposals box looks again at the analyses queued by Save and continue.
+const DEFERRED_POLL_MS = 4000;
 // The review groups the player has collapsed, kept while the lists are rebuilt.
 const collapsedGroups = new Set();
 const DISMISS_REASONS = ["wrong_fact", "not_witnessed", "duplicate", "trivial", "wording"];
@@ -199,6 +201,26 @@ async function pendingProposals(scene) {
     ],
     profileCandidates: npcs.filter(({ canProposeProfile }) => canProposeProfile).map(({ character }) => character),
   };
+}
+
+/** The scenes closed with Save and continue whose analyses are queued, running, or have proposals left. */
+function deferredScenes(scene) {
+  if (!scene.campaign) return Promise.resolve([]);
+  return api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/deferred`).catch(() => []);
+}
+
+/** The pending proposals of the characters of those scenes who are not in this one, from their latest scene. */
+async function previousSceneProposals(scene, deferred) {
+  const present = new Set(sceneCharacters(scene));
+  const owners = new Map();
+  for (const { scene: id, characters } of deferred) {
+    for (const character of characters) if (!present.has(character)) owners.set(character, id);
+  }
+  const groups = await Promise.all([...owners].map(([character, id]) =>
+    pendingNpcProposals({ ...scene, id }, character).catch(() => ({ proposals: [] }))));
+  return groups.flatMap(({ proposals }) => proposals.map((proposal) => ({
+    ...proposal, group: { ...proposal.group, name: t("review.previous_scene", { name: proposal.group.name }) },
+  })));
 }
 
 /** Run analyses serially, keeping progress even if one fails. */
@@ -401,6 +423,8 @@ function setupReview(onChanged) {
   let busy = false;
   let proposals = [];
   let latestLoad = 0;
+  let deferredTimer = null;
+  let deferredRunning = false;
 
   function setBusy(value) {
     busy = value;
@@ -430,11 +454,29 @@ function setupReview(onChanged) {
     }
   }
 
+  /** Show how the queued analyses go, and look again in a few seconds while they run. */
+  function showDeferred(deferred) {
+    const running = deferred.find(({ finished, error }) => !finished && !error);
+    const failed = deferred.find(({ error }) => error);
+    const line = byId("review-deferred");
+    line.textContent = failed ? t("review.deferred_error", { error: failed.error })
+      : running ? t("review.deferred_progress", { done: running.done, total: running.total }) : "";
+    line.hidden = !line.textContent;
+    byId("review-deferred-retry").hidden = !failed;
+    clearTimeout(deferredTimer);
+    if (running) deferredTimer = setTimeout(() => (busy ? null : load().catch(() => {})), DEFERRED_POLL_MS);
+    // The side panels show the memories and the world the queue has just analyzed.
+    if (deferredRunning && !running) onChanged(scene.id);
+    deferredRunning = Boolean(running);
+  }
+
   async function load() {
     const request = ++latestLoad;
-    const { proposals: loaded } = await pendingProposals(scene);
+    const [{ proposals: loaded }, deferred] = await Promise.all([pendingProposals(scene), deferredScenes(scene)]);
+    const previous = await previousSceneProposals(scene, deferred);
     if (request !== latestLoad) return;
-    proposals = loaded;
+    proposals = [...loaded, ...previous];
+    showDeferred(deferred);
     list.replaceChildren(...proposalGroups(
       proposals,
       (proposal, decision, reason) => perform(t("common.saving"), async () => {
@@ -471,6 +513,9 @@ function setupReview(onChanged) {
     const collapsed = box.classList.toggle("collapsed");
     event.currentTarget.setAttribute("aria-expanded", String(!collapsed));
   });
+  byId("review-deferred-retry").addEventListener("click", () => perform(t("common.saving"), async () => {
+    await api(`/api/campaigns/${encodeURIComponent(scene.campaign)}/deferred/retry`, {});
+  }));
   byId("review-approve-all").addEventListener("click", () => perform(t("common.approving"), async () => {
     for (const proposal of proposals) await decideProposal(proposal, "approved");
   }));
@@ -478,6 +523,8 @@ function setupReview(onChanged) {
   return {
     show(current) {
       if (scene?.id !== current.id) {
+        clearTimeout(deferredTimer);
+        deferredRunning = false;
         status.textContent = "";
         error.hidden = true;
         proposals = [];

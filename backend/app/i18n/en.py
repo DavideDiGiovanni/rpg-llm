@@ -239,6 +239,7 @@ MESSAGES = {
     "error.profile.proposal_changed": "The proposal text has changed. Read it again before approving.",
     # Memory reorganization: reorganize.py.
     "error.reorganize.running": "A memory reorganization is already in progress for this NPC.",
+    "error.deferred.failed": "The analysis of a scene closed with Save and continue stopped.",
     # Memory rewrites: rewrites.py.
     "error.rewrites.running": "A memory review is already in progress for this NPC.",
     # World state: world.py, alias_links.py.
@@ -536,6 +537,10 @@ MESSAGES = {
     "review.new_proposals.other": "{count} new proposals.",
     "review.no_new_proposals": "No new proposals.",
     "review.load_failed": "Cannot load the proposals.",
+    "review.deferred_progress": "Analyzing the previous scene: {done} of {total}…",
+    "review.deferred_error": "The analysis of the previous scene stopped: {error}",
+    "review.deferred_retry": "Try again",
+    "review.previous_scene": "{name} · previous scene",
     "review.flagged": "A check would have discarded it: {check}",
     "review.warning": "To check: {check}",
     "review.check.second_person": "second person",
@@ -709,6 +714,11 @@ MESSAGES = {
         "Approve, edit or reject the pending proposals below."
     ),
     "end_scene.update": "Update memories and world",
+    "end_scene.save_continue": "Save and continue",
+    "end_scene.save_continue_hint": (
+        "Save and continue skips this step and the next ones up to the time: the memories and the world of the scene "
+        "are analyzed while you read the next opening, and their proposals appear on the right."
+    ),
     "end_scene.profile_intro": (
         "From the approved memories the app updates how each character is now, on their campaign card, and proposes "
         "what they think of the people they know."

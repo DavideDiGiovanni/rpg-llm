@@ -239,6 +239,7 @@ MESSAGES = {
     "error.profile.proposal_changed": "Il testo della proposta è cambiato. Rileggilo prima di approvarlo.",
     # Memory reorganization: reorganize.py.
     "error.reorganize.running": "Un riordino dei ricordi è già in corso per questo PNG.",
+    "error.deferred.failed": "L'analisi di una scena chiusa con Salva e continua si è interrotta.",
     # Memory rewrites: rewrites.py.
     "error.rewrites.running": "Una revisione dei ricordi è già in corso per questo PNG.",
     # World state: world.py, alias_links.py.
@@ -536,6 +537,10 @@ MESSAGES = {
     "review.new_proposals.other": "{count} nuove proposte.",
     "review.no_new_proposals": "Nessuna nuova proposta.",
     "review.load_failed": "Impossibile caricare le proposte.",
+    "review.deferred_progress": "Analisi della scena precedente: {done} di {total}…",
+    "review.deferred_error": "L'analisi della scena precedente si è interrotta: {error}",
+    "review.deferred_retry": "Riprova",
+    "review.previous_scene": "{name} · scena precedente",
     "review.flagged": "Un controllo l'avrebbe scartata: {check}",
     "review.warning": "Da controllare: {check}",
     "review.check.second_person": "seconda persona",
@@ -709,6 +714,11 @@ MESSAGES = {
         "Qui sotto approvi, modifichi o scarti le proposte in attesa."
     ),
     "end_scene.update": "Aggiorna memorie e mondo",
+    "end_scene.save_continue": "Salva e continua",
+    "end_scene.save_continue_hint": (
+        "Salva e continua salta questo passo e i successivi fino al tempo: memorie e mondo della scena vengono "
+        "analizzati mentre leggi l'apertura successiva, e le proposte compaiono a destra."
+    ),
     "end_scene.profile_intro": (
         "Dai ricordi approvati l'app aggiorna com'è adesso ciascun personaggio, sulla sua scheda di campagna, e propone "
         "che cosa pensa delle persone che conosce."

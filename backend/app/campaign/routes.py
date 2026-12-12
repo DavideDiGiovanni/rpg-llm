@@ -12,6 +12,7 @@ from fastapi import APIRouter, status
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from app.campaign.checkpoints import checkpoints_dir, prune_autosaves, save_checkpoint
+from app.campaign.deferred import AnalysisWorker
 from app.core.models import (
     Campaign,
     CampaignChange,
@@ -31,6 +32,7 @@ from app.core.tasks import campaign_change, whole_campaign
 from app.i18n import AppError
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatProvider, GameProfile, Settings
+from app.llm.settings_api import chatgpt_local
 from app.llm.structured import elapsed
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
 from app.scenes.prompting import adapt_opening
@@ -76,6 +78,8 @@ class TimeProgress(TimeSkip):
 
 class EndSceneProgress(TimeProgress):
     next_scene: SceneSelection | None = None
+    # Save and continue: the memories and the world of the scene are analyzed in the queue, after the next opening.
+    defer_analysis: bool = False
 
 
 class OffscreenSetting(BaseModel):
@@ -129,7 +133,7 @@ def time_writes(project: Project, files: list[Path]) -> Iterator[list[Path]]:
 
 def campaigns_router(
     project: Project, read_settings: Callable[[], Settings],
-    provider_factory: Callable[[GameProfile], ChatProvider],
+    provider_factory: Callable[[GameProfile], ChatProvider], worker: AnalysisWorker,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -247,7 +251,10 @@ def campaigns_router(
 
     @router.post("/api/sessions/{session_id}/end")
     def end_scene(session_id: Slug, advance: EndSceneProgress) -> SceneTime:
-        return timed_time_change("end_scene", session_id, advance, advance.next_scene)
+        result = timed_time_change("end_scene", session_id, advance, advance.next_scene)
+        if advance.defer_analysis:
+            worker.enqueue(result.campaign, session_id, local=chatgpt_local.get())
+        return result
 
     @router.post("/api/sessions/{session_id}/time")
     def pass_time(session_id: Slug, skip: TimeProgress) -> SceneTime:

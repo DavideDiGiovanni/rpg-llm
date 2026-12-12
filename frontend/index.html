@@ -278,6 +278,8 @@
         </div>
         <p class="notice" id="review-empty" data-i18n="common.no_proposals"></p>
         <p class="notice" id="review-status" role="status"></p>
+        <p class="notice" id="review-deferred" role="status" hidden></p>
+        <button class="secondary" id="review-deferred-retry" type="button" hidden data-i18n="review.deferred_retry"></button>
         <p class="error" id="review-error" role="alert" hidden></p>
         <ul class="memory-list" id="review-list"></ul>
         <button class="primary" id="review-approve-all" type="button" hidden data-i18n="common.approve_all"></button>
@@ -603,8 +605,10 @@
         <p data-i18n="end_scene.update_intro"></p>
         <div class="memory-actions">
           <button class="secondary" id="end-update" type="button" data-i18n="end_scene.update"></button>
+          <button class="secondary" id="end-save-continue" type="button" hidden data-i18n="end_scene.save_continue"></button>
           <button class="secondary" id="end-update-again" type="button" hidden data-i18n="end_scene.propose_again"></button>
         </div>
+        <p class="notice" id="end-save-continue-hint" hidden data-i18n="end_scene.save_continue_hint"></p>
         <p class="notice" id="end-review-empty" data-i18n="common.no_proposals"></p>
         <ul class="memory-list" id="end-review-list"></ul>
         <div class="memory-actions">

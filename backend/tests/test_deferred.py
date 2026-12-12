@@ -1,0 +1,134 @@
+import threading
+
+import pytest
+
+from app.campaign import deferred
+from app.campaign.deferred import AnalysisWorker, queue_path, read_queue
+from app.campaign.routes import EndSceneProgress
+from app.i18n import AppError
+from app.llm.provider import BACKGROUND, ModelGate, Settings
+from app.main import create_app
+from tests.conftest import all_routes
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    """The analyses the worker runs, in order, instead of asking a model."""
+    done = []
+    monkeypatch.setattr(deferred, "analyze_scene_memories",
+                        lambda _project, scene, *_args, character, **_kw: done.append(("memories", scene, character)))
+    monkeypatch.setattr(deferred, "reorganize_memories",
+                        lambda _project, _settings, _factory, scene, character, automatic: done.append(
+                            ("reorganize", scene, character, automatic)))
+    monkeypatch.setattr(deferred, "analyze_scene_world", lambda _project, scene, *_args, **_kw: done.append(("world", scene)))
+    return done
+
+
+@pytest.fixture
+def worker(project, monkeypatch):
+    settings = Settings.read(project.settings_path)
+    made = AnalysisWorker(project, lambda: settings, lambda _profile: None)
+    # The tests run the queue themselves, one scene at a time.
+    monkeypatch.setattr(made, "start", lambda: None)
+    return made
+
+
+def run_once(worker, campaign):
+    worker.analyze(campaign, worker.next_item(campaign))
+
+
+def test_the_player_calls_go_before_the_queued_ones():
+    gate = ModelGate()
+    order = []
+    holding = threading.Event()
+    release = threading.Event()
+
+    def call(name, background, ready=None):
+        BACKGROUND.set(background)
+        if ready:
+            ready.set()
+        with gate.call():
+            order.append(name)
+            if name == "first":
+                holding.set()
+                release.wait()
+
+    first = threading.Thread(target=call, args=("first", False))
+    first.start()
+    holding.wait()
+    queued_ready, player_ready = threading.Event(), threading.Event()
+    queued = threading.Thread(target=call, args=("queued", True, queued_ready))
+    queued.start()
+    queued_ready.wait()
+    player = threading.Thread(target=call, args=("player", False, player_ready))
+    player.start()
+    player_ready.wait()
+    while gate.waiting == 0:
+        threading.Event().wait(0.01)
+    release.set()
+    for thread in (first, queued, player):
+        thread.join(5)
+    assert order == ["first", "player", "queued"]
+
+
+def test_save_and_continue_queues_the_closed_scene(project, campaign, make_scene, monkeypatch):
+    queued = []
+    monkeypatch.setattr(AnalysisWorker, "enqueue", lambda _self, queued_campaign, scene, *, local: queued.append(
+        (queued_campaign.id, scene, local)))
+    scene = make_scene([])
+    app = create_app(project.root, lambda _profile: None)
+    end = next(route.endpoint for route in all_routes(app) if getattr(route, "path", "") == "/api/sessions/{session_id}/end")
+
+    end(scene.id, EndSceneProgress(kind="stesso_giorno", moment="sera", defer_analysis=True))
+
+    assert queued == [(campaign.id, scene.id, False)]
+    assert project.read(scene.id).closed
+
+
+def test_the_queue_analyzes_each_character_then_the_world(project, campaign, make_scene, worker, calls):
+    scene = make_scene([])
+    worker.enqueue(campaign, scene.id, local=True)
+    assert worker.status(campaign)[0].done == 0
+
+    run_once(worker, campaign)
+
+    characters = project.read(scene.id).characters
+    assert calls == [
+        *[step for character in characters
+          for step in (("memories", scene.id, character), ("reorganize", scene.id, character, True))],
+        ("world", scene.id),
+    ]
+    assert read_queue(project, campaign).scenes[0].done
+    # Analyzed, with no memory proposal left to review: the page no longer shows it.
+    assert worker.status(campaign) == [] and not queue_path(project, campaign).exists()
+    assert worker.next_item(campaign) is None
+
+
+def test_a_stopped_analysis_waits_for_try_again(project, campaign, make_scene, worker, calls, monkeypatch):
+    scene = make_scene([])
+    worker.enqueue(campaign, scene.id, local=False)
+
+    def unreachable(*_args, **_kw):
+        raise AppError("error.reorganize.running")
+
+    monkeypatch.setattr(deferred, "analyze_scene_world", unreachable)
+    run_once(worker, campaign)
+    status, = worker.status(campaign)
+    assert status.error and not status.finished and worker.next_item(campaign) is None
+
+    monkeypatch.setattr(deferred, "analyze_scene_world", lambda *_args, **_kw: calls.append(("world", scene.id)))
+    worker.retry(campaign)
+    run_once(worker, campaign)
+    assert calls[-1] == ("world", scene.id) and worker.status(campaign) == []
+
+
+def test_the_queue_resumes_after_a_restart(project, campaign, make_scene, worker, monkeypatch):
+    scene = make_scene([])
+    worker.enqueue(campaign, scene.id, local=False)
+    started = []
+    restarted = AnalysisWorker(project, worker.read_settings, worker.provider_factory)
+    monkeypatch.setattr(restarted, "start", lambda: started.append(True))
+
+    restarted.resume()
+
+    assert started == [True] and restarted.next_item(campaign).scene == scene.id

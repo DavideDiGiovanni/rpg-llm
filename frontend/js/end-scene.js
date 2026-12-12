@@ -708,6 +708,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
         const request = { ...advance, expected_updated_at: draft.updatedAt, actions: acceptedActions(), settled: acceptedSettled(),
           note: draft.time.advance.kind === "nessuno" ? "" : draft.time.note.trim() };
         if (opening) request.next_scene = nextScene;
+        if (mode === modes.end && draft.deferred) request.defer_analysis = true;
         const result = await api(sceneApi(scene.id, mode === modes.end ? "end" : "time"), request);
         scene = result.session;
         onTimePassed(result.session, result.campaign);
@@ -737,6 +738,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
 
   /** Update the memories and the world from the scene; again first drops the pending proposals, to propose them anew. */
   const update = (again) => run(t("end_scene.processing_memories"), async () => {
+    draft.deferred = false;
+    persist();
     if (again) await api(`/api/sessions/${encodeURIComponent(scene.id)}/analyses/reset`, {});
     await updateScene(scene);
     // At the end of a scene the server also reorganizes large memory archives.
@@ -748,6 +751,12 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     await loadReview();
   });
   byId("end-update").addEventListener("click", () => update(false));
+  // The analyses of the scene wait in the queue: straight to the time, past the new NPCs and the profile.
+  byId("end-save-continue").addEventListener("click", () => {
+    draft.deferred = true;
+    persist();
+    visit("time");
+  });
   byId("end-update-again").addEventListener("click", () => update(true));
   byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
     try {
@@ -844,6 +853,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     draft = saved?.updatedAt === updatedAt && saved?.since && JSON.stringify(saved.since) === JSON.stringify(since)
       ? saved : { step: mode.steps[0], since, updatedAt, time: null, plan: null, reviewed: false, next: null };
     byId("end-scene-title").textContent = mode.title;
+    for (const id of ["end-save-continue", "end-save-continue-hint"]) byId(id).hidden = mode !== modes.end;
     error.hidden = true;
     showVeil("");
     setupTime();

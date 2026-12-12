@@ -12,6 +12,7 @@ from pydantic import BaseModel, HttpUrl
 from app.campaign.cards import cards_router
 from app.campaign.cast import cast_router
 from app.campaign.checkpoints import checkpoints_router
+from app.campaign.deferred import AnalysisWorker, deferred_router
 from app.campaign.portraits import portraits_router
 from app.campaign.routes import campaigns_router
 from app.campaign.transfer import transfer_router
@@ -93,6 +94,7 @@ def create_app(
         migrate_card_data(project)
         for campaign in project.campaigns():
             project.copy_world(campaign)
+        worker.resume()
         yield
         unload_used_models()
 
@@ -190,7 +192,9 @@ def create_app(
     def installed_models(request: ModelCatalogRequest) -> ModelCatalog:
         return ModelCatalog(models=list_ollama_models(request.base_url))
 
-    app.include_router(campaigns_router(project, read_settings, provider_factory))
+    worker = AnalysisWorker(project, read_settings, provider_factory)
+    app.include_router(campaigns_router(project, read_settings, provider_factory, worker))
+    app.include_router(deferred_router(project, worker))
     app.include_router(scenes_router(project, read_settings, provider_factory))
     app.mount("/static", RevalidatedStaticFiles(directory=FRONTEND_DIR, check_dir=False), name="static")
     return app

@@ -2,10 +2,11 @@ import json
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from http.client import HTTPException as HTTPResponseError
 from pathlib import Path
-from threading import Lock
+from threading import Condition
 from typing import Annotated, Literal, Protocol, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -263,8 +264,43 @@ class Settings(BaseModel):
         return updated
 
 
-# One model call at a time: each call unloads the other models, so concurrent calls would unload each other.
-MODEL_LOCK = Lock()
+# True in the thread that runs the analyses queued by Save and continue.
+BACKGROUND = ContextVar("background_model_request", default=False)
+
+
+class ModelGate:
+    """One model call at a time, where the player's calls go before the queued analyses.
+
+    Each call unloads the other models, so concurrent calls would unload each other. A call already running is never
+    interrupted: a player's call waits for it, then goes before every queued one.
+    """
+
+    def __init__(self) -> None:
+        self.condition = Condition()
+        self.busy = False
+        self.waiting = 0
+
+    @contextmanager
+    def call(self) -> Iterator[None]:
+        background = BACKGROUND.get()
+        with self.condition:
+            if not background:
+                self.waiting += 1
+            try:
+                self.condition.wait_for(lambda: not self.busy and (not background or self.waiting == 0))
+            finally:
+                if not background:
+                    self.waiting -= 1
+            self.busy = True
+        try:
+            yield
+        finally:
+            with self.condition:
+                self.busy = False
+                self.condition.notify_all()
+
+
+MODEL_GATE = ModelGate()
 # The profiles whose model this process has asked Ollama for, by address and model, to unload them when it stops.
 USED_MODELS: dict[tuple[str, str], GameProfile] = {}
 logger = logging.getLogger(__name__)
@@ -335,7 +371,7 @@ class Ollama:
         )
 
     def chat_with_usage(self, messages: list[ChatMessage], *, schema: dict | None = None) -> ChatResult:
-        with MODEL_LOCK, ollama_errors(self.profile):
+        with MODEL_GATE.call(), ollama_errors(self.profile):
             self.prepare_server()
             with urlopen(self.request(messages, stream=False, schema=schema), timeout=300) as response:
                 result = json.load(response)
@@ -344,7 +380,7 @@ class Ollama:
     def stream_chat(self, messages: list[ChatMessage]) -> Iterator[str | ChatResult]:
         """Yield the reply as Ollama writes it, then the complete result."""
         pieces: list[str] = []
-        with MODEL_LOCK, ollama_errors(self.profile):
+        with MODEL_GATE.call(), ollama_errors(self.profile):
             self.prepare_server()
             with urlopen(self.request(messages, stream=True), timeout=300) as response:
                 for line in response:

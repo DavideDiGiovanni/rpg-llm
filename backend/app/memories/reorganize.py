@@ -148,6 +148,47 @@ def apply_proposals(
     return outcomes
 
 
+def reorganize_memories(
+    project: Project, read_settings: Callable[[], Settings], provider_factory: Callable[[GameProfile], ChatProvider],
+    session_id: Slug, character: Slug | None, *, automatic: bool = False,
+) -> MemoryAnalysisResult:
+    """Propose merges and archivings of the character's memories; automatic, only when a reorganization is due."""
+    session = project.read(session_id)
+    character = scene_character(session, character)
+    if character is None:
+        return MemoryAnalysisResult()
+    key = ("reorganize", session.campaign, character)
+    with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
+        with ARCHIVE_LOCK:
+            session = project.read(session_id)
+            archive = read_scene_archive(project, session, character)
+        candidates = reorganize_candidates(archive)
+        if len(candidates) < 2 or (automatic and not reorganization_due(archive)):
+            return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
+        seen = unpinned_memories(archive)
+        npc = project.npc_name(session, character)
+        settings = read_settings()
+        messages = reorganize_messages(
+            npc, candidates, settings.language, memory_style(settings.language),
+        )
+        analysis, record = ask_structured(
+            project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
+            ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc, "character": character},
+            shorten_language=settings.language, collecting=settings.memory_data_collection,
+        )
+        with ARCHIVE_LOCK:
+            latest = read_scene_archive(project, session, character)
+            outcomes = apply_proposals(analysis, candidates, latest, session_id)
+            record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
+            latest.reorganize_seen = list(dict.fromkeys([*latest.reorganize_seen, *seen]))
+            save_archive(project, session.cards, character, latest)
+        rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
+        archived = sum(outcome["kind"] == "archive" and outcome["outcome"] == "accepted" for outcome in outcomes)
+        return MemoryAnalysisResult(
+            **scene_view(latest, session).model_dump(), rejected_proposals=rejected, archived=archived,
+        )
+
+
 def reorganize_router(
     project: Project, read_settings: Callable[[], Settings],
     provider_factory: Callable[[GameProfile], ChatProvider],
@@ -158,39 +199,7 @@ def reorganize_router(
     def propose_reorganization(
         session_id: Slug, request: ReorganizeRequest | None = None, character: Slug | None = None,
     ) -> MemoryAnalysisResult:
-        session = project.read(session_id)
-        character = scene_character(session, character)
-        if character is None:
-            return MemoryAnalysisResult()
-        key = ("reorganize", session.campaign, character)
-        with CLAIMS.claim(key, session.campaign, "error.reorganize.running"):
-            with ARCHIVE_LOCK:
-                session = project.read(session_id)
-                archive = read_scene_archive(project, session, character)
-            candidates = reorganize_candidates(archive)
-            if len(candidates) < 2 or (request and request.automatic and not reorganization_due(archive)):
-                return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
-            seen = unpinned_memories(archive)
-            npc = project.npc_name(session, character)
-            settings = read_settings()
-            messages = reorganize_messages(
-                npc, candidates, settings.language, memory_style(settings.language),
-            )
-            analysis, record = ask_structured(
-                project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,
-                ReorganizeAnalysis, {"task": "reorganize", "session": session_id, "npc": npc, "character": character},
-                shorten_language=settings.language, collecting=settings.memory_data_collection,
-            )
-            with ARCHIVE_LOCK:
-                latest = read_scene_archive(project, session, character)
-                outcomes = apply_proposals(analysis, candidates, latest, session_id)
-                record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
-                latest.reorganize_seen = list(dict.fromkeys([*latest.reorganize_seen, *seen]))
-                save_archive(project, session.cards, character, latest)
-            rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
-            archived = sum(outcome["kind"] == "archive" and outcome["outcome"] == "accepted" for outcome in outcomes)
-            return MemoryAnalysisResult(
-                **scene_view(latest, session).model_dump(), rejected_proposals=rejected, archived=archived,
-            )
+        automatic = bool(request and request.automatic)
+        return reorganize_memories(project, read_settings, provider_factory, session_id, character, automatic=automatic)
 
     return router
