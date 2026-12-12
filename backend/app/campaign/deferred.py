@@ -17,6 +17,7 @@ from app.i18n import AppError, translate
 from app.llm.provider import BACKGROUND, ChatProvider, GameProfile, Settings
 from app.llm.settings_api import chatgpt_local, interface_language
 from app.memories.archive import read_scene_archive
+from app.memories.profiles import update_profile
 from app.memories.reorganize import reorganize_memories
 from app.memories.scene_analysis import analyze_scene_memories
 from app.world.state import analyze_scene_world
@@ -90,13 +91,16 @@ def drop_queued(project: Project, campaign: Campaign, scene: Slug) -> None:
         save_queue(project, campaign, queue)
 
 
-def has_pending_memories(project: Project, scene: Slug) -> bool:
+def has_pending_proposals(project: Project, scene: Slug) -> bool:
+    """Whether the scene's memory proposals, or the profile proposals of its characters, still wait for review."""
     session = project.read(scene)
-    return any(
-        entry.status == "pending" and entry.session == scene
-        for character in session.characters
-        for entry in read_scene_archive(project, session, character).entries
-    )
+    for character in session.characters:
+        archive = read_scene_archive(project, session, character)
+        if any(entry.status == "pending" and entry.session == scene for entry in archive.entries):
+            return True
+        if any(version.status == "pending" and version.origin == "model" for version in archive.profile):
+            return True
+    return False
 
 
 class AnalysisWorker:
@@ -193,6 +197,9 @@ class AnalysisWorker:
                 collecting=collecting,
             )
             reorganize_memories(self.project, self.read_settings, self.provider_factory, scene, character, automatic=True)
+            # The profile reads the memories approved since its last update, such as those of an earlier queued scene:
+            # Save and continue skips the Profile step of End scene.
+            update_profile(self.project, settings, self.provider_factory, session, character)
             self.progress[scene] += 1
         analyze_scene_world(
             self.project, scene, settings.memory, self.provider_factory, language=language, collecting=collecting,
@@ -200,13 +207,13 @@ class AnalysisWorker:
         update_queued(self.project, campaign, scene, done=True)
 
     def status(self, campaign: Campaign) -> list[DeferredScene]:
-        """The queued scenes, leaving out the analyzed ones whose memory proposals are all reviewed."""
+        """The queued scenes, leaving out the analyzed ones whose proposals are all reviewed."""
         with QUEUE_LOCK:
             queue = read_queue(self.project, campaign)
             kept: list[QueuedScene] = []
             for item in queue.scenes:
                 try:
-                    if not item.done or has_pending_memories(self.project, item.scene):
+                    if not item.done or has_pending_proposals(self.project, item.scene):
                         kept.append(item)
                 except (OSError, ProjectDataError):
                     continue

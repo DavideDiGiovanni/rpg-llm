@@ -1,4 +1,5 @@
 import threading
+from datetime import UTC, datetime
 
 import pytest
 
@@ -8,6 +9,8 @@ from app.campaign.routes import EndSceneProgress
 from app.i18n import AppError
 from app.llm.provider import BACKGROUND, ModelGate, Settings
 from app.main import create_app
+from app.memories.archive import read_scene_archive, save_archive
+from app.memories.models import ProfileVersion
 from tests.conftest import all_routes
 
 
@@ -20,6 +23,9 @@ def calls(monkeypatch):
     monkeypatch.setattr(deferred, "reorganize_memories",
                         lambda _project, _settings, _factory, scene, character, automatic: done.append(
                             ("reorganize", scene, character, automatic)))
+    monkeypatch.setattr(deferred, "update_profile",
+                        lambda _project, _settings, _factory, session, character: done.append(
+                            ("profile", session.id, character)))
     monkeypatch.setattr(deferred, "analyze_scene_world", lambda _project, scene, *_args, **_kw: done.append(("world", scene)))
     return done
 
@@ -85,7 +91,7 @@ def test_save_and_continue_queues_the_closed_scene(project, campaign, make_scene
     assert project.read(scene.id).closed
 
 
-def test_the_queue_analyzes_each_character_then_the_world(project, campaign, make_scene, worker, calls):
+def test_the_queue_analyzes_and_updates_each_character_then_the_world(project, campaign, make_scene, worker, calls):
     scene = make_scene([])
     worker.enqueue(campaign, scene.id, local=True)
     assert worker.status(campaign)[0].done == 0
@@ -95,11 +101,12 @@ def test_the_queue_analyzes_each_character_then_the_world(project, campaign, mak
     characters = project.read(scene.id).characters
     assert calls == [
         *[step for character in characters
-          for step in (("memories", scene.id, character), ("reorganize", scene.id, character, True))],
+          for step in (("memories", scene.id, character), ("reorganize", scene.id, character, True),
+                       ("profile", scene.id, character))],
         ("world", scene.id),
     ]
     assert read_queue(project, campaign).scenes[0].done
-    # Analyzed, with no memory proposal left to review: the page no longer shows it.
+    # Analyzed, with no proposal left to review: the page no longer shows it.
     assert worker.status(campaign) == [] and not queue_path(project, campaign).exists()
     assert worker.next_item(campaign) is None
 
@@ -132,3 +139,20 @@ def test_the_queue_resumes_after_a_restart(project, campaign, make_scene, worker
     restarted.resume()
 
     assert started == [True] and restarted.next_item(campaign).scene == scene.id
+
+
+def test_a_queued_scene_stays_while_a_profile_proposal_waits(project, campaign, make_scene, worker, calls):
+    scene = make_scene([])
+    character = project.read(scene.id).characters[0]
+    archive = read_scene_archive(project, scene, character)
+    archive.profile.append(ProfileVersion(
+        id="v", person="Milo", text="Milo mi deve ancora un favore.", origin="model", created_at=datetime.now(UTC),
+    ))
+    save_archive(project, scene.cards, character, archive)
+    worker.enqueue(campaign, scene.id, local=False)
+    run_once(worker, campaign)
+    assert [item.finished for item in worker.status(campaign)] == [True]
+
+    archive.profile[0].status = "dismissed"
+    save_archive(project, scene.cards, character, archive)
+    assert worker.status(campaign) == []
