@@ -1,4 +1,3 @@
-import logging
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -66,7 +65,6 @@ SCENE_END_MESSAGES = 8
 RELATIVE_PERSON = re.compile(
     r"^(?i:(?:il|lo|la|i|gli|le|the)\s+)?(?i:mio|mia|miei|mie|tuo|tua|suo|sua|suoi|sue|my|your|his|her|their)\s+[^\W\d_A-ZÀ-Þ]",
 )
-logger = logging.getLogger(__name__)
 
 
 class ProfileProposal(BaseModel):
@@ -312,10 +310,10 @@ def scene_end(project: Project, session: Session) -> list[dict[str, str]]:
 
 def update_profile(
     project: Project, settings: Settings, provider_factory: Callable[[GameProfile], ChatProvider], session: Session,
-    character: Slug, *, again: bool = False, with_scene: bool = True,
+    character: Slug, *, again: bool = False,
 ) -> MemoryAnalysisResult:
     """Rewrite how the character is now on its campaign card and propose its relationships, from the memories it has
-    not read yet; with_scene, the end of the scene shows what still waits for an answer.
+    not read yet, with the end of the scene to show what still waits for an answer.
 
     Again first takes back the scene's last update: its change of the card, the memories it read and the proposals
     still pending.
@@ -339,7 +337,7 @@ def update_profile(
         data=project.card_data(session.cards, character), today=session.date, people=people,
         prior_knowledge=prior_knowledge(project, session.cards, knower, others),
         bonds_in_use=bonds_in_use(project, session.cards, archive),
-        scene_end=scene_end(project, session) if with_scene else [],
+        scene_end=scene_end(project, session),
     )
     messages, memory_ids = profile_messages(sources, archive, language)
     analysis, record = ask_structured(
@@ -389,18 +387,6 @@ def take_back(project: Project, session: Session, character: Slug, archive: Memo
     taken = set(run.read)
     archive.profile_read = [memory for memory in archive.profile_read if memory not in taken]
     archive.profile_run = None
-
-
-def update_after_offscreen(
-    project: Project, settings: Settings, provider_factory: Callable[[GameProfile], ChatProvider], session: Session,
-    characters: Iterable[Slug],
-) -> None:
-    """Rewrite how the characters who acted off-screen are now; a failure leaves their card as it was."""
-    for character in characters:
-        try:
-            update_profile(project, settings, provider_factory, session, character, with_scene=False)
-        except Exception:
-            logger.exception("Could not update how %s is now after the off-screen actions.", character)
 
 
 def profiles_router(

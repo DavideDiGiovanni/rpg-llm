@@ -10,6 +10,7 @@ from app.llm.provider import ChatResult, ProviderError, Settings
 from app.llm.structured import STRUCTURED_OUTPUT_LIMIT
 from app.main import create_app
 from app.memories.archive import read_scene_archive
+from app.memories.profiles import unread
 from app.world.offscreen import (
     Follow,
     OffscreenAction,
@@ -368,3 +369,18 @@ def test_ending_a_scene_closes_the_questions_the_time_settled(project, campaign,
 
     assert project.card_data(campaign.cards, "lia").pending == []
     assert read_scene_archive(project, scene).card_history[-1].closed == ["Rispondere al capitano (fallito)"]
+
+
+def test_ending_a_scene_leaves_the_off_screen_memories_to_the_next_profile_update(project, campaign, make_scene):
+    scene = make_scene([])
+    provider = plan_provider([])
+    lia_acts = OffscreenAction(who="Lia", text="Lia ha fatto la ronda al ponte.", known_by="public",
+                               situation="Lia è al ponte.", memory="Ho fatto la ronda al ponte.")
+
+    routes(project, provider)["/api/sessions/{session_id}/end"](
+        scene.id, EndSceneProgress(kind="giorni", days=2, actions=[lia_acts]),
+    )
+
+    assert provider.requests == []
+    memory = read_scene_archive(project, scene).entries[-1]
+    assert memory.origin == "offscreen" and [entry.id for entry in unread(read_scene_archive(project, scene))] == [memory.id]

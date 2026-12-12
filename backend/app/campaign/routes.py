@@ -33,7 +33,6 @@ from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.llm.structured import elapsed
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
-from app.memories.profiles import update_after_offscreen
 from app.scenes.prompting import adapt_opening
 from app.world.offscreen import (
     NOTE_LIMIT,
@@ -41,8 +40,6 @@ from app.world.offscreen import (
     Follow,
     OffscreenAction,
     OffscreenPlan,
-    action_actors,
-    actor_of,
     apply_offscreen,
     involved,
 )
@@ -236,28 +233,15 @@ def campaigns_router(
                 prune_autosaves(project, campaign)
             return SceneTime(session=session, campaign=arrived, next_session=next_session)
 
-    def after_offscreen(session_id: Slug, advance: TimeProgress, arrived: Campaign) -> None:
-        """Who acted or took part in the meantime updates how they are now, from the memories of the actions."""
-        if not advance.actions:
-            return
-        session = project.read(session_id).model_copy(update={"date": arrived.date})
-        actors = action_actors(project, session)
-        names = [name for action in advance.actions for name in (action.who, *(person.who for person in action.participants))]
-        acted = dict.fromkeys(slug for name in names if (slug := actor_of(actors, name)))
-        update_after_offscreen(project, read_settings(), provider_factory, session, acted)
-
     def timed_time_change(
         task: str, session_id: Slug, advance: TimeProgress, next_scene: SceneSelection | None = None,
     ) -> SceneTime:
-        """Move the time and update who acted meanwhile, logging how long the player waits for each part."""
+        """Move the time, logging how long the player waits for it and for the next opening."""
         started = monotonic()
         result = move_time(session_id, advance, ending=task == "end_scene", next_scene=next_scene)
-        moved = monotonic()
-        after_offscreen(session_id, advance, result.campaign)
         append_memory_log(project, {
             "time": datetime.now(UTC).isoformat(timespec="seconds"), "task": task, "session": session_id,
-            "actions": len(advance.actions), "opening": next_scene is not None,
-            "seconds_time": elapsed(started, moved), "seconds_now": elapsed(moved), "seconds": elapsed(started),
+            "actions": len(advance.actions), "opening": next_scene is not None, "seconds": elapsed(started),
         })
         return result
 
