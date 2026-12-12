@@ -7,6 +7,12 @@ from app.world.aliases import PersonView, alias_pattern, campaign_people, name_k
 
 
 RELEVANCE_MESSAGES = 8
+# Words this long carry meaning in most languages; shorter ones are mostly articles, pronouns and prepositions.
+CONTENT_WORD = re.compile(r"\w{5,}")
+
+
+def content_words(text: str) -> set[str]:
+    return {word.lower() for word in CONTENT_WORD.findall(text)}
 
 
 def scene_names(session: Session, location: str, npc: str) -> set[str]:
@@ -26,13 +32,22 @@ def scene_names(session: Session, location: str, npc: str) -> set[str]:
 
 @dataclass(frozen=True)
 class SceneFocus:
-    """Who and what the scene is about: proper names of the last messages and aliases of the people present."""
+    """Who and what the scene is about: proper names of the last messages, aliases of the people present and the
+    content words of the last messages."""
 
     names: set[str]
     aliases: re.Pattern[str] | None
+    words: frozenset[str] = frozenset()
+    # The words of the location's name: many memories name the town, so they say less than a person does.
+    places: frozenset[str] = frozenset()
 
     def mentions(self, text: str) -> bool:
         return bool(self.names & set(re.findall(r"\w+", text)) or (self.aliases and self.aliases.search(plain(text))))
+
+    def names_someone(self, text: str) -> bool:
+        """Whether the text names a person present or a name said in the last messages, the location's aside."""
+        names = (self.names - self.places) & set(re.findall(r"\w+", text))
+        return bool(names or (self.aliases and self.aliases.search(plain(text))))
 
 
 def scene_focus(
@@ -47,4 +62,6 @@ def scene_focus(
     for person in people:
         if person.card and person.card.kind == "characters" and person.card.id in other_cast:
             keys.extend(name_key(alias) for alias in person.aliases)
-    return SceneFocus(scene_names(session, location, npc), alias_pattern(keys))
+    words = frozenset(word for text in recent for word in content_words(text))
+    places = frozenset(re.findall(r"\w+", location))
+    return SceneFocus(scene_names(session, location, npc), alias_pattern(keys), words, places)

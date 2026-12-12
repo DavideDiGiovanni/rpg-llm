@@ -17,7 +17,7 @@ from app.memories.archive import (
     scene_view,
 )
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence, PinRequest, ProfileVersion
-from app.memories.narrator import memory_context
+from app.memories.narrator import memory_context, memory_selection
 from app.memories.reorganize import MAX_ARCHIVES, MAX_MERGES, ReorganizeRequest, reorganize_router
 from app.memories.routes import memories_router
 from app.scenes.focus import scene_names
@@ -311,6 +311,43 @@ def test_reorganize_keeps_the_first_proposals_past_the_limits(project, scene):
     result = endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](scene.id)
     assert sum(item.origin == "merge" for item in result.entries) == MAX_MERGES
     assert result.archived == MAX_ARCHIVES
+
+
+# Memories of the same weight that say nothing of the scene, each with a short line: they crowd a small budget.
+CROWD = [
+    (f"Nel giorno numero {index} di Valdombra ho portato la legna alla vedova del fabbro e mi sono fermata a lungo.",
+     f"Ho portato la legna alla vedova, giorno {index}.")
+    for index in range(40)
+]
+
+
+def crowded_archive(project, scene, *extra):
+    entries = [entry(f"c{index}", text, scene, gist=gist, intensity="light") for index, (text, gist) in enumerate(CROWD)]
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[*extra, *entries]))
+
+
+def test_an_old_memory_sharing_words_with_the_scene_enters_without_naming_anyone(project, scene):
+    promise = entry("p", "Ho promesso di riparare la ringhiera del ponte prima del prossimo mercato.", scene,
+                    intensity="light")
+    crowded_archive(project, scene, promise)
+    selection = memory_selection(project, project.read(scene.id), 300, "it")
+    assert "p" in selection.ids and len(selection.ids) < len(CROWD)
+
+
+def test_a_strong_memory_comes_before_light_ones(project, scene):
+    strong = entry("s", "Il giorno della piena ho visto annegare il mulo del mugnaio.", scene, intensity="strong")
+    crowded_archive(project, scene, strong)
+    selection = memory_selection(project, project.read(scene.id), 300, "it")
+    assert "s" in selection.ids and len(selection.ids) < len(CROWD)
+
+
+def test_memories_enter_as_short_lines_before_any_detail(project, scene):
+    crowded_archive(project, scene)
+    budget = 900
+    selection = memory_selection(project, project.read(scene.id), budget, "it")
+    whole_texts_fitting = budget // estimate_tokens([{"role": "system", "content": CROWD[0][0]}])
+    assert len(selection.ids) > whole_texts_fitting
+    assert CROWD[0][1] in selection.text and CROWD[0][0] not in selection.text
 
 
 def test_old_memories_away_from_the_scene_enter_as_their_short_line(project, scene):
