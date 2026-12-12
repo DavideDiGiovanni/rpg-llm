@@ -4,7 +4,7 @@ The queue lives in each campaign's folder, so it resumes when the app starts aga
 scene interrupted midway starts again from what it has not analyzed yet.
 """
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from threading import Event, Lock, Thread
 
@@ -32,6 +32,8 @@ class QueuedScene(BaseModel):
     scene: Slug
     # Whether Save and continue came from this computer, which alone may use the ChatGPT profiles.
     local: bool = False
+    # The characters of the next scene: analyzed first, since their next turn needs what they just lived.
+    first: list[Slug] = Field(default_factory=list)
     done: bool = False
     error: str | None = None
 
@@ -119,11 +121,11 @@ class AnalysisWorker:
         # The analyses done so far for the scene being analyzed, by scene.
         self.progress: dict[Slug, int] = {}
 
-    def enqueue(self, campaign: Campaign, scene: Slug, *, local: bool) -> None:
+    def enqueue(self, campaign: Campaign, scene: Slug, *, local: bool, first: Collection[Slug] = ()) -> None:
         with QUEUE_LOCK:
             queue = read_queue(self.project, campaign)
             queue.scenes = [item for item in queue.scenes if item.scene != scene]
-            queue.scenes.append(QueuedScene(scene=scene, local=local))
+            queue.scenes.append(QueuedScene(scene=scene, local=local, first=list(first)))
             save_queue(self.project, campaign, queue)
         self.start()
 
@@ -167,7 +169,7 @@ class AnalysisWorker:
     def analyze(self, campaign: Campaign, item: QueuedScene) -> None:
         token = chatgpt_local.set(item.local)
         try:
-            self.analyze_scene(campaign, item.scene)
+            self.analyze_scene(campaign, item.scene, item.first)
         except (AppError, OSError) as error:
             message = error.message(interface_language(self.project.settings_path)) if isinstance(error, AppError) else None
             logger.warning("The queued analysis of scene %s stopped. %s", item.scene, error)
@@ -182,7 +184,7 @@ class AnalysisWorker:
     def failed(self) -> str:
         return translate(interface_language(self.project.settings_path), "error.deferred.failed")
 
-    def analyze_scene(self, campaign: Campaign, scene: Slug) -> None:
+    def analyze_scene(self, campaign: Campaign, scene: Slug, first: Collection[Slug] = ()) -> None:
         try:
             session = self.project.read(scene)
         except (OSError, ProjectDataError):
@@ -191,7 +193,7 @@ class AnalysisWorker:
         settings = self.read_settings()
         language, collecting = settings.language, settings.memory_data_collection
         self.progress[scene] = 0
-        for character in session.characters:
+        for character in sorted(session.characters, key=lambda character: character not in first):
             analyze_scene_memories(
                 self.project, scene, settings.memory, self.provider_factory, language=language, character=character,
                 collecting=collecting,

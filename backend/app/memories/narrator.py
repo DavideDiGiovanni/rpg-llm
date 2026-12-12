@@ -39,6 +39,8 @@ class CharacterContext:
     today: StoryDate | None = None
     # The ids of the memories whose detail has faded: only their short line is left.
     faded: frozenset[str] = frozenset()
+    # The ids of the memories proposed from the scene just closed and not reviewed yet.
+    provisional: frozenset[str] = frozenset()
 
     @cached_property
     def scene_words(self) -> frozenset[str]:
@@ -58,6 +60,8 @@ class CharacterContext:
             return 1 if self.focus.mentions(item.person) else 4
         if item.pinned:
             return 1
+        if item.id in self.provisional:
+            return 2
         if item.id in self.faded:
             return 8
         if self.focus.names_someone(item.text):
@@ -96,12 +100,22 @@ class CharacterContext:
                 for entry in self.memories if entry.id in ids
             ]
             sections.append(memory_markdown(
-                self.name, [version for version in self.profile if version.id in ids], entries, self.language,
-                self.today,
+                self.name, [version for version in self.profile if version.id in ids],
+                [entry for entry in entries if entry.id not in self.provisional], self.language, self.today,
+                [entry for entry in entries if entry.id in self.provisional],
             ))
         if self.notes and self.notes in items:
             sections.append(f"{prompt_text('memories.notes', self.language, npc=self.name)}\n\n{self.notes}")
         return "\n\n".join(sections)
+
+
+def last_closed_scene(project: Project, session: Session) -> Slug | None:
+    """The campaign's scene closed last before this one, if any."""
+    closed = [
+        summary for summary in project.summaries()
+        if summary.campaign == session.campaign and summary.closed and summary.id != session.id
+    ]
+    return max(closed, key=lambda summary: summary.updated_at).id if closed else None
 
 
 @dataclass(frozen=True)
@@ -131,6 +145,7 @@ def memory_selection(
         return MemorySelection()
     location = ", ".join(project.scene_location_names(session))
     people = campaign_people(project, session.cards, read_aliases(project, session.world, session.campaign))
+    previous = last_closed_scene(project, session)
     contexts = []
     for character in session.present_characters() if characters is None else characters:
         try:
@@ -145,11 +160,18 @@ def memory_selection(
             entry for entry in archive.entries
             if entry.status == "approved" and entry.id not in exclude and (entry.gist or not faded(entry, session.date))
         ]
+        # What the character proposed to remember of the scene just closed enters until reviewed: with Save and
+        # continue the next scene starts before the review.
+        provisional = [
+            entry for entry in archive.entries
+            if entry.status == "pending" and entry.session == previous and not entry.merged_from and entry.id not in exclude
+        ]
         profile = [version for version in current_profile(archive) if version.id not in exclude]
         contexts.append(CharacterContext(
-            npc, profile, remembered, notes,
+            npc, profile, [*remembered, *provisional], notes,
             scene_focus(project, session, location, npc, character, people=people), language, session.date,
             frozenset(entry.id for entry in remembered if faded(entry, session.date)),
+            frozenset(entry.id for entry in provisional),
         ))
 
     candidates = [sorted(context.candidates(), key=context.rank) for context in contexts]

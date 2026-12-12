@@ -79,15 +79,15 @@ def test_the_player_calls_go_before_the_queued_ones():
 
 def test_save_and_continue_queues_the_closed_scene(project, campaign, make_scene, monkeypatch):
     queued = []
-    monkeypatch.setattr(AnalysisWorker, "enqueue", lambda _self, queued_campaign, scene, *, local: queued.append(
-        (queued_campaign.id, scene, local)))
+    monkeypatch.setattr(AnalysisWorker, "enqueue", lambda _self, queued_campaign, scene, *, local, first: queued.append(
+        (queued_campaign.id, scene, local, first)))
     scene = make_scene([])
     app = create_app(project.root, lambda _profile: None)
     end = next(route.endpoint for route in all_routes(app) if getattr(route, "path", "") == "/api/sessions/{session_id}/end")
 
     end(scene.id, EndSceneProgress(kind="stesso_giorno", moment="sera", defer_analysis=True))
 
-    assert queued == [(campaign.id, scene.id, False)]
+    assert queued == [(campaign.id, scene.id, False, [])]
     assert project.read(scene.id).closed
 
 
@@ -156,3 +156,12 @@ def test_a_queued_scene_stays_while_a_profile_proposal_waits(project, campaign, 
     archive.profile[0].status = "dismissed"
     save_archive(project, scene.cards, character, archive)
     assert worker.status(campaign) == []
+
+
+def test_the_characters_of_the_next_scene_are_analyzed_first(project, campaign, make_scene, worker, calls):
+    scene = make_scene([])
+    characters = project.read(scene.id).characters
+    worker.enqueue(campaign, scene.id, local=False, first=[characters[-1]])
+    run_once(worker, campaign)
+    analyzed = [call[2] for call in calls if call[0] == "memories"]
+    assert analyzed == [characters[-1], *characters[:-1]]

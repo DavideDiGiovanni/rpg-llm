@@ -170,6 +170,7 @@ memories.first_person: "The first-person parts were written by {npc}: \"I\" is {
 memories.relationships: "## What they think of…"
 memories.pinned: "## Key memories"
 memories.list: "## Memories"
+memories.provisional: "## Just lived (memories of the previous scene, not confirmed yet)"
 memories.none: "No approved memories."
 memories.notes: "# Notes on {npc}"
 

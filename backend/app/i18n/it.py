@@ -715,6 +715,10 @@ MESSAGES = {
     ),
     "end_scene.update": "Aggiorna memorie e mondo",
     "end_scene.save_continue": "Salva e continua",
+    "end_scene.provisional_notice": (
+        "Anche nella scena appena chiusa: {names}. I ricordi di quella scena arrivano tra pochi secondi ed entrano nei "
+        "loro turni come provvisori finché non li rivedi."
+    ),
     "end_scene.save_continue_hint": (
         "Salva e continua salta questo passo e i successivi fino al tempo: memorie e mondo della scena vengono "
         "analizzati mentre leggi l'apertura successiva, e le proposte compaiono a destra."

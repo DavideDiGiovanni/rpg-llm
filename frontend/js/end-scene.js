@@ -516,12 +516,24 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     // The character played is never among those to meet.
     if (character) nextCast.remove(character.id);
     persist();
+    showProvisionalNotice();
   }
 
   function saveNextCast() {
     if (!draft?.next) return;
     draft.next.cast = nextCast.ids();
     persist();
+    showProvisionalNotice();
+  }
+
+  /** With Save and continue, who goes on into the next scene plays its first turns with provisional memories. */
+  function showProvisionalNotice() {
+    const notice = byId("end-next-provisional");
+    const closing = new Set(sceneCharacters(scene));
+    const going = [...new Set([...(draft.next?.cast ?? []), draft.next?.played])].filter((id) => closing.has(id));
+    notice.textContent = draft.deferred && going.length
+      ? t("end_scene.provisional_notice", { names: going.map((id) => npcLabel(scene, id)).join(", ") }) : "";
+    notice.hidden = !notice.textContent;
   }
 
   function showNext() {

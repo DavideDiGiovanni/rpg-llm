@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.models import SceneSelection
+from app.core.prompts import prompt_text
 from app.core.story_time import StoryDate
 from app.i18n import AppError
 from app.llm.provider import ChatResult, Settings
@@ -348,6 +349,24 @@ def test_memories_enter_as_short_lines_before_any_detail(project, scene):
     whole_texts_fitting = budget // estimate_tokens([{"role": "system", "content": CROWD[0][0]}])
     assert len(selection.ids) > whole_texts_fitting
     assert CROWD[0][1] in selection.text and CROWD[0][0] not in selection.text
+
+
+def test_the_scene_just_closed_enters_as_provisional_memories_until_reviewed(project, make_scene):
+    closed = make_scene([("Saluto Lia.", "*Lia annuisce.*")])
+    save_archive(project, closed.cards, closed.character, MemoryArchive(entries=[
+        entry("a", "Berto mi ha restituito la corda.", closed),
+        entry("p", "Milo mi ha confidato che il ponte crollerà.", closed, status="pending"),
+        entry("d", "Ho sognato un lupo.", closed, status="dismissed"),
+        entry("m", "Berto e Milo mi hanno aiutata.", closed, status="pending", merged_from=["a", "p"]),
+    ]))
+    following = make_scene([])
+    text = memory_selection(project, project.read(following.id), 1024, "it").text
+    provisional = prompt_text("memories.provisional", "it")
+    assert text.index("Berto mi ha restituito la corda.") < text.index(provisional) < text.index("Milo mi ha confidato")
+    assert "Ho sognato un lupo." not in text and "Berto e Milo mi hanno aiutata." not in text
+
+    later = make_scene([])
+    assert "Milo mi ha confidato" not in memory_selection(project, project.read(later.id), 1024, "it").text
 
 
 def test_old_memories_away_from_the_scene_enter_as_their_short_line(project, scene):

@@ -253,7 +253,8 @@ def campaigns_router(
     def end_scene(session_id: Slug, advance: EndSceneProgress) -> SceneTime:
         result = timed_time_change("end_scene", session_id, advance, advance.next_scene)
         if advance.defer_analysis:
-            worker.enqueue(result.campaign, session_id, local=chatgpt_local.get())
+            first = result.next_session.characters if result.next_session else []
+            worker.enqueue(result.campaign, session_id, local=chatgpt_local.get(), first=first)
         return result
 
     @router.post("/api/sessions/{session_id}/time")

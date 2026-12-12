@@ -715,6 +715,10 @@ MESSAGES = {
     ),
     "end_scene.update": "Update memories and world",
     "end_scene.save_continue": "Save and continue",
+    "end_scene.provisional_notice": (
+        "Also in the scene just closed: {names}. Their memories of it arrive in a few seconds and enter their turns "
+        "as provisional until you review them."
+    ),
     "end_scene.save_continue_hint": (
         "Save and continue skips this step and the next ones up to the time: the memories and the world of the scene "
         "are analyzed while you read the next opening, and their proposals appear on the right."

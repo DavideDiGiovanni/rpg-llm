@@ -175,9 +175,12 @@ def dated(entry: MemoryEntry, today: StoryDate | None, language: Language) -> st
 
 def memory_markdown(
     npc: str, profile: list[ProfileVersion], entries: list[MemoryEntry], language: Language,
-    today: StoryDate | None = None,
+    today: StoryDate | None = None, provisional: list[MemoryEntry] | None = None,
 ) -> str:
-    """The profile and memories as the prompts read them; with today, each memory says how long ago it happened."""
+    """The profile and memories as the prompts read them; with today, each memory says how long ago it happened.
+
+    Provisional memories, proposed from the scene just closed and not reviewed yet, come last under their own heading.
+    """
     text = partial(prompt_text, language=language, npc=npc)
     lines = [text("memories.heading")]
     if any(item.voice == "first" for item in [*profile, *entries]):
@@ -193,6 +196,8 @@ def memory_markdown(
     others = [dated(entry, today, language) for entry in entries if not entry.pinned]
     if pinned:
         lines += ["", text("memories.pinned"), "", *pinned]
-    if others or not pinned:
+    if others or not (pinned or provisional):
         lines += ["", text("memories.list"), "", *(others or [text("memories.none")])]
+    if provisional:
+        lines += ["", text("memories.provisional"), "", *(dated(entry, today, language) for entry in provisional)]
     return "\n".join(lines)

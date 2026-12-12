@@ -170,6 +170,7 @@ memories.first_person: "Le parti in prima persona le ha scritte {npc}: «io» è
 memories.relationships: "## Cosa pensa di…"
 memories.pinned: "## Ricordi importanti"
 memories.list: "## Ricordi"
+memories.provisional: "## Appena vissuto (ricordi della scena precedente, non ancora confermati)"
 memories.none: "Nessun ricordo approvato."
 memories.notes: "# Appunti su {npc}"
 
