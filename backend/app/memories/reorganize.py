@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.models import Slug, scene_character
 from app.core.prompts import prompt_rules
@@ -18,8 +18,12 @@ from app.memories.prompts import memory_style
 
 
 REORGANIZE_LIMIT = 40
-# End scene reorganizes the memories on its own once the NPC has more approved, unpinned memories than this.
+# End scene reorganizes the memories on its own once the NPC has more approved, unpinned memories than this,
+# and again only after AUTOMATIC_NEW_MEMORIES more: each run costs 15-40 s and proposes merges to review.
 AUTOMATIC_THRESHOLD = 30
+AUTOMATIC_NEW_MEMORIES = 15
+MAX_MERGES = 8
+MAX_ARCHIVES = 10
 
 
 class ReorganizeRequest(BaseModel):
@@ -47,8 +51,15 @@ class ArchiveProposal(BaseModel):
 class ReorganizeAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    merges: Annotated[list[MergeProposal], Field(max_length=8)]
-    archives: Annotated[list[ArchiveProposal], Field(max_length=10)]
+    merges: Annotated[list[MergeProposal], Field(max_length=MAX_MERGES)]
+    archives: Annotated[list[ArchiveProposal], Field(max_length=MAX_ARCHIVES)]
+
+    @field_validator("merges", "archives", mode="before")
+    @classmethod
+    def keep_the_first(cls, proposals: Any, info: Any) -> Any:
+        """A reply with a few proposals too many keeps the first ones instead of being lost whole."""
+        limit = MAX_MERGES if info.field_name == "merges" else MAX_ARCHIVES
+        return proposals[:limit] if isinstance(proposals, list) else proposals
 
 
 REORGANIZE_SCHEMA = ReorganizeAnalysis.model_json_schema()
@@ -64,6 +75,17 @@ def reorganize_candidates(archive: MemoryArchive) -> list[MemoryEntry]:
         if entry.status == "approved" and not entry.pinned and entry.archive_reason is None and entry.id not in merging
     ]
     return candidates[-REORGANIZE_LIMIT:]
+
+
+def unpinned_memories(archive: MemoryArchive) -> list[Slug]:
+    return [entry.id for entry in archive.entries if entry.status == "approved" and not entry.pinned]
+
+
+def reorganization_due(archive: MemoryArchive) -> bool:
+    """Whether End scene reorganizes on its own: past the threshold, with enough memories the last run did not see."""
+    unpinned = unpinned_memories(archive)
+    seen = set(archive.reorganize_seen)
+    return len(unpinned) > AUTOMATIC_THRESHOLD and sum(memory not in seen for memory in unpinned) >= AUTOMATIC_NEW_MEMORIES
 
 
 def reorganize_messages(npc: str, candidates: list[MemoryEntry], language: Language, style: str) -> list[ChatMessage]:
@@ -82,6 +104,7 @@ def apply_proposals(
 ) -> list[dict[str, Any]]:
     """Add the valid proposals to the archive and return the outcome of each one."""
     by_id = {entry.id: entry for entry in archive.entries}
+    dismissed = {frozenset(entry.merged_from) for entry in archive.entries if entry.status == "dismissed" and entry.merged_from}
     used: set[int] = set()
     outcomes: list[dict[str, Any]] = []
 
@@ -98,6 +121,8 @@ def apply_proposals(
         reason = unavailable(merge.numbers)
         if reason is None and memory_id(merge.text) in by_id:
             reason = "Text identical to an existing memory."
+        if reason is None and frozenset(candidates[number - 1].id for number in merge.numbers) in dismissed:
+            reason = "The player dismissed this merge before."
         if reason:
             outcomes.append({"kind": "merge", "numbers": merge.numbers, "outcome": "rejected", "reason": reason})
             continue
@@ -143,9 +168,9 @@ def reorganize_router(
                 session = project.read(session_id)
                 archive = read_scene_archive(project, session, character)
             candidates = reorganize_candidates(archive)
-            unpinned = sum(entry.status == "approved" and not entry.pinned for entry in archive.entries)
-            if len(candidates) < 2 or (request and request.automatic and unpinned <= AUTOMATIC_THRESHOLD):
+            if len(candidates) < 2 or (request and request.automatic and not reorganization_due(archive)):
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())
+            seen = unpinned_memories(archive)
             npc = project.npc_name(session, character)
             settings = read_settings()
             messages = reorganize_messages(
@@ -160,8 +185,8 @@ def reorganize_router(
                 latest = read_scene_archive(project, session, character)
                 outcomes = apply_proposals(analysis, candidates, latest, session_id)
                 record_analysis(project, {**record, "proposals": outcomes}, collecting=settings.memory_data_collection)
-                if any(outcome["outcome"] == "accepted" for outcome in outcomes):
-                    save_archive(project, session.cards, character, latest)
+                latest.reorganize_seen = list(dict.fromkeys([*latest.reorganize_seen, *seen]))
+                save_archive(project, session.cards, character, latest)
             rejected = sum(outcome["outcome"] == "rejected" for outcome in outcomes)
             archived = sum(outcome["kind"] == "archive" and outcome["outcome"] == "accepted" for outcome in outcomes)
             return MemoryAnalysisResult(

@@ -216,6 +216,8 @@ class MemoryArchive(BaseModel):
     rewrite_examined: list[Slug] = Field(default_factory=list)
     # The memories the profile update has read: only the others are new to it.
     profile_read: list[Slug] = Field(default_factory=list)
+    # The approved memories the last reorganization saw: End scene reorganizes again only once enough others arrive.
+    reorganize_seen: list[Slug] = Field(default_factory=list)
     profile_run: ProfileRun | None = None
     # The latest changes to the campaign's card, oldest first.
     card_history: list[CardChange] = Field(default_factory=list)

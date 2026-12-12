@@ -18,7 +18,7 @@ from app.memories.archive import (
 )
 from app.memories.models import EntryReview, MemoryArchive, MemoryEntry, MemoryEvidence, PinRequest, ProfileVersion
 from app.memories.narrator import memory_context
-from app.memories.reorganize import ReorganizeRequest, reorganize_router
+from app.memories.reorganize import MAX_ARCHIVES, MAX_MERGES, ReorganizeRequest, reorganize_router
 from app.memories.routes import memories_router
 from app.scenes.focus import scene_names
 from tests.conftest import JsonProvider
@@ -254,6 +254,63 @@ def test_end_scene_reorganizes_only_past_the_threshold(project, scene, count, re
         scene.id, ReorganizeRequest(automatic=True),
     )
     assert len(provider.requests) == requests
+
+
+def test_end_scene_reorganizes_again_only_after_enough_new_memories(project, scene):
+    entries = [entry(f"r{index}", f"Un mercante ha pagato il pedaggio numero {index}", scene) for index in range(31)]
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=entries))
+    provider = JsonProvider({"merges": [], "archives": []})
+    settings = Settings.read(project.settings_path)
+    endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
+
+    def end_scene_with_new_memories(count):
+        archive = read_scene_archive(project, scene)
+        start = len(archive.entries)
+        archive.entries += [entry(f"n{start + index}", f"Un viandante è passato al ponte {start + index}", scene)
+                            for index in range(count)]
+        save_archive(project, scene.cards, scene.character, archive)
+        endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](
+            scene.id, ReorganizeRequest(automatic=True),
+        )
+        return len(provider.requests)
+
+    assert end_scene_with_new_memories(0) == 1
+    assert end_scene_with_new_memories(14) == 1
+    assert end_scene_with_new_memories(1) == 2
+
+
+def test_reorganize_skips_a_merge_the_player_dismissed(project, scene):
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
+        entry("a", "Berto ha promesso un carro a Lia", scene),
+        entry("b", "Berto ha ripetuto la promessa del carro", scene),
+        MemoryEntry(
+            id="m", text="Berto ha promesso due volte un carro a Lia", source="detto da Berto", evidence=[],
+            session=scene.id, message_numbers=[], origin="merge", merged_from=["a", "b"], status="dismissed",
+        ),
+    ]))
+    provider = JsonProvider({"merges": [
+        {"numbers": [2, 1], "text": "Lia ha avuto da Berto la promessa di un carro", "source": "detto da Berto"},
+    ], "archives": []})
+    settings = Settings.read(project.settings_path)
+    endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
+    result = endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](scene.id)
+    assert result.rejected_proposals == 1
+    assert [item.status for item in result.entries] == ["approved", "approved", "dismissed"]
+
+
+def test_reorganize_keeps_the_first_proposals_past_the_limits(project, scene):
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
+        entry(f"r{index}", f"Un mercante ha pagato il pedaggio numero {index}", scene) for index in range(40)
+    ]))
+    merges = [{"numbers": [2 * index + 1, 2 * index + 2], "text": f"Due mercanti hanno pagato il pedaggio {index}",
+               "source": "vissuto in prima persona"} for index in range(MAX_MERGES + 1)]
+    archives = [{"number": 21 + index, "reason": "Pedaggio di routine."} for index in range(MAX_ARCHIVES + 1)]
+    provider = JsonProvider({"merges": merges, "archives": archives})
+    settings = Settings.read(project.settings_path)
+    endpoints = routes(reorganize_router(project, lambda: settings, lambda _profile: provider))
+    result = endpoints[("POST", "/api/sessions/{session_id}/memories/reorganize/analyze")](scene.id)
+    assert sum(item.origin == "merge" for item in result.entries) == MAX_MERGES
+    assert result.archived == MAX_ARCHIVES
 
 
 def test_old_memories_away_from_the_scene_enter_as_their_short_line(project, scene):
