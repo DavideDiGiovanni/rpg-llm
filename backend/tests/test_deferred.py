@@ -79,21 +79,21 @@ def test_the_player_calls_go_before_the_queued_ones():
 
 def test_save_and_continue_queues_the_closed_scene(project, campaign, make_scene, monkeypatch):
     queued = []
-    monkeypatch.setattr(AnalysisWorker, "enqueue", lambda _self, queued_campaign, scene, *, local, first: queued.append(
-        (queued_campaign.id, scene, local, first)))
+    monkeypatch.setattr(AnalysisWorker, "enqueue", lambda _self, queued_campaign, scene, *, first: queued.append(
+        (queued_campaign.id, scene, first)))
     scene = make_scene([])
     app = create_app(project.root, lambda _profile: None)
     end = next(route.endpoint for route in all_routes(app) if getattr(route, "path", "") == "/api/sessions/{session_id}/end")
 
     end(scene.id, EndSceneProgress(kind="stesso_giorno", moment="sera", defer_analysis=True))
 
-    assert queued == [(campaign.id, scene.id, False, [])]
+    assert queued == [(campaign.id, scene.id, [])]
     assert project.read(scene.id).closed
 
 
 def test_the_queue_analyzes_and_updates_each_character_then_the_world(project, campaign, make_scene, worker, calls):
     scene = make_scene([])
-    worker.enqueue(campaign, scene.id, local=True)
+    worker.enqueue(campaign, scene.id)
     assert worker.status(campaign)[0].done == 0
 
     run_once(worker, campaign)
@@ -113,7 +113,7 @@ def test_the_queue_analyzes_and_updates_each_character_then_the_world(project, c
 
 def test_a_stopped_analysis_waits_for_try_again(project, campaign, make_scene, worker, calls, monkeypatch):
     scene = make_scene([])
-    worker.enqueue(campaign, scene.id, local=False)
+    worker.enqueue(campaign, scene.id)
 
     def unreachable(*_args, **_kw):
         raise AppError("error.reorganize.running")
@@ -131,7 +131,7 @@ def test_a_stopped_analysis_waits_for_try_again(project, campaign, make_scene, w
 
 def test_the_queue_resumes_after_a_restart(project, campaign, make_scene, worker, monkeypatch):
     scene = make_scene([])
-    worker.enqueue(campaign, scene.id, local=False)
+    worker.enqueue(campaign, scene.id)
     started = []
     restarted = AnalysisWorker(project, worker.read_settings, worker.provider_factory)
     monkeypatch.setattr(restarted, "start", lambda: started.append(True))
@@ -149,7 +149,7 @@ def test_a_queued_scene_stays_while_a_profile_proposal_waits(project, campaign, 
         id="v", person="Milo", text="Milo mi deve ancora un favore.", origin="model", created_at=datetime.now(UTC),
     ))
     save_archive(project, scene.cards, character, archive)
-    worker.enqueue(campaign, scene.id, local=False)
+    worker.enqueue(campaign, scene.id)
     run_once(worker, campaign)
     assert [item.finished for item in worker.status(campaign)] == [True]
 
@@ -161,7 +161,7 @@ def test_a_queued_scene_stays_while_a_profile_proposal_waits(project, campaign, 
 def test_the_characters_of_the_next_scene_are_analyzed_first(project, campaign, make_scene, worker, calls):
     scene = make_scene([])
     characters = project.read(scene.id).characters
-    worker.enqueue(campaign, scene.id, local=False, first=[characters[-1]])
+    worker.enqueue(campaign, scene.id, first=[characters[-1]])
     run_once(worker, campaign)
     analyzed = [call[2] for call in calls if call[0] == "memories"]
     assert analyzed == [characters[-1], *characters[:-1]]

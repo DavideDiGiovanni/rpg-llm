@@ -15,7 +15,7 @@ from app.core.models import Campaign, ProjectDataError, Slug
 from app.core.storage import Project
 from app.i18n import AppError, translate
 from app.llm.provider import BACKGROUND, ChatProvider, GameProfile, Settings
-from app.llm.settings_api import chatgpt_local, interface_language
+from app.llm.settings_api import interface_language
 from app.memories.archive import read_scene_archive
 from app.memories.profiles import update_profile
 from app.memories.reorganize import reorganize_memories
@@ -30,8 +30,6 @@ logger = logging.getLogger(__name__)
 
 class QueuedScene(BaseModel):
     scene: Slug
-    # Whether Save and continue came from this computer, which alone may use the ChatGPT profiles.
-    local: bool = False
     # The characters of the next scene: analyzed first, since their next turn needs what they just lived.
     first: list[Slug] = Field(default_factory=list)
     done: bool = False
@@ -121,11 +119,11 @@ class AnalysisWorker:
         # The analyses done so far for the scene being analyzed, by scene.
         self.progress: dict[Slug, int] = {}
 
-    def enqueue(self, campaign: Campaign, scene: Slug, *, local: bool, first: Collection[Slug] = ()) -> None:
+    def enqueue(self, campaign: Campaign, scene: Slug, *, first: Collection[Slug] = ()) -> None:
         with QUEUE_LOCK:
             queue = read_queue(self.project, campaign)
             queue.scenes = [item for item in queue.scenes if item.scene != scene]
-            queue.scenes.append(QueuedScene(scene=scene, local=local, first=list(first)))
+            queue.scenes.append(QueuedScene(scene=scene, first=list(first)))
             save_queue(self.project, campaign, queue)
         self.start()
 
@@ -167,7 +165,6 @@ class AnalysisWorker:
             self.analyze(*found)
 
     def analyze(self, campaign: Campaign, item: QueuedScene) -> None:
-        token = chatgpt_local.set(item.local)
         try:
             self.analyze_scene(campaign, item.scene, item.first)
         except (AppError, OSError) as error:
@@ -178,7 +175,6 @@ class AnalysisWorker:
             logger.exception("The queued analysis of scene %s failed.", item.scene)
             update_queued(self.project, campaign, item.scene, error=self.failed())
         finally:
-            chatgpt_local.reset(token)
             self.progress.pop(item.scene, None)
 
     def failed(self) -> str:

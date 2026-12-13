@@ -32,7 +32,6 @@ from app.core.tasks import campaign_change, whole_campaign
 from app.i18n import AppError
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatProvider, GameProfile, Settings
-from app.llm.settings_api import chatgpt_local
 from app.llm.structured import elapsed
 from app.memories.archive import ARCHIVE_LOCK, MEMORY_FILE, MEMORY_PAGE, memory_dir
 from app.scenes.prompting import adapt_opening
@@ -254,7 +253,7 @@ def campaigns_router(
         result = timed_time_change("end_scene", session_id, advance, advance.next_scene)
         if advance.defer_analysis:
             first = result.next_session.characters if result.next_session else []
-            worker.enqueue(result.campaign, session_id, local=chatgpt_local.get(), first=first)
+            worker.enqueue(result.campaign, session_id, first=first)
         return result
 
     @router.post("/api/sessions/{session_id}/time")

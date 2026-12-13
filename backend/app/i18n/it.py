@@ -54,7 +54,7 @@ MESSAGES = {
     "error.chatgpt.auth_unreachable": "Impossibile contattare OpenAI per collegare ChatGPT. Riprova.",
     "error.chatgpt.auth_revocation": "Il gioco è stato scollegato su questo computer. OpenAI non ha confermato la revoca dell’accesso. Puoi controllare la connessione nelle impostazioni di ChatGPT.",
     "error.chatgpt.auth_scope": "Durante l’accesso, autorizza il gioco a usare il tuo piano ChatGPT.",
-    "error.chatgpt.local_only": "Per collegare ChatGPT, apri il gioco a un indirizzo locale sul computer su cui è in esecuzione il server.",
+    "error.chatgpt.local_only": "Per collegare o scollegare ChatGPT, apri il gioco a un indirizzo locale sul computer su cui è in esecuzione il server.",
     "error.chatgpt.catalog": "Impossibile leggere i modelli disponibili per questo account ChatGPT.",
     "error.chatgpt.model_unavailable": "Il modello {model} non è disponibile per questo account ChatGPT. Scegli un modello in ⚙ Opzioni → Modelli.",
     "error.chatgpt.effort_unavailable": "Il modello ChatGPT non supporta il livello di ragionamento selezionato. Scegli un livello supportato in ⚙ Opzioni → Modelli.",

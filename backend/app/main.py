@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -23,10 +23,8 @@ from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, trans
 from app.llm.chatgpt_auth import ChatGPTAuth
 from app.llm.chatgpt_provider import ChatGPT
 from app.llm.ollama_catalog import list_ollama_models
-from app.llm.provider import ChatProvider, GameProfile, ProviderError, Settings, create_provider, unload_used_models
+from app.llm.provider import ChatProvider, GameProfile, Settings, create_provider, unload_used_models
 from app.llm.settings_api import (
-    chatgpt_local,
-    chatgpt_request_scope,
     chatgpt_router,
     interface_language,
     load_settings,
@@ -98,13 +96,11 @@ def create_app(
         yield
         unload_used_models()
 
-    app = FastAPI(title="RPG LLM", dependencies=[Depends(chatgpt_request_scope)], lifespan=lifespan)
+    app = FastAPI(title="RPG LLM", lifespan=lifespan)
     chatgpt_auth = ChatGPTAuth(project.root)
 
     def project_provider(profile: GameProfile) -> ChatProvider:
         if profile.provider == "chatgpt" and profile.model:
-            if not chatgpt_local.get():
-                raise ProviderError("error.chatgpt.local_only", status_code=403)
             return ChatGPT(profile, chatgpt_auth)
         return create_provider(profile, read_settings().ollama_keep_alive)
 

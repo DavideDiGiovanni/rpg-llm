@@ -1,6 +1,5 @@
 import hashlib
 import os
-from contextvars import ContextVar
 from ipaddress import ip_address
 from pathlib import Path
 from stat import S_IMODE
@@ -17,9 +16,6 @@ from app.llm.chatgpt_auth import ChatGPTAuth
 from app.llm.chatgpt_provider import list_chatgpt_models
 from app.llm.ollama_catalog import list_ollama_models
 from app.llm.provider import MEMORY_TEMPERATURE, GameProfile, ProfileRole, Settings, default_ollama_profile
-
-
-chatgpt_local = ContextVar("chatgpt_local", default=False)
 
 
 class SettingsSnapshot(BaseModel):
@@ -121,8 +117,6 @@ def validate_model_changes(current: Settings, submitted: Settings, auth: ChatGPT
                 after.provider, after.model, after.reasoning_effort,
             ):
                 continue
-            if not chatgpt_local.get():
-                raise AppError("error.chatgpt.local_only", status_code=403)
             if chatgpt_models is None:
                 chatgpt_models = {model.id: model for model in list_chatgpt_models(auth)}
             model = chatgpt_models.get(after.model)
@@ -221,22 +215,18 @@ def is_local_chatgpt_request(request: Request) -> bool:
     )
 
 
-async def chatgpt_request_scope(request: Request):
-    token = chatgpt_local.set(is_local_chatgpt_request(request))
-    try:
-        yield
-    finally:
-        chatgpt_local.reset(token)
-
-
-def local_chatgpt_request(response: Response) -> None:
-    if not chatgpt_local.get():
-        raise AppError("error.chatgpt.local_only", status_code=403)
+def no_store(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"
 
 
+def local_chatgpt_request(request: Request) -> None:
+    """Only the server's own computer may sign in or out: LAN devices only use the saved connection."""
+    if not is_local_chatgpt_request(request):
+        raise AppError("error.chatgpt.local_only", status_code=403)
+
+
 def chatgpt_router(project: Project, auth: ChatGPTAuth) -> APIRouter:
-    router = APIRouter(prefix="/api/chatgpt", dependencies=[Depends(local_chatgpt_request)])
+    router = APIRouter(prefix="/api/chatgpt", dependencies=[Depends(no_store)])
 
     @router.get("/status")
     def status():
@@ -245,7 +235,7 @@ def chatgpt_router(project: Project, auth: ChatGPTAuth) -> APIRouter:
             connection["error"] = translate(interface_language(project.settings_path), connection["error"])
         return connection
 
-    @router.post("/connect")
+    @router.post("/connect", dependencies=[Depends(local_chatgpt_request)])
     def connect():
         return {"url": auth.connect()}
 
@@ -253,7 +243,7 @@ def chatgpt_router(project: Project, auth: ChatGPTAuth) -> APIRouter:
     def models():
         return {"models": list_chatgpt_models(auth)}
 
-    @router.post("/disconnect")
+    @router.post("/disconnect", dependencies=[Depends(local_chatgpt_request)])
     def disconnect():
         auth.disconnect()
         return status()

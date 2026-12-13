@@ -54,7 +54,7 @@ MESSAGES = {
     "error.chatgpt.auth_unreachable": "Could not reach OpenAI to connect ChatGPT. Try again.",
     "error.chatgpt.auth_revocation": "The game disconnected locally. OpenAI could not confirm that access was revoked. You can review the connection in ChatGPT settings.",
     "error.chatgpt.auth_scope": "During sign-in, allow the game to use your ChatGPT plan.",
-    "error.chatgpt.local_only": "To connect ChatGPT, open the game at a local address on the computer running the server.",
+    "error.chatgpt.local_only": "To connect or disconnect ChatGPT, open the game at a local address on the computer running the server.",
     "error.chatgpt.catalog": "Could not read the models available to this ChatGPT account.",
     "error.chatgpt.model_unavailable": "Model {model} is unavailable for this ChatGPT account. Choose a model in ⚙ Options → Models.",
     "error.chatgpt.effort_unavailable": "The ChatGPT model does not support the selected reasoning level. Choose a supported level in ⚙ Options → Models.",

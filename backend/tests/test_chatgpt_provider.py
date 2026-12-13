@@ -102,3 +102,29 @@ def test_chatgpt_failures_log_the_reason_given_by_the_service(monkeypatch, caplo
 
     assert error.value.key == "error.chatgpt.response_failed"
     assert logged in caplog.text
+
+
+def chatgpt_request(client: str, host: str):
+    from starlette.requests import Request
+
+    return Request({
+        "type": "http", "method": "POST", "scheme": "http", "path": "/api/chatgpt/connect", "query_string": b"",
+        "headers": [(b"host", host.encode())], "client": (client, 50000), "server": (host.split(":")[0], 8000),
+    })
+
+
+def test_lan_devices_use_the_saved_chatgpt_connection_but_only_the_server_signs_in(tmp_path):
+    from app.core.storage import Project
+    from app.i18n import AppError
+    from app.llm.settings_api import chatgpt_router, local_chatgpt_request
+
+    local_chatgpt_request(chatgpt_request("127.0.0.1", "127.0.0.1:8000"))
+    with pytest.raises(AppError):
+        local_chatgpt_request(chatgpt_request("192.168.1.20", "192.168.1.10:8000"))
+
+    router = chatgpt_router(Project(tmp_path), auth=None)
+    signed_in_only = {
+        route.path for route in router.routes
+        if any(dependency.call is local_chatgpt_request for dependency in route.dependant.dependencies)
+    }
+    assert signed_in_only == {"/api/chatgpt/connect", "/api/chatgpt/disconnect"}
