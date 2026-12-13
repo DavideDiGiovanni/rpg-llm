@@ -22,6 +22,7 @@
   <script src="/static/js/portraits.js" defer></script>
   <script src="/static/js/settings.js" defer></script>
   <script src="/static/js/language.js" defer></script>
+  <script src="/static/js/help.js" defer></script>
   <script src="/static/js/options.js" defer></script>
   <script src="/static/js/columns.js" defer></script>
   <script src="/static/js/sortable.js" defer></script>
@@ -767,11 +768,16 @@
         </label>
         <p class="notice" id="data-collection-note" data-i18n="options.data_collection_note"></p>
         <p class="error" id="data-collection-error" role="alert" hidden></p>
+        <label class="card-checkbox">
+          <input type="checkbox" id="help-tooltips" checked>
+          <span data-i18n="options.help_tooltips"></span>
+        </label>
+        <p class="error" id="help-tooltips-error" role="alert" hidden></p>
       </section>
       <section id="options-models" role="tabpanel" aria-labelledby="options-tab-models" hidden>
         <form id="settings-form" hidden>
           <fieldset id="settings-fields" disabled>
-            <label class="form-field">
+            <label class="form-field" data-help="settings.help_profile">
               <span data-i18n="settings.profile"></span>
               <select id="settings-profile">
                 <option value="game" data-i18n="settings.profile_game"></option>
@@ -780,14 +786,14 @@
             </label>
             <p class="notice profile-note" id="memory-note" hidden data-i18n="settings.memory_note"></p>
             <div class="form-grid">
-              <label class="form-field">
-                Provider
+              <label class="form-field" data-help="settings.help_provider">
+                <span>Provider</span>
                 <select name="provider" required>
                   <option value="ollama">Ollama</option>
                   <option value="chatgpt">ChatGPT</option>
                 </select>
               </label>
-              <label class="form-field" id="provider-url-field">
+              <label class="form-field" id="provider-url-field" data-help="settings.help_provider_url">
                 <span data-i18n="settings.provider_url"></span>
                 <input name="base_url" type="url" required autocomplete="off" spellcheck="false">
               </label>
@@ -804,7 +810,7 @@
               </div>
               <div class="form-wide">
                 <div class="model-picker">
-                  <label class="form-field">
+                  <label class="form-field" data-help="settings.help_model">
                     <span data-i18n="settings.model"></span>
                     <select name="model" aria-describedby="model-catalog-status"></select>
                   </label>
@@ -812,12 +818,12 @@
                 </div>
                 <p class="notice" id="model-catalog-status" role="status" hidden></p>
               </div>
-              <label class="form-field" id="chatgpt-reasoning-field" hidden>
+              <label class="form-field" id="chatgpt-reasoning-field" hidden data-help="settings.help_reasoning">
                 <span data-i18n="settings.chatgpt_reasoning"></span>
                 <select name="reasoning_effort" disabled></select>
               </label>
-              <label class="form-field" id="preset-field">
-                Preset
+              <label class="form-field" id="preset-field" data-help="settings.help_preset">
+                <span>Preset</span>
                 <select name="preset" aria-describedby="preset-note">
                   <option value="default">Default</option>
                   <option value="custom" data-i18n="settings.preset_custom"></option>
@@ -828,10 +834,11 @@
               <button class="secondary preset-action" id="customize-preset" type="button" aria-controls="generation-fields"
                 hidden data-i18n="settings.customize_preset"></button>
             </div>
-            <fieldset id="generation-fields" class="generation-fields" data-i18n-aria-label="settings.generation">
+            <fieldset id="generation-fields" class="generation-fields" data-i18n-aria-label="settings.generation"
+              data-help-locked="settings.help_locked">
               <div class="form-grid">
-                <label class="form-field">
-                  Thinking
+                <label class="form-field" data-help="settings.help_think">
+                  <span>Thinking</span>
                   <select name="think_mode">
                     <option value="off" data-i18n="settings.think_off"></option>
                     <option value="on" data-i18n="settings.think_on"></option>
@@ -839,37 +846,37 @@
                     <option value="custom" data-i18n="settings.think_custom"></option>
                   </select>
                 </label>
-                <label class="form-field" id="think-level-field" hidden>
+                <label class="form-field" id="think-level-field" hidden data-help="settings.help_think_level">
                   <span data-i18n="settings.think_level"></span>
                   <input name="think_level" type="text" autocomplete="off" spellcheck="false" disabled required>
                 </label>
               </div>
               <div class="form-grid model-options">
-                <label class="form-field">
+                <label class="form-field" data-help="settings.help_num_ctx">
                   <span data-i18n="settings.num_ctx"></span>
                   <input name="num_ctx" type="number" min="1" step="1" required>
                 </label>
-                <label class="form-field">
+                <label class="form-field" data-help="settings.help_num_predict">
                   <span data-i18n="settings.num_predict"></span>
                   <input name="num_predict" type="number" min="1" step="1" required>
                 </label>
-                <label class="form-field">
+                <label class="form-field" data-help="settings.help_temperature">
                   <span data-i18n="settings.temperature"></span>
                   <input name="temperature" type="number" min="0" step="any" required>
                 </label>
-                <label class="form-field">
-                  Top P
+                <label class="form-field" data-help="settings.help_top_p">
+                  <span>Top P</span>
                   <input name="top_p" type="number" min="0" max="1" step="any" required>
                 </label>
-                <label class="form-field">
-                  Top K
+                <label class="form-field" data-help="settings.help_top_k">
+                  <span>Top K</span>
                   <input name="top_k" type="number" min="0" step="1" required>
                 </label>
-                <label class="form-field">
-                  Min P
+                <label class="form-field" data-help="settings.help_min_p">
+                  <span>Min P</span>
                   <input name="min_p" type="number" min="0" max="1" step="any" required>
                 </label>
-                <label class="form-field">
+                <label class="form-field" data-help="settings.help_repeat_penalty">
                   <span data-i18n="settings.repeat_penalty"></span>
                   <input name="repeat_penalty" type="number" min="0" step="any" required>
                 </label>
@@ -885,11 +892,11 @@
                 </select>
               </label>
               <p class="notice" id="verbosity-note" data-i18n="settings.verbosity_note"></p>
-              <label class="form-field" id="chatgpt-context-field" hidden>
+              <label class="form-field" id="chatgpt-context-field" hidden data-help="settings.help_chatgpt_context">
                 <span data-i18n="settings.chatgpt_context_budget"></span>
                 <input name="chatgpt_game_context" type="number" min="1025" step="1" required disabled>
               </label>
-              <label class="form-field">
+              <label class="form-field" data-help="settings.help_compaction_threshold">
                 <span data-i18n="settings.compaction_threshold"></span>
                 <input name="compaction_threshold" type="number" min="0" max="100" step="any" aria-describedby="compaction-note" required>
               </label>

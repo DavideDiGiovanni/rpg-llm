@@ -5,7 +5,7 @@ import pytest
 from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import Settings
-from app.llm.settings_api import DataCollectionChoice, settings_router
+from app.llm.settings_api import EnabledChoice, settings_router
 from app.memories.models import EntryReview, ManualMemory, MemoryEdit
 from app.memories.routes import memories_router
 from app.training.collection import training_dir
@@ -65,7 +65,7 @@ def test_collection_on_writes_attempts_and_reviews(project, make_scene):
 
 def test_data_collection_option_is_saved(project):
     routes = {route.path: route.endpoint for route in settings_router(project).routes}
-    snapshot = routes["/api/settings/data-collection"](DataCollectionChoice(enabled=True))
+    snapshot = routes["/api/settings/data-collection"](EnabledChoice(enabled=True))
     assert snapshot.settings.memory_data_collection
     assert Settings.read(project.settings_path).memory_data_collection
 

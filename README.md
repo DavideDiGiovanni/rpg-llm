@@ -85,7 +85,7 @@ Run a single instance per project folder. The app process keeps the operations i
 
 ## Options
 
-The ⚙ button in the chat header opens **Options**, with three tabs: **General**, with the language for the interface and the narration and memory prompts, **Models**, described in [Models](#models), and **Saves**, with the **Game**, **Export and import** and **Delete campaign** sections. The **Saves** sections apply to the selected campaign.
+The ⚙ button in the chat header opens **Options**, with three tabs: **General**, with the language for the interface and the narration and memory prompts, the Memory training data and the help tooltips, **Models**, described in [Models](#models), and **Saves**, with the **Game**, **Export and import** and **Delete campaign** sections. The **Saves** sections apply to the selected campaign.
 
 ### Language
 
@@ -94,6 +94,10 @@ The ⚙ button in the chat header opens **Options**, with three tabs: **General*
 ### Memory training data
 
 **Collect Memory model training data**, in the **General** tab, is off by default and is saved as `memory_data_collection` in `config/settings.json`. Turn it on only if you want to help train a small Memory model: your scenes and your review decisions are then saved in `.local/training/` in the project folder, on your PC only. With the option off, nothing is saved there and memories work as described in [Portraits and memories](#portraits-and-memories).
+
+### Help tooltips
+
+The less obvious fields of **Options**, such as **Preset** and the generation parameters, have a **?** mark beside their name: hover over it or focus it to read what the field does. **Show help tooltips**, in the **General** tab, is on by default and is saved as `help_tooltips` in `config/settings.json`; turn it off to hide the marks.
 
 With the option on, only the analysis of NPC memories changes, whether it runs from **Update**, **End scene** or compaction:
 
@@ -210,7 +214,7 @@ Requests send the relevant campaign context to OpenAI and use the connected acco
 
 ### Ollama
 
-Choose a model installed on your Ollama server. The first save of a new model sets its **Default** preset. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available. With **Default**, the **Memory** profile uses temperature 0.1, so memory analyses stay stable.
+Choose a model installed on your Ollama server. The first save of a new model sets its **Default** preset. With **Default** the thinking, context and generation fields are locked: choose **Custom**, or press **Customize parameters**, to edit them. The **Custom** preset keeps context, generation parameters and thinking for the selected model and profile. Switch to **Default** and save to restore the initial parameters; the custom preset stays available. With **Default**, the **Memory** profile uses temperature 0.1, so memory analyses stay stable.
 
 The presets are in `config/settings.json`. To edit a model's baseline by hand, use `presets.ollama.<tag>.default`. To edit a custom preset, use `presets.ollama.<tag>.custom.game` or `presets.ollama.<tag>.custom.memory`. Game settings take effect on the next turn.
 

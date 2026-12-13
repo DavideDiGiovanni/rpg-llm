@@ -37,5 +37,6 @@
   "ollama_keep_alive": "30m",
   "language": "en",
   "memory_data_collection": false,
+  "help_tooltips": true,
   "verbosity": "balanced"
 }

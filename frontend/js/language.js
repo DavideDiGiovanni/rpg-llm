@@ -1,28 +1,39 @@
 "use strict";
 
-/** Set up the memory training data option, read from the settings, and reload the page once saved. */
-function setupDataCollection() {
-  const checkbox = byId("data-collection");
-  const error = byId("data-collection-error");
-  checkbox.disabled = true;
-  api("/api/settings").then(({ settings }) => {
-    checkbox.checked = settings.memory_data_collection;
-    checkbox.disabled = false;
-  }).catch(() => {});
-
-  checkbox.addEventListener("change", async () => {
+/**
+ * Set up the switches of Options → General read from the settings: the memory training data, which reloads the page
+ * once saved, and the help tooltips.
+ */
+function setupGeneralSwitches() {
+  const switches = [
+    { id: "data-collection", setting: "memory_data_collection", saved: () => location.reload() },
+    { id: "help-tooltips", setting: "help_tooltips", saved: showHelpTips, read: showHelpTips },
+  ];
+  const settings = api("/api/settings");
+  for (const { id, setting, saved, read } of switches) {
+    const checkbox = byId(id);
+    const error = byId(`${id}-error`);
     checkbox.disabled = true;
-    error.hidden = true;
-    try {
-      await api("/api/settings/data-collection", { enabled: checkbox.checked }, "PUT");
-      location.reload();
-    } catch (failure) {
-      error.textContent = failure.message;
-      error.hidden = false;
-      checkbox.checked = !checkbox.checked;
+    settings.then(({ settings: values }) => {
+      checkbox.checked = values[setting];
       checkbox.disabled = false;
-    }
-  });
+      read?.(checkbox.checked);
+    }).catch(() => {});
+
+    checkbox.addEventListener("change", async () => {
+      checkbox.disabled = true;
+      error.hidden = true;
+      try {
+        await api(`/api/settings/${id}`, { enabled: checkbox.checked }, "PUT");
+        saved(checkbox.checked);
+      } catch (failure) {
+        error.textContent = failure.message;
+        error.hidden = false;
+        checkbox.checked = !checkbox.checked;
+      }
+      checkbox.disabled = false;
+    });
+  }
 }
 
 /** Set up the language preference and reload the page once saved. */

@@ -195,6 +195,7 @@ class Settings(BaseModel):
     compaction_threshold: float = Field(default=0.8, gt=0, le=1, strict=True)
     language: Language = DEFAULT_LANGUAGE
     memory_data_collection: bool = False
+    help_tooltips: bool = True
     verbosity: Verbosity = "balanced"
     last_campaign: Slug | None = None
     ollama_keep_alive: str | int = OLLAMA_KEEP_ALIVE

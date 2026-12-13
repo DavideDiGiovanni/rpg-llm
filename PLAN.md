@@ -28,6 +28,7 @@ The numbers refer to [Next phases](#next-phases).
 - **To verify in play:** the inner life of the NPCs (ambition, goals, fears, commitments), added on 2026-12-03, in the **World** window, in the draft of **New NPCs** and in the NPCs' turns.
 - **To verify in play:** the **Reply length** option in **Options → Models** (brief, balanced, descriptive), added on 2026-12-04: it picks the length rules of the narrator, in both modes, and of the characters' turns ([Saves and options](docs/design/saves-and-options.md#options)).
 - **To try in the browser:** the **Options** window and importing on another PC.
+- **To try in the browser:** the help tooltips of **Options**, added on 2026-12-13 after a tester did not find **Custom** to edit the model parameters, and **Show help tooltips** in **General** ([Saves and options](docs/design/saves-and-options.md#help-tooltips)).
 - **To verify in play:** every scene in turns, after the removal of the **Narrator** mode on 2026-12-04 (31b).
 - **To try in the browser:** one kind of character (31c, 2026-12-04): the worlds' player cards moved among the characters at startup, a new campaign without a character, **Your character** in **New scene** among the campaign's characters, the character played with memories, profile and off-screen actions.
 - **To try in the browser:** **Your character** in the campaign column (31d, 2026-12-04): the choice kept in the campaign, disabled while a scene is open, **Play nobody** and a scene played by nobody with **Start** on every seat, the choice in **Next scene**.

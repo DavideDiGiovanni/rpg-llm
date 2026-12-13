@@ -2078,6 +2078,7 @@ const showModels = setupSettings((profile, contextLimit) => {
   if (!state.library) load();
 });
 setupLanguage();
-setupDataCollection();
+setupGeneralSwitches();
+setupHelpTips(byId("options-dialog"));
 setupOptions({ showModels, showSaves });
 load();

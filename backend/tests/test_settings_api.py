@@ -4,7 +4,14 @@ import pytest
 
 from app.i18n import AppError
 from app.llm import settings_api
-from app.llm.settings_api import CampaignChoice, LanguageChoice, SettingsSnapshot, interface_language, settings_router
+from app.llm.settings_api import (
+    CampaignChoice,
+    EnabledChoice,
+    LanguageChoice,
+    SettingsSnapshot,
+    interface_language,
+    settings_router,
+)
 
 
 @pytest.fixture
@@ -63,6 +70,14 @@ def test_saving_the_last_campaign(routes):
     routes["PUT", "/last-campaign"](CampaignChoice(campaign="valdombra"))
 
     assert routes["GET", ""]().settings.last_campaign == "valdombra"
+
+
+def test_help_tooltips_are_shown_until_turned_off(routes):
+    assert routes["GET", ""]().settings.help_tooltips
+
+    routes["PUT", "/help-tooltips"](EnabledChoice(enabled=False))
+
+    assert not routes["GET", ""]().settings.help_tooltips
 
 
 def test_a_model_that_is_not_installed_is_refused(project, routes, monkeypatch):
