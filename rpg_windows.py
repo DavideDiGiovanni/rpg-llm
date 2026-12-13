@@ -13,6 +13,8 @@ from rpg_update import SKIP_UPDATE, offer_update
 
 
 ROOT = Path(__file__).resolve().parent
+# Longer than browsers keep an idle connection: a request sent on one the server just closed never arrives.
+KEEP_ALIVE_SECONDS = 330
 ENVIRONMENT = ROOT / ".local" / "venv-windows"
 
 
@@ -55,7 +57,7 @@ def run_server(host: str, port: int) -> int:
                 Thread(target=webbrowser.open, args=(url,), daemon=True).start()
 
     sys.path.insert(0, str(ROOT / "backend"))
-    server = BrowserServer(Config("app.main:app", host=host, port=port))
+    server = BrowserServer(Config("app.main:app", host=host, port=port, timeout_keep_alive=KEEP_ALIVE_SECONDS))
     server.run()
     return 0 if server.started else 1
 
