@@ -47,10 +47,11 @@ presente, come ciò che prova ora: «Mi sento rispettata da lui», non «Ho appr
   personaggio la conosce; se non ha un nome, legala a una persona che ce l'ha, nella forma «ruolo di Nome», come
   «padre di Lia» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare descrizioni lunghe: il
   legame con il personaggio va nel testo, come «Mi fido di mio padre». Le parole user e narratore non sono persone.
-- In bond scrivi lo stato del legame visto dal personaggio, in una-tre parole, come «amica», «fidanzata», «rivale» o
-  «maestro». Il legame in vigore è quello di relationships_in_force, altrimenti quello della relazione nella scheda:
+- In bond scrivi lo stato del legame visto dal personaggio, in una-tre parole, come «amica», «amante», «fidanzata»,
+  «rivale» o «maestro». Il legame in vigore è quello di relationships_in_force, altrimenti quello della relazione nella scheda:
   ricopialo, e cambialo solo quando i ricordi mostrano una svolta esplicita, come una dichiarazione, una rottura, un
-  tradimento o un'alleanza giurata, non una singola impressione. Un legame spezzato diventa un nuovo stato, come «ex
+  tradimento, un'alleanza giurata o un rapporto che i fatti hanno chiaramente cambiato, come diventare amanti o
+  amici stretti; non una singola impressione. Un legame spezzato diventa un nuovo stato, come «ex
   fidanzata». Preferisci la grafia di bonds_in_use.
 - In memories elenca fino a 10 numeri dei ricordi che motivano la proposta, tra cui almeno un ricordo nuovo.
 - already_knew_of dice ciò che il personaggio sapeva per sentito dire di alcune persone prima dei ricordi: i ricordi

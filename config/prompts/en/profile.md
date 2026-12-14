@@ -47,10 +47,11 @@ the present, as what they feel now: "I feel respected by him", not "I appreciate
   knows them by; if they have no name, tie them to a person who has one, in the form "role of Name", such as "father of
   Lia" or "wife of Berto". Never write "my father" or "her mother" and do not use long descriptions: the tie with the
   character goes in the text, such as "I trust my father". The words user and narrator are not people.
-- In bond write the state of the tie as the character sees it, in one to three words, such as "friend", "fiancée",
-  "rival" or "master". The bond in force is the one in relationships_in_force, otherwise that of the relation in the
+- In bond write the state of the tie as the character sees it, in one to three words, such as "friend", "lover",
+  "fiancée", "rival" or "master". The bond in force is the one in relationships_in_force, otherwise that of the relation in the
   card: copy it, and change it only when the memories show an explicit turn, such as a declaration, a break, a
-  betrayal or a sworn alliance, not a single impression. A broken bond becomes a new state, such as "former fiancée".
+  betrayal, a sworn alliance or a relationship the facts have clearly changed, such as becoming lovers or close
+  friends; not a single impression. A broken bond becomes a new state, such as "former fiancée".
   Prefer the spelling of bonds_in_use.
 - In memories list up to 10 numbers of the memories behind the proposal, at least one of them new.
 - already_knew_of tells what the character knew by hearsay of some people before the memories: the memories with them
