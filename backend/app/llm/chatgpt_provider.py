@@ -217,5 +217,5 @@ class ChatGPT:
                     yield completed_result(result, pieces, incomplete=kind == "response.incomplete")
                     return
                 elif kind == "error":
-                    raise response_error(event, self.auth, token)
+                    raise response_error(event.get("error", event), self.auth, token)
         raise ProviderError("error.chatgpt.interrupted")

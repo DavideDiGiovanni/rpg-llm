@@ -104,6 +104,22 @@ def test_chatgpt_failures_log_the_reason_given_by_the_service(monkeypatch, caplo
     assert logged in caplog.text
 
 
+def test_chatgpt_error_events_report_the_code_nested_in_them(monkeypatch):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    event = {"type": "error", "sequence_number": 3, "error": {"code": "subscription_sharing_usage_limit_exceeded"}}
+    body = f"data: {json.dumps(event)}\n\n".encode()
+    monkeypatch.setattr(chatgpt_provider, "open_request", lambda request, *, timeout: io.BytesIO(body))
+    provider = chatgpt_provider.ChatGPT(GameProfile(provider="chatgpt", model="gpt-6.2-sol"), Auth())
+
+    with pytest.raises(ProviderError) as error:
+        provider.chat([{"role": "user", "content": "I wait."}])
+
+    assert error.value.key == "error.chatgpt.usage_limit"
+
+
 def chatgpt_request(client: str, host: str):
     from starlette.requests import Request
 
