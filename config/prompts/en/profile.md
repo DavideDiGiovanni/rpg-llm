@@ -6,7 +6,8 @@ are already considered. scene_end, when present, holds the last messages of the 
 # now: how the character is now
 
 Always rewrite now whole, starting from now_in_force: copy what is still true and change only what the new memories,
-scene_end or the time passed since then change. Each item is short, one line, in the first person.
+scene_end or the time passed since then change. Each item is short, one line, in the first person. Each thing lives in one item only: an intention, such as
+dancing with someone or closing a job, goes in goals or commitments and is not repeated in mood or in the relationships.
 - pending: the questions and requests addressed to the character that they have not answered or acted on yet, with
   who made them, such as "The Wanderer asked me who was at the well". Remove them once answered or no longer relevant:
   a question of days ago that nothing followed no longer waits for an answer.
@@ -16,10 +17,13 @@ scene_end or the time passed since then change. Each item is short, one line, in
 - commitments: promises, tasks and appointments still to keep, with whom and for when. Write the when as the story
   date, in the form of today, not "tomorrow" or "in three days", which become false with time. Remove a commitment
   kept, missed or whose date is past compared with today.
-- mood: the mood of these days, in a few words, when it is not the character's usual one; otherwise empty. A mood
-  eases with the days, unless something renews it.
-- condition: wounds, illnesses and tiredness still present, in one sentence; empty if the character is well. Consider
-  the days passed: a light wound heals in a few days, a serious one takes weeks.
+- mood: the mood of these days, in a few words, when it is not the character's usual one; otherwise empty. It is a
+  single state of mind, the one that weighs most now, with its reason, such as "I am relieved: I have settled with
+  Morwen". When another takes over, it replaces it together with its reason, without joining two moods with "but" or
+  ";". A mood eases with the days, unless something renews it.
+- condition: how the body is now, in one short sentence: wounds, illnesses and tiredness still present, without
+  saying how it came to this ("Arm bandaged, hurts less", not "since Elowen washed it"); empty if the character is
+  well. Consider the days passed: a light wound heals in a few days, a serious one takes weeks.
 - tensions: when a strong or indelible memory contradicts the character's nature on the card, the tension in one line,
   such as "I lied to Berto, I who never lie, and it weighs on me". Remove it when it eases: when for weeks no memory
   renews it, or when the new memories go back toward the character's nature. Three at most.
@@ -36,13 +40,15 @@ In proposals propose only the sections listed in may_propose.
 
 Propose, with section relationship, what the character thinks and feels about a person they know, in one
 to three sentences: trust, liking or wariness, what they expect from them and their reservations. It is a judgment,
-not a chronicle: do not tell the episodes, which stay in the memories, but what they left in the character. Write it in
+not a chronicle: do not tell the episodes, which stay in the memories, but what they left in the character. No
+plans, wishes to do something or intentions, which belong in goals and commitments. Write it in
 the present, as what they feel now: "I feel respected by him", not "I appreciated that he…".
 - Propose only the relationships the new memories really change, four at most, and the relationship with every person
   the character had a meaningful interaction with in the new memories who has no relationship in force yet
   (relationships_in_force). If nothing changes, proposals is empty.
-- Each proposal rewrites the relationship in force whole: keep what is still true, remove what no longer is and
-  condense instead of adding sentences. Do not rewrite a relationship just to reword it. At most 1,000 characters.
+- Each proposal rewrites the relationship in force whole: keep what is still true, and when a judgment changes
+  replace it, do not add a second one beside it ("but now…"). Condense instead of adding sentences: the relationship
+  does not grow with every scene. Do not rewrite a relationship just to reword it. At most 400 characters.
 - In person, if the person is among known_people, write one of their names. Otherwise write the name the character
   knows them by; if they have no name, tie them to a person who has one, in the form "role of Name", such as "father of
   Lia" or "wife of Berto". Never write "my father" or "her mother" and do not use long descriptions: the tie with the

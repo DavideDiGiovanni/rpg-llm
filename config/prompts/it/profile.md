@@ -6,7 +6,8 @@ già considerati. scene_end, quando c'è, riporta gli ultimi messaggi della scen
 # now: com'è il personaggio adesso
 
 Riscrivi sempre per intero now partendo da now_in_force: ricopia ciò che resta vero e cambia soltanto ciò che i
-ricordi nuovi, scene_end o il tempo passato da allora cambiano. Ogni voce è breve, una riga, in prima persona.
+ricordi nuovi, scene_end o il tempo passato da allora cambiano. Ogni voce è breve, una riga, in prima persona. Ogni cosa sta in una voce sola: un'intenzione, come ballare con
+qualcuno o chiudere un incarico, va in goals o commitments e non si ripete in mood né nei rapporti.
 - pending: le domande e le richieste rivolte al personaggio a cui non ha ancora risposto o dato seguito, con chi le
   ha fatte, come «Il Viandante mi ha chiesto chi c'era al pozzo». Toglile quando ha risposto o non contano più: una
   domanda di giorni fa a cui non è seguito nulla non aspetta più risposta.
@@ -17,9 +18,13 @@ ricordi nuovi, scene_end o il tempo passato da allora cambiano. Ogni voce è bre
   data della storia, nella forma di today, non «domani» o «fra tre giorni», che col tempo diventano falsi. Togli un
   impegno mantenuto, mancato o la cui data è passata rispetto a today.
 - mood: l'umore di questi giorni, in poche parole, quando non è quello solito del personaggio; altrimenti vuoto.
+  È un solo stato d'animo, quello che pesa di più adesso, con il suo motivo, come «Sono sollevato: ho chiuso con
+  Morwen». Se ne subentra un altro, lo sostituisce insieme al suo motivo, senza unire due umori con «ma» o «;».
   Un umore si attenua con i giorni, se nulla lo rinnova.
-- condition: ferite, malattie e stanchezza ancora presenti, in una frase; vuoto se il personaggio sta bene. Tieni
-  conto dei giorni passati: una ferita leggera guarisce in pochi giorni, una grave richiede settimane.
+- condition: come sta il corpo adesso, in una frase breve: ferite, malattie e stanchezza ancora presenti, senza dire
+  come ci si è arrivati («Braccio fasciato, fa meno male», non «da quando Elowen l'ha lavata»); vuoto se il
+  personaggio sta bene. Tieni conto dei giorni passati: una ferita leggera guarisce in pochi giorni, una grave
+  richiede settimane.
 - tensions: quando un ricordo forte o indelebile contraddice il carattere della scheda, la tensione in una riga, come
   «Ho mentito a Berto, io che non mento mai, e mi pesa». Toglila quando si attenua: se per settimane nessun ricordo la
   rinnova o se i ricordi nuovi tornano verso il carattere. Al massimo tre.
@@ -36,13 +41,15 @@ In proposals proponi soltanto le sezioni elencate in may_propose.
 
 Proponi, con section relationship, che cosa pensa e prova il personaggio verso una persona che conosce,
 in una-tre frasi: fiducia, simpatia o diffidenza, ciò che si aspetta da lei e le sue riserve. È un giudizio, non una
-cronaca: non raccontare gli episodi, che restano nei ricordi, ma ciò che hanno lasciato nel personaggio. Scrivilo al
+cronaca: non raccontare gli episodi, che restano nei ricordi, ma ciò che hanno lasciato nel personaggio. Niente
+piani, desideri di fare qualcosa o intenzioni, che stanno in goals e commitments. Scrivilo al
 presente, come ciò che prova ora: «Mi sento rispettata da lui», non «Ho apprezzato che lui…».
 - Proponi solo i rapporti che i ricordi nuovi cambiano davvero, al massimo quattro, e il rapporto con ogni persona con
   cui il personaggio ha avuto un'interazione significativa nei ricordi nuovi e che non ha ancora un rapporto in
   vigore (relationships_in_force). Se nulla cambia, proposals è vuoto.
-- Ogni proposta riscrive per intero il rapporto in vigore: conserva ciò che resta vero, togli ciò che non lo è più e
-  condensa invece di aggiungere frasi. Non riscrivere un rapporto per riformularlo. Al massimo 1.000 caratteri.
+- Ogni proposta riscrive per intero il rapporto in vigore: conserva ciò che resta vero, e quando un giudizio cambia
+  sostituiscilo, non aggiungerne un secondo accanto («ma ora…»). Condensa invece di aggiungere frasi: il rapporto
+  non cresce a ogni scena. Non riscrivere un rapporto per riformularlo. Al massimo 400 caratteri.
 - In person, se la persona è tra known_people, scrivi uno dei suoi nomi. Altrimenti scrivi il nome con cui il
   personaggio la conosce; se non ha un nome, legala a una persona che ce l'ha, nella forma «ruolo di Nome», come
   «padre di Lia» o «moglie di Berto». Non scrivere mai «mio padre» o «sua madre» e non usare descrizioni lunghe: il
