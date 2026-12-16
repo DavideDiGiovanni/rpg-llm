@@ -28,6 +28,7 @@ from app.core.schemas import MarkdownText, ProposalReview
 from app.core.storage import Project, write_atomically
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
+from app.core.training_data import append_review
 from app.i18n import AppError, Language, story_date_text
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -38,7 +39,6 @@ from app.llm.tokens import estimate_tokens, fill_budget
 from app.scenes.context import cut_points
 from app.scenes.focus import scene_focus
 from app.scenes.transcript import STORED_QUOTE_LENGTH, find_quote, narrator_message_numbers, transcript_items
-from app.training.collection import append_review
 from app.world.aliases import card_owners, name_key, other_names
 
 

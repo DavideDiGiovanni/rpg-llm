@@ -6,6 +6,7 @@ from app.core.models import Session, Slug, scene_character
 from app.core.prompts import prompt_text
 from app.core.storage import Project, intro, without_title
 from app.core.tasks import CLAIMS
+from app.core.training_data import append_proposals, instructions_hash
 from app.i18n import AppError, Language
 from app.llm.memory_log import append_memory_log
 from app.llm.provider import ChatProvider, GameProfile
@@ -16,7 +17,6 @@ from app.memories.models import MemoryAnalysisResult
 from app.memories.prompts import memory_instructions, priorities_source
 from app.memories.recall import recall
 from app.memories.unify import unify_memories
-from app.training.collection import append_proposals, instructions_hash
 from app.world.knowledge import prior_knowledge, public_face
 
 

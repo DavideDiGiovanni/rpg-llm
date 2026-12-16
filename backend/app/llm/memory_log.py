@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.storage import Project
-from app.training.collection import append_jsonl, append_proposals, instructions_hash
+from app.core.training_data import append_jsonl, append_proposals, instructions_hash
 
 
 # The full request of a model call: kept in its record for the training data, left out of the memory log.

@@ -2,13 +2,13 @@ import json
 
 import pytest
 
+from app.core.training_data import training_dir
 from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import Settings
 from app.llm.settings_api import EnabledChoice, settings_router
 from app.memories.models import EntryReview, ManualMemory, MemoryEdit
 from app.memories.routes import memories_router
-from app.training.collection import training_dir
 from app.training.export import export
 from tests.conftest import FakeProvider
 from tests.test_memories import ADVICE, LONG_SCENE, advice, reply

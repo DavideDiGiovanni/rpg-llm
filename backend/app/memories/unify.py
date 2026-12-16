@@ -4,6 +4,7 @@ from typing import Any
 from app.core.models import Session, Slug
 from app.core.prompts import prompt_rules
 from app.core.storage import Project
+from app.core.training_data import append_review
 from app.i18n import Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatProvider, GameProfile
@@ -12,7 +13,6 @@ from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive
 from app.memories.checks import plain_source
 from app.memories.models import MemoryEntry, MemoryRepetition, MemoryUnification
 from app.memories.prompts import memory_style, voice_source
-from app.training.collection import append_review
 
 
 UNIFY_SCHEMA = MemoryUnification.model_json_schema()

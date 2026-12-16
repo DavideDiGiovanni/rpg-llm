@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.core.models import Campaign, Slug, scene_character
 from app.core.schemas import MarkdownText
 from app.core.storage import Project
+from app.core.training_data import append_review
 from app.i18n import AppError
 from app.llm.provider import ChatProvider, GameProfile, Settings
 from app.llm.tokens import text_tokens
@@ -47,7 +48,6 @@ from app.memories.models import (
 from app.memories.review import change_status, find_entry
 from app.memories.scene_analysis import analyze_scene_memories
 from app.scenes.turns import character_memory_selection
-from app.training.collection import append_review
 from app.world.aliases import add_placeholder
 
 

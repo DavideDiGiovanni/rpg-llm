@@ -2,8 +2,8 @@ from pathlib import Path
 from typing import Any
 
 from app.core.storage import Project
+from app.core.training_data import append_jsonl
 from app.llm.provider import ChatMessage
-from app.training.collection import append_jsonl
 
 
 def turn_log_path(project: Project) -> Path:

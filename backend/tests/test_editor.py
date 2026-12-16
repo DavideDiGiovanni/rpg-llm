@@ -46,6 +46,12 @@ def test_a_world_is_built_step_by_step(endpoints, project):
     editor = endpoints["PUT /{owner}/lore"]("terra-nuova", LoreForm(name="Terra Nuova", intro="Un mondo di isole."))
     assert editor.step == "locations"
     editor = endpoints["POST /{owner}/locations"]("terra-nuova", NewLocation(name="Isola", description="Rocce."))
+    assert [location.id for location in editor.locations] == ["isola"] == [
+        location.id for location in endpoints["GET /{owner}"]("terra-nuova").locations
+    ]
+    with pytest.raises(AppError) as error:
+        endpoints["POST /{owner}/locations"]("terra-nuova", NewLocation(name="Isola"))
+    assert error.value.status_code == 409
     editor = endpoints["POST /{owner}/locations"]("terra-nuova", NewLocation(
         name="Porto", parent="isola", playable=True, opening="Le barche rientrano.",
     ))

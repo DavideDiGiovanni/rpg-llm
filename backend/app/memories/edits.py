@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from app.core.models import Session, Slug
 from app.core.storage import Project
 from app.core.story_time import StoryDate
+from app.core.training_data import DismissReason, append_review
 from app.i18n import AppError
 from app.llm.provider import Settings
 from app.memories.models import (
@@ -22,7 +23,6 @@ from app.memories.models import (
 )
 from app.memories.review import change_status, find_entry
 from app.scenes.transcript import STORED_QUOTE_LENGTH, locate_quote
-from app.training.collection import DismissReason, append_review
 
 
 def record_review(

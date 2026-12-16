@@ -6,9 +6,9 @@ import pytest
 import app.world.state as world
 from app.core.models import ProjectDataError
 from app.core.story_time import StoryDate
+from app.core.training_data import training_dir
 from app.i18n import AppError
 from app.llm.provider import Settings
-from app.training.collection import training_dir
 from tests.test_world import WAREHOUSE
 
 

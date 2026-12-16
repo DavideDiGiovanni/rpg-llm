@@ -17,9 +17,9 @@ from pydantic import (
 
 from app.core.models import Slug
 from app.core.story_time import StoryDate
+from app.core.training_data import DismissReason
 from app.llm.repetitions import Repetition
 from app.scenes.transcript import STORED_QUOTE_LENGTH
-from app.training.collection import DismissReason
 
 
 # The longest short line of a memory.

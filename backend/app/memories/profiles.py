@@ -14,6 +14,7 @@ from app.core.schemas import ProposalReview
 from app.core.storage import Project, without_title
 from app.core.story_time import StoryDate
 from app.core.tasks import CLAIMS
+from app.core.training_data import append_review
 from app.i18n import AppError, Language, story_date_text
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
@@ -52,7 +53,6 @@ from app.memories.now import (
     update_card_data,
 )
 from app.scenes.transcript import message_label
-from app.training.collection import append_review
 from app.world.aliases import PersonView, add_placeholder, alias_owners, campaign_people, name_key, read_aliases
 from app.world.knowledge import prior_knowledge, public_face
 

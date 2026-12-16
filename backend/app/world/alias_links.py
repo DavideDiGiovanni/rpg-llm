@@ -15,12 +15,12 @@ from app.core.prompts import prompt_rules
 from app.core.schemas import ProposalReview
 from app.core.storage import Project, intro, without_title
 from app.core.tasks import CLAIMS
+from app.core.training_data import append_review
 from app.i18n import AppError, Language
 from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import MEMORY_FILE, current_profile
-from app.training.collection import append_review
 from app.world.aliases import (
     ALIAS_LOCK,
     AliasArchive,

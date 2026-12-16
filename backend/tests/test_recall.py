@@ -2,12 +2,12 @@ import json
 
 import pytest
 
+from app.core.training_data import training_dir
 from app.llm.provider import ChatResult, Settings
 from app.memories.archive import memory_markdown, save_archive
 from app.memories.models import MemoryArchive, MemoryEntry, Recollection, memory_id
 from app.memories.recall import RECALL_SCHEMA
 from app.memories.routes import memories_router
-from app.training.collection import training_dir
 from app.training.export import export
 
 

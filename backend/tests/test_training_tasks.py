@@ -2,13 +2,13 @@ import json
 
 import pytest
 
+from app.core.training_data import training_dir
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import Settings
 from app.memories.archive import read_scene_archive, save_archive
 from app.memories.models import MemoryArchive, MemoryEntry
 from app.memories.now import undo_change
 from app.memories.profiles import ProfileReview, profiles_router
-from app.training.collection import training_dir
 from app.training.export import export
 from app.world.editor import WorldCards
 from app.world.state import WorldReview, world_router

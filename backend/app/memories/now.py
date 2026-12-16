@@ -16,11 +16,11 @@ from app.core.cards import CARD_LOCK, NPC_KEYS, Card, body_field, parse_card, re
 from app.core.models import CardSource, Slug
 from app.core.storage import Project, write_atomically
 from app.core.story_time import StoryDate
+from app.core.training_data import append_review
 from app.i18n import AppError, Language, translate
 from app.llm.provider import Settings
 from app.memories.archive import ARCHIVE_LOCK, read_archive, save_archive
 from app.memories.models import CardChange, MemoryArchive, ProfileSection
-from app.training.collection import append_review
 
 
 # The changes kept for each character, oldest dropped first.
