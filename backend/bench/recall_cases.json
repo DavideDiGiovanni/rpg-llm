@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Viandante, la notte con Elowen",
+    "scene": "4326f45cdadf4d84b3138c47e1e03498",
+    "character": "viandante",
+    "max_memories": 4
+  },
+  {
+    "name": "Elowen, la notte con il Viandante",
+    "scene": "4326f45cdadf4d84b3138c47e1e03498",
+    "character": "elowen",
+    "max_memories": 4
+  },
+  {
+    "name": "Viandante, al mulino con Elowen",
+    "scene": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+    "character": "viandante",
+    "max_memories": 5
+  },
+  {
+    "name": "Il Viandante non sente i sussurri",
+    "scene": "c55686f1486e4d0a9576ccaed0cbedb8",
+    "character": "viandante",
+    "max_memories": 3,
+    "note": "Vargan and Morwen whisper to each other (the ledger, the debts); the Viandante cannot hear those parts and must not remember them."
+  },
+  {
+    "name": "Morwen, l'accordo con Vargan",
+    "scene": "c55686f1486e4d0a9576ccaed0cbedb8",
+    "character": "morwen",
+    "max_memories": 4
+  },
+  {
+    "name": "Vargan, l'accordo con Morwen",
+    "scene": "c55686f1486e4d0a9576ccaed0cbedb8",
+    "character": "vargan",
+    "max_memories": 4
+  },
+  {
+    "name": "Viandante con Tobren",
+    "scene": "550230a5df394699bee6bfaa1e1b5f72",
+    "character": "viandante",
+    "max_memories": 4
+  },
+  {
+    "name": "Tobren con il Viandante",
+    "scene": "550230a5df394699bee6bfaa1e1b5f72",
+    "character": "tobren",
+    "max_memories": 4
+  },
+  {
+    "name": "Elowen, il vero nome del Viandante",
+    "scene": "baaeb976bfde408fb03cfcdd51343481",
+    "character": "elowen",
+    "max_memories": 4,
+    "note": "Matters: the Viandante's real name, Lasher, told to Elowen."
+  }
+]

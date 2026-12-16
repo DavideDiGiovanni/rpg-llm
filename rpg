@@ -23,6 +23,7 @@ Usage: ./rpg <command>
   logs [-f]      shows the last lines of the server log (-f follows it)
   test [args]    runs the tests, for example ./rpg test backend/tests/test_world.py
   lint [args]    checks the Python code with ruff, for example ./rpg lint --fix
+  bench [args]   runs the Memory model benchmark, for example ./rpg bench --runs 3 --show
   training-export [--model M] [--since DATE]
                   turns the memory training data into examples in .local/training/export/
 
@@ -124,6 +125,7 @@ case "${1:-}" in
   logs) shift; tail -n 50 "$@" "$LOG" ;;
   test) shift; setup; exec "$PYTHON" -m pytest -q "$@" ;;
   lint) shift; setup; exec "$PYTHON" -m ruff check backend rpg_update.py rpg_windows.py "$@" ;;
+  bench) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m bench.run "$@" ;;
   training-export) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m app.training.export "$@" ;;
   *) usage; [[ -z ${1:-} ]] || exit 1 ;;
 esac

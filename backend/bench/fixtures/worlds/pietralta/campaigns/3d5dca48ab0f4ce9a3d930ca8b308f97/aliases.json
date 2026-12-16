@@ -1,0 +1,38 @@
+{
+  "people": [
+    {
+      "id": "d8e429d457394c5ab881c5f1d4861352",
+      "card": null,
+      "names": [
+        {
+          "id": "5e77ffdcda9ec69f8233980d56b89f3c1ff27cb5aa34644587ed5e8a6af5661e",
+          "name": "Lasher",
+          "status": "approved",
+          "origin": "model",
+          "reason": "",
+          "memories": [],
+          "created_at": "2026-12-14T20:33:49.065542Z"
+        }
+      ]
+    },
+    {
+      "id": "9090f76739644799804940c60a26109d",
+      "card": null,
+      "names": [
+        {
+          "id": "f1a62b37b3fd28f3abcc4347a37e8ff7720535a35ae2984b2987a38ab6433108",
+          "name": "Tigrato",
+          "status": "approved",
+          "origin": "model",
+          "reason": "",
+          "memories": [],
+          "created_at": "2026-12-14T21:18:35.940994Z"
+        }
+      ]
+    }
+  ],
+  "examined": [],
+  "extras": [
+    "tigrato"
+  ]
+}

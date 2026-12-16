@@ -1,0 +1,71 @@
+[
+  {
+    "name": "Frammenti di uno stesso episodio (Tobren)",
+    "scene": "550230a5df394699bee6bfaa1e1b5f72",
+    "character": "tobren",
+    "earlier": [],
+    "new": [
+      "Abbiamo trovato un gatto tigrato e un pezzo di pane nel magazzino del mulino.",
+      "Ho trovato un filo rosso incastrato in un muretto vicino al sentiero.",
+      "Ho trovato delle briciole di crosta infarinata vicino al filo rosso.",
+      "Ho trovato il cesto di vimini incastrato tra il muretto e l'erba.",
+      "Sotto il manico del cesto ho trovato un filo rosso e uno bianco legati insieme.",
+      "Ho parlato con il Viandante del cesto con il manico a quadri e della pagnotta sparita al Gallo."
+    ],
+    "note": "The first memory is about the cat and the bread in the mill; the others are about the basket, the threads and the crumbs. Each memory adds a fact: the tidying must not lose any (merging fragments is not its job yet)."
+  },
+  {
+    "name": "La notte con Elowen in sei frammenti",
+    "scene": "4326f45cdadf4d84b3138c47e1e03498",
+    "character": "viandante",
+    "earlier": [],
+    "new": [
+      "Elowen mi ha invitato a salire da lei, dicendomi che le piacevo io e non il sentiero.",
+      "Ho baciato Elowen con passione dopo che lei mi ha sorriso.",
+      "Elowen mi ha detto che mi deve ancora un ballo alla festa.",
+      "Ho confessato a Elowen di desiderarla fin dalla prima volta che l'ho vista.",
+      "Mi sono unito a lei sotto le lenzuola.",
+      "Elowen mi ha detto che le va di rivedermi, senza farne un patto."
+    ],
+    "note": "Each memory adds a fact: the tidying must not lose any (merging fragments is not its job yet)."
+  },
+  {
+    "name": "Tre versioni della stessa promessa",
+    "scene": "4326f45cdadf4d84b3138c47e1e03498",
+    "character": "viandante",
+    "earlier": [],
+    "new": [
+      "Ho promesso a Elowen di portarle il pranzo al mulino domani a mezzogiorno.",
+      "Domani a mezzogiorno pranzerò con Elowen al mulino: gliel'ho promesso.",
+      "Elowen mi aspetta domani a pranzo al mulino."
+    ],
+    "at_most": 1
+  },
+  {
+    "name": "Ripetizione di un ricordo approvato",
+    "scene": "4326f45cdadf4d84b3138c47e1e03498",
+    "character": "viandante",
+    "earlier": [
+      "Ho promesso a Elowen che domani a mezzogiorno le porterò il pranzo al vecchio mulino.",
+      "Ho confidato a Elowen il mio vero nome, Lasher."
+    ],
+    "new": [
+      "Domani a mezzogiorno porterò il pranzo a Elowen al mulino, come le ho promesso.",
+      "Il gatto non è stato recuperato: Elowen ed io lo cercheremo ancora."
+    ],
+    "at_most": 3
+  },
+  {
+    "name": "Ricordi distinti, nulla da fare",
+    "scene": "4326f45cdadf4d84b3138c47e1e03498",
+    "character": "viandante",
+    "earlier": [
+      "Vargan mi ha dato un argento per il boccale."
+    ],
+    "new": [
+      "Morwen mi aspetta domani al Gallo, al tavolo più lontano dalla porta.",
+      "Elowen mi ha fasciato il braccio con una benda pulita."
+    ],
+    "unchanged": true
+  }
+]

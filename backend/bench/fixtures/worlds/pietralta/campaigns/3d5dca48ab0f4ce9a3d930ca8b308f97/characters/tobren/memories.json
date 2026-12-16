@@ -1,0 +1,497 @@
+{
+  "analyzed": {
+    "0f401ab493ef43e2ac5c3011a5828c9e": 69,
+    "550230a5df394699bee6bfaa1e1b5f72": 79
+  },
+  "entries": [
+    {
+      "evidence": [
+        {
+          "message_number": 35,
+          "quote": "«Rowena. E voi mangiate, Viandante, prima che si freddi.»\n\nMi metto in tasca le monete e faccio cenno a Tobren di avvicinarsi. «Al mercante parli tu. Io sto lì e tengo la bocca chiusa.» Mi passo lo straccio da una mano all’altra. «Ci provo, almeno.»\n\nAbbasso la voce. «Mi manca una pagnotta, e con la milizia da sfamare mi serve sapere quante ne ho davvero. Non ti sto chiedendo se l’hai presa tu. Hai visto qualcun altro entrare in dispensa stamattina?»"
+        }
+      ],
+      "text": "Alla Locanda del Gallo ho confessato a mamma che da prima dell’inverno ho messo via qualche rame per andare oltre le colline. Mi ha detto che col prossimo mercante parlerò io e che lei mi starà accanto. Ho potuto dirglielo senza che scambiasse la mia voglia di partire per voglia di piantarla lì.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "37d109be402f4ec50bb2b68e893a0c377f3749056ca4511a65f9c3f0baa9742d",
+      "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+      "message_numbers": [
+        35
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Ho confessato a mamma che voglio partire; mi ha lasciato la parola col prossimo mercante."
+    },
+    {
+      "evidence": [
+        {
+          "message_number": 45,
+          "quote": "«Due rame? Grazie!» Allungo la mano e accosto uno sgabello al tavolo. «Li metto insieme a quelli…» Mi fermo e sorrido di sbieco. «Li metto via.»\n\n«Qui si parla soprattutto del pane. Da un po’ il grano va male, e c’è chi fa segnare anche la pagnotta sul conto. Stamattina poi ne manca…» Mi gratto il naso. «Be’, oggi mamma deve far bastare il pranzo anche per la milizia. Alla cappella invece preparano la festa. Se quello col flauto era Faelan, almeno lui s’è trovato un posto per provare senza che g"
+        }
+      ],
+      "text": "Il Viandante mi ha dato due rame per il viaggio in cambio di due chiacchiere sul borgo.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "93677d199b30ca33bfb6c29836a3dbc6d58b5825cbcbc87cf4a29eee27f544be",
+      "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+      "message_numbers": [
+        45
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Il Viandante mi ha dato due rame per il viaggio e li ho messi via."
+    },
+    {
+      "evidence": [
+        {
+          "message_number": 69,
+          "quote": "*Dalla cucina non arriva risposta. Dall’uscio, Tobren vede due cesti di vimini sotto il banco: uno ha il manico nudo, l’altro è fasciato con una striscia di tela a quadri rossi.*\n\n*Il mantello del Viandante è ancora umido all’orlo. La porta si apre sulla piazza, dove piove ancora fitto abbastanza da far cerchi nelle pozzanghere. Il Viandante varca la soglia; il boccale resta sul tavolo accanto al fuoco.*"
+        }
+      ],
+      "text": "Per la pagnotta mancante, un avventore mi ha parlato di un cesto col manico a quadri rossi. Ne ho visto uno uguale sotto il banco di cucina, senza sapere chi avesse portato il cesto.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "c03b9112ddeb6ecaeab75e2ed2bb7fe81cd746b109848a530940466c09e27d87",
+      "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+      "message_numbers": [
+        69
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Per la pagnotta mancante ho trovato un cesto come quello descritto, ma nessun nome."
+    },
+    {
+      "evidence": [],
+      "text": "Ho scoperto che la fascia sul manico era opera di mamma, ma non ho avuto una risposta su chi avesse portato il cesto.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "e9719a7ba5801ff92dcf7fb6073cb5e7472586c37ab859bf88d084d2c7760704",
+      "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [],
+      "text": "Ho fatto bastare il pane per tutti tagliandolo più sottile, ma non ho scoperto che fine abbia fatto la pagnotta.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "12ed6c59727888f4d7497890e741ed1bab8499b059f319cf1c71b828da547723",
+      "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [],
+      "text": "Ho finito il servizio della sera e ho mostrato al Viandante la camera che aveva pagato.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "cae2e4e9376c1c1da52133ec94782598a244f71199c8c7803393e514ea3c4534",
+      "session": "e666aaf2c62c4ef887d295bc895593f4",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "sera"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [],
+      "text": "Ho trovato il sentiero basso ancora pieno di fango, ma ho visto che si può cominciare la salita per un tratto più asciutto.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "1b861e0a64cd89214c68f4ca8f89567a480d0b3ba8cd0159b23d85196b943bea",
+      "session": "e666aaf2c62c4ef887d295bc895593f4",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [
+        {
+          "message_number": 77,
+          "quote": "*L’impronta resta intatta. Il manico cede appena, ma quanto basta perché Tobren veda, sotto l’incrocio dei vimini, un filo rosso e uno bianco stretti nello stesso nodo. Il rosso ha la stessa tinta del filo che Tobren tiene in mano. Tutto attorno all’incrocio, il vimini è più chiaro che sul resto del manico, in una striscia larga due dita.*"
+        }
+      ],
+      "text": "Col Viandante ho seguito le orme dal mulino al pascolo. Sotto il manico nudo di un cesto ho trovato un nodo di filo rosso e bianco e una striscia di vimini più chiaro. La pagnotta di mamma non l’ho ritrovata, ma stavolta ho avuto qualcosa da mostrarle.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "057f3414cc6a8227be2db80b2883925f872b689c45b35ac876f410a987b087e4",
+      "session": "550230a5df394699bee6bfaa1e1b5f72",
+      "message_numbers": [
+        77
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Col Viandante ho trovato un cesto con tracce della fascia, ma non la pagnotta."
+    },
+    {
+      "evidence": [],
+      "text": "Ho mostrato a mamma il cesto del pascolo e il filo rosso, ma la fascia del Gallo è risultata più larga del segno sul manico e della pagnotta non ho saputo niente di nuovo.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "b1f8e94f186f009b9f19d0082ce4629fc2da4fb2d2f8a11a98eaf1f48f95c07a",
+      "session": "550230a5df394699bee6bfaa1e1b5f72",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [],
+      "text": "Mi sono seduto con il Viandante e ho capito a quale bivio lasciare la strada per trovare un letto la prima sera.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "7dee2745c790aae326718d5810bbd9869969eba4d7d8169a1c6267aa0c4261dc",
+      "session": "550230a5df394699bee6bfaa1e1b5f72",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [],
+      "text": "Ho saputo che il viandante si chiama Lasher e che avremo ancora qualche sera per parlare della strada a sud.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "67b4446addc069236aa6ce7a628dc02b24744ef153ec08bcf469a470f06b11dd",
+      "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    }
+  ],
+  "profile": [
+    {
+      "id": "19719c1b02bef577e48c88a0b013b2e2d08f8e862e18093d8b2461649ea4f206",
+      "section": "relationship",
+      "person": "Rowena",
+      "text": "Voglio bene a Rowena, anche se a volte le sue premure mi stanno strette. Con lei posso parlare della voglia di partire senza che la prenda per voglia di lasciarla in asso, e mi fido che mi lasci parlare per conto mio.",
+      "bond": "madre",
+      "bond_before": "madre",
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "37d109be402f4ec50bb2b68e893a0c377f3749056ca4511a65f9c3f0baa9742d"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T18:04:01.258719Z",
+      "voice": "first"
+    },
+    {
+      "id": "dfa528014ddc33dfbfce19f69e441e9120e49c88d2c8578f6d6e847ce7c6e9fb",
+      "section": "relationship",
+      "person": "Viandante",
+      "text": "Mi fa piacere chiacchierare col Viandante e apprezzo che dia valore a quel che so del borgo. Mi incuriosisce, ma di lui so ancora poco.",
+      "bond": "avventore",
+      "bond_before": null,
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "93677d199b30ca33bfb6c29836a3dbc6d58b5825cbcbc87cf4a29eee27f544be"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T18:04:01.258719Z",
+      "voice": "first"
+    },
+    {
+      "id": "68a978433e6776408271a01a3cdcdd5c6ef6703fbe37f4aaaeec13fe3fd0d5d4",
+      "section": "relationship",
+      "person": "Viandante",
+      "text": "Mi fa piacere chiacchierare col Viandante: dà peso a quel che so del borgo e posso contare su di lui anche fuori dalla locanda. Mi fido del suo giudizio quando mi dice di non rischiare troppo, anche se di lui so ancora poco.",
+      "bond": "avventore",
+      "bond_before": "avventore",
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "93677d199b30ca33bfb6c29836a3dbc6d58b5825cbcbc87cf4a29eee27f544be",
+        "057f3414cc6a8227be2db80b2883925f872b689c45b35ac876f410a987b087e4"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T19:05:49.043371Z",
+      "voice": "first"
+    }
+  ],
+  "rewrite_examined": [],
+  "profile_read": [
+    "37d109be402f4ec50bb2b68e893a0c377f3749056ca4511a65f9c3f0baa9742d",
+    "93677d199b30ca33bfb6c29836a3dbc6d58b5825cbcbc87cf4a29eee27f544be",
+    "c03b9112ddeb6ecaeab75e2ed2bb7fe81cd746b109848a530940466c09e27d87",
+    "e9719a7ba5801ff92dcf7fb6073cb5e7472586c37ab859bf88d084d2c7760704",
+    "12ed6c59727888f4d7497890e741ed1bab8499b059f319cf1c71b828da547723",
+    "cae2e4e9376c1c1da52133ec94782598a244f71199c8c7803393e514ea3c4534",
+    "1b861e0a64cd89214c68f4ca8f89567a480d0b3ba8cd0159b23d85196b943bea",
+    "057f3414cc6a8227be2db80b2883925f872b689c45b35ac876f410a987b087e4"
+  ],
+  "reorganize_seen": [],
+  "profile_run": {
+    "session": "550230a5df394699bee6bfaa1e1b5f72",
+    "read": [
+      "e9719a7ba5801ff92dcf7fb6073cb5e7472586c37ab859bf88d084d2c7760704",
+      "12ed6c59727888f4d7497890e741ed1bab8499b059f319cf1c71b828da547723",
+      "cae2e4e9376c1c1da52133ec94782598a244f71199c8c7803393e514ea3c4534",
+      "1b861e0a64cd89214c68f4ca8f89567a480d0b3ba8cd0159b23d85196b943bea",
+      "057f3414cc6a8227be2db80b2883925f872b689c45b35ac876f410a987b087e4"
+    ],
+    "change": "271193d4c2724ce49c9b3af38ef6f1f0"
+  },
+  "card_history": [
+    {
+      "id": "9846284e99d647f9956042498d75919e",
+      "created_at": "2026-12-13T18:04:01.263440Z",
+      "origin": "model",
+      "fields": [
+        "goals",
+        "commitments"
+      ],
+      "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      },
+      "memories": [
+        "37d109be402f4ec50bb2b68e893a0c377f3749056ca4511a65f9c3f0baa9742d",
+        "93677d199b30ca33bfb6c29836a3dbc6d58b5825cbcbc87cf4a29eee27f544be",
+        "c03b9112ddeb6ecaeab75e2ed2bb7fe81cd746b109848a530940466c09e27d87"
+      ],
+      "closed": [],
+      "before": "---\nhome: borgo/locanda\nreputation:\n  - place: borgo\n    text: \"Il figlio di Rowena, garzone alla Locanda del Gallo. Sveglio e chiacchierone: fa mille domande ai viaggiatori e racconta in giro tutto quello che sente.\"\nstrengths: simpatia facile, gambe svelte e orecchie sempre tese alle storie dei viaggiatori.\nweakness: non sa tenere un segreto.\nspeech: rapido e vivace, parole che si accavallano per la curiosità; il gergo della locanda e dei viaggiatori.\nambition: vedere il mondo oltre la valle, magari al seguito di un mercante.\ngoals:\n  - mettere da parte abbastanza rame per partire\n  - farsi raccontare dai viaggiatori le strade fuori dalla valle\nfears: restare a Pietralta per sempre, a lavare boccali come sua madre.\ncommitments:\n  - aiutare la madre alla locanda ogni sera\nrelations:\n  - character: rowena\n    bond: madre\n    feeling: la ama, ma si sente soffocato dalle sue premure.\n---\n\n# Tobren\n\nTobren, 17 anni, figlio della locandiera e garzone alla Locanda del Gallo.\n\n## Aspetto\n\nRagazzo magro, capelli arruffati, maniche sempre rimboccate.\n\n## Carattere\n\nCurioso, entusiasta e un po' distratto. Sogna di vedere il mondo oltre la valle.\n"
+    },
+    {
+      "id": "6c719c83e95f4f88970252a7c278a6de",
+      "created_at": "2026-12-13T18:29:13.714023Z",
+      "origin": "model",
+      "fields": [
+        "commitments"
+      ],
+      "session": "e666aaf2c62c4ef887d295bc895593f4",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "sera"
+      },
+      "memories": [],
+      "closed": [
+        "Aiuto Rowena alla locanda ogni sera. (riuscito)"
+      ],
+      "before": "---\nhome: borgo/locanda\nreputation:\n  - place: borgo\n    text: \"Il figlio di Rowena, garzone alla Locanda del Gallo. Sveglio e chiacchierone: fa mille domande ai viaggiatori e racconta in giro tutto quello che sente.\"\nstrengths: simpatia facile, gambe svelte e orecchie sempre tese alle storie dei viaggiatori.\nweakness: non sa tenere un segreto.\nspeech: rapido e vivace, parole che si accavallano per la curiosità; il gergo della locanda e dei viaggiatori.\nambition: vedere il mondo oltre la valle, magari al seguito di un mercante.\ngoals:\n  - Voglio capire che c’entra il cesto a quadri rossi con la pagnotta mancante.\n  - Voglio mettere da parte abbastanza rame per partire.\n  - Voglio farmi raccontare dai viaggiatori le strade fuori dalla valle.\nfears: restare a Pietralta per sempre, a lavare boccali come sua madre.\ncommitments:\n  - Aiuto Rowena alla locanda ogni sera.\n  - Al prossimo mercante parlerò io del viaggio, con Rowena al mio fianco.\n  - Mostrerò al Viandante la salita al mulino quando smette di piovere, se avrà ancora voglia di andarci.\nrelations:\n  - character: rowena\n    bond: madre\n    feeling: la ama, ma si sente soffocato dalle sue premure.\n---\n\n# Tobren\n\nTobren, 17 anni, figlio della locandiera e garzone alla Locanda del Gallo.\n\n## Aspetto\n\nRagazzo magro, capelli arruffati, maniche sempre rimboccate.\n\n## Carattere\n\nCurioso, entusiasta e un po' distratto. Sogna di vedere il mondo oltre la valle.\n"
+    },
+    {
+      "id": "271193d4c2724ce49c9b3af38ef6f1f0",
+      "created_at": "2026-12-14T19:05:49.049911Z",
+      "origin": "model",
+      "fields": [
+        "goals",
+        "commitments",
+        "pending"
+      ],
+      "session": "550230a5df394699bee6bfaa1e1b5f72",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      },
+      "memories": [
+        "e9719a7ba5801ff92dcf7fb6073cb5e7472586c37ab859bf88d084d2c7760704",
+        "12ed6c59727888f4d7497890e741ed1bab8499b059f319cf1c71b828da547723",
+        "cae2e4e9376c1c1da52133ec94782598a244f71199c8c7803393e514ea3c4534",
+        "1b861e0a64cd89214c68f4ca8f89567a480d0b3ba8cd0159b23d85196b943bea",
+        "057f3414cc6a8227be2db80b2883925f872b689c45b35ac876f410a987b087e4"
+      ],
+      "closed": [
+        "Mostrerò al Viandante la salita al mulino quando smette di piovere, se avrà ancora voglia di andarci. (riuscito)"
+      ],
+      "before": "---\nhome: borgo/locanda\nreputation:\n  - place: borgo\n    text: \"Il figlio di Rowena, garzone alla Locanda del Gallo. Sveglio e chiacchierone: fa mille domande ai viaggiatori e racconta in giro tutto quello che sente.\"\nstrengths: simpatia facile, gambe svelte e orecchie sempre tese alle storie dei viaggiatori.\nweakness: non sa tenere un segreto.\nspeech: rapido e vivace, parole che si accavallano per la curiosità; il gergo della locanda e dei viaggiatori.\nambition: vedere il mondo oltre la valle, magari al seguito di un mercante.\ngoals:\n  - Voglio capire che c’entra il cesto a quadri rossi con la pagnotta mancante.\n  - Voglio mettere da parte abbastanza rame per partire.\n  - Voglio farmi raccontare dai viaggiatori le strade fuori dalla valle.\nfears: restare a Pietralta per sempre, a lavare boccali come sua madre.\ncommitments:\n  - Al prossimo mercante parlerò io del viaggio, con Rowena al mio fianco.\n  - Mostrerò al Viandante la salita al mulino quando smette di piovere, se avrà ancora voglia di andarci.\nrelations:\n  - character: rowena\n    bond: madre\n    feeling: la ama, ma si sente soffocato dalle sue premure.\n---\n\n# Tobren\n\nTobren, 17 anni, figlio della locandiera e garzone alla Locanda del Gallo.\n\n## Aspetto\n\nRagazzo magro, capelli arruffati, maniche sempre rimboccate.\n\n## Carattere\n\nCurioso, entusiasta e un po' distratto. Sogna di vedere il mondo oltre la valle.\n"
+    },
+    {
+      "id": "bb1c7f7698af4ceea463f664d9a40de2",
+      "created_at": "2026-12-14T19:07:34.722818Z",
+      "origin": "model",
+      "fields": [
+        "commitments",
+        "pending"
+      ],
+      "session": "550230a5df394699bee6bfaa1e1b5f72",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      },
+      "memories": [],
+      "closed": [
+        "Ho promesso al Viandante di rientrare alla locanda dopo aver controllato il cesto (Anno 1, primavera, giorno 2, mattina). (riuscito)",
+        "Il Viandante mi ha invitato a sedermi con lui al Gallo per sentire della strada a sud. (riuscito)"
+      ],
+      "before": "---\nhome: borgo/locanda\nreputation:\n  - place: borgo\n    text: \"Il figlio di Rowena, garzone alla Locanda del Gallo. Sveglio e chiacchierone: fa mille domande ai viaggiatori e racconta in giro tutto quello che sente.\"\nstrengths: simpatia facile, gambe svelte e orecchie sempre tese alle storie dei viaggiatori.\nweakness: non sa tenere un segreto.\nspeech: rapido e vivace, parole che si accavallano per la curiosità; il gergo della locanda e dei viaggiatori.\nambition: vedere il mondo oltre la valle, magari al seguito di un mercante.\ngoals:\n  - Voglio mostrare il cesto a Rowena e chiederle se lo riconosce e chi l’ha portato, per capire che fine ha fatto la pagnotta.\n  - Voglio mettere da parte abbastanza rame per partire.\n  - Voglio farmi raccontare dai viaggiatori le strade fuori dalla valle.\nfears: restare a Pietralta per sempre, a lavare boccali come sua madre.\ncommitments:\n  - Al prossimo mercante parlerò io del viaggio, con Rowena al mio fianco.\n  - Ho promesso al Viandante di rientrare alla locanda dopo aver controllato il cesto (Anno 1, primavera, giorno 2, mattina).\nrelations:\n  - character: rowena\n    bond: madre\n    feeling: la ama, ma si sente soffocato dalle sue premure.\npending:\n  - Il Viandante mi ha invitato a sedermi con lui al Gallo per sentire della strada a sud.\n---\n\n# Tobren\n\nTobren, 17 anni, figlio della locandiera e garzone alla Locanda del Gallo.\n\n## Aspetto\n\nRagazzo magro, capelli arruffati, maniche sempre rimboccate.\n\n## Carattere\n\nCurioso, entusiasta e un po' distratto. Sogna di vedere il mondo oltre la valle.\n"
+    }
+  ]
+}

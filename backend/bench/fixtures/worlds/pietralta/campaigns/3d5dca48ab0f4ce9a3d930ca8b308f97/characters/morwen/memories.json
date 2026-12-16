@@ -1,0 +1,346 @@
+{
+  "analyzed": {
+    "c55686f1486e4d0a9576ccaed0cbedb8": 51,
+    "9cbd7f215ede4159b613bc1b1fd9793a": 17
+  },
+  "entries": [
+    {
+      "evidence": [
+        {
+          "message_number": 43,
+          "quote": "Indico il Gallo con un cenno del mento. «Domani, a quest’ora. Vi aspetto al tavolo più lontano dalla porta.» Lascio scendere lo sguardo sulla moneta fra le sue dita. «Se Brom vi chiede per conto di chi fate domande, mi interessa sapere quale nome gli viene in mente per primo. Lasciate che sia lui a dirlo.»\n\nMi volto verso Vargan e abbasso la voce. «Insieme, certo. Cominciamo dai debiti che hai già comprato, non dai campi che speri di comprare.»"
+        }
+      ],
+      "text": "Lasher mi ha chiamata della Brava Gente dopo aver messo mano al coltello. Ha accettato l’argento di Vargan per sondare Brom e mi ha dato appuntamento al Gallo. Gli ho chiesto chi ha già seguito il consiglio di Brom: le promesse contano quando qualcuno ci ha già rimesso.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "c4071a5b0cca8bd5e768a93df61ea7244d5110dabed1b4f6dda1cd843500caab",
+      "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+      "message_numbers": [
+        43
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Lasher ha preso l’argento di Vargan e ha accettato di riferirmi su Brom al Gallo."
+    },
+    {
+      "evidence": [
+        {
+          "message_number": 41,
+          "quote": "Chino il capo verso Morwen e le rispondo sottovoce. «Stasera, d’accordo. Ma il registro lo sfogliamo insieme.»\n\nPoi torno a Lasher. «Se non mi foste piaciuto, messere, vi avrei augurato la buonasera. Quanto a dove trovare Morwen, lascio che sia lei a dirvelo. Vi chiedo solo una cortesia: domani, davanti al forno, il mio nome non vi serve.»"
+        }
+      ],
+      "text": "Vargan ha accettato di sfogliare il registro con me, partendo dai debiti già comprati. Voleva offrire a un debitore una settimana di respiro in cambio del diritto di comprare per primo. Prima di scegliere un nome, gli ho chiesto a chi dovesse ancora soldi lui.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "917b5756c85d1381c30bbbb7df11efd97bb9c9d26a5a7de7df05203869125415",
+      "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+      "message_numbers": [
+        41
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Vargan ha accettato di aprire il registro con me; gli ho chiesto conto dei suoi debiti."
+    },
+    {
+      "evidence": [],
+      "text": "Ho visto chi ha ceduto i debiti e quanto Vargan deve ancora a ciascuno; ho potuto valutare il nome segnato senza dovermi fidare della sua parola.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "63213f93c935437413866415f03526286d270fccdde4cf75548b7aab78301736",
+      "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [
+        {
+          "message_number": 11,
+          "quote": "Sollevo con lenta precisione il boccale e do un lungo sorso prima di poggiarlo. Poi, con calcolata lentezza, mi pulisco le labbra dalla bevanda e guardo Morwen. \"No\" dico, scandendo bene le parole. \"Apprezzo l'offerta che mi è stata fatta, ma non sono al vostro soldo. Vorrei evitare di inimicarmi anche te o Vargan, ma non voglio lavorare per voi\""
+        }
+      ],
+      "text": "Al Gallo, Lasher mi ha riferito che Brom ha promesso pane a chi non vende a Vargan, ma non mi ha dato un nome. Quando gli ho chiesto di far ripetere la promessa davanti al forno, ha detto che non era al nostro soldo. Ho chiuso il conto senza minacce: per il pane mi è rimasta solo una parola di seconda mano.",
+      "source": "vissuto in prima persona",
+      "intensity": "strong",
+      "id": "81141602ece1e00b56660f81f8df2ceb51cdde5b9a22f57ce43633cc021f223e",
+      "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+      "message_numbers": [
+        11
+      ],
+      "origin": "scene",
+      "day": null,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "sera"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": "Lasher mi ha riferito la promessa di Brom senza nomi e ha rifiutato di lavorare ancora per noi."
+    },
+    {
+      "evidence": [],
+      "text": "Ho portato a Vargan il resoconto di Lasher e il mercante ha chiuso il conto senza sborsare gli altri tre argenti.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "e77c52e8766296c19d31ba16bb90d26b8f77744195cf67227fdd0208a43792da",
+      "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "notte"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    },
+    {
+      "evidence": [],
+      "text": "Ho controllato i sacchi prima dell’alba e non ne ho trovato uno di meno.",
+      "source": "vissuto in prima persona",
+      "intensity": "light",
+      "id": "aa127069126ebb8c6d4ec49710d64c00145aa1dc668af6453d5d91ca570ec645",
+      "session": "4326f45cdadf4d84b3138c47e1e03498",
+      "message_numbers": [],
+      "origin": "offscreen",
+      "day": 4,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 4,
+        "moment": "mattina"
+      },
+      "status": "approved",
+      "pinned": false,
+      "merged_from": [],
+      "proposed_text": null,
+      "edited_by_hand": false,
+      "archive_reason": null,
+      "flagged_by": null,
+      "voice": "first",
+      "gist": null
+    }
+  ],
+  "profile": [
+    {
+      "id": "4e26b7207ac0a2a53785ceddb7d1b05507d5a4e85e2ea906373a098b4070ab87",
+      "section": "relationship",
+      "person": "Vargan",
+      "text": "Servo Vargan per il suo oro, ma non mi fido di lui e mi mostro gentile con chi gli interessa solo per capire che cosa posso usare, a suo favore o contro di lui. Mi lascia guardare nei suoi affari finché può tenermi d’occhio; non do per scontato che sia altrettanto disposto a parlare dei propri debiti.",
+      "bond": "mandante",
+      "bond_before": "mandante",
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "917b5756c85d1381c30bbbb7df11efd97bb9c9d26a5a7de7df05203869125415"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:32:44.422326Z",
+      "voice": "first"
+    },
+    {
+      "id": "b4c59fb405b6711eaa132aa05403fb0b827c40e4b0839712201973bf55292e4f",
+      "section": "relationship",
+      "person": "Viandante",
+      "text": "Lasher mi sembra guardingo, ma abbastanza curioso da essermi utile con Brom. Mi aspetto che per l’argento mi riporti qualcosa di concreto; non confondo la sua disponibilità con la lealtà.",
+      "bond": "informatore",
+      "bond_before": null,
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "c4071a5b0cca8bd5e768a93df61ea7244d5110dabed1b4f6dda1cd843500caab"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:32:44.422326Z",
+      "voice": "first"
+    },
+    {
+      "id": "d0210c6d6efdc121124df0c67916afd0a571168a0f0aefdd6e018c0947e0033b",
+      "section": "relationship",
+      "person": "Vargan",
+      "text": "Servo Vargan per il suo oro, ma non mi fido di lui. Mi lascia vedere anche quanto deve a chi gli ha ceduto i debiti: preferisco giudicare dai conti che dalla sua parola. Con chi gli interessa mi mostro gentile per capire che cosa posso usare, a suo favore o contro di lui.",
+      "bond": "mandante",
+      "bond_before": "mandante",
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "917b5756c85d1381c30bbbb7df11efd97bb9c9d26a5a7de7df05203869125415",
+        "63213f93c935437413866415f03526286d270fccdde4cf75548b7aab78301736"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:26:49.837735Z",
+      "voice": "first"
+    },
+    {
+      "id": "b9724d0b29decf44e886493a1b6a313bffcd3750073ebe5e9aa1d85d3e3df0e4",
+      "section": "relationship",
+      "person": "Viandante",
+      "text": "Apprezzo che Lasher mi parli in faccia, anche quando dice di no. Prendo quel che mi riferisce per quello che vale: una pista da verificare, non una prova. Non conto su di lui per altri incarichi.",
+      "bond": "informatore",
+      "bond_before": "informatore",
+      "proposed_text": null,
+      "text_before": null,
+      "change": null,
+      "memories": [
+        "c4071a5b0cca8bd5e768a93df61ea7244d5110dabed1b4f6dda1cd843500caab",
+        "81141602ece1e00b56660f81f8df2ceb51cdde5b9a22f57ce43633cc021f223e"
+      ],
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:26:49.837735Z",
+      "voice": "first"
+    }
+  ],
+  "rewrite_examined": [],
+  "profile_read": [
+    "c4071a5b0cca8bd5e768a93df61ea7244d5110dabed1b4f6dda1cd843500caab",
+    "917b5756c85d1381c30bbbb7df11efd97bb9c9d26a5a7de7df05203869125415",
+    "63213f93c935437413866415f03526286d270fccdde4cf75548b7aab78301736",
+    "81141602ece1e00b56660f81f8df2ceb51cdde5b9a22f57ce43633cc021f223e"
+  ],
+  "reorganize_seen": [],
+  "profile_run": {
+    "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+    "read": [
+      "63213f93c935437413866415f03526286d270fccdde4cf75548b7aab78301736",
+      "81141602ece1e00b56660f81f8df2ceb51cdde5b9a22f57ce43633cc021f223e"
+    ],
+    "change": "5fc02ab905fd4ccabfd5063179818f33"
+  },
+  "card_history": [
+    {
+      "id": "be90d8ea72c14ee4ae504b13f22f5cf6",
+      "created_at": "2026-12-14T20:32:44.428976Z",
+      "origin": "model",
+      "fields": [
+        "goals",
+        "commitments"
+      ],
+      "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      },
+      "memories": [
+        "c4071a5b0cca8bd5e768a93df61ea7244d5110dabed1b4f6dda1cd843500caab",
+        "917b5756c85d1381c30bbbb7df11efd97bb9c9d26a5a7de7df05203869125415"
+      ],
+      "closed": [],
+      "before": "---\nhome: borgo\nreputation:\n  - place: borgo\n    text: \"Forestiera che gira per il borgo da qualche settimana, senza un mestiere noto. La si vede a ore strane e in compagnia di gente poco raccomandabile: in paese la considerano una poco di buono, da cui è meglio stare alla larga.\"\nstrengths: fascino, sangue freddo e un pugnale che sa usare.\nweakness: ama giocare con la preda e a volte perde l'occasione.\nspeech: voce bassa e vellutata, senza fretta; complimenti che suonano come minacce.\nambition: \"non dover più servire nessuno: prendersi la banda, e magari gli affari di Vargan.\"\ngoals:\n  - raccogliere su Vargan segreti da usare contro di lui\n  - tenere la banda unita e fedele a lei, non a lui\nfears: tornare alla fame da cui è scappata; essere usata e poi scartata.\ncommitments:\n  - per Vargan, spaventare i contadini di notte e custodire il grano al mulino\nrelations:\n  - character: vargan\n    bond: mandante\n    feeling: è il mercante di grano che vuole le terre dei debitori. Per lui guida la banda che di notte si muove al mulino per spaventare i contadini e nascondervi il grano. Lo serve per il suo oro, senza fidarsi di lui; quando si mostra gentile con una sua preda è per scoprire qualcosa da usare, per lui o contro di lui.\n---\n\n# Morwen\n\nMorwen, 32 anni, braccio destro di Vargan e capo della sua banda.\n\n## Aspetto\n\nMolto attraente, alta e flessuosa, lunghi capelli corvini, occhi verdi, abiti da viaggio scuri e aderenti, guanti di pelle e un pugnale sottile alla cintura.\n\n## Carattere\n\nFredda, sicura di sé e calcolatrice. Usa il fascino come un'arma, guida la banda con pugno fermo e serve Vargan finché le conviene.\n"
+    },
+    {
+      "id": "a758fe7cf57849cea9a08e8ce73112ca",
+      "created_at": "2026-12-14T20:37:18.121926Z",
+      "origin": "model",
+      "fields": [
+        "commitments"
+      ],
+      "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mattina"
+      },
+      "memories": [],
+      "closed": [
+        "Sfoglierò il registro con Vargan a partire dai debiti già comprati: Anno 1, primavera, giorno 2, sera. (riuscito)"
+      ],
+      "before": "---\nhome: borgo\nreputation:\n  - place: borgo\n    text: \"Forestiera che gira per il borgo da qualche settimana, senza un mestiere noto. La si vede a ore strane e in compagnia di gente poco raccomandabile: in paese la considerano una poco di buono, da cui è meglio stare alla larga.\"\nstrengths: fascino, sangue freddo e un pugnale che sa usare.\nweakness: ama giocare con la preda e a volte perde l'occasione.\nspeech: voce bassa e vellutata, senza fretta; complimenti che suonano come minacce.\nambition: \"non dover più servire nessuno: prendersi la banda, e magari gli affari di Vargan.\"\ngoals:\n  - Voglio scoprire a chi deve ancora denaro Vargan e quali segreti posso usare contro di lui.\n  - Voglio individuare un debitore a cui Vargan possa offrire una settimana di respiro e che sia disposto a parlarne davanti al forno.\n  - Voglio tenere la banda unita e fedele a me, non a Vargan.\nfears: tornare alla fame da cui è scappata; essere usata e poi scartata.\ncommitments:\n  - Per Vargan, devo spaventare i contadini di notte e custodire il grano al mulino.\n  - \"Sfoglierò il registro con Vargan a partire dai debiti già comprati: Anno 1, primavera, giorno 2, sera.\"\n  - \"Aspetterò Lasher al tavolo più lontano dalla porta del Gallo per sentire che cosa ha scoperto su Brom: Anno 1, primavera, giorno 3, sera.\"\nrelations:\n  - character: vargan\n    bond: mandante\n    feeling: è il mercante di grano che vuole le terre dei debitori. Per lui guida la banda che di notte si muove al mulino per spaventare i contadini e nascondervi il grano. Lo serve per il suo oro, senza fidarsi di lui; quando si mostra gentile con una sua preda è per scoprire qualcosa da usare, per lui o contro di lui.\n---\n\n# Morwen\n\nMorwen, 32 anni, braccio destro di Vargan e capo della sua banda.\n\n## Aspetto\n\nMolto attraente, alta e flessuosa, lunghi capelli corvini, occhi verdi, abiti da viaggio scuri e aderenti, guanti di pelle e un pugnale sottile alla cintura.\n\n## Carattere\n\nFredda, sicura di sé e calcolatrice. Usa il fascino come un'arma, guida la banda con pugno fermo e serve Vargan finché le conviene.\n"
+    },
+    {
+      "id": "5fc02ab905fd4ccabfd5063179818f33",
+      "created_at": "2026-12-14T21:26:49.844432Z",
+      "origin": "model",
+      "fields": [
+        "goals",
+        "commitments"
+      ],
+      "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "sera"
+      },
+      "memories": [
+        "63213f93c935437413866415f03526286d270fccdde4cf75548b7aab78301736",
+        "81141602ece1e00b56660f81f8df2ceb51cdde5b9a22f57ce43633cc021f223e"
+      ],
+      "closed": [
+        "Voglio scoprire a chi deve ancora denaro Vargan e quali segreti posso usare contro di lui. (riuscito)",
+        "Aspetterò Lasher al tavolo più lontano dalla porta del Gallo per sentire che cosa ha scoperto su Brom: Anno 1, primavera, giorno 3, sera. (riuscito)"
+      ],
+      "before": "---\nhome: borgo\nreputation:\n  - place: borgo\n    text: \"Forestiera che gira per il borgo da qualche settimana, senza un mestiere noto. La si vede a ore strane e in compagnia di gente poco raccomandabile: in paese la considerano una poco di buono, da cui è meglio stare alla larga.\"\nstrengths: fascino, sangue freddo e un pugnale che sa usare.\nweakness: ama giocare con la preda e a volte perde l'occasione.\nspeech: voce bassa e vellutata, senza fretta; complimenti che suonano come minacce.\nambition: \"non dover più servire nessuno: prendersi la banda, e magari gli affari di Vargan.\"\ngoals:\n  - Voglio scoprire a chi deve ancora denaro Vargan e quali segreti posso usare contro di lui.\n  - Voglio individuare un debitore a cui Vargan possa offrire una settimana di respiro e che sia disposto a parlarne davanti al forno.\n  - Voglio tenere la banda unita e fedele a me, non a Vargan.\nfears: tornare alla fame da cui è scappata; essere usata e poi scartata.\ncommitments:\n  - Per Vargan, devo spaventare i contadini di notte e custodire il grano al mulino.\n  - \"Aspetterò Lasher al tavolo più lontano dalla porta del Gallo per sentire che cosa ha scoperto su Brom: Anno 1, primavera, giorno 3, sera.\"\nrelations:\n  - character: vargan\n    bond: mandante\n    feeling: è il mercante di grano che vuole le terre dei debitori. Per lui guida la banda che di notte si muove al mulino per spaventare i contadini e nascondervi il grano. Lo serve per il suo oro, senza fidarsi di lui; quando si mostra gentile con una sua preda è per scoprire qualcosa da usare, per lui o contro di lui.\n---\n\n# Morwen\n\nMorwen, 32 anni, braccio destro di Vargan e capo della sua banda.\n\n## Aspetto\n\nMolto attraente, alta e flessuosa, lunghi capelli corvini, occhi verdi, abiti da viaggio scuri e aderenti, guanti di pelle e un pugnale sottile alla cintura.\n\n## Carattere\n\nFredda, sicura di sé e calcolatrice. Usa il fascino come un'arma, guida la banda con pugno fermo e serve Vargan finché le conviene.\n"
+    }
+  ]
+}

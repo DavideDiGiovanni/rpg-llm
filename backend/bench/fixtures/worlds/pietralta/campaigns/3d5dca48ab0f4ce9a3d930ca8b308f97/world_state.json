@@ -1,0 +1,2104 @@
+{
+  "analyzed": {
+    "ecbfd6612f294cb5b4db62067bce72f2": 21,
+    "0f401ab493ef43e2ac5c3011a5828c9e": 69,
+    "e666aaf2c62c4ef887d295bc895593f4": 71,
+    "550230a5df394699bee6bfaa1e1b5f72": 83,
+    "baaeb976bfde408fb03cfcdd51343481": 75,
+    "221b4be949354c6bbdbd9ff93d28a521": 81,
+    "c55686f1486e4d0a9576ccaed0cbedb8": 51,
+    "43788bc9023e43c59e907eecb63642cd": 49,
+    "5cd75d504d1247e0b9f13ea3f4eb99aa": 75,
+    "9cbd7f215ede4159b613bc1b1fd9793a": 19,
+    "4326f45cdadf4d84b3138c47e1e03498": 95
+  },
+  "events": [
+    {
+      "id": "46ab3e21ca1650b5af9e4a52647bdd209f029da4bd9731d0308fee1c097464c4",
+      "text": "Faelan ha portato il gregge al pascolo alto e, al riparo di una sporgenza, ha provato al flauto il primo motivo per la festa della cappella.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "colline",
+      "witnesses": [
+        "faelan"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "5ff9f38f212408de409e2631ccfb84ab55a341b75d75d9ed4df1fa133e91e3c4",
+      "text": "Il Viandante ha finito la discesa e ha raggiunto la Locanda del Gallo prima di inzupparsi.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "72491c91584c066af416b9de0cbf2807f4f44b5f741b8268e7de41477746303d",
+      "text": "Facendo il conto del pane per il pranzo della milizia, Rowena ha trovato una pagnotta in meno rispetto al conto del mattino e ne ha parlato sottovoce a Tobren. La causa dell’ammanco non è accertata.",
+      "proposed_text": null,
+      "known_by": "secret",
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 33,
+        "quote": "Al primo conteggio, prima ancora di tagliare la fetta, a Rowena risulta una pagnotta in meno rispetto a quelle che ricorda di aver lasciato sul ripiano al mattino. Ora la dispensa è di nuovo chiusa a chiave"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "rowena",
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "0319225e1f44954c40aa31caf9db919d47ac8221def4cfb031e6b2501e5e94ca",
+      "text": "Il Viandante ha pagato a Rowena quattro rame per il pasto e un argento per un letto alla Locanda del Gallo per la notte.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 33,
+        "quote": "lo straccio bagnato è nella mano di Rowena, insieme alle monete del pasto e della notte, già divise: quattro rame da una parte, un argento dall’altra"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "rowena",
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "c2cb3f8ba52c59002aaa800377d4ed0c56abb88d9e3e80807360c669104947e0",
+      "text": "Il Viandante ha dato a Tobren due rame di mancia per il viaggio, mentre il ragazzo gli faceva compagnia al tavolo.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 53,
+        "quote": "I due rame finiscono nella tasca di Tobren"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "3a0f81f8db75943362111efdb43ef485e93476412d85bd7c0b9c3c92c91afe12",
+      "text": "Rispondendo a Tobren, un avventore ha riferito di aver visto quella mattina una persona non identificata dirigersi verso la cucina con un cesto di vimini dal manico fasciato con uno straccio a quadri rossi. Il Viandante ha sentito la testimonianza. L’avventore non vedeva la porta della dispensa e non ha visto la persona tornare.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 63,
+        "quote": "No. L’ho visto di spalle, e al ritorno non l’ho visto proprio. Però il cesto aveva il manico fasciato con uno straccio a quadri rossi"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "2f72311418367558ad5e945ee7077f7867bae9c198ef84a451e85cb2333c7b57",
+      "text": "Tobren ha trovato sotto il banco della cucina della Locanda del Gallo un cesto di vimini con il manico fasciato di tela a quadri rossi, corrispondente alla descrizione dell’avventore. Non è accertato che sia lo stesso cesto né che abbia a che fare con l’ammanco di pane.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 69,
+        "quote": "Dall’uscio, Tobren vede due cesti di vimini sotto il banco: uno ha il manico nudo, l’altro è fasciato con una striscia di tela a quadri rossi"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "405c66225354398f599bf57c0e287df29884ca6e51625fe36c379cd5b623756f",
+      "text": "Rowena ha esaminato il cesto con Tobren e ha riconosciuto la fascia a quadri come una riparazione fatta da lei, senza però riuscire a dire chi avesse usato il cesto quella mattina.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "rowena",
+        "tobren"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "2ae42c34fa0966c3366c15a9d02ccf9fb7ea6cadea01d39a4eb2e17d243ca3b8",
+      "text": "Tobren ha servito il pranzo caldo alla milizia e, d’accordo con Rowena, ha tagliato più sottili le fette del pane rimasto perché ne avessero tutti.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "tobren",
+        "rowena"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "49b18f3c6603101c27b1443a5272329180f5f79894fbcc965f1d1c30aa2c57cc",
+      "text": "Nell’erboristeria Elowen ha pulito e rifasciato la piccola ferita arrossata al braccio del Viandante. Non ha visto schegge in superficie; la nuova benda tiene senza tirare.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "e666aaf2c62c4ef887d295bc895593f4",
+        "message_number": 27,
+        "quote": "Il nodo tiene e la tela pulita resta morbida attorno al braccio del Viandante"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "e86f5a891bd1ab35aec1ca10627f3c840e96081f3b81a6de9cf3869468499283",
+      "text": "Il Viandante ha lasciato due rame a Elowen: uno per la fasciatura e uno per chi non può permettersi le cure. Elowen ha messo da parte la seconda moneta e il Viandante si è impegnato a indirizzarle chi ne ha bisogno.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "e666aaf2c62c4ef887d295bc895593f4",
+        "message_number": 43,
+        "quote": "il secondo rame è avvolto in una piega della tela pulita"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "26d64e2160814fae4f953ba8cf85d47499e9193c8d9e4686cc564666bcbd21a4",
+      "text": "Il Viandante ha regalato a Elowen tre sacchetti di semi di camomilla, valeriana e malva. Elowen ha accettato il dono e ha riposto i semi all’asciutto nel cassetto dell’erboristeria.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "e666aaf2c62c4ef887d295bc895593f4",
+        "message_number": 69,
+        "quote": "I tre sacchetti di semi sono al riparo nel cassetto, separati dalla tela"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "2e212e165d63ae52a508e42d65ae6563f60324003c9f78dc650105eba9a8d3a2",
+      "text": "Il Viandante è tornato dalla Piazza del pozzo alla Locanda del Gallo e Tobren, finito il servizio della sera, gli ha mostrato la camera già pagata.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "viandante",
+        "tobren"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "3dc57440b491ae1092698c757ee9dccee0419ac453054f4eba8cd0e2c8723261",
+      "text": "Elowen ha finito di pestare le foglie e ha chiuso il vasetto d’unguento per la gamba di Hadrik, pronto per il prossimo giro delle case.",
+      "proposed_text": null,
+      "known_by": "secret",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 1,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 1,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "d36fdc21c3c0766a234ad6360471629533ffaffe03f2b4bea3150c936aa79a72",
+      "text": "Elowen ha portato a Hadrik il vasetto d’unguento per la gamba alla prima tappa del giro del mattino e gli ha lasciato anche una benda pulita di scorta.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "elowen",
+        "hadrik"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "40e59d7f8e9fa90034f4012c1f521e8295358aa9508275b1cb5114eeab30edc2",
+      "text": "Tobren ha approfittato del sole del mattino per controllare il primo tratto della salita al mulino, ha trovato ancora fangoso il sentiero basso ed è rientrato alla locanda con un percorso più asciutto da proporre al Viandante.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "colline",
+      "witnesses": [
+        "tobren"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "1c50be9def07a49fb6580383d850e27bc29b6415ad082d65d63ad118d161fe57",
+      "text": "Tobren e il Viandante hanno ispezionato il mulino abbandonato. Nel magazzino hanno trovato soltanto un gatto tigrato, un pezzo di pane in un panno di lino grezzo e orme fangose dirette alla finestrella. Non hanno trovato alcun cesto né elementi che colleghino il pane alla pagnotta sparita al Gallo.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 31,
+        "quote": "Il lembo si solleva senza resistenza: il panno è di lino grezzo, senza quadri, e sulla crosta infarinata non c’è un segno che distingua il pane da quello del Gallo. Nel magazzino non si vede alcun cesto"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "48f235bacba7bca93c1034d7eb72a34d27afedcf698ad0b3164428ad9aa8f788",
+      "text": "Tobren e il Viandante hanno seguito le orme dal mulino al ramo del pascolo. Le impronte con la stessa tacca portano a un varco nel muretto, dove Tobren ha raccolto un filo di cotone rosso. Oltre il varco, briciole di crosta infarinata e un’orma parziale indicano la direzione dell’angolo del muro. Il legame con il cesto e la pagnotta del Gallo resta da provare.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 67,
+        "quote": "Il filo sparisce nella tasca di Tobren. A sinistra del varco, l’erba alla base del muro non nasconde altro. A destra, a un paio di passi, Tobren scorge due briciole più piccole e un’impronta parziale dove una pietra sporge dal terreno"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "ba433b3ed3c8880d30539f3ff14e9750113673dd583181e250b1e7bc21a96415",
+      "text": "Tobren e il Viandante hanno trovato e recuperato un cesto di vimini al muretto del pascolo, accanto a un’orma con la stessa tacca delle precedenti. Sul manico nudo, una striscia di vimini più chiaro e un nodo di fili rosso e bianco indicano che lì c’era una fascia. Il rosso è della stessa tinta del filo raccolto al varco. Il legame con il cesto del Gallo e con la pagnotta mancante resta da verificare.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 77,
+        "quote": "sotto l’incrocio dei vimini, un filo rosso e uno bianco stretti nello stesso nodo. Il rosso ha la stessa tinta del filo che Tobren tiene in mano. Tutto attorno all’incrocio, il vimini è più chiaro che sul resto del manico, in una striscia larga due dita"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "tobren",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "00c29d49f1310ec85b4b0a3a7d7b934e63eed3952c9c7d970a964a3380689a81",
+      "text": "Tobren e il Viandante hanno lasciato il pascolo e imboccato la discesa verso il borgo con il cesto recuperato. L’orma con la tacca al bivio è rimasta intatta nel fango.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 83,
+        "quote": "Tobren è già fuori portata, sul ramo del sentiero che scende al borgo.*\n\n*Il Viandante lascia il pascolo per la stessa discesa"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "5f50c800a48b5b55a466625458bca0e2040a75e6654eef3bd6151b51a491088e",
+      "text": "Tobren ha mostrato a Rowena il cesto recuperato al muretto e il filo rosso raccolto al varco; insieme hanno constatato che la fascia a quadri del cesto del Gallo è più larga del segno chiaro sull’altro manico, senza trovare un legame con la pagnotta mancante.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "tobren",
+        "rowena"
+      ],
+      "reveals": "ba433b3ed3c8880d30539f3ff14e9750113673dd583181e250b1e7bc21a96415",
+      "teller": "tobren",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "a8ab8fca1574b0973892011bd9fd1826432054f7f852a7bf0e85794816dacc99",
+      "text": "Il Viandante ha raccontato a Tobren della strada a sud al tavolo del Gallo, indicandogli sul rovescio di un foglio il bivio per il primo borgo dove fermarsi a dormire.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "viandante",
+        "tobren"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "2cd3f12a54c4dace515053cf142be01d2fffbf1353f40d2adee3ad04bd2715bc",
+      "text": "Il Viandante ha regalato a Elowen un mazzo di fiori selvatici raccolti sulla via del ritorno dal mulino.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "baaeb976bfde408fb03cfcdd51343481",
+        "message_number": 17,
+        "quote": "Il mazzo passa nelle mani di Elowen"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "7996fc560e1963d6c010d5b64b5768764c6a736628f78ba8837a42abcf188f8b",
+      "text": "Il Viandante ha raccontato a Elowen di aver trovato un gatto al mulino durante il sopralluogo con Tobren. Si sono accordati per ritrovarsi al pozzo dopo pranzo e salire insieme: Elowen cercherà erbe e il Viandante proverà a recuperare il gatto. Elowen gli farà posto se non appartiene a nessuno e si trova bene da lei.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "baaeb976bfde408fb03cfcdd51343481",
+        "message_number": 29,
+        "quote": "Nella quiete della via, la proposta di tornare al mulino nel pomeriggio arriva a Elowen senza che il rumore del pozzo la copra"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": "1c50be9def07a49fb6580383d850e27bc29b6415ad082d65d63ad118d161fe57",
+      "teller": "viandante",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "9aa22b8807bf0888846692baceb34b988bc7de477eecf11684a825837b22e197",
+      "text": "Seduta accanto al Viandante al pozzo, Elowen gli ha raccontato di aver portato quella mattina l’unguento a Hadrik.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "baaeb976bfde408fb03cfcdd51343481",
+        "message_number": 45,
+        "quote": "Il bordo del pozzo regge Elowen e il Viandante fianco a fianco"
+      },
+      "origin": "scene",
+      "status": "dismissed",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": "d36fdc21c3c0766a234ad6360471629533ffaffe03f2b4bea3150c936aa79a72",
+      "teller": "elowen",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "0687596608c92a584802c2d1e37efb48f19cd4957f835fdc6c9ea8a9598f6429",
+      "text": "Al pozzo, il Viandante ha confidato a Elowen che il suo vero nome è Lasher. I due si sono tenuti per mano ed Elowen lo ha chiamato per nome.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "baaeb976bfde408fb03cfcdd51343481",
+        "message_number": 67,
+        "quote": "Per un istante la mano di Elowen è nella sua, senza che la presa si stringa. Il nome Lasher si sente nitido tra loro, sopra il lieve gocciolio degli steli nel secchio"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/piazza",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "028e82355f5686b88c3cbbe7da375baa6ae09d9af08c9ba6f75739b17fcd7ff0",
+      "text": "Il Viandante ha mangiato una scodella di minestra alla Locanda del Gallo prima dell’appuntamento al pozzo.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "a65f9aa05613ac1fcc290ade56ecad8d4fd30aa259cda357762ed5c9735c6bb6",
+      "text": "Elowen ha ritrovato il Viandante al pozzo dopo pranzo e ha raggiunto con lui il vecchio mulino prendendo il sentiero alto, più asciutto.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "ac5b6f6b145d338863b225178754bd2d1ea305bf39f3d5713410b0855f042f21",
+      "text": "Il Viandante ha dato della carne secca al gatto del mulino senza catturarlo. Il tigrato non porta collare; Elowen ha distinto un intaglio a V sull’orecchio sinistro. Non si sa se abbia un padrone.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 19,
+        "quote": "Dalla soglia Elowen distingue la tacca: un piccolo intaglio a V sul bordo dell’orecchio sinistro. Il gatto annusa la carne e, quando il Viandante si sposta verso il magazzino, la afferra e si infila dietro la macina"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "bef9a374ec73b22119e06afbe5352cb02388a3c93bcfbb4c2f61cccb8f2d3f33",
+      "text": "Nel magazzino Elowen e il Viandante hanno identificato il panno dai tre punti azzurri, uno a cavallo dell’orlo. Il Viandante ha trovato sotto la tela una crosta e due chicchi di grano, e accanto la punta di un’orma di stivale sovrapposta a due orme di gatto. Il panno è rimasto al mulino, dove il gatto ci si è accovacciato; nessun legame con la pagnotta del Gallo è accertato.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 31,
+        "quote": "Quando il Viandante solleva il panno, dallo stipite Elowen vede la tela grezza e i tre punti azzurri a un angolo; il più largo scavalca l’orlo. Sotto il panno, al riparo dalla polvere, il Viandante trova una crosta di pane e due chicchi di grano"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "2fb0f3b123e39db20460af6a7706a79085fc7986e99af2b02bc3725b05349a39",
+      "text": "Elowen ha raccolto foglie giovani di piantaggine lungo il muro del mulino senza sradicare le rosette. Ha individuato anche due piantine di malva al sole e al riparo dal vento, lasciandole intatte.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 55,
+        "quote": "Otto foglie di piantaggine si aggiungono a quelle già raccolte da Elowen; il cuore delle quattro rosette resta intatto"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "13599d1da4cbc7261e43784874b48f03c42d0bc02a9a1e3df34616cc9b2ed761",
+      "text": "Accanto al muro del mulino, Elowen e il Viandante si sono scambiati i primi baci: al primo, iniziato da lui con il suo consenso, è seguito un bacio più intenso iniziato da lei e ricambiato da lui.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 73,
+        "quote": "Stavolta è Elowen a raggiungere le sue labbra, e il Viandante ricambia: il bacio si fa più intenso"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "pomeriggio"
+      }
+    },
+    {
+      "id": "3f472d766dd781a7d88e15c68215f8c24f0c91f9e3d7ff4659abbb6d546345f5",
+      "text": "Il Viandante ha portato la bisaccia di Elowen fino a casa di lei, gliel’ha restituita sulla soglia ed è tornato alla Locanda del Gallo.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": null,
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "2bbfe4a6c6e7fe3b685fc56691be50ec1d174e86e30847fa85db3a607ac4106c",
+      "text": "Elowen ha completato il giro delle case prima di sera e, rientrata all’erboristeria, ha steso ad asciugare le foglie di piantaggine raccolte al mulino.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "3605db6699434e24e197e97e2c6d804fd1a14d700b78a04eb3109be4536cd5a8",
+      "text": "Il Viandante si è presentato con il suo vero nome, Lasher, a Morwen e Vargan.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+        "message_number": 23,
+        "quote": "Sia «Brava Gente» sia il nome «Lasher», scandito dopo l’esitazione, arrivano nitidi a Morwen e a Vargan"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "viandante",
+        "morwen",
+        "vargan"
+      ],
+      "reveals": "0687596608c92a584802c2d1e37efb48f19cd4957f835fdc6c9ea8a9598f6429",
+      "teller": "viandante",
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "885aff14eac955cc9888395b3188891288894d28bb6542aff8caf84526c0e688",
+      "text": "Il Viandante ha accettato un argento da Vargan per sondare Brom l’indomani davanti al forno senza fare il nome di Vargan. Gliene spettano altri tre se scopre fino a quando Brom consiglia di aspettare e chi dovrebbe pagare il pane nel frattempo. Riferirà le parole di Brom a Morwen l’indomani sera, al tavolo del Gallo più lontano dalla porta.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+        "message_number": 39,
+        "quote": "L’argento passa dal palmo di Vargan alle dita di Lasher"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "viandante",
+        "morwen",
+        "vargan"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "ef6d241dac1204bfb515a25c56dd8d380c26b47f8501ffcd53551e666fe7217e",
+      "text": "Morwen e Vargan si sono accordati in privato per esaminare insieme il registro quella sera, partendo dai debiti che Vargan ha già acquistato.",
+      "proposed_text": null,
+      "known_by": "secret",
+      "evidence": {
+        "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+        "message_number": 47,
+        "quote": "Lo scambio a mezza voce sul registro resta fra Morwen e Vargan"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "viandante",
+        "morwen",
+        "vargan"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "b2ac0e48a289867eb504ddff164c42d276a2bde81dd9c1cc5af28a6bbfa21964",
+      "text": "Il Viandante è rientrato al Gallo, si è presentato come Lasher a Rowena e Tobren e ha pagato in anticipo le notti fino alla festa della cappella.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "viandante",
+        "rowena",
+        "tobren"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "37c1ad4943d79219696c22550f4eb6be87bb51a8ff7898ba0bf58db043a14ab3",
+      "text": "Vargan ha esaminato il registro con Morwen, le ha indicato chi gli ha ceduto i debiti e quanto deve ancora a ciascuno, poi ha segnato il nominativo di un debitore a cui offrire una settimana di respiro in cambio del diritto di comprare per primo se il campo verrà messo in vendita.",
+      "proposed_text": null,
+      "known_by": "secret",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "vargan",
+        "morwen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 2,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 2,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "8c66d700211dc19236ad8f198b4155c90ace2f73007846de998d04197df11ace",
+      "text": "Alla fucina il Viandante ha sondato Brom usando il nome inventato Umasil. Brom gli ha consigliato di non vendere il campo per superare la settimana, soprattutto a Vargan, e si è offerto di comprare di tasca propria una pagnotta per l’uomo. Ha confermato di aver già sconsigliato ad altri di vendere a Vargan, senza farne i nomi.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "43788bc9023e43c59e907eecb63642cd",
+        "message_number": 41,
+        "quote": "Quando Lasher fa il nome di Vargan, il rintocco si è già spento: a Brom arrivano chiare tanto la domanda su chi possa vivere al mulino quanto quella su chi abbia ricevuto il suo consiglio"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/fucina",
+      "witnesses": [
+        "brom",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "4b5258790c6ce5e690bea0d129522a23062ff3afb1884897e98e2922b55c0142",
+      "text": "Brom ha rivelato al Viandante di aver visto un lume acceso al vecchio mulino, dove non si aspettava che ci fosse nessuno. Non sa chi l’abbia acceso né se qualcuno abiti lì.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "43788bc9023e43c59e907eecb63642cd",
+        "message_number": 35,
+        "quote": "Le domande sul lume arrivano chiare a Brom sopra il crepitio della brace"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/fucina",
+      "witnesses": [
+        "brom",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "1e21489bf73c531f88e1898660e9b2aa12f8df852d1d52ce54d95ab1bd6c6f90",
+      "text": "Brom ha finito di forgiare il ferro per il mulo di Hadrik e l’ha messo da parte per la ferratura prima di salire al mulino.",
+      "proposed_text": null,
+      "known_by": "public",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/fucina",
+      "witnesses": [
+        "brom"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "3b3ad7454a2bec23b1dc72a0487e97677b1dffa0e1d6aa16e9712d844095baa4",
+      "text": "Il Viandante ha comprato il pranzo in piazza, ha raggiunto Elowen all’erboristeria ed è salito con lei al vecchio mulino entro mezzogiorno, fermandosi fuori dal magazzino per lasciare intatte le orme.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "viandante",
+        "elowen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "c438e73aca6c632c3ac061c7a9001d458f8d170ba4d0c3c5b18281da14731875",
+      "text": "Il Viandante ha confidato a Elowen che Vargan lo ha incaricato di sondare Brom sui suoi consigli contro la vendita di terreni a Vargan. Le ha anche espresso il sospetto, non confermato, che Morwen appartenga alla Brava Gente.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 47,
+        "quote": "Accanto al muretto, le parole di Lasher si sentono distinte anche sopra il cigolio della porta"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": "885aff14eac955cc9888395b3188891288894d28bb6542aff8caf84526c0e688",
+      "teller": "viandante",
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "eaaea0de2403a01aebf789e3229bce5a320499bbb3b69dfd3cc66b13e9662fa4",
+      "text": "Elowen e il Viandante si sono baciati al mulino e si sono accordati per passare insieme la notte da lei dopo la chiusura della bottega, senza impegni per l’indomani.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 19,
+        "quote": "Il bacio si posa sulle labbra di entrambi; quello sul naso lascia a Elowen una piccola mezzaluna lucida di grasso. Le loro mani restano unite sul muretto"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "cb4034480a7a66f7436b695759ecf8ed0336d4231590e3375c7dbf63ad61751e",
+      "text": "Il tigrato ha accettato il cibo offerto dal Viandante e si è tirato sotto le zampe il panno coi punti azzurri sulla soglia del magazzino. Non è stato portato via e non è emerso chi abbia lasciato il panno.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 47,
+        "quote": "L’angolo del panno coi punti azzurri scivola oltre lo stipite: il tigrato se lo tira sotto le zampe, sulla soglia"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "95f0007e7eeb31e224a413577d161ce91f3c0e4ddfda87959226099520d39d34",
+      "text": "Elowen e il Viandante hanno scoperto che i punti azzurri sul panno del tigrato ricuciono uno strappo. Non è emerso chi abbia lasciato il panno né se il gatto abbia un padrone.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 69,
+        "quote": "Il tigrato si raggomitola, lasciando scoperto un lembo del panno: i punti azzurri tengono insieme i bordi di uno strappo"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "mezzogiorno"
+      }
+    },
+    {
+      "id": "696459ea62c3f546ae1e37dc23584b7849039109bfcd46dfd2c826a6cedfc468",
+      "text": "Al Gallo il Viandante ha riferito a Morwen che Brom aveva già sconsigliato ad altri di vendere a Vargan e si era detto disposto a comprare pane per chi ne avesse bisogno. Il resoconto non ha fornito nomi né esempi di pane già pagato.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+        "message_number": 7,
+        "quote": "Il resoconto porta una promessa attribuita a Brom, ma nessun nome da cercare davanti al forno, né un conto del pane già pagato"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": "borgo/locanda",
+      "witnesses": [
+        "morwen",
+        "viandante"
+      ],
+      "reveals": "8c66d700211dc19236ad8f198b4155c90ace2f73007846de998d04197df11ace",
+      "teller": "viandante",
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "sera"
+      }
+    },
+    {
+      "id": "a96272dc9d872ee9024bb1040fa161880e4dec020cfac1445509f6062d5247bc",
+      "text": "Morwen ha riferito a Vargan quanto appreso al Gallo: Brom ha sconsigliato ad altri di vendere, ma l’offerta di pagare una pagnotta non ha chiarito chi avrebbe pagato il pane per tutta la settimana; Vargan ha chiuso l’incarico senza versare gli altri tre argenti.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo",
+      "witnesses": [
+        "morwen",
+        "vargan"
+      ],
+      "reveals": "696459ea62c3f546ae1e37dc23584b7849039109bfcd46dfd2c826a6cedfc468",
+      "teller": "morwen",
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "notte"
+      }
+    },
+    {
+      "id": "5ae2be5d7c8d95f22151ffdae6fca85a68a27a5e84eb7b44fe1856939d3411af",
+      "text": "Elowen e il Viandante hanno trascorso insieme la notte nell’abitazione sopra l’erboristeria, come concordato al mulino.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": {
+        "session": "4326f45cdadf4d84b3138c47e1e03498",
+        "message_number": 95,
+        "quote": "Le loro mani si ritrovano sotto il lenzuolo, e il resto della notte rimane loro"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": null,
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "notte"
+      }
+    },
+    {
+      "id": "9341fa559b7a546d12dc41fc4e6fc602c668f354c2adab12e081f718c55b2456",
+      "text": "La luce alla finestra del piano alto si affievolisce e poi si spegne.",
+      "proposed_text": null,
+      "known_by": "public",
+      "evidence": {
+        "session": "4326f45cdadf4d84b3138c47e1e03498",
+        "message_number": 95,
+        "quote": "Le loro mani si ritrovano sotto il lenzuolo, e il resto della notte rimane loro"
+      },
+      "origin": "scene",
+      "status": "approved",
+      "place": null,
+      "witnesses": [],
+      "reveals": null,
+      "teller": null,
+      "day": 3,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 3,
+        "moment": "notte"
+      }
+    },
+    {
+      "id": "b18038d3fadd7743cc00a6aea447159fd462813728e5405dd064d71fe82dcd07",
+      "text": "Morwen ha controllato le scorte di grano al mulino prima dell’alba e ha trovato tutti i sacchi al loro posto.",
+      "proposed_text": null,
+      "known_by": "secret",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "colline/mulino",
+      "witnesses": [
+        "morwen"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 4,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 4,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "f534843b54f4a841bbb8cf2426f9c3ced64a73b41c996a3862b96ff6f59cbec8",
+      "text": "Elowen ha seminato con Lasher una parte della malva in un vaso e l’ha sistemato sul davanzale riparato dell’erboristeria.",
+      "proposed_text": null,
+      "known_by": "present",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "erboristeria",
+      "witnesses": [
+        "elowen",
+        "viandante"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 4,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 4,
+        "moment": "mattina"
+      }
+    },
+    {
+      "id": "7b44af7979b3b1c26f07847500312f6de01f4aa514e923cacb393a58d13a53fa",
+      "text": "Brom ha montato il ferro nuovo al mulo di Hadrik e ne ha controllato il passo sul selciato davanti alla fucina.",
+      "proposed_text": null,
+      "known_by": "public",
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "place": "borgo/fucina",
+      "witnesses": [
+        "brom",
+        "hadrik"
+      ],
+      "reveals": null,
+      "teller": null,
+      "day": 4,
+      "story_date": {
+        "year": 1,
+        "season": "primavera",
+        "day": 4,
+        "moment": "mattina"
+      }
+    }
+  ],
+  "facts": [
+    {
+      "id": "50fc450f7668c5b83870d6b45004efc04b5828297cd568bf3532cadcce3699de",
+      "kind": "character",
+      "subject": "Faelan",
+      "text": "Faelan risale il sentiero verso il pascolo alto al seguito del gregge, ormai raccolto.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "ecbfd6612f294cb5b4db62067bce72f2",
+        "message_number": 21,
+        "quote": "Al secondo fischio di Faelan, le ultime pecore si staccano dal muretto e risalgono dietro al gregge"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T17:40:52.797108Z"
+    },
+    {
+      "id": "09d5df3d20a8159a86d266a241b3709fe126dd38fd6ed07c8cc1dbcb4c83b06e",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è alla prima curva del sentiero che scende verso il borgo di Pietralta, fuori dalla vista di Faelan.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "ecbfd6612f294cb5b4db62067bce72f2",
+        "message_number": 21,
+        "quote": "alla prima curva in discesa, il muretto lo nasconde alla vista di Faelan"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T17:40:52.797108Z"
+    },
+    {
+      "id": "f3a817974e52df4515bf544a3fe56d9668c1cb4e04af08d808c5cbd35c589a49",
+      "kind": "character",
+      "subject": "Faelan",
+      "text": "Faelan è al pascolo alto con il gregge raccolto, al riparo dalla pioggia leggera sotto una sporgenza; ha con sé il flauto e resta impegnato a suonare alla festa della cappella.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T17:43:10.095016Z"
+    },
+    {
+      "id": "dcd85afe493d5ecb8e31f2c27a2205d33bc30e5d529d9d762b2ba885906437cd",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è nella sala della Locanda del Gallo, al riparo dalla pioggia leggera, con gli abiti appena umidi.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T17:43:10.095016Z"
+    },
+    {
+      "id": "2d904c3c473be98db0d598a815eb61bc0b9c8bde849d631fec02fbb607d610ad",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al tavolo accanto al focolare della Locanda del Gallo, al riparo dalla pioggia. Il mantello cerato è sullo schienale verso il fuoco. Ha finito il pasto e ha già pagato un letto per la notte; ha sentito la testimonianza sul cesto.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 33,
+        "quote": "Davanti al Viandante fumano la zuppa e la fetta di pane appoggiata al bordo del piatto; il boccale è lì accanto. Sotto la sedia le assi sono asciutte, e lo straccio bagnato è nella mano di Rowena, insieme alle monete del pasto e della notte, già divise: quattro rame da una parte, un argento dall’altra"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-13T17:59:20.871650Z"
+    },
+    {
+      "id": "1740cabbcd996554fdbf0f05a9b8c3d45c95dac1c592dd126a59ad079516736f",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è nella sala della Locanda del Gallo, presso il tavolo del Viandante, con la scodella vuota in mano e due rame di mancia in tasca. Ha già messo da parte altri risparmi e cerca un’occasione di lavorare in viaggio per un mercante. Conosce l’ammanco del pane e l’indizio del cesto.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 53,
+        "quote": "I due rame finiscono nella tasca di Tobren"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-13T17:59:20.871650Z"
+    },
+    {
+      "id": "3bec708079965821adb49963332ded0bb13ec7d71a2658e9be7e9e1ecebf5406",
+      "kind": "character",
+      "subject": "Rowena",
+      "text": "Rowena è in cucina alla Locanda del Gallo. Tiene la chiave della dispensa nel grembiule e ha incassato quattro rame per il pasto e un argento per il letto. Le manca una pagnotta nel conto per il pranzo della milizia e ha incaricato Tobren di chiedere discretamente agli avventori.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 33,
+        "quote": "Al primo conteggio, prima ancora di tagliare la fetta, a Rowena risulta una pagnotta in meno rispetto a quelle che ricorda di aver lasciato sul ripiano al mattino. Ora la dispensa è di nuovo chiusa a chiave"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T17:59:20.871650Z"
+    },
+    {
+      "id": "d7c81b77b5f21f253fd5048b1346df71a983db8162f82e08501740c1f0660d7c",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è sulla soglia della cucina della Locanda del Gallo. Non ha ricevuto risposta al suo richiamo e ha notato sotto il banco un cesto che corrisponde alla descrizione dell’avventore.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 69,
+        "quote": "Dalla cucina non arriva risposta. Dall’uscio, Tobren vede due cesti di vimini sotto il banco"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T17:59:32.363644Z"
+    },
+    {
+      "id": "1e7fef0d7d72fd91d9e8ac4a4ed8c0c53d9676a9fdc96bf52b24add13f35bc53",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è uscito dalla Locanda del Gallo sulla piazza di Pietralta, sotto la pioggia, con il mantello ancora umido all’orlo. Il suo boccale è rimasto sul tavolo accanto al fuoco e ha già pagato un letto per la notte.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "0f401ab493ef43e2ac5c3011a5828c9e",
+        "message_number": 69,
+        "quote": "Il mantello del Viandante è ancora umido all’orlo. La porta si apre sulla piazza, dove piove ancora fitto abbastanza da far cerchi nelle pozzanghere. Il Viandante varca la soglia; il boccale resta sul tavolo accanto al fuoco"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T17:59:32.363644Z"
+    },
+    {
+      "id": "c2eb66f1a4657a26da8e9031069de540ae3801ab759eacdf2a54aa5d568d538f",
+      "kind": "character",
+      "subject": "Rowena",
+      "text": "Rowena è alla Locanda del Gallo e tiene la chiave della dispensa nel grembiule. Ha incassato quattro rame per il pasto e un argento per il letto del Viandante. Ha fatto servire il pranzo caldo alla milizia; la pagnotta resta mancante e non ha accertato alcun legame con il cesto, rimasto sotto il banco.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T18:08:04.773842Z"
+    },
+    {
+      "id": "e4465dd77057ad857710e4dbdaf9dbd374565833b5d9343509588e03874983ef",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è nella sala della Locanda del Gallo e ha ancora i due rame di mancia. Ha servito il pranzo alla milizia con Rowena; il cesto è rimasto sotto il banco e l’ammanco non è chiarito. Deve ancora aiutare alla locanda la sera e, se smette di piovere e il Viandante è ancora interessato, accompagnarlo verso il mulino.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T18:08:04.773842Z"
+    },
+    {
+      "id": "bc58bc4023e4ad68f84d9dba2c51a0606b5e4eea5d099052ad14a618e8b819a0",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è tornato sulla Piazza del pozzo con il cappuccio alzato. La piccola ferita arrossata al braccio è pulita e coperta da una benda nuova che non tira. Ha già pagato il letto alla Locanda del Gallo, dove il suo boccale è rimasto sul tavolo accanto al fuoco.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "e666aaf2c62c4ef887d295bc895593f4",
+        "message_number": 69,
+        "quote": "La porta raschia sul pavimento al congedo del Viandante"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T18:26:03.796052Z"
+    },
+    {
+      "id": "d669114da58f99bdb4cec7f765c3cab5f0e3f2834e9873dc21124b9f89bc6166",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è al banco dell’erboristeria, con abbastanza rametti per l’unguento di Hadrik. Tiene nel cassetto i semi di camomilla, valeriana e malva ricevuti dal Viandante; ha incassato un rame per la benda e ne ha avvolto un altro nella tela per chi non può pagare le cure.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "e666aaf2c62c4ef887d295bc895593f4",
+        "message_number": 69,
+        "quote": "Sul banco, fra gli steli ancora sciolti, Elowen riconosce tre rametti adatti all’unguento di Hadrik: bastano per il vasetto. I tre sacchetti di semi sono al riparo nel cassetto, separati dalla tela"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-13T18:26:03.796052Z"
+    },
+    {
+      "id": "da236607e73e0a53ae64d364822e8af3f7a6dc2262acffe48f7bd6823d162203",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è nella camera degli ospiti della Locanda del Gallo, dove ha già pagato il letto per la notte. La piccola ferita arrossata al braccio è pulita e coperta dalla benda nuova, che tiene senza tirare.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T18:29:13.565771Z"
+    },
+    {
+      "id": "c84928de432910c9c83108e40f89ece582f2f891f5d6a2c5989bf6dd5cddc579",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è all’erboristeria, con il vasetto d’unguento per Hadrik pronto da portare al prossimo giro delle case. Nel cassetto tiene all’asciutto i semi di camomilla, valeriana e malva ricevuti dal Viandante. Ha incassato un rame per la benda e ne tiene un altro avvolto nella tela per chi non può pagare le cure.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T18:29:13.565771Z"
+    },
+    {
+      "id": "3bdf4b2c491cca326ec189f5c28b19b42b4c941be8117637ab14072332b3ccc9",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è nel borgo e ha ancora da completare il giro delle case. Ha consegnato a Hadrik l’unguento per la gamba e la benda di scorta. All’erboristeria ha incassato un rame per la fasciatura e ne tiene un altro avvolto nella tela per chi non può pagare le cure. I semi di camomilla, valeriana e malva ricevuti dal Viandante sono all’asciutto nel cassetto.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T21:17:24.405391Z"
+    },
+    {
+      "id": "095d0a2ef7da5eed2eb29ef2335f7f99c8397587e4c35b2ea30f539793a4f276",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è rientrato alla Locanda del Gallo e ha ancora i due rame di mancia. Ha finito il servizio della sera precedente. Il cesto è ancora sotto il banco e l’ammanco della pagnotta resta senza spiegazione. Ha controllato l’inizio della salita al mulino ed è disponibile ad accompagnare il Viandante, se ancora interessato; resta d’accordo con Rowena che sarà lui a parlare del viaggio al prossimo mercante.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-13T21:17:24.405391Z"
+    },
+    {
+      "id": "7e22e1f9451fc7bdfea01f4e01da4bfba833885df9dc8bb68c900c323343a5a8",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è oltre il varco del muretto, sul lato del pascolo, con un filo di cotone rosso in tasca e i due rame di mancia. Il cesto resta sotto il banco del Gallo e l’ammanco della pagnotta è ancora senza spiegazione. Resta d’accordo con Rowena che sarà lui a parlare del viaggio al prossimo mercante.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 67,
+        "quote": "Il filo sparisce nella tasca di Tobren"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-14T19:04:38.939131Z"
+    },
+    {
+      "id": "ada45a9b1f7f31ba05c4109aef773ec69843c911611213b2f1396587d7ad3795",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al muretto presso il varco del pascolo. Porta un coltello da caccia nel fodero alla cintura; la piccola ferita al braccio è pulita e coperta dalla benda nuova, che tiene senza tirare. Ha già pagato il letto alla Locanda del Gallo.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 61,
+        "quote": "La pietra su cui si siede il Viandante regge; da sotto il bordo scivolano due sassolini nell’erba"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-14T19:04:38.939131Z"
+    },
+    {
+      "id": "1b5ea4e5b2c210457a80dac64d569d5cb2306b4908d8a808cb11a8667412eb85",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è sul sentiero che scende dal pascolo al borgo, davanti al Viandante. Ha il cesto di vimini recuperato, il filo rosso raccolto al varco e i due rame di mancia. Al Gallo l’altro cesto resta sotto il banco e la pagnotta manca ancora. Resta l’accordo con Rowena: parlerà lui del viaggio al prossimo mercante.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 83,
+        "quote": "Il cesto si sfila intero dal cespo; sul fondo restano impigliati due steli d’erba. Quando il Viandante tende la mano per la pacca, Tobren è già fuori portata, sul ramo del sentiero che scende al borgo"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T19:04:54.253137Z"
+    },
+    {
+      "id": "c640bec8dec5f60be72c23428e328fcb088067ec64d436f7d1fd8fd358f66ef3",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante scende dal pascolo verso il borgo dietro a Tobren. La piccola ferita arrossata al braccio è pulita e coperta dalla benda nuova, che tiene senza tirare. Il letto alla Locanda del Gallo è già pagato.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "550230a5df394699bee6bfaa1e1b5f72",
+        "message_number": 83,
+        "quote": "Il Viandante lascia il pascolo per la stessa discesa"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T19:04:54.253137Z"
+    },
+    {
+      "id": "c49b90f72d48dd78b56ba3553c84374bb784d4c891f56296e1715d111a590e16",
+      "kind": "character",
+      "subject": "Tobren",
+      "text": "Tobren è alla Locanda del Gallo e ha ancora i due rame di mancia. I due cesti sono sotto il banco e il filo rosso è piegato in un pezzo di carta nel cesto del pascolo. La pagnotta manca ancora. Resta l’accordo con Rowena: parlerà lui del viaggio al prossimo mercante.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T19:07:34.585144Z"
+    },
+    {
+      "id": "f99168d532ee89e4aeb1fbc767cb4ce5162e5fb37f09669b63c527d4f8152723",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è alla Locanda del Gallo. La piccola ferita al braccio è pulita e dà meno fastidio; la benda tiene senza tirare. Il letto alla locanda è già pagato.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T19:07:34.585144Z"
+    },
+    {
+      "id": "c04bd63e421815743ecb7746fea4f2d1e1cf1eb9c4e9dcef03b7c0297a237f93",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen si è avviata verso l’erboristeria con la bisaccia e il mazzo del Viandante. Ha ancora da finire il giro delle case; a Hadrik ha già lasciato unguento e benda di scorta. Ha incassato un rame per la fasciatura e ne tiene un altro nella tela per chi non può pagare. I semi di camomilla, valeriana e malva sono all’asciutto nel cassetto. Conosce il vero nome del Viandante e lo aspetta al pozzo dopo pranzo per salire insieme al mulino.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "baaeb976bfde408fb03cfcdd51343481",
+        "message_number": 35,
+        "quote": "Il mazzo torna nelle mani di Elowen"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T19:26:33.993469Z"
+    },
+    {
+      "id": "853e5a97ca2277ae8d0272d04c904f4106c5d1ffa4639ebbee6bc54b9898f3fd",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al pozzo di Pietralta. La piccola ferita al braccio è pulita e dà meno fastidio; la benda tiene senza tirare. Il letto al Gallo è già pagato. Ha confidato a Elowen il suo vero nome, Lasher, e si è accordato con lei per ritrovarsi al pozzo dopo pranzo. Conta di restare fino a dopo la festa, dove Elowen gli ha promesso un ballo.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "baaeb976bfde408fb03cfcdd51343481",
+        "message_number": 67,
+        "quote": "Il nome Lasher si sente nitido tra loro, sopra il lieve gocciolio degli steli nel secchio"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T19:26:33.993469Z"
+    },
+    {
+      "id": "4023abde4c33b499df7b7854a6e1466ef74699081ca6910f618c7e0f1a3d8d23",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al vecchio mulino con Elowen, dopo aver pranzato al Gallo. La piccola ferita al braccio è pulita e dà meno fastidio; la benda tiene senza tirare. Il letto al Gallo è già pagato. Ha confidato a Elowen il suo vero nome, Lasher. Deve ancora cercare il gatto e conta di restare fino a dopo la festa, dove Elowen gli ha promesso un ballo.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T19:51:37.310128Z"
+    },
+    {
+      "id": "d29ab13ee0990b4b398c995284cdad356702a73685659834f97c839976953ce0",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è al vecchio mulino con il Viandante e ha con sé la bisaccia. Ha lasciato il mazzo in una brocca all’erboristeria, dove i semi di camomilla, valeriana e malva sono all’asciutto nel cassetto. Le resta da finire il giro delle case; a Hadrik ha già lasciato unguento e benda di scorta. Ha incassato un rame per la fasciatura e ne tiene un altro nella tela per chi non può pagare. Conosce il vero nome del Viandante; deve ancora cercare le erbe e gli ha promesso un ballo alla festa.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T19:51:37.310128Z"
+    },
+    {
+      "id": "8d44dcd696d522f6e7be6cf0131aed458f3d2c5c571a419ce7f7c9da556354ab",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è fuori dal mulino con il Viandante, con cui ha scambiato i primi baci. Conosce il suo vero nome e gli ha promesso un ballo alla festa; hanno concordato di pranzare al mulino domani a mezzogiorno. Ha nella bisaccia foglie di piantaggine; conosce i segni distintivi del gatto e del panno. All’erboristeria ha il mazzo in una brocca e i semi di camomilla, valeriana e malva all’asciutto nel cassetto. Le resta da finire il giro delle case; a Hadrik ha lasciato unguento e benda di scorta. Ha incassato un rame per la fasciatura e ne tiene un altro nella tela per chi non può pagare.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 73,
+        "quote": "Le dita di Elowen sfiorano la guancia del Viandante. Stavolta è Elowen a raggiungere le sue labbra, e il Viandante ricambia"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-14T20:06:33.400177Z"
+    },
+    {
+      "id": "9ce88870963c5018857506441298e17c24f2c92b264e1c4848da158c34412e89",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è fuori dal mulino con Elowen, con cui ha scambiato i primi baci. Le ha confidato il suo vero nome, Lasher, e pranzerà con lei al mulino domani a mezzogiorno. Ha nutrito il gatto, lasciandolo al mulino, e ha esaminato il panno rammendato. La ferita al braccio è pulita e dà meno fastidio; la benda tiene senza tirare. Ha pranzato al Gallo, dove il letto è già pagato. Conta di restare fino a dopo la festa, dove Elowen gli ha promesso un ballo.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 73,
+        "quote": "Stavolta è Elowen a raggiungere le sue labbra, e il Viandante ricambia"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-14T20:06:33.400177Z"
+    },
+    {
+      "id": "9dcac5801479d48bf76b256ebd057138b4651bb0aa12f7715eebcba60604c3a9",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è fuori dal vecchio mulino, accanto alle rosette, mano nella mano con il Viandante. Ha la bisaccia con le foglie di piantaggine raccolte. All’erboristeria ha lasciato il mazzo in una brocca e i semi di camomilla, valeriana e malva all’asciutto nel cassetto. Le resta da finire il giro delle case; a Hadrik ha lasciato unguento e benda di scorta. Ha incassato un rame per la fasciatura e ne tiene un altro nella tela per chi non può pagare. Conosce il vero nome del Viandante e gli ha promesso un ballo alla festa.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 79,
+        "quote": "Sono già fuori, accanto alle rosette: il suo cenno indica la discesa verso il borgo. La bisaccia è ancora sulla spalla di Elowen, con la fibbia ben chiusa"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:06:44.088771Z"
+    },
+    {
+      "id": "cb004755d6b64cd12e735d2fc524de382c3d9918a305130ed0e1d156d04419cf",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è fuori dal vecchio mulino, accanto alle rosette, mano nella mano con Elowen. La piccola ferita al braccio è pulita e dà meno fastidio; la benda tiene senza tirare. Ha pranzato al Gallo, dove il letto è già pagato. Ha confidato a Elowen il suo vero nome, Lasher. Il gatto non è stato recuperato. Conta di restare fino a dopo la festa, dove Elowen gli ha promesso un ballo.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "221b4be949354c6bbdbd9ff93d28a521",
+        "message_number": 79,
+        "quote": "Il bacio si scioglie; la mano di Elowen resta sul braccio del Viandante finché lui non la prende nella sua. Sono già fuori, accanto alle rosette"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:06:44.088771Z"
+    },
+    {
+      "id": "536e9130b3722f3fbd0f257a751ad175470c2d6f1152d74d19ec0d0c242666da",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è alla Locanda del Gallo, dove ha pranzato e ha il letto già pagato per la notte. La piccola ferita al braccio è pulita e dà meno fastidio; la benda tiene senza tirare. Ha confidato a Elowen il suo vero nome, Lasher. Il gatto non è stato recuperato. Domani a mezzogiorno porterà il pranzo al vecchio mulino per mangiare con Elowen. Conta di restare fino a dopo la festa, dove lei gli ha promesso un ballo.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T20:17:41.129038Z"
+    },
+    {
+      "id": "5883750fc95a5082b39f5ac2b02302892b26974fc32ec59c681a043fa0b53059",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è all’erboristeria. Ha finito il giro delle case; a Hadrik ha lasciato l’unguento e una benda di scorta. Ha ripreso la bisaccia e le foglie di piantaggine sono stese ad asciugare. Il mazzo è nella brocca e i semi di camomilla, valeriana e malva sono all’asciutto nel cassetto. Ha incassato un rame per la fasciatura e ne tiene un altro nella tela per chi non può pagare. Conosce il vero nome del Viandante, gli ha promesso un ballo alla festa e lo rivedrà al mulino domani a mezzogiorno per pranzo.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T20:17:41.129038Z"
+    },
+    {
+      "id": "7582b28d991e5bd84bdee49fe8fb8c047352ff900c2d9e0f023145280b0a19e8",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al pozzo, guardingo verso Morwen. Ha il letto pagato al Gallo e la ferita al braccio è pulita, meno fastidiosa e ben fasciata. Anche Morwen e Vargan conoscono il nome Lasher. Ha in borsa l’argento di Vargan per sondare Brom domattina e riferire a Morwen la sera. Il gatto non è stato recuperato. Domani porterà il pranzo al vecchio mulino per mangiare con Elowen a mezzogiorno; conta di restare fino a dopo la festa, dove lei gli ha promesso un ballo.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+        "message_number": 47,
+        "quote": "L’argento è nella borsa di Lasher. Il tavolo più lontano dalla porta del Gallo si intravede dalla piazza, oltre la soglia illuminata. Lo scambio a mezza voce sul registro resta fra Morwen e Vargan.*\n\n*Lasher raggiunge il pozzo al centro della piazza senza che nessuno gli sbarri il passo"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:29:58.317562Z"
+    },
+    {
+      "id": "c897481a405cfc677cc5e3b460a5863af5d2dd50168d37772ad1636d74904153",
+      "kind": "character",
+      "subject": "Morwen",
+      "text": "Morwen è all’imbocco della via della cappella con Vargan, suo socio. Porta guanti di pelle e un pugnale sottile nel fodero. Conosce il nome Lasher e attende il suo resoconto su Brom al Gallo l’indomani sera. Ha concordato con Vargan di esaminare insieme il registro dei debiti.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+        "message_number": 47,
+        "quote": "distingue ancora Morwen all’imbocco della via della cappella, il pugnale nel fodero"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:29:58.317562Z"
+    },
+    {
+      "id": "c671b432050138f8d42c99678f1b416326cb6e03a989330afa3ba34a908653cb",
+      "kind": "character",
+      "subject": "Vargan",
+      "text": "Vargan è all’imbocco della via della cappella con la socia Morwen. Commercia in grano, compra campi e ha già acquistato debiti. Porta un anello d’argento. Conosce il nome Lasher e gli ha dato un argento per sondare Brom. Esaminerà il registro insieme a Morwen.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "c55686f1486e4d0a9576ccaed0cbedb8",
+        "message_number": 7,
+        "quote": "All’imbocco della via della cappella, dove il vicolo sbocca in piazza, Morwen e Vargan compaiono fianco a fianco"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:29:58.317562Z"
+    },
+    {
+      "id": "3f4d7ac44b01bd159b880cfa52a9ba60f56ca0ae3e39861bd712d9496f4c7de3",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è davanti al forno del borgo. Ha il letto pagato al Gallo fino alla festa della cappella e la ferita al braccio è pulita, ben fasciata e meno fastidiosa. Rowena e Tobren conoscono il nome Lasher, come Elowen, Morwen e Vargan. Ha ancora l’argento di Vargan in borsa e ha ottenuto da Brom le due risposte da riferire a Morwen stasera al Gallo. Deve portare il pranzo al vecchio mulino per mangiare con Elowen a mezzogiorno. Il gatto non è stato recuperato; Elowen gli ha promesso un ballo alla festa.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T20:37:17.920325Z"
+    },
+    {
+      "id": "45939df7a215f1c0155c74d812e7897cc062d183b8c158cbc0b20c368233eb22",
+      "kind": "character",
+      "subject": "Vargan",
+      "text": "Vargan è a casa nel borgo, con l’anello d’argento e il registro in cui ha segnato il debitore a cui intende fare la proposta, non ancora presentata. Ha già dato a Lasher un argento per sondare Brom e ha promesso altri tre argenti se il resoconto risponde a entrambe le domande. Morwen aspetta Lasher al Gallo in serata.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T20:37:17.920325Z"
+    },
+    {
+      "id": "8ac6e223044e07334ab3c8cd4c97a208acdf5f423c647725ed697f14c156d7ee",
+      "kind": "character",
+      "subject": "Brom",
+      "text": "Brom è alla fucina e sta forgiando il ferro per il mulo di Hadrik. Conosce il Viandante come Lasher. Ha visto un lume al vecchio mulino e ha saputo dal Viandante che vi sono orme; non sa chi abbia acceso il lume né se qualcuno abiti lì.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "43788bc9023e43c59e907eecb63642cd",
+        "message_number": 13,
+        "quote": "A quella distanza, Brom sente distintamente il nome e l’offerta, sopra il crepitio della brace"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:48:40.542398Z"
+    },
+    {
+      "id": "9769db08cf2f179b8a355ccc4f15a85fc6e6c395aef15a712b3a8eaa86d5d015",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante ha appena lasciato la fucina. Il braccio è pulito, ben fasciato e meno fastidioso. Ha il letto pagato al Gallo fino alla festa e conserva l’argento di Vargan. Deve riferire a Morwen al Gallo le risposte di Brom, che ora lo conosce come Lasher, come Rowena, Tobren, Elowen e Vargan. Sa del lume visto da Brom al vecchio mulino. Il gatto non è stato recuperato. Deve portare il pranzo al mulino per l’incontro con Elowen a mezzogiorno; lei gli ha promesso un ballo alla festa.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "43788bc9023e43c59e907eecb63642cd",
+        "message_number": 13,
+        "quote": "Lasher supera il mucchio degli attrezzi senza smuoverlo e si ferma dove il calore della forgia si fa sentire sul viso"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T20:48:40.542398Z"
+    },
+    {
+      "id": "376238b3d881a29ad2ce20e26d336cc9ed9eb5a3091ff46b08983240cb3fa0de",
+      "kind": "character",
+      "subject": "Brom",
+      "text": "Brom è alla fucina. Il ferro per il mulo di Hadrik è pronto da montare; restano da riparare le lance della milizia prima della fiera. Conosce il Viandante come Lasher e intende esaminare le orme al vecchio mulino. Ha visto un lume acceso lassù, ma non sa chi l’abbia acceso né se qualcuno abiti al mulino.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T20:53:33.486299Z"
+    },
+    {
+      "id": "73e6eee903d9a7bfe836e95e820f382bf6ad94b936098e8dfde2022128ee64ba",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al vecchio mulino con Elowen, fuori dal magazzino, con il pranzo comprato in piazza. La ferita al braccio è pulita, ben fasciata e meno fastidiosa. Ha il letto pagato al Gallo fino alla festa e conserva l’argento di Vargan. Deve riferire a Morwen le risposte di Brom al Gallo in serata. Sa del lume visto da Brom e ha lasciato intatte le orme. Il gatto non è stato recuperato. Brom, Rowena, Tobren, Elowen, Morwen e Vargan lo conoscono come Lasher; Elowen gli ha promesso un ballo alla festa.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T20:53:33.486299Z"
+    },
+    {
+      "id": "074f4d07c53a03807d90b1ed5991b5a2196e13f25989b1e009e33b28facc746f",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è al muretto del mulino con il Viandante, di cui conosce il vero nome. Ha tre foglie fresche di piantaggine nella bisaccia. Lo aspetta da lei dopo la chiusura per passare la notte insieme, senza promesse per l’indomani; resta il ballo alla festa. Sa dell’incarico di Vargan su Brom e non dà per fondati i sospetti su Morwen. In bottega ha le foglie di ieri ad asciugare, il mazzo nella brocca e i semi di camomilla, valeriana e malva all’asciutto. Ha incassato un rame per la fasciatura e ne tiene un altro nella tela per chi non può pagare. Ha finito il giro delle case e lasciato a Hadrik unguento e benda di scorta.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 47,
+        "quote": "La bisaccia torna sulla spalla di Elowen. Accanto al muretto, le parole di Lasher si sentono distinte anche sopra il cigolio della porta"
+      },
+      "origin": "model",
+      "status": "dismissed",
+      "created_at": "2026-12-14T21:16:30.611709Z"
+    },
+    {
+      "id": "be1bdf1b1ccbfec7c22d914b078542c66019847adff23fe4aaeb3078053e72b7",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al muretto del mulino con Elowen. La ferita al braccio è pulita, ben fasciata e meno fastidiosa. Ha un coltellaccio da caccia, l’argento di Vargan e il letto pagato al Gallo fino alla festa. Deve riferire a Morwen le risposte di Brom al Gallo in serata; poi è atteso da Elowen per la notte. Le ha confidato l’incarico e i sospetti su Morwen. Sa del lume visto da Brom; le orme sono intatte e il gatto non è stato recuperato. Brom, Rowena, Tobren, Elowen, Morwen e Vargan lo conoscono come Lasher. Elowen gli ha promesso un ballo alla festa.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 47,
+        "quote": "Accanto al muretto, le parole di Lasher si sentono distinte anche sopra il cigolio della porta"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:16:30.611709Z"
+    },
+    {
+      "id": "2f7838ad6b43eb082a9b4920175631223d572fad44747472aaa51b41179587d6",
+      "kind": "character",
+      "subject": "Tigrato",
+      "text": "Il tigrato è sulla soglia del magazzino del mulino, con il panno coi punti azzurri sotto le zampe. Ha mangiato la carne offertagli dal Viandante e non è stato portato via.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 47,
+        "quote": "L’angolo del panno coi punti azzurri scivola oltre lo stipite: il tigrato se lo tira sotto le zampe, sulla soglia"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:16:30.611709Z"
+    },
+    {
+      "id": "32fd82d7a9725528d3241ac468aac949a533c784912754e5343325a96972bdfe",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è al vecchio mulino col Viandante. Ha raccolto quattro foglie di piantaggine nella bisaccia. Ha lasciato a Hadrik unguento e benda di scorta; ha incassato un rame e ne tiene un altro per chi non può pagare. In bottega ha altra piantaggine ad asciugare, il mazzo nella brocca e i semi di camomilla, valeriana e malva all’asciutto nel cassetto. Conosce il suo compagno come Lasher, gli ha promesso un ballo alla festa e si è accordata con lui per passare la notte da lei dopo la chiusura.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "5cd75d504d1247e0b9f13ea3f4eb99aa",
+        "message_number": 69,
+        "quote": "Sotto il ciuffo d’erba, la foglia di piantaggine si stacca netta e cade accanto alle altre tre nella bisaccia che Lasher regge aperta"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:16:39.758094Z"
+    },
+    {
+      "id": "9d598121e81b14a3a10b28e72a807abadcf11f89a8fdc5a78fdb40ec062a7fbc",
+      "kind": "character",
+      "subject": "Morwen",
+      "text": "Morwen è alla Locanda del Gallo, con i guanti di pelle e il pugnale sottile nel fodero. È socia di Vargan e ha esaminato con lui il registro dei debiti. Ha ricevuto dal Viandante, che conosce come Lasher, un resoconto su Brom privo di nomi e di riscontri sul pane già pagato.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+        "message_number": 7,
+        "quote": "Il tavolo più lontano dalla porta è libero, e da lì Morwen può parlare piano senza che la sua voce arrivi agli altri tavoli"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:25:51.252151Z"
+    },
+    {
+      "id": "dcf0e46d0089547f5145c02f49f6dc80fca0868cc657c2a3748f49953b5ba119",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è al Gallo, dove ha riferito a Morwen quanto appreso da Brom, senza fare nomi. Ha il braccio ben fasciato e meno dolorante, il coltellaccio, l’argento di Vargan e il letto pagato fino alla festa. Ha confidato a Elowen l’incarico e i sospetti su Morwen; da lei è atteso per la notte dopo la chiusura e ha un ballo promesso alla festa. Sa del lume visto da Brom; le orme al mulino sono rimaste intatte e il tigrato non è stato recuperato. Brom, Rowena, Tobren, Elowen, Morwen e Vargan lo conoscono come Lasher.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "9cbd7f215ede4159b613bc1b1fd9793a",
+        "message_number": 7,
+        "quote": "Il resoconto porta una promessa attribuita a Brom, ma nessun nome da cercare davanti al forno, né un conto del pane già pagato"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:25:51.252151Z"
+    },
+    {
+      "id": "da756683994195ef8005e45d715ae734b3eacf986565b1e8e0debf88968d11ad",
+      "kind": "character",
+      "subject": "Morwen",
+      "text": "Morwen è nel borgo, fuori dalla casa di Vargan, con i guanti di pelle e il pugnale sottile nel fodero. È socia di Vargan e ha esaminato con lui il registro dei debiti. Ha trasmesso il resoconto di Lasher su Brom, privo di nomi e di riscontri sul pane già pagato; Vargan ha chiuso l’incarico senza versare il premio. Resta incaricata di custodire il grano al mulino e di intimidire i contadini.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T21:29:32.968340Z"
+    },
+    {
+      "id": "f4456b56d1ae680d36ae40405e5f89252675f1d53132cfc24bd294b11f32dbe6",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è a letto col Viandante, che conosce come Lasher, nell’abitazione sopra l’erboristeria. Gli ha promesso un ballo alla festa. Ha quattro foglie di piantaggine e una benda pulita nella bisaccia. Ha lasciato a Hadrik unguento e benda di scorta, ha incassato un rame e ne tiene un altro per chi non può pagare. In bottega restano la piantaggine ad asciugare, il mazzo nella brocca e i semi di camomilla, valeriana e malva all’asciutto nel cassetto.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "4326f45cdadf4d84b3138c47e1e03498",
+        "message_number": 95,
+        "quote": "Il materasso cede quando Lasher si accosta a Elowen. Le loro mani si ritrovano sotto il lenzuolo, e il resto della notte rimane loro"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:50:58.316902Z"
+    },
+    {
+      "id": "2ae500a2a0a04a7097ab96c71adda67ec449bde3eb6edd3f7da8a67c5b952d3e",
+      "kind": "character",
+      "subject": "Viandante",
+      "text": "Il Viandante è a letto con Elowen sopra l’erboristeria, con gli stivali ai piedi della scala. Ha il braccio ben fasciato e meno dolorante, il coltellaccio, l’argento di Vargan e un letto pagato al Gallo fino alla festa. Ha riferito a Morwen quanto appreso da Brom senza fare nomi e ha confidato a Elowen l’incarico e i sospetti su Morwen. Ha un ballo promesso con Elowen. Sa del lume visto da Brom; le orme al mulino sono intatte e il tigrato non è stato recuperato. Brom, Rowena, Tobren, Elowen, Morwen e Vargan lo conoscono come Lasher.",
+      "proposed_text": null,
+      "evidence": {
+        "session": "4326f45cdadf4d84b3138c47e1e03498",
+        "message_number": 95,
+        "quote": "Il materasso cede quando Lasher si accosta a Elowen. Le loro mani si ritrovano sotto il lenzuolo, e il resto della notte rimane loro"
+      },
+      "origin": "model",
+      "status": "approved",
+      "created_at": "2026-12-14T21:50:58.316902Z"
+    },
+    {
+      "id": "eb189840bb855cb44497584eaddacbb0dd7522811341099bf9db73e17d3140d1",
+      "kind": "character",
+      "subject": "Morwen",
+      "text": "Morwen è rientrata a casa nel borgo con i guanti di pelle e il pugnale sottile nel fodero. Ha controllato le scorte al mulino. Resta socia di Vargan e incaricata di custodire il grano e intimidire i contadini. Ha esaminato con Vargan il registro dei debiti e gli ha riferito quanto appreso da Lasher; l’incarico si è chiuso senza il premio.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T22:02:48.261618Z"
+    },
+    {
+      "id": "30e7f9502504e603f00dba01c003f51d8d44fb20ec679a96895dc00832f97bd1",
+      "kind": "character",
+      "subject": "Elowen",
+      "text": "Elowen è all’erboristeria. Sul davanzale riparato c’è il vaso di malva appena seminata; i semi avanzati, quelli di camomilla e quelli di valeriana sono all’asciutto nel cassetto. Ha quattro foglie di piantaggine e una benda pulita nella bisaccia. Ha lasciato a Hadrik unguento e benda di scorta, ha incassato un rame e ne tiene un altro per chi non può pagare. In bottega restano la piantaggine ad asciugare e il mazzo nella brocca. Ha promesso un ballo a Lasher alla festa.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T22:02:48.261618Z"
+    },
+    {
+      "id": "3fa4c5b3b97c80313469d03f54bc7c380c73fd73a21b93aaabac92ad588245c1",
+      "kind": "character",
+      "subject": "Brom",
+      "text": "Brom è alla fucina. Ha ferrato il mulo di Hadrik; restano da riparare le lance della milizia prima della fiera. Conosce il Viandante come Lasher e intende esaminare le orme al vecchio mulino. Ha visto un lume acceso lassù, ma non sa chi l’abbia acceso né se qualcuno abiti al mulino.",
+      "proposed_text": null,
+      "evidence": null,
+      "origin": "offscreen",
+      "status": "approved",
+      "created_at": "2026-12-14T22:02:48.261618Z"
+    }
+  ]
+}
