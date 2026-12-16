@@ -26,6 +26,8 @@ Usage: ./rpg <command>
   bench [args]   runs the Memory model benchmark, for example ./rpg bench --runs 3 --show
   longcampaign [args]
                   builds a synthetic long campaign and measures it, for example ./rpg longcampaign --scenes 200
+  usage [--since DATE]
+                  shows the ChatGPT calls and tokens the app used, by day (UTC)
   training-export [--model M] [--since DATE]
                   turns the memory training data into examples in .local/training/export/
 
@@ -130,6 +132,7 @@ case "${1:-}" in
   lint) shift; setup; exec "$PYTHON" -m ruff check backend rpg_update.py rpg_windows.py "$@" ;;
   longcampaign) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m bench.long_campaign "$@" ;;
   bench) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m bench.run "$@" ;;
+  usage) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m app.llm.usage_report "$@" ;;
   training-export) shift; setup; exec env PYTHONPATH=backend "$PYTHON" -m app.training.export "$@" ;;
   *) usage; [[ -z ${1:-} ]] || exit 1 ;;
 esac

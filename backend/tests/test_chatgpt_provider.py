@@ -180,3 +180,20 @@ def test_every_chatgpt_call_is_counted_in_the_usage_log(monkeypatch, tmp_path):
     assert (refused["status"], refused["structured"], "input_tokens" in refused) == (
         "error.chatgpt.usage_limit", False, False,
     )
+
+
+def test_the_usage_report_adds_up_each_day(tmp_path):
+    from app.llm.usage_report import daily_usage, report
+
+    log = tmp_path / "usage.jsonl"
+    log.write_text("\n".join(json.dumps(record) for record in [
+        {"time": "2026-12-15T10:00:00+00:00", "status": "completed", "input_tokens": 100, "output_tokens": 10},
+        {"time": "2026-12-15T11:00:00+00:00", "status": "error.chatgpt.usage_limit"},
+        {"time": "2026-12-16T09:00:00+00:00", "status": "completed", "input_tokens": 5, "reasoning_tokens": 3},
+    ]) + "\nnot json\n", encoding="utf-8")
+
+    days = daily_usage(log)
+    assert (days["2026-12-15"]["calls"], days["2026-12-15"]["failed"], days["2026-12-15"]["input_tokens"]) == (2, 1, 100)
+    assert set(daily_usage(log, "2026-12-16")) == {"2026-12-16"}
+    assert report(days).splitlines()[-1].split() == ["total", "3", "1", "105", "0", "10", "3"]
+    assert report(daily_usage(tmp_path / "missing.jsonl")) == "No ChatGPT calls recorded."
