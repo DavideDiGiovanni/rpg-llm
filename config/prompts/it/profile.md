@@ -13,7 +13,9 @@ qualcuno o chiudere un incarico, va in goals o commitments e non si ripete in mo
   domanda di giorni fa a cui non è seguito nulla non aspetta più risposta.
 - goals: ciò che sta cercando di ottenere adesso, da uno a tre, i più urgenti per primi. Togli un obiettivo raggiunto
   o abbandonato; aggiungine uno quando i ricordi mostrano che il personaggio se lo è dato o che una situazione lo
-  richiede. Non ripetere l'ambizione della scheda.
+  richiede. Non ripetere l'ambizione della scheda. Se per un obiettivo hai già fatto la tua parte (hai chiesto, proposto,
+  offerto) e ora dipende da qualcun altro, riscrivilo come attesa, con chi e che cosa, come «Aspetto i nomi che il
+  Viandante mi ha promesso», invece di lasciarlo com'era: altrimenti lo ripeteresti. Togli l'attesa quando finisce.
 - commitments: promesse, incarichi e appuntamenti ancora da mantenere, con chi e per quando. Scrivi il quando come la
   data della storia, nella forma di today, non «domani» o «fra tre giorni», che col tempo diventano falsi. Togli un
   impegno mantenuto, mancato o la cui data è passata rispetto a today.

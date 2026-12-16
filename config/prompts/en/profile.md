@@ -13,7 +13,9 @@ dancing with someone or closing a job, goes in goals or commitments and is not r
   a question of days ago that nothing followed no longer waits for an answer.
 - goals: what the character is trying to achieve now, one to three, the most urgent first. Remove a goal reached or
   given up; add one when the memories show the character set it or a situation calls for it. Do not repeat the
-  ambition of the card.
+  ambition of the card. If for a goal you have already done your part (you asked, proposed, offered) and it now
+  depends on someone else, rewrite it as a wait, with whom and for what, such as "I am waiting for the names the
+  Wanderer promised me", instead of leaving it as it was: otherwise you would repeat it. Remove the wait when it ends.
 - commitments: promises, tasks and appointments still to keep, with whom and for when. Write the when as the story
   date, in the form of today, not "tomorrow" or "in three days", which become false with time. Remove a commitment
   kept, missed or whose date is past compared with today.
