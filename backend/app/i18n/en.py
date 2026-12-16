@@ -1110,4 +1110,6 @@ MESSAGES = {
     "tip.end_profile": "Updates how each character is now and proposes what they think of the people they know. You approve the proposals.",
     "tip.offscreen_again": "Asks the model again what the characters do while the time passes.",
     "tip.update_scene": "Reads the new turns of the scene and proposes memories and changes to the world.",
+    "campaign.characters_may_leave": "Characters may leave the scene on their own",
+    "campaign.characters_may_leave_note": "When it is off, the characters never leave by their own choice, however uncomfortable the moment: they stay and answer. You can still send them away with the exit commands of a scene.",
 }

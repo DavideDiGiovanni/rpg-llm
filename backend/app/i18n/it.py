@@ -1108,4 +1108,6 @@ MESSAGES = {
     "tip.end_profile": "Aggiorna com'è adesso ogni personaggio e propone cosa pensa delle persone che conosce. Le proposte le approvi tu.",
     "tip.offscreen_again": "Chiede di nuovo al modello cosa fanno i personaggi mentre passa il tempo.",
     "tip.update_scene": "Legge i nuovi turni della scena e propone ricordi e modifiche al mondo.",
+    "campaign.characters_may_leave": "I personaggi possono uscire di scena da soli",
+    "campaign.characters_may_leave_note": "Se è spento, i personaggi non se ne vanno mai di loro iniziativa, per quanto il momento sia scomodo: restano e rispondono. Puoi comunque farli uscire con i comandi di uscita di una scena.",
 }

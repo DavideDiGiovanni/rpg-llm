@@ -62,6 +62,7 @@ class CampaignChange(BaseModel):
 
     name: CampaignName
     direction: CampaignDirection
+    characters_may_leave: bool | None = None
 
 
 CardText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
@@ -122,6 +123,8 @@ class Campaign(CampaignRequest):
     weather_seed: Slug | None = None
     # Whether the model proposes what the NPCs do off screen when story time passes.
     offscreen: bool = True
+    # Whether an NPC may leave a scene on its own, with the [ESCO] marker; the player's own commands still can.
+    characters_may_leave: bool = True
     origin: CampaignOrigin | None = None
     # Whom the player plays, kept for the next scenes until changed; None to play nobody.
     played: PlayedSeat | None = None

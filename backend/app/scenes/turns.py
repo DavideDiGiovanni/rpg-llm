@@ -69,8 +69,10 @@ def character_system(project: Project, session: Session, settings: Settings) -> 
         f"## {name}\n{look}" for name, slug in zip(names, people, strict=True)
         if (look := project.appearance(session, slug))
     ]
+    leave = text("turns.leave") if project.campaign(session.campaign).characters_may_leave else ""
+    rules = prompt_rules("character_turn", settings.language, length=text(f"length.character.{settings.verbosity}"), leave=leave)
     sections = [
-        prompt_rules("character_turn", settings.language, length=text(f"length.character.{settings.verbosity}")),
+        re.sub(r"\n{3,}", "\n\n", rules),
         *project.setting_sections(session, settings.language),
         presence,
     ]

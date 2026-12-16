@@ -275,6 +275,8 @@ def campaigns_router(
             project.check_campaign_name(campaign.world, change.name, campaign.id)
             campaign.name = change.name
             campaign.direction = change.direction
+            if change.characters_may_leave is not None:
+                campaign.characters_may_leave = change.characters_may_leave
             project.save_campaign(campaign)
             return campaign
 

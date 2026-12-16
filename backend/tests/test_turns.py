@@ -144,6 +144,21 @@ def test_a_character_who_leaves_on_their_own_turn_leaves_the_scene(project, turn
     assert "[ESCO]" in players.requests[0][0]["content"]
 
 
+def test_a_campaign_can_forbid_characters_to_leave_on_their_own(project, turns_scene, berto):
+    campaign = project.campaign(turns_scene.campaign)
+    campaign.characters_may_leave = False
+    project.save_campaign(campaign)
+    players = Players("[ESCO] «Torno in caserma.» Mi avvio verso la porta.")
+    play = routes(project, players)["/api/sessions/{session_id}/turns/play"]
+    count = len(turns_scene.messages)
+
+    updated = Session.model_validate(drain(play(turns_scene.id, TurnPlay(expected_message_count=count)))[-1]["session"])
+
+    assert "[ESCO]" not in players.requests[0][0]["content"]
+    assert updated.messages[-1].content == "«Torno in caserma.» Mi avvio verso la porta."
+    assert updated.character_exits == {} and "lia" in updated.turn_order
+
+
 def test_an_npc_turn_sees_only_its_own_card_and_can_pass(project, turns_scene, berto):
     players = Players("[PASSA] *Lia resta in silenzio.*")
     play = routes(project, players)["/api/sessions/{session_id}/turns/play"]

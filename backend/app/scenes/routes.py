@@ -524,10 +524,12 @@ def scenes_router(
         leaving = author is not None and session.character_exits.get(author) == len(session.messages)
         entering = author is not None and session.character_starts.get(author) == len(session.messages) - 1
 
+        may_leave = project.campaign(session.campaign).characters_may_leave
+
         def finish(scene: Session, text: str) -> None:
             text, marker = split_marker(text) if author else (text, None)
             add_variant(scene.messages[-1], text, request.direction or "", marker == "pass" and not (leaving or entering))
-            if marker == "leave" and not (leaving or entering):
+            if marker == "leave" and may_leave and not (leaving or entering):
                 scene.remove_character(author, len(scene.messages))
 
         return narrate(
@@ -599,6 +601,8 @@ def scenes_router(
             # The newcomers play right after the narrator's turn that brings them in.
             session.add_character(character, len(session.messages) + 1, after_current=True)
 
+        may_leave = project.campaign(session.campaign).characters_may_leave
+
         def finish(scene: Session, text: str) -> None:
             if scene.messages:
                 scene.messages[-1].drop_variants()
@@ -609,7 +613,7 @@ def scenes_router(
                 reply.variants, reply.variant_directions = [text], [request.direction]
             scene.messages.append(reply)
             scene.next_turn(after=seat)
-            if marker == "leave":
+            if marker == "leave" and may_leave:
                 # The character left on their own: the reply is the last message they live in the scene.
                 scene.remove_character(author, len(scene.messages))
 
