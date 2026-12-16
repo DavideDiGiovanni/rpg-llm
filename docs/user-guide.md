@@ -31,6 +31,8 @@ On the first run the script creates the Python environment in `.local/venv`, ins
 | `./rpg test` | runs the tests |
 | `./rpg usage` | shows, by day (UTC), the ChatGPT calls and tokens the app used, read from `.local/logs/chatgpt-usage.jsonl` |
 | `./rpg lint` | checks the Python code with ruff |
+| `./rpg bench` | runs the Memory model benchmark, see [Tests](#tests) |
+| `./rpg longcampaign` | builds a synthetic long campaign and measures it, see [Tests](#tests) |
 
 By default the server listens on `127.0.0.1:8000`. Set `PORT` to use another port. To make the server reachable from other devices on your LAN, run `PORT=8010 ./rpg start --lan` and open `http://<server-LAN-IP>:8010` on those devices. If the server is already running, use `PORT=8010 ./rpg restart --lan`. Use `./rpg stop --lan` to stop a server listening on the LAN. Plain `./rpg stop` stops either mode, and plain `./rpg restart` starts it on localhost.
 
@@ -94,10 +96,6 @@ The ⚙ button in the chat header opens **Options**, with three tabs: **General*
 
 **Collect Memory model training data**, in the **General** tab, is off by default and is saved as `memory_data_collection` in `config/settings.json`. Turn it on only if you want to help train a small Memory model: your scenes and your review decisions are then saved in `.local/training/` in the project folder, on your PC only. With the option off, nothing is saved there and memories work as described in [Portraits and memories](#portraits-and-memories).
 
-### Help tooltips
-
-The less obvious fields of **Options**, such as **Preset** and the generation parameters, have a **?** mark beside their name: hover over it or focus it to read what the field does. **Show help tooltips**, in the **General** tab, is on by default and is saved as `help_tooltips` in `config/settings.json`; turn it off to hide the marks.
-
 With the option on, only the analysis of NPC memories changes, whether it runs from **Update**, **End scene** or compaction:
 
 - proposals that the automatic checks would discard for their wording, such as a memory in the second person or one that copies the narration, reach **Pending proposals** with a note naming the check. Proposals whose quote does not match the transcript are still discarded;
@@ -117,6 +115,10 @@ When you review with the option on:
 - edit it when the fact is right and the wording is wrong: the dataset keeps both texts, and your version is the best example;
 - dismiss it, with a reason when one fits, when the fact is wrong, the NPC was not there, it repeats a memory, or it is too minor to matter;
 - judge flagged proposals like the others: the note says what a check found, and your decision tells whether the check was right.
+
+### Help tooltips
+
+The less obvious fields of **Options**, such as **Preset** and the generation parameters, have a **?** mark beside their name: hover over it or focus it to read what the field does. **Show help tooltips**, in the **General** tab, is on by default and is saved as `help_tooltips` in `config/settings.json`; turn it off to hide the marks.
 
 ### Game
 
@@ -147,6 +149,11 @@ The tests need no Ollama: they use a fake provider and a temporary copy of the s
 Arguments are passed to pytest, for example `./rpg test backend/tests/test_world.py` or `./rpg test -k ritratti`.
 
 `./rpg lint` checks the Python code with ruff; `./rpg lint --fix` also applies the automatic fixes, including the import order.
+
+Two other checks are not part of `./rpg test`:
+
+- `./rpg bench [--task recall|unify|profile] [--model OLLAMA_TAG] [--runs N] [--show] [--no-judge]` replays the Memory model's tasks on the closed scenes of the Pietralta fixture in `backend/bench/` and grades them with the Memory model of your settings (or `--model`). A ChatGPT judge reads what each character lived, so the grades need a ChatGPT connection; `--no-judge` skips it. Nothing is saved: it works on a temporary copy.
+- `./rpg longcampaign [--scenes N] [--npcs N]` writes a campaign of invented scenes, memories and portraits into a temporary project, with no model, and prints how long the scene list, **Pass time**, the galleries, **End scene**, the saves and the export take and how large the context and the archives get. With 200 scenes and 40 characters everything grows linearly and stays well under a second.
 
 ## Portraits and memories
 
@@ -209,7 +216,7 @@ Open ⚙ **Options → Models** to choose a provider and a model separately for 
 
 Open the game on the server computer at `http://127.0.0.1:8000` or your configured port. Select **ChatGPT**, choose **Continue with ChatGPT**, and authorize the game to use your plan. Then choose a model from your account's catalog and a reasoning level if the model provides one. Save and play a turn. You can start with ChatGPT for Game and Ollama for Memory, then try ChatGPT for Memory with **Update memories**.
 
-Requests send the relevant campaign context to OpenAI and use the connected account's plan. When Game uses ChatGPT, its narration context budget defaults to 65,536 tokens. Change it in **Options → Models → Game** or set `chatgpt_game_context` in `config/settings.json`. The default 80% threshold triggers compaction at about 52,429 tokens, including the reply reserve. Use **Manage usage** to review your plan usage. The connection is saved in `.local/chatgpt/` and can be removed from the same tab. Connecting and disconnecting the account works only on the server computer at a loopback address. Devices on your LAN use the saved connection: they can choose ChatGPT models and play with them, using your plan.
+Requests send the relevant campaign context to OpenAI and use the connected account's plan. When Game uses ChatGPT, its narration context budget defaults to 65,536 tokens. Change it in **Options → Models → Game** or set `chatgpt_game_context` in `config/settings.json`. The default 80% threshold triggers compaction at about 52,429 tokens, including the reply reserve. Use **Manage usage** to review your plan usage; the app also counts each call it makes in `.local/logs/chatgpt-usage.jsonl` (model, outcome and the tokens the API reports), and `./rpg usage` totals them by day. The connection is saved in `.local/chatgpt/` and can be removed from the same tab. Connecting and disconnecting the account works only on the server computer at a loopback address. Devices on your LAN use the saved connection: they can choose ChatGPT models and play with them, using your plan.
 
 ### Ollama
 
@@ -255,8 +262,13 @@ The compact indicator is below the input field. Open it to see the token count, 
 
 ```
 rpg                  start and test script
+VERSION              the release number, shown at the bottom of the page and by ./rpg status
+CHANGELOG.md         what each release brings
+docs/                this guide and the design documents (docs/design/)
 backend/app/         the server (FastAPI), in packages: core, llm, scenes, memories, world, campaign, training
 backend/tests/       tests, with the sample world in backend/tests/fixtures/worlds/
+backend/bench/       the Memory model benchmark and the synthetic long campaign
+.local/              what stays on your PC: logs, the ChatGPT connection, temporary files
 frontend/            the web interface: index.html, css/, js/, vendor/ and assets/
 config/
   settings.json      models and parameters, local (example in settings.example.json)
@@ -271,8 +283,9 @@ worlds/<world>/
     campaign.json    name, world, character played and calendar
     world_state.json world state in the campaign, with the generated world_state.md
     aliases.json     the names characters use for the same person
+    world.md, locations/  the campaign's own copy of the world's setting and locations
     scenes/          the saved scenes, one per file
-    characters/<npc>/  the NPC's memories.json, memories.md and notes.md in the campaign
+    characters/<id>/ the campaign's copy of the card, with the memories.json, memories.md and notes.md
     checkpoints/<id>/  the saves: checkpoint.json and the copy of the campaign at that point
 ```
 
