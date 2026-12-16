@@ -134,6 +134,8 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
 
 Not needed to declare 1.0 (see [Status](#status)); to do afterwards, in this order, each measured with `./rpg bench` and its ChatGPT judge. A full run with two runs per case takes roughly a fifth of a five-hour ChatGPT window: check it with `./rpg usage` after the first one, and run it when the window is free.
 
+Left out of 1.0 by decision of 2026-12-16, and still to evaluate later: maps (15), the world chronicle (25), **Promote to world NPC** (30c), the moral system, the Story mode, the fine-tuning of the Memory model with automatic approval, graphic themes, the data collection of the world entries and relationships written by hand, and showing tokens and latency in the page.
+
 1. Baseline of the profile task: rerun `./rpg bench --task profile --runs 2` (Tobren and Morwen were not rerun after the judge began to see the end of the scene).
 2. Dense deals: in the memory of Morwen and Vargan the model mixes up who offers what to whom, in about one run of two. Try a prompt change (length, a rule on roles) and measure it.
 3. Profile proposals that add motives and advice the memories do not show (Vargan, Tobren): correct the prompt and measure again.
