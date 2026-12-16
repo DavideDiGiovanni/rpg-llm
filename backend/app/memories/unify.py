@@ -16,6 +16,9 @@ from app.training.collection import append_review
 
 
 UNIFY_SCHEMA = MemoryUnification.model_json_schema()
+# One pass joins pairs only: three versions of a fact take two.
+UNIFY_PASSES = 3
+
 
 def repetition_problem(
     repetition: MemoryRepetition, original: MemoryEntry, target: MemoryEntry,
@@ -62,11 +65,33 @@ def unify_memories(
 ) -> int:
     """Discard or join the new proposals that repeat an earlier memory, and return how many were discarded.
 
-    When the model fails, the proposals stay as the analysis produced them. While collecting training data, each
-    discard or join is a review event made by the app.
+    A pass pairs each memory with one other at most, so the pass is repeated, up to UNIFY_PASSES times, while it still
+    changes something: three versions of one fact need two passes. When the model fails, the proposals stay as the
+    analysis produced them. While collecting training data, each discard or join is a review event made by the app.
     """
+    discarded = 0
+    for _ in range(UNIFY_PASSES):
+        pass_discarded, changed = unify_pass(
+            project, session, npc, new_ids, profile, provider_factory, character, language=language,
+            collecting=collecting,
+        )
+        discarded += pass_discarded
+        if not changed:
+            break
+    return discarded
+
+
+def unify_pass(
+    project: Project, session: Session, npc: str, new_ids: set[str], profile: GameProfile,
+    provider_factory: Callable[[GameProfile], ChatProvider], character: Slug,
+    *, language: Language, collecting: bool,
+) -> tuple[int, bool]:
+    """One pass: how many new proposals were discarded, and whether any repetition was applied."""
     with ARCHIVE_LOCK:
         archive = read_scene_archive(project, session, character)
+    # A joined proposal stands for the approved memories it replaces: they must not be compared with it again.
+    replaced = {earlier for entry in archive.entries if entry.status == "pending" for earlier in entry.merged_from}
+    archive.entries = [entry for entry in archive.entries if entry.id not in replaced]
     scene_numbers: dict[str, int] = {}
 
     def describe(entry: MemoryEntry) -> dict[str, Any]:
@@ -84,7 +109,7 @@ def unify_memories(
         describe=describe, collecting=collecting,
     )
     if unification is None:
-        return 0
+        return 0, False
     items = unification.items
     discarded = 0
     outcomes: list[dict[str, Any]] = []
@@ -133,4 +158,4 @@ def unify_memories(
     record_analysis(project, {**unification.record, "proposals": outcomes}, collecting=collecting)
     for event in app_events:
         append_review(project, session=session.id, character=character, by="app", **event)
-    return discarded
+    return discarded, any(outcome["outcome"] == "accepted" for outcome in outcomes)

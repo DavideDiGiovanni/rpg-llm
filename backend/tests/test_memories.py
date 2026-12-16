@@ -356,3 +356,28 @@ def test_failed_unification_keeps_the_proposals(project, make_scene):
     assert [entry.status for entry in result.entries] == ["approved", "pending"]
     record = json.loads(memory_log_path(project).read_text().splitlines()[-1])
     assert record["task"] == "unify" and "error" in record
+
+
+def test_unification_repeats_its_pass_until_nothing_changes(project, make_scene):
+    scene = make_scene([INSULT])
+    save_archive(project, scene.cards, scene.character, MemoryArchive(entries=[
+        approved("cancello", "Ho chiuso il cancello del ponte", scene),
+    ]))
+    provider = FakeProvider(
+        lambda _first_new: reply(
+            (3, "Ho visto il viandante insultare il re"),
+            (3, "Il viandante ha insultato il re davanti a tutti"),
+            (3, "Mi sono indignata per l'insulto al re"),
+        ),
+        unify=[
+            {"repetitions": [{"new": 3, "earlier": 2, "outcome": "duplicate"}]},
+            {"repetitions": [{"new": 3, "earlier": 2, "outcome": "duplicate"}]},
+        ],
+    )
+    analyze, _review = endpoints(project, provider)
+    result = analyze(scene.id)
+    pending = [entry for entry in result.entries if entry.status == "pending"]
+    assert [entry.text for entry in pending] == ["Ho visto il viandante insultare il re"]
+    assert result.rejected_proposals == 2
+    # The third pass finds nothing and stops the repetition.
+    assert len(provider.unify_requests) == 3

@@ -80,12 +80,13 @@ class JsonProvider:
 class FakeProvider:
     """Answers the recollections with replies chosen by the first message number each one recalls.
 
-    The unification at the end of an analysis gets the unify reply, by default no repetitions.
+    The unification at the end of an analysis gets the unify replies, one per pass: a single reply or a list, and no
+    repetitions once they are used up.
     """
 
     def __init__(self, reply, unify=NO_REPETITIONS):
         self.reply = reply
-        self.unify = unify
+        self.unify = list(unify) if isinstance(unify, list) else [unify]
         self.batches = []
         self.unify_requests = []
 
@@ -93,7 +94,8 @@ class FakeProvider:
         sources = json.loads(messages[1]["content"])
         if "first_new" in sources:
             self.unify_requests.append(sources)
-            return ChatResult(content=json.dumps(self.unify), done_reason="stop")
+            unify = self.unify.pop(0) if self.unify else NO_REPETITIONS
+            return ChatResult(content=json.dumps(unify), done_reason="stop")
         first_new = sources["scene"][0]["message_number"]
         self.batches.append(first_new)
         return ChatResult(content=self.reply(first_new), done_reason="stop")
