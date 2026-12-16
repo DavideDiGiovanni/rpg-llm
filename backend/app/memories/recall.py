@@ -45,7 +45,7 @@ def recall_messages(
     session: Session, npc: str, known: list[MemoryEntry], start: int, end: int, carry: int,
     *, instructions: str, language: Language, location: str = "", others: list[str] | None = None,
     npc_intro: str = "", exit_message: int | None = None, authors: dict[str, str] | None = None,
-    prior_knowledge: dict[str, str] | None = None, speech: str = "",
+    prior_knowledge: dict[str, str] | None = None, speech: str = "", priorities: dict[str, Any] | None = None,
 ) -> list[ChatMessage]:
     """The first-person request: the NPC recalls the messages of its presence, with the earlier ones as context."""
     transcript = transcript_items(session, carry, end, authors=authors)
@@ -54,6 +54,7 @@ def recall_messages(
         "you_are": npc,
         "who_you_are": npc_intro,
         **({"your_voice": speech} if speech else {}),
+        **({"your_priorities": priorities} if priorities else {}),
         "location": location,
         "others_present": others or [],
         **({"scene_in_turns": prompt_text("memory.turns_note", language, role=self_role)} if authors else {}),
@@ -166,7 +167,7 @@ def recall(
     *, instructions: str, location: str, language: Language, others: list[str] | None = None,
     joined_at: int = 0, npc_intro: str = "",
     exit_message: int | None = None, authors: dict[str, str] | None = None,
-    prior_knowledge: dict[str, str] | None = None, speech: str = "",
+    prior_knowledge: dict[str, str] | None = None, speech: str = "", priorities: dict[str, Any] | None = None,
 ) -> Iterator[BatchResult]:
     """Recall the unreviewed part of the NPC's presence at once, split at turn boundaries only when it does not fit."""
     start = max(joined_at, state.analyzed_messages)
@@ -177,7 +178,7 @@ def recall(
     request = partial(
         recall_messages, session, npc, instructions=instructions, language=language, location=location,
         others=others, npc_intro=npc_intro, exit_message=exit_message, authors=authors, prior_knowledge=prior_knowledge,
-        speech=speech,
+        speech=speech, priorities=priorities,
     )
 
     def carry_from(first: int) -> int:

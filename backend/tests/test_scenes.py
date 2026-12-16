@@ -22,6 +22,7 @@ from app.i18n import AppError
 from app.llm.provider import ChatResult, ProviderError, Settings
 from app.main import RevalidatedStaticFiles, create_app
 from app.memories.archive import read_memories
+from app.memories.prompts import priorities_source
 from app.memories.recall import recall_messages
 from app.memories.routes import memories_router
 from app.paths import FRONTEND_DIR
@@ -493,6 +494,17 @@ def test_the_way_of_speaking_of_the_character_reaches_the_memory_request_only_wh
     )
     assert "your_voice" not in json.loads(silent[1]["content"])
     assert json.loads(voiced[1]["content"])["your_voice"] == "frasi corte e tanti perché"
+
+
+def test_what_matters_to_the_character_reaches_the_memory_request_only_when_the_card_has_it(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="viandante"))
+    bare = recall_messages(scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it", priorities={})
+    driven = recall_messages(
+        scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it",
+        priorities=priorities_source(project, scene, "lia") | {"fears": "il buio"},
+    )
+    assert "your_priorities" not in json.loads(bare[1]["content"])
+    assert json.loads(driven[1]["content"])["your_priorities"]["fears"] == "il buio"
 
 
 def test_a_scene_holds_a_limited_number_of_npcs(project, campaign, make_scene):

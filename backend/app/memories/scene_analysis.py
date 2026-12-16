@@ -13,7 +13,7 @@ from app.memories.archive import ARCHIVE_LOCK, read_memories, read_scene_archive
 from app.memories.batches import MemoryLog
 from app.memories.checks import plain_source
 from app.memories.models import MemoryAnalysisResult
-from app.memories.prompts import memory_instructions
+from app.memories.prompts import memory_instructions, priorities_source
 from app.memories.recall import recall
 from app.memories.unify import unify_memories
 from app.training.collection import append_proposals, instructions_hash
@@ -106,6 +106,7 @@ def analyze_scene_memories(
             "exit_message": session.character_exits.get(character),
             "npc_intro": intro(without_title(project.card_body(session.cards, character))),
             "authors": authors, "speech": project.card_data(session.cards, character).speech,
+            "priorities": priorities_source(project, session, character),
             "prior_knowledge": prior_knowledge(project, session.cards, knower, other_characters),
         }
         batches = recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)
