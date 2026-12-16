@@ -36,7 +36,7 @@ from app.memories.profiles import profiles_router
 from app.memories.reorganize import reorganize_router
 from app.memories.rewrites import rewrites_router
 from app.memories.routes import campaign_memories_router, memories_router
-from app.paths import FRONTEND_DIR, REPO_ROOT
+from app.paths import FRONTEND_DIR, REPO_ROOT, VERSION
 from app.scenes.routes import scenes_router
 from app.world.alias_links import aliases_router
 from app.world.editor import editor_router
@@ -59,6 +59,7 @@ class RevalidatedStaticFiles(StaticFiles):
 
 
 class Library(BaseModel):
+    version: str
     worlds: list[WorldEntry]
     campaigns: list[Campaign]
     # The characters and the locations of each campaign, by campaign id: its own copies of the world's.
@@ -174,7 +175,7 @@ def create_app(
         settings = read_settings()
         campaigns = project.campaigns()
         return Library(
-            worlds=project.worlds(),
+            version=VERSION, worlds=project.worlds(),
             campaigns=campaigns,
             cast={campaign.id: project.cast(campaign.cards) for campaign in campaigns},
             places={campaign.id: project.locations(campaign.cards) for campaign in campaigns},

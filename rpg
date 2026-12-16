@@ -101,6 +101,7 @@ stop() {
 }
 
 status() {
+  echo "RPG LLM $(<VERSION)"
   if find_server; then
     echo "Server listening on http://$server_host:$server_port"
   else

@@ -85,9 +85,13 @@ button:disabled, select:disabled {
   display: grid;
   gap: 0.5rem;
   margin-top: auto;
-  padding-top: 0.9rem;
+  padding: 0.9rem 0 1.3rem;
   border-top: 1px solid var(--border);
   background: var(--sidebar);
+}
+
+.app-version {
+  color: var(--muted);
 }
 
 .app-tools .secondary {
@@ -182,7 +186,7 @@ button:disabled, select:disabled {
   display: flex;
   flex-direction: column;
   overflow: auto;
-  padding: 1.3rem clamp(0.9rem, 2.25vw, 1.6rem);
+  padding: 1.3rem clamp(0.9rem, 2.25vw, 1.6rem) 0;
   border-right: 1px solid var(--border);
   background: var(--sidebar);
 }
@@ -1878,9 +1882,13 @@ textarea::placeholder {
 
   .sidebar {
     max-height: 43dvh;
-    padding-block: 0.55rem;
+    padding-block: 0.55rem 0;
     border-right: 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  .app-tools {
+    padding-bottom: 0.55rem;
   }
 
   .sidebar summary {

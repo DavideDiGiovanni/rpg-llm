@@ -26,7 +26,7 @@ On the first run the script creates the Python environment in `.local/venv`, ins
 | --- | --- |
 | `./rpg stop` | stops the server and unloads the Ollama models it used |
 | `./rpg restart` | restarts the server, after a change to the Python code |
-| `./rpg status` | shows the running server's bind address and port |
+| `./rpg status` | shows the version, and the running server's bind address and port |
 | `./rpg logs` | shows the last lines of `.local/logs/uvicorn.log`; `./rpg logs -f` follows them |
 | `./rpg test` | runs the tests |
 | `./rpg lint` | checks the Python code with ruff |

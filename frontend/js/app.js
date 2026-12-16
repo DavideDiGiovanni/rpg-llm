@@ -518,6 +518,7 @@ function renderConnection(profile, contextLimit) {
   const context = contextLimit ?? library?.num_ctx;
   const connection = byId("connection-label");
   byId("connection-dot").dataset.ready = Boolean(model);
+  byId("app-version").textContent = library?.version ? `RPG LLM ${library.version}` : "";
   if (model) {
     connection.textContent = context
       ? t("connection.model_tokens", { model, tokens: context.toLocaleString(locale) })

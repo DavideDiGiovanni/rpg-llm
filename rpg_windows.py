@@ -53,7 +53,7 @@ def run_server(host: str, port: int) -> int:
         async def startup(self, sockets=None):
             await super().startup(sockets=sockets)
             if self.started:
-                print(f"Open {url} to play. Press Ctrl+C to stop.", flush=True)
+                print(f"RPG LLM {(ROOT / 'VERSION').read_text(encoding='utf-8').strip()}. Open {url} to play. Press Ctrl+C to stop.", flush=True)
                 Thread(target=webbrowser.open, args=(url,), daemon=True).start()
 
     sys.path.insert(0, str(ROOT / "backend"))
