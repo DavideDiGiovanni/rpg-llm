@@ -21,7 +21,7 @@ from app.core.models import Campaign, LibraryEntry, LocationEntry, WorldEntry
 from app.core.storage import Project
 from app.i18n import CATALOGS, DEFAULT_LANGUAGE, LANGUAGE_NAMES, AppError, translate
 from app.llm.chatgpt_auth import ChatGPTAuth
-from app.llm.chatgpt_provider import ChatGPT
+from app.llm.chatgpt_provider import ChatGPT, usage_log_path
 from app.llm.ollama_catalog import list_ollama_models
 from app.llm.provider import ChatProvider, GameProfile, Settings, create_provider, unload_used_models
 from app.llm.settings_api import (
@@ -102,7 +102,7 @@ def create_app(
 
     def project_provider(profile: GameProfile) -> ChatProvider:
         if profile.provider == "chatgpt" and profile.model:
-            return ChatGPT(profile, chatgpt_auth)
+            return ChatGPT(profile, chatgpt_auth, usage_log_path(project.root))
         return create_provider(profile, read_settings().ollama_keep_alive)
 
     provider_factory = provider_factory or project_provider

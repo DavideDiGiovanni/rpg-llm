@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, Field
 
 from app.llm.chatgpt_auth import ChatGPTAuth
-from app.llm.chatgpt_provider import ChatGPT
+from app.llm.chatgpt_provider import ChatGPT, usage_log_path
 from app.llm.provider import GameProfile
 from app.llm.structured import generate_with_output_retry, json_request, parse_reply
 from app.paths import REPO_ROOT
@@ -99,7 +99,7 @@ def judge_profile(model: str) -> GameProfile:
 def judge[V: BaseModel](profile: GameProfile, instructions: str, sources: dict[str, Any], verdict: type[V]) -> V:
     auth = ChatGPTAuth(REPO_ROOT)
     result = generate_with_output_retry(
-        profile, lambda chosen: ChatGPT(chosen, auth), json_request(instructions, sources),
+        profile, lambda chosen: ChatGPT(chosen, auth, usage_log_path(REPO_ROOT)), json_request(instructions, sources),
         schema=verdict.model_json_schema(),
     )
     return parse_reply(result, verdict)

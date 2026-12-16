@@ -144,3 +144,39 @@ def test_lan_devices_use_the_saved_chatgpt_connection_but_only_the_server_signs_
         if any(dependency.call is local_chatgpt_request for dependency in route.dependant.dependencies)
     }
     assert signed_in_only == {"/api/chatgpt/connect", "/api/chatgpt/disconnect"}
+
+
+def test_every_chatgpt_call_is_counted_in_the_usage_log(monkeypatch, tmp_path):
+    class Auth:
+        def access_token(self):
+            return "local-test-token"
+
+    answers = [
+        (
+            b'data: {"type":"response.output_text.delta","delta":"Ok."}\n\n'
+            b'data: {"type":"response.completed","response":{"usage":{"input_tokens":100,'
+            b'"input_tokens_details":{"cached_tokens":40},"output_tokens":30,'
+            b'"output_tokens_details":{"reasoning_tokens":20}}}}\n\n'
+        ),
+        b'data: {"type":"error","error":{"code":"subscription_sharing_usage_limit_exceeded"}}\n\n',
+    ]
+    monkeypatch.setattr(chatgpt_provider, "open_request", lambda request, *, timeout: io.BytesIO(answers.pop(0)))
+    log = chatgpt_provider.usage_log_path(tmp_path)
+    provider = chatgpt_provider.ChatGPT(
+        GameProfile(provider="chatgpt", model="gpt-6.2-sol", reasoning_effort="low"), Auth(), log,
+    )
+
+    provider.structured_chat([{"role": "user", "content": "Go."}], {"type": "object"})
+    with pytest.raises(ProviderError):
+        provider.chat([{"role": "user", "content": "Go."}])
+
+    done, refused = (json.loads(line) for line in log.read_text(encoding="utf-8").splitlines())
+    assert {key: done[key] for key in (
+        "model", "effort", "structured", "status", "input_tokens", "cached_tokens", "output_tokens", "reasoning_tokens",
+    )} == {
+        "model": "gpt-6.2-sol", "effort": "low", "structured": True, "status": "completed", "input_tokens": 100,
+        "cached_tokens": 40, "output_tokens": 30, "reasoning_tokens": 20,
+    }
+    assert (refused["status"], refused["structured"], "input_tokens" in refused) == (
+        "error.chatgpt.usage_limit", False, False,
+    )

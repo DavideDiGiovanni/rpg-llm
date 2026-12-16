@@ -8,7 +8,7 @@ from typing import Any
 
 from app.core.storage import Project
 from app.llm.chatgpt_auth import ChatGPTAuth
-from app.llm.chatgpt_provider import ChatGPT
+from app.llm.chatgpt_provider import ChatGPT, usage_log_path
 from app.llm.provider import GameProfile, ProviderError, Settings, create_provider
 from app.paths import REPO_ROOT
 
@@ -44,7 +44,7 @@ def memory_profile(settings: Settings, model: str | None) -> GameProfile:
 
 def provider_factory(profile: GameProfile):
     auth = ChatGPTAuth(REPO_ROOT)
-    return ChatGPT(profile, auth) if profile.provider == "chatgpt" else create_provider(profile)
+    return ChatGPT(profile, auth, usage_log_path(REPO_ROOT)) if profile.provider == "chatgpt" else create_provider(profile)
 
 
 # ChatGPT sometimes answers «usage limit reached» to one request and accepts the next one a moment later.
