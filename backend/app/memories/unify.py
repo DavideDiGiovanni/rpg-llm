@@ -11,7 +11,7 @@ from app.llm.repetitions import ask_repetitions, check_repetitions
 from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive, save_archive
 from app.memories.checks import plain_source
 from app.memories.models import MemoryEntry, MemoryRepetition, MemoryUnification
-from app.memories.prompts import memory_style
+from app.memories.prompts import memory_style, voice_source
 from app.training.collection import append_review
 
 
@@ -79,7 +79,7 @@ def unify_memories(
     unification = ask_repetitions(
         project, provider_factory, profile, archive.entries, new_ids,
         f"{prompt_rules('memory_unify', language)}\n{memory_style(language)}",
-        {"npc": npc},
+        {"npc": npc, **voice_source(project, session, character)},
         UNIFY_SCHEMA, MemoryUnification, {"task": "unify", "session": session.id, "npc": npc, "character": character},
         describe=describe, collecting=collecting,
     )

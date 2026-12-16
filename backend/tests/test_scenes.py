@@ -485,6 +485,16 @@ def test_the_reputation_of_the_character_played_reaches_the_narrator_and_the_mem
     assert json.loads(messages[1]["content"])["you_already_knew_of"] == {"Viandante": reputation}
 
 
+def test_the_way_of_speaking_of_the_character_reaches_the_memory_request_only_when_it_has_one(project, campaign):
+    scene = project.create(SceneSelection(campaign=campaign.id, location="valdombra", character="lia", played="viandante"))
+    silent = recall_messages(scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it")
+    voiced = recall_messages(
+        scene, "Lia", [], 0, 1, 0, instructions="Estrai", language="it", speech="frasi corte e tanti perché",
+    )
+    assert "your_voice" not in json.loads(silent[1]["content"])
+    assert json.loads(voiced[1]["content"])["your_voice"] == "frasi corte e tanti perché"
+
+
 def test_a_scene_holds_a_limited_number_of_npcs(project, campaign, make_scene):
     cast = [project.create_cast_card(campaign.cards, f"# Png {number}\n\nUn abitante.").id
             for number in range(MAX_SCENE_NPCS)]

@@ -21,7 +21,7 @@ from app.memories.models import (
     MemoryText,
     rewrite_entry,
 )
-from app.memories.prompts import memory_style
+from app.memories.prompts import memory_style, voice_source
 
 
 REWRITE_LIMIT = 12
@@ -71,7 +71,7 @@ def previous_context(
 
 def rewrite_messages(
     project: Project, npc: str, archive: MemoryArchive, character: Slug | None = None, *, language: Language,
-    style: str = "",
+    style: str = "", voice: dict[str, str] | None = None,
 ) -> tuple[list[ChatMessage], list[MemoryEntry]]:
     """Build the request and return the memories in the order the model sees them, numbered from 1."""
     examined = set(archive.rewrite_examined)
@@ -83,6 +83,7 @@ def rewrite_messages(
     scenes: dict[str, Session | None] = {}
     sources = {
         "npc": npc,
+        **(voice or {}),
         "memories": [
             {"number": number, "text": entry.text, "source": entry.source,
              "quote": entry.evidence[0].quote,
@@ -117,6 +118,7 @@ def rewrites_router(
             messages, candidates = rewrite_messages(
                 project, npc, archive, character, language=settings.language,
                 style=memory_style(settings.language),
+                voice=voice_source(project, session, character) if character else None,
             )
             if not candidates:
                 return MemoryAnalysisResult(**scene_view(archive, session).model_dump())

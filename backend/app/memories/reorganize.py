@@ -14,7 +14,7 @@ from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.structured import ask_structured, json_request
 from app.memories.archive import ARCHIVE_LOCK, joined_traits, read_scene_archive, save_archive, scene_view
 from app.memories.models import MemoryAnalysisResult, MemoryArchive, MemoryEntry, MemorySource, MemoryText, memory_id
-from app.memories.prompts import memory_style
+from app.memories.prompts import memory_style, voice_source
 
 
 REORGANIZE_LIMIT = 40
@@ -88,9 +88,12 @@ def reorganization_due(archive: MemoryArchive) -> bool:
     return len(unpinned) > AUTOMATIC_THRESHOLD and sum(memory not in seen for memory in unpinned) >= AUTOMATIC_NEW_MEMORIES
 
 
-def reorganize_messages(npc: str, candidates: list[MemoryEntry], language: Language, style: str) -> list[ChatMessage]:
+def reorganize_messages(
+    npc: str, candidates: list[MemoryEntry], language: Language, style: str, voice: dict[str, str],
+) -> list[ChatMessage]:
     sources = {
         "npc": npc,
+        **voice,
         "memories": [
             {"number": number, "text": entry.text, "source": entry.source, "intensity": entry.intensity}
             for number, entry in enumerate(candidates, start=1)
@@ -169,7 +172,7 @@ def reorganize_memories(
         npc = project.npc_name(session, character)
         settings = read_settings()
         messages = reorganize_messages(
-            npc, candidates, settings.language, memory_style(settings.language),
+            npc, candidates, settings.language, memory_style(settings.language), voice_source(project, session, character),
         )
         analysis, record = ask_structured(
             project, provider_factory, settings.memory, messages, REORGANIZE_SCHEMA,

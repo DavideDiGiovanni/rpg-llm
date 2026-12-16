@@ -105,7 +105,7 @@ def analyze_scene_memories(
             "instructions": instructions, "location": location, "others": others, "joined_at": joined_at,
             "exit_message": session.character_exits.get(character),
             "npc_intro": intro(without_title(project.card_body(session.cards, character))),
-            "authors": authors,
+            "authors": authors, "speech": project.card_data(session.cards, character).speech,
             "prior_knowledge": prior_knowledge(project, session.cards, knower, other_characters),
         }
         batches = recall(session, npc, state, stop, profile, provider_factory, log, language=language, **shared)
