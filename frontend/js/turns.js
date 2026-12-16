@@ -132,6 +132,7 @@ function setupTurns({ label, avatar, onPlay, onAutoplay, onMove, onImage, onWrit
     const outside = scene.played && !narratorPlayed
       && (!scene.characters.includes(scene.played) || hasLeft(scene, scene.played));
     byId("turn-take").textContent = t(outside ? "turns.enter_scene" : "turns.take_turn");
+    byId("turn-take").dataset.help = outside ? "tip.enter_scene" : "tip.take_turn";
     return true;
   }
 

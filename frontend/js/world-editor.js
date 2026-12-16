@@ -748,10 +748,11 @@ function setupWorldEditor({ onChanged, openImages }) {
   function campaignForm() {
     const name = input(campaign.name, { required: true, maxlength: 80 });
     const direction = textarea(campaign.direction, 4, { maxlength: 4000, placeholder: t("campaign.direction_hint") });
+    const mayLeave = node("input", { type: "checkbox", ".checked": campaign.characters_may_leave });
     return formElement(() => {
       void work(t("campaign.saving"), async () => {
         campaign = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}`, {
-          name: name.value.trim(), direction: direction.value.trim(),
+          name: name.value.trim(), direction: direction.value.trim(), characters_may_leave: mayLeave.checked,
         }, "PUT");
         changed = true;
         render();
@@ -759,6 +760,8 @@ function setupWorldEditor({ onChanged, openImages }) {
     },
     field(t("campaign.name"), name),
     field(t("campaign.direction"), direction, t("campaign.direction_note")),
+    node("label", { class: "end-option" }, mayLeave, node("span", {}, t("campaign.characters_may_leave"))),
+    node("p", { class: "notice" }, t("campaign.characters_may_leave_note")),
     actions(submitButton(t("common.save"))));
   }
 

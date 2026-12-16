@@ -2080,5 +2080,7 @@ const showModels = setupSettings((profile, contextLimit) => {
 setupLanguage();
 setupGeneralSwitches();
 setupHelpTips(byId("options-dialog"));
+for (const dialog of document.querySelectorAll("dialog")) setupButtonTips(dialog);
+setupButtonTips(document.body);
 setupOptions({ showModels, showSaves });
 load();

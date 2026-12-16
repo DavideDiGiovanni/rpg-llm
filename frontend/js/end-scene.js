@@ -176,7 +176,24 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     );
     reviewProposals = proposals;
     byId("end-approve-all").hidden = !proposals.length || collectingData();
-    byId("end-update-again").hidden = !proposals.some((proposal) => !isProfile(proposal));
+    markUpdated(reviewProposals.length > 0);
+  }
+
+  /** The one button of the Review step asks for the first update, then for a new one once the scene was analyzed. */
+  function markUpdated(proposed) {
+    if (proposed && !draft.updated) {
+      draft.updated = true;
+      persist();
+    }
+    byId("end-update").textContent = t(draft.updated ? "end_scene.propose_again" : "end_scene.update");
+    byId("end-update").dataset.help = draft.updated ? "tip.again" : "tip.end_update";
+  }
+
+  /** The first proposal is made on entering the step: from then on the button proposes again. */
+  function labelProfileButton(proposed) {
+    const again = draft.profileUpdated || proposed;
+    byId("end-propose-profile").textContent = t(again ? "end_scene.propose_again" : "common.propose_profile");
+    byId("end-propose-profile").dataset.help = again ? "tip.again" : "tip.end_profile";
   }
 
   /** Load the profile step; the first time, update how each character is now and propose its relationships. */
@@ -200,7 +217,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     let proposals;
     ({ proposals, profileCandidates } = await loadProposals("end-profile-list", "end-profile-empty", isProfile, loadProfile));
     byId("end-propose-profile").hidden = !profileCandidates.length;
-    byId("end-profile-again").hidden = !profileCandidates.length || !proposals.length;
+    labelProfileButton(proposals.length > 0);
     byId("end-profile-ineligible").hidden = !sceneCharacters(scene).length || Boolean(profileCandidates.length);
   }
 
@@ -751,6 +768,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
   /** Update the memories and the world from the scene; again first drops the pending proposals, to propose them anew. */
   const update = (again) => run(t("end_scene.processing_memories"), async () => {
     draft.deferred = false;
+    draft.updated = true;
     persist();
     if (again) await api(`/api/sessions/${encodeURIComponent(scene.id)}/analyses/reset`, {});
     await updateScene(scene);
@@ -762,14 +780,13 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     }
     await loadReview();
   });
-  byId("end-update").addEventListener("click", () => update(false));
+  byId("end-update").addEventListener("click", () => update(Boolean(draft.updated)));
   // The analyses of the scene wait in the queue: straight to the time, past the new NPCs and the profile.
   byId("end-save-continue").addEventListener("click", () => {
     draft.deferred = true;
     persist();
     visit("time");
   });
-  byId("end-update-again").addEventListener("click", () => update(true));
   byId("end-approve-all").addEventListener("click", () => run(t("common.approving"), async () => {
     try {
       for (const proposal of reviewProposals) await decideProposal(proposal, "approved");
@@ -798,8 +815,7 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
       await loadProfile();
     }
   });
-  byId("end-propose-profile").addEventListener("click", () => proposeProfile(false));
-  byId("end-profile-again").addEventListener("click", () => proposeProfile(true));
+  byId("end-propose-profile").addEventListener("click", () => proposeProfile(Boolean(draft.profileUpdated)));
   // New names in the relations just approved are linked to their person; the proposals wait in the pending proposals box.
   byId("end-to-time").addEventListener("click", () => run(t("end_scene.linking_names"), async () => {
     await api(`${aliasesPath(scene.campaign)}/link`, { all: false });
@@ -865,6 +881,8 @@ function setupEndScene({ library, choose, onCampaign, onTimePassed, onOpened, on
     draft = saved?.updatedAt === updatedAt && saved?.since && JSON.stringify(saved.since) === JSON.stringify(since)
       ? saved : { step: mode.steps[0], since, updatedAt, time: null, plan: null, reviewed: false, next: null };
     byId("end-scene-title").textContent = mode.title;
+    markUpdated(false);
+    labelProfileButton(false);
     for (const id of ["end-save-continue", "end-save-continue-hint"]) byId(id).hidden = mode !== modes.end;
     error.hidden = true;
     showVeil("");

@@ -220,19 +220,19 @@
           </form>
           <div class="composer-actions">
             <div class="composer-secondary">
-              <button class="secondary" id="turn-skip" type="button" data-i18n="turns.skip"></button>
-              <button class="secondary" id="turn-narrator" type="button" data-i18n="turns.call_narrator"></button>
-              <button class="secondary" id="turn-take" type="button" data-i18n="turns.take_turn"></button>
-              <button class="secondary" id="turn-out-of-game" type="button" hidden data-i18n="stage.out_of_game"></button>
-              <button class="secondary" id="turn-entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
+              <button class="secondary" id="turn-skip" data-help="tip.turn_skip" type="button" data-i18n="turns.skip"></button>
+              <button class="secondary" id="turn-narrator" data-help="tip.turn_narrator" type="button" data-i18n="turns.call_narrator"></button>
+              <button class="secondary" id="turn-take" data-help="tip.take_turn" type="button" data-i18n="turns.take_turn"></button>
+              <button class="secondary" id="turn-out-of-game" data-help="tip.out_of_game" type="button" hidden data-i18n="stage.out_of_game"></button>
+              <button class="secondary" id="turn-entrance" data-help="tip.entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
             </div>
             <div class="turn-play">
-              <button class="secondary" id="turn-interpret" type="button" data-i18n="turns.interpret"></button>
-              <button class="secondary" id="turn-direction" type="button" data-i18n="turns.start_with_direction"></button>
-              <button class="primary" id="turn-start" type="button" data-i18n="turns.start"></button>
+              <button class="secondary" id="turn-interpret" data-help="tip.interpret" type="button" data-i18n="turns.interpret"></button>
+              <button class="secondary" id="turn-direction" data-help="tip.direction" type="button" data-i18n="turns.start_with_direction"></button>
+              <button class="primary" id="turn-start" data-help="tip.turn_start" type="button" data-i18n="turns.start"></button>
               <button class="secondary" id="turn-stop" type="button" hidden data-i18n="stage.stop"></button>
               <span class="turn-autoplay">
-                <button class="secondary" id="turn-autoplay" type="button" data-i18n="turns.autoplay"></button>
+                <button class="secondary" id="turn-autoplay" data-help="tip.autoplay" type="button" data-i18n="turns.autoplay"></button>
                 <input type="number" id="turn-autoplay-turns" min="1" max="20" value="3" required data-i18n-aria-label="turns.autoplay_turns" data-i18n-title="turns.autoplay_turns">
               </span>
             </div>
@@ -246,10 +246,10 @@
           </div>
           <div class="composer-actions">
             <div class="composer-secondary">
-              <button class="secondary" id="pass-turn" type="button" hidden data-i18n="stage.pass_turn"></button>
-              <button class="secondary" id="out-of-game" type="button" data-i18n="stage.out_of_game"></button>
-              <button class="secondary" id="release-played" type="button" hidden data-i18n="turns.release"></button>
-              <button class="secondary" id="entrance-toggle" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
+              <button class="secondary" id="pass-turn" data-help="tip.pass_turn" type="button" hidden data-i18n="stage.pass_turn"></button>
+              <button class="secondary" id="out-of-game" data-help="tip.out_of_game" type="button" data-i18n="stage.out_of_game"></button>
+              <button class="secondary" id="release-played" data-help="tip.release" type="button" hidden data-i18n="turns.release"></button>
+              <button class="secondary" id="entrance-toggle" data-help="tip.entrance" type="button" aria-haspopup="dialog" hidden data-i18n="cast.entrance_toggle"></button>
             </div>
             <button class="primary" id="send" type="submit" data-i18n="stage.send"></button>
             <button class="secondary" id="stop" type="button" hidden data-i18n="stage.stop"></button>
@@ -274,7 +274,7 @@
       <section class="review-box" id="review-box" aria-labelledby="review-title">
         <div class="review-header">
           <h2 id="review-title" data-i18n="review.title"></h2>
-          <button class="secondary" id="update-scene" type="button" data-i18n="review.update"></button>
+          <button class="secondary" id="update-scene" data-help="tip.update_scene" type="button" data-i18n="review.update"></button>
           <button class="secondary" id="review-toggle" type="button" aria-expanded="true" data-i18n-title="review.toggle" data-i18n-aria-label="review.toggle">▾</button>
         </div>
         <p class="notice" id="review-empty" data-i18n="common.no_proposals"></p>
@@ -341,11 +341,11 @@
         <details class="item-menu panel-tools">
           <summary data-i18n-title="character.tools" data-i18n-aria-label="character.tools">⋯</summary>
           <div class="item-menu-list">
-            <button type="button" id="update-profile" disabled data-i18n="common.propose_profile"></button>
-            <button type="button" id="rewrite-memories" disabled data-i18n="character.rewrite_memories"></button>
-            <button type="button" id="reorganize-memories" disabled data-i18n="character.reorganize_memories"></button>
-            <button type="button" id="write-profile" disabled data-i18n="common.add_manually"></button>
-            <button type="button" id="add-memory" disabled data-i18n="memories.add"></button>
+            <button type="button" id="update-profile" data-help="tip.update_profile" disabled data-i18n="common.propose_profile"></button>
+            <button type="button" id="rewrite-memories" data-help="tip.rewrite_memories" disabled data-i18n="character.rewrite_memories"></button>
+            <button type="button" id="reorganize-memories" data-help="tip.reorganize_memories" disabled data-i18n="character.reorganize_memories"></button>
+            <button type="button" id="write-profile" data-help="tip.write_profile" disabled data-i18n="common.add_manually"></button>
+            <button type="button" id="add-memory" data-help="tip.add_memory" disabled data-i18n="memories.add"></button>
           </div>
         </details>
         <div class="character-details">
@@ -531,9 +531,9 @@
       <ul class="selected-cast" hidden></ul>
       <button class="secondary" type="button" aria-haspopup="dialog" data-i18n="cast.add_character"></button>
       <div class="entrance-actions">
-        <button class="primary" type="button" id="introduce-characters" data-i18n="cast.introduce" disabled></button>
-        <button class="secondary" type="button" id="own-entrance" data-i18n="cast.own_entrance" disabled></button>
-        <button class="secondary" type="button" id="mark-present-characters" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
+        <button class="primary" type="button" id="introduce-characters" data-help="tip.introduce" data-i18n="cast.introduce" disabled></button>
+        <button class="secondary" type="button" id="own-entrance" data-help="tip.own_entrance" data-i18n="cast.own_entrance" disabled></button>
+        <button class="secondary" type="button" id="mark-present-characters" data-help="tip.mark_present" aria-haspopup="dialog" data-i18n="cast.mark_present" disabled></button>
       </div>
     </div>
   </dialog>
@@ -546,9 +546,9 @@
       </form>
     </header>
     <div class="modal-content modal-actions">
-      <button class="primary" type="button" id="own-exit" hidden data-i18n="cast.own_exit"></button>
-      <button class="primary" type="button" id="narrate-exit" data-i18n="cast.narrate_exit"></button>
-      <button class="secondary" type="button" id="mark-gone" data-i18n="cast.mark_gone"></button>
+      <button class="primary" type="button" id="own-exit" data-help="tip.own_exit" hidden data-i18n="cast.own_exit"></button>
+      <button class="primary" type="button" id="narrate-exit" data-help="tip.narrate_exit" data-i18n="cast.narrate_exit"></button>
+      <button class="secondary" type="button" id="mark-gone" data-help="tip.mark_gone" data-i18n="cast.mark_gone"></button>
     </div>
   </dialog>
 
@@ -605,15 +605,14 @@
       <section data-step="review">
         <p data-i18n="end_scene.update_intro"></p>
         <div class="memory-actions">
-          <button class="secondary" id="end-update" type="button" data-i18n="end_scene.update"></button>
+          <button class="secondary" id="end-update" data-help="tip.end_update" type="button"></button>
           <button class="secondary" id="end-save-continue" type="button" hidden data-i18n="end_scene.save_continue"></button>
-          <button class="secondary" id="end-update-again" type="button" hidden data-i18n="end_scene.propose_again"></button>
         </div>
         <p class="notice" id="end-save-continue-hint" hidden data-i18n="end_scene.save_continue_hint"></p>
         <p class="notice" id="end-review-empty" data-i18n="common.no_proposals"></p>
         <ul class="memory-list" id="end-review-list"></ul>
         <div class="memory-actions">
-          <button class="secondary" id="end-approve-all" type="button" data-i18n="common.approve_all"></button>
+          <button class="secondary" id="end-approve-all" data-help="tip.approve_all" type="button" data-i18n="common.approve_all"></button>
           <button class="primary" id="end-to-profile" type="button" data-i18n="common.next"></button>
         </div>
       </section>
@@ -636,8 +635,7 @@
         <p class="notice" id="end-profile-ineligible" data-i18n="error.profile.no_approved_memories" hidden></p>
         <ul class="memory-list" id="end-profile-list"></ul>
         <div class="memory-actions">
-          <button class="secondary" id="end-propose-profile" type="button" data-i18n="common.propose_profile"></button>
-          <button class="secondary" id="end-profile-again" type="button" hidden data-i18n="end_scene.propose_again"></button>
+          <button class="secondary" id="end-propose-profile" data-help="tip.end_profile" type="button"></button>
           <button class="primary" id="end-to-time" type="button" data-i18n="common.next"></button>
         </div>
       </section>
@@ -675,7 +673,7 @@
         <div class="memory-actions">
           <button class="primary" id="end-offscreen-confirm" type="button" hidden data-i18n="common.confirm"></button>
           <button class="secondary" id="end-offscreen-ignore" type="button" data-i18n="end_scene.dismiss_all"></button>
-          <button class="secondary" id="end-offscreen-retry" type="button" data-i18n="end_scene.propose_again"></button>
+          <button class="secondary" id="end-offscreen-retry" data-help="tip.offscreen_again" type="button" data-i18n="end_scene.propose_again"></button>
         </div>
       </section>
       <section data-step="next" hidden>

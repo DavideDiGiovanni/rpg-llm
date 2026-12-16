@@ -7,6 +7,60 @@ function showHelpTips(enabled) {
   document.documentElement.classList.toggle("help-tips-off", !enabled);
 }
 
+/** Fill the tooltip with one paragraph per text and put it under the anchor, or above it when there is no room. */
+function placeTooltip(tooltip, anchorElement, texts) {
+  tooltip.replaceChildren(...texts.map((text) => Object.assign(document.createElement("p"), { textContent: text })));
+  tooltip.hidden = false;
+  const margin = 8;
+  const anchor = anchorElement.getBoundingClientRect();
+  const below = anchor.bottom + 6;
+  const fitsBelow = below + tooltip.offsetHeight <= innerHeight - margin;
+  tooltip.style.top = `${fitsBelow ? below : Math.max(margin, anchor.top - 6 - tooltip.offsetHeight)}px`;
+  tooltip.style.left = `${Math.max(margin, Math.min(anchor.left, innerWidth - margin - tooltip.offsetWidth))}px`;
+}
+
+/**
+ * Explain the technical buttons: a button with data-help="<i18n key>" shows its explanation on hover or keyboard
+ * focus, when the help tooltips are on. root is a dialog, which holds its own tooltip, or the page for the buttons
+ * outside every dialog. The key may change while the button stays, as its label does.
+ */
+function setupButtonTips(root) {
+  const tooltip = document.createElement("div");
+  tooltip.className = "help-tooltip";
+  tooltip.id = `${root.id || "page"}-button-tooltip`;
+  tooltip.setAttribute("role", "tooltip");
+  tooltip.hidden = true;
+  root.append(tooltip);
+  const dialog = root.localName === "dialog" ? root : null;
+  const HOVER_DELAY = 400;
+  let timer = 0;
+
+  function show(button) {
+    if (document.documentElement.classList.contains("help-tips-off") || !button.dataset.help) return;
+    button.setAttribute("aria-describedby", tooltip.id);
+    placeTooltip(tooltip, button, [t(button.dataset.help)]);
+  }
+
+  function hide() {
+    clearTimeout(timer);
+    tooltip.hidden = true;
+  }
+
+  for (const button of root.querySelectorAll("button[data-help]")) {
+    if (button.closest("dialog") !== dialog) continue;
+    button.addEventListener("mouseenter", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => show(button), HOVER_DELAY);
+    });
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show(button);
+    });
+    for (const event of ["mouseleave", "blur", "click"]) button.addEventListener(event, hide);
+  }
+  root.addEventListener("scroll", hide, true);
+  root.addEventListener("close", hide);
+}
+
 /**
  * Add the help marks under root, a dialog that also holds the one tooltip they share. A field inside an element with
  * data-help-locked, while that element is disabled, adds its explanation of how to unlock the field.
@@ -25,15 +79,7 @@ function setupHelpTips(root) {
   }
 
   function show(mark) {
-    const texts = [t(mark.dataset.help), lockedNote(mark)].filter(Boolean);
-    tooltip.replaceChildren(...texts.map((text) => Object.assign(document.createElement("p"), { textContent: text })));
-    tooltip.hidden = false;
-    const margin = 8;
-    const anchor = mark.getBoundingClientRect();
-    const below = anchor.bottom + 6;
-    const fitsBelow = below + tooltip.offsetHeight <= innerHeight - margin;
-    tooltip.style.top = `${fitsBelow ? below : Math.max(margin, anchor.top - 6 - tooltip.offsetHeight)}px`;
-    tooltip.style.left = `${Math.max(margin, Math.min(anchor.left, innerWidth - margin - tooltip.offsetWidth))}px`;
+    placeTooltip(tooltip, mark, [t(mark.dataset.help), lockedNote(mark)].filter(Boolean));
   }
 
   function hide() {

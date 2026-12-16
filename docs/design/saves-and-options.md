@@ -37,7 +37,8 @@
 
 - The fields of **Options → Models** whose meaning or dependence on another field is not obvious carry a **?** mark beside their name: the profile, provider, address, model, reasoning, **Preset**, thinking, every generation parameter, the ChatGPT context budget and the compaction threshold. Hovering or focusing the mark shows a tooltip; the fields that already have a note below them (**Reply length**, keep-alive) have none. Testers did not see that the parameter fields are locked by the **Default** preset, so the **Preset** tooltip says to choose **Custom**, and a locked field's tooltip adds the same line while the preset is **Default**.
 - The marks are added by `frontend/js/help.js` to every element with `data-help="<i18n key>"`; one tooltip per dialog is positioned next to the mark. An element with `data-help-locked="<i18n key>"` adds that text to the tooltips of its fields while it is disabled.
-- **Show help tooltips**, in the **General** tab, is on by default and saved as `help_tooltips` in `config/settings.json` through `PUT /api/settings/help-tooltips`; turning it off hides the marks at once, without reloading the page.
+- The technical buttons, those whose effect is not clear from their name (the commands of the turn panel and of the input box, the tools of the character panel, the entrances and exits, the buttons of **End scene**), carry `data-help` too and show their explanation on hover or keyboard focus (`setupButtonTips` in `help.js`, one tooltip per dialog and one for the page), with no **?** mark. The key may change with the button's label, as for **Take the turn** and **Enter the scene**, and **Propose again**.
+- **Show help tooltips**, in the **General** tab, is on by default and saved as `help_tooltips` in `config/settings.json` through `PUT /api/settings/help-tooltips`; turning it off hides the marks and the button tooltips at once, without reloading the page.
 
 ### Export and import
 
