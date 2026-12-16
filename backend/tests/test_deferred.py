@@ -165,3 +165,38 @@ def test_the_characters_of_the_next_scene_are_analyzed_first(project, campaign, 
     run_once(worker, campaign)
     analyzed = [call[2] for call in calls if call[0] == "memories"]
     assert analyzed == [characters[-1], *characters[:-1]]
+
+
+def test_ollama_going_off_stops_the_queue_with_a_readable_error_and_try_again_resumes(
+    project, campaign, make_scene, monkeypatch,
+):
+    from app.llm.provider import ProviderError
+    from tests.conftest import JsonProvider
+
+    scene = make_scene([("Saluto Lia.", "*Lia osserva il ponte.* «Hai visto Berto?» *chiede Lia.*")])
+    online = []
+    settings = Settings.read(project.settings_path)
+
+    def provider_factory(_profile):
+        if not online:
+            raise ProviderError("error.ollama.unreachable", url="http://127.0.0.1:11434/")
+        return JsonProvider({"memories": []})
+
+    made = AnalysisWorker(project, lambda: settings, provider_factory)
+    monkeypatch.setattr(made, "start", lambda: None)
+    for name in ("reorganize_memories", "update_profile", "analyze_scene_world"):
+        monkeypatch.setattr(deferred, name, lambda *_args, **_kw: None)
+    made.enqueue(campaign, scene.id)
+
+    run_once(made, campaign)
+    status, = made.status(campaign)
+    assert "127.0.0.1:11434" in status.error and not status.finished and status.done == 0
+    assert made.next_item(campaign) is None
+
+    online.append(True)
+    made.retry(campaign)
+    run_once(made, campaign)
+    assert read_queue(project, campaign).scenes[0].done
+    assert read_scene_archive(project, project.read(scene.id), scene.character).analyzed[scene.id] == len(
+        project.read(scene.id).messages,
+    )

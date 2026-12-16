@@ -40,7 +40,7 @@ What is built is described in [Next phases](#next-phases) and in `docs/design/`.
 - [ ] Relationship bonds: the bond proposed with the relationship («amica → fidanzata»), the change and the cited memories in the review, the bond in force in graph, turns and `memories.md`.
 - [ ] How a character is now: the campaign card's **Now** fields at the end of each scene, the history and **Undo** in the Campaign window, the **Who you are** block, tensions and slow changes proposed above thresholds, **Propose again** (one button in the review and in the profile), no profile rewrite after **Meanwhile**, and whether characters who act only off screen keep a stale **Now**.
 - [ ] The inner life of the NPCs (ambition, goals, fears, commitments) in the **World** window, in the draft of **New NPCs** and in the turns.
-- [ ] **Save and continue**: the progress line, **Try again** after an error of the queue (turn Ollama off halfway), the **Next scene** warning, the turn's duration with the 12b while the queue works.
+- [ ] **Save and continue**: the progress line, the **Next scene** warning (**Try again** after Ollama goes off is covered by `test_deferred.py`), the turn's duration with the 12b while the queue works.
 - [ ] The memory log: no pending proposals reappearing in the right column.
 
 ### World
