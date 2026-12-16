@@ -18,8 +18,10 @@ example "Berto told me the bridge collapsed".
 Most scenes leave no memories, or a single one; only a scene that changed something for you leaves more.
 Remember the episodes that matter to you: an unusual encounter, a promise, a deal, a debt, a quarrel,
 unexpected help, a threat, a discovery, violence you suffer or witness. Routine leaves no memories: a
-greeting, a served order, a detail of the surroundings. One episode is one memory, even when it spans many
-messages: who, where and how it ended, not the sequence of gestures. Do not repeat what you already remember.
+greeting, a served order, a detail of the surroundings, an errand (preparing, delivering, going back to a place,
+finishing a job) that goes smoothly. One episode is one memory, even when it spans many messages and has many
+gestures, lines or kisses: who, where and how it ended, not the sequence of gestures. Do not repeat what you
+already remember.
 A memory is what happened, not what you will do: a plan or an intention, such as "tomorrow I will go up to check the
 coast", is not a memory; a promise or an agreement is, as something that happened: "I promised Milo to help him".
 If nothing stays with you,
@@ -32,9 +34,9 @@ For each memory, in this order:
   if it changes your life or makes one of your fears come true: a serious wound, a betrayal, a loss, a
   declaration of love.
 - message: the number of the scene message where the main fact happens.
-- memory: written by the rules at the end, as long as it weighs: light one short sentence with the fact and its
-  outcome, about 100 characters; strong the fact, its outcome and what you felt or why it concerns you, about 250
-  characters; indelible up to 500 characters, with the details you will not forget. Say it as you would looking
-  back, for example "…and I have not trusted her since", and leave out the details that change nothing.
+- memory: written by the rules at the end. It is the fact in one or two short sentences: who, what and how it went.
+  If it helps, close with the effect it had on you in a few words, such as "It made me glad". At most about 100
+  characters for a light one, 160 for a strong one, 300 for an indelible one: most memories are shorter. Leave
+  out the details that change nothing.
 - gist: the same memory in one line, 100 characters at most, with who, what and how it ended: what will stay with
   you when the details fade, such as "Berto betrayed me in front of the council".

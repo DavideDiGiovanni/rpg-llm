@@ -20,8 +20,10 @@ te l'ha detto, per esempio «Berto mi ha detto che il ponte è crollato».
 La maggior parte delle scene non lascia ricordi, o ne lascia uno solo; ne lascia di più soltanto una scena che
 ti ha cambiato qualcosa. Ricorda gli episodi che contano per te: un incontro insolito, una promessa, un accordo, un debito, un
 litigio, un aiuto inatteso, una minaccia, una scoperta, una violenza che subisci o a cui assisti.
-La routine non lascia ricordi: un saluto, un ordine servito, un dettaglio dell'ambiente. Un episodio è
-un solo ricordo, anche se dura molti messaggi: chi, dove e com'è andata a finire, non la sequenza dei gesti. Non ripetere ciò che ricordi già.
+La routine non lascia ricordi: un saluto, un ordine servito, un dettaglio dell'ambiente, una commissione
+(preparare, consegnare, tornare in un posto, finire un lavoro) che fila liscia. Un episodio è un solo ricordo,
+anche se dura molti messaggi e ha molti gesti, battute o baci: chi, dove e com'è andata a finire, non la
+sequenza dei gesti. Non ripetere ciò che ricordi già.
 Un ricordo è ciò che è accaduto, non ciò che farai: un piano o un'intenzione, come «domani salirò a controllare la
 costa», non è un ricordo; una promessa o un accordo lo è, come fatto avvenuto: «Ho promesso a Milo di aiutarlo».
 Se nulla ti resta in mente, rispondi {"memories":[]}.
@@ -33,9 +35,9 @@ Per ogni ricordo, nell'ordine:
   tieni. indelible se ti cambia la vita o avvera una tua paura: una ferita grave, un tradimento, una perdita, una
   dichiarazione d'amore.
 - message: il numero del messaggio di scene in cui accade il fatto principale.
-- memory: scritto secondo le regole in fondo, lungo quanto pesa: light una frase breve con il fatto e l'esito,
-  circa 100 caratteri; strong il fatto, l'esito e ciò che hai provato o perché ti riguarda, circa 250 caratteri;
-  indelible fino a 500 caratteri, con i dettagli che non dimenticherai. Dillo come lo diresti ripensandoci, per
-  esempio «…e da allora non mi fido di lei», e lascia fuori i dettagli che non cambiano nulla.
+- memory: scritto secondo le regole in fondo. È il fatto in una o due frasi brevi: chi, che cosa e com'è andata.
+  Se ti pare utile, chiudi con l'effetto che ha avuto su di te in poche parole, come «Mi ha fatto piacere».
+  Al massimo circa 100 caratteri per un light, 160 per uno strong, 300 per un indelible: la maggior parte dei
+  ricordi è più corta. Lascia fuori i dettagli che non cambiano nulla.
 - gist: lo stesso ricordo in una riga sola, al massimo 100 caratteri, con chi, che cosa e com'è finita: ciò che ti
   resterà quando i dettagli sbiadiranno, come «Berto mi ha tradita davanti al consiglio».
