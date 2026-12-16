@@ -1,8 +1,6 @@
-# RPG LLM
+# RPG LLM user guide
 
-[Project plan](PLAN.md)
-
-A local web app for playing a scene in Italian with Ollama. The model plays the world and the NPCs. You control your character and can resume scenes from the saved transcript.
+The full guide to the app: setup, options, memories, world state, models and folders. For a short introduction see the [README](../README.md); for the plan, [PLAN.md](../PLAN.md).
 
 ## Getting started
 
@@ -293,6 +291,6 @@ Use a top-level Markdown heading for the name shown in the library. For an NPC, 
 
 ## License
 
-The project code is open source. You may use, modify and redistribute it, including modified versions, as long as you keep Dave's copyright notice and the license text in copies or substantial portions. [MIT License](LICENSE)
+The project code is open source. You may use, modify and redistribute it, including modified versions, as long as you keep Dave's copyright notice and the license text in copies or substantial portions. [MIT License](../LICENSE)
 
 The bundled Cytoscape.js library carries its own copyright and license notices.
