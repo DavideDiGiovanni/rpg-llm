@@ -130,6 +130,17 @@ Decided on 2026-12-02: consolidate what has just been introduced before adding l
 5. **Dependencies between the modules**: checked again on 2026-12-16: no cycle between modules, not even counting the imports inside functions; `core` imports only `i18n` and `paths`; the only upward link was `llm` importing `training` (the memory log), removed the same day by moving the writing of the JSONL files to `core/training_data.py`: `training/` now holds only the export command.
 6. Then the **Dynamic reputations** of the backlog.
 
+## After 1.0
+
+Not needed to declare 1.0 (see [Status](#status)); to do afterwards, in this order, each measured with `./rpg bench` and its ChatGPT judge. A full run with two runs per case takes roughly a fifth of a five-hour ChatGPT window: check it with `./rpg usage` after the first one, and run it when the window is free.
+
+1. Baseline of the profile task: rerun `./rpg bench --task profile --runs 2` (Tobren and Morwen were not rerun after the judge began to see the end of the scene).
+2. Dense deals: in the memory of Morwen and Vargan the model mixes up who offers what to whom, in about one run of two. Try a prompt change (length, a rule on roles) and measure it.
+3. Profile proposals that add motives and advice the memories do not show (Vargan, Tobren): correct the prompt and measure again.
+4. Small models: `gemma4:e4b` and `gemma4:12b` on the three tasks, to choose the default Memory model. Latency is known (e4b is about 4.5 times faster than the 12b on a turn, see [Consolidation](#consolidation) n. 4); fidelity is not.
+5. Fragments of one episode: decide whether to join them when the memories are written, since the unification does not.
+6. The prompts of the narrator, the compaction summary and name linking for a 12b ([Backlog](#decided-to-implement)), and the turn prompt, which reaches about 8,000 tokens halfway through a scene with three NPCs on the 12b (1,900 of fixed rules): fewer constraints at once, neutral examples, a shorter turn prompt. NPCs that open several turns with the same phrase also belong here.
+
 ## Backlog
 
 ### Known bugs
