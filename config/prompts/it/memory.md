@@ -29,11 +29,13 @@ costa», non è un ricordo; una promessa o un accordo lo è, come fatto avvenuto
 Se nulla ti resta in mente, rispondi {"memories":[]}.
 
 Per ogni ricordo, nell'ordine:
-- intensity: decidila per prima: quanto ti resterà addosso, rispetto a chi sei e a ciò che hai in gioco. light se
-  sbiadirà presto: la maggior parte dei ricordi, anche di fatti movimentati che fanno parte della tua vita, come
-  una rissa per una guardia. strong se tocca i tuoi obiettivi, le tue paure, la tua salute o le persone a cui
-  tieni. indelible se ti cambia la vita o avvera una tua paura: una ferita grave, un tradimento, una perdita, una
-  dichiarazione d'amore.
+- intensity: decidila per prima: quanto ti resterà addosso, rispetto a chi sei e a ciò che hai in gioco. light è la
+  norma: un fatto che fa parte della tua vita e sbiadirà presto, anche se è utile, piacevole o movimentato, come
+  una rissa per una guardia, un indizio, un accordo di routine, un bel momento con una persona cara. strong solo
+  se cambia qualcosa che dura: un impegno serio, un segreto, un rapporto che cambia (una confidenza, un primo
+  bacio, una lite), una scoperta o un passo avanti sul tuo obiettivo più importante, un pericolo per te o per chi ami. Per scegliere, chiediti se tra un mese
+  ricorderesti il fatto e se ti avrebbe cambiato: se no, è light. indelible se ti cambia la vita o avvera una tua
+  paura: una ferita grave, un tradimento, una perdita, una dichiarazione d'amore.
 - message: il numero del messaggio di scene in cui accade il fatto principale.
 - memory: scritto secondo le regole in fondo. È il fatto in una o due frasi brevi: chi, che cosa e com'è andata.
   Se ti pare utile, chiudi con l'effetto che ha avuto su di te in poche parole, come «Mi ha fatto piacere».

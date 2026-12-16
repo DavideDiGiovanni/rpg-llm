@@ -29,9 +29,13 @@ reply {"memories":[]}.
 
 For each memory, in this order:
 - intensity: decide it first: how much it will stay with you, judged by who you are and what you have at stake.
-  light if it will soon fade: most memories, even of eventful things that are part of your life, such as a brawl
-  for a guard. strong if it touches your goals, your fears, your health or the people you care about. indelible
-  if it changes your life or makes one of your fears come true: a serious wound, a betrayal, a loss, a
+  light is the norm: something that is part of your life and will soon fade, even if it is useful, pleasant or
+  eventful, such as a brawl for a guard, a clue, a routine deal, a nice moment with someone you care about. strong
+  only if it changes something that lasts: a serious commitment, a secret, a relationship that changes (a
+  confidence, a first kiss, a quarrel), a discovery or a step forward on your most important goal, a danger to you
+  or to the people you love. To choose, ask
+  yourself whether you would still remember it in a month and whether it changed you: if not, it is light.
+  indelible if it changes your life or makes one of your fears come true: a serious wound, a betrayal, a loss, a
   declaration of love.
 - message: the number of the scene message where the main fact happens.
 - memory: written by the rules at the end. It is the fact in one or two short sentences: who, what and how it went.
