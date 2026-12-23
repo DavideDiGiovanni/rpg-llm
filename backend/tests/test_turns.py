@@ -300,7 +300,8 @@ def test_the_player_writes_on_their_turn_and_the_narrator_answers(project, turns
     narrator = players.requests[0]
     assert "# Scena a turni" in narrator[0]["content"]
     assert narrator[-1] == {
-        "role": "user", "content": f"[Viandante] Saluto la sala.\n\n{prompt_text('turns.narrator', 'it')}",
+        "role": "user", "content": f"[Viandante] Saluto la sala.\n\n{prompt_text('turns.narrator', 'it')}"
+                                   f"\n\n{prompt_text('length.reminder.narrator.balanced', 'it')}",
     }
 
 

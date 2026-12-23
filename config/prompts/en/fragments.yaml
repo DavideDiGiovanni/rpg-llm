@@ -176,14 +176,16 @@ memories.notes: "# Notes on {npc}"
 
 # Reply length, chosen with the Verbosity option
 length.narrator_turns.brief: "Keep every reply brief: one or two short sentences, about 40 words in all; even significant actions or changes in the scene take at most four sentences. Describe only a new fact, a relevant reaction, or a consequence: no light, sounds, smells or atmosphere unless they change what happens, and nothing already described."
-length.narrator_turns.balanced: "When little changes, one to three short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Use more space for significant actions or changes in the scene."
+length.narrator_turns.balanced: "Keep replies to a few short sentences, about 80 words in all; a significant action or change in the scene may take up to about 150 words. When little changes, one to three short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence, and nothing already described."
 length.narrator_turns.descriptive: "Write rich, descriptive replies. Even when little changes, frame the moment with a sensory detail or a reaction, in a few sentences. Describe places, people, sounds and atmosphere when the scene changes or someone new appears. Give significant actions or changes in the scene several paragraphs, with their details and the reactions of those present. Do not describe again what is already known, and keep the scene moving."
 length.character.brief: "Match the tone to the moment and to whoever is talking to you, and keep it brief: one or two sentences, about 30 words, a line of speech with at most one gesture. Even when someone speaks at length, tells a story or asks you questions, answer only what matters most to your character."
-length.character.balanced: "Match the length and tone to the moment and to whoever is talking to you: a quick greeting needs a single line; when someone speaks at length, tells a story or asks you questions, answer just as fully, explaining, asking back and adding the details your character would mention."
+length.character.balanced: "Match the tone to the moment and to whoever is talking to you, in a few sentences: about 60 words, a line of speech with a few gestures. A quick greeting needs a single line; when someone tells a story or asks you questions, answer what matters to your character, without growing longer to keep up."
 length.character.descriptive: "Match the tone to the moment and to whoever is talking to you, and be expressive: with your words, show your gestures, expressions and posture, in a few sentences. When someone speaks at length, tells a story or asks you questions, answer fully, explaining, asking back and adding the details and memories your character would mention."
 length.reminder.narrator.brief: "(Reply briefly: one or two sentences, about 40 words, with no atmosphere.)"
+length.reminder.narrator.balanced: "(Reply in a few sentences, about 80 words.)"
 length.reminder.narrator.descriptive: "(Reply descriptively, with sensory details and the reactions of those present.)"
 length.reminder.character.brief: "Keep it brief: one or two sentences, about 30 words."
+length.reminder.character.balanced: "Reply in a few sentences, about 60 words."
 length.reminder.character.descriptive: "Be expressive, with gestures, expressions and the details your character would mention."
 
 # How long ago a memory happened

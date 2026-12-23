@@ -277,6 +277,5 @@ def character_turn(
         sections.append(prompt_rules("turn_entering", language, name=name))
     else:
         sections.append(f"{prompt_text('turns.answer', language)}\n{prompt_text('turns.write', language, name=name)}")
-    if verbosity != "balanced":
-        sections[-1] += " " + prompt_text(f"length.reminder.character.{verbosity}", language)
+    sections[-1] += " " + prompt_text(f"length.reminder.character.{verbosity}", language)
     return "\n\n".join(sections)

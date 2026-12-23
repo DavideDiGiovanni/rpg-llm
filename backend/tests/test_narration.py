@@ -135,8 +135,8 @@ def out_of_game_scene(project, make_scene):
     return scene
 
 
-@pytest.mark.parametrize(("verbosity", "reminded"), [("brief", True), ("balanced", False), ("descriptive", True)])
-def test_the_player_turn_ends_with_a_reminder_of_the_reply_length(project, make_scene, italian, verbosity, reminded):
+@pytest.mark.parametrize("verbosity", ["brief", "balanced", "descriptive"])
+def test_the_player_turn_ends_with_a_reminder_of_the_reply_length(project, make_scene, italian, verbosity):
     scene = make_scene([("Saluto Lia.", "Lia alza la lanterna.")])
     settings = json.loads(project.settings_path.read_text(encoding="utf-8"))
     project.settings_path.write_text(json.dumps({**settings, "verbosity": verbosity}), encoding="utf-8")
@@ -153,8 +153,7 @@ def test_the_player_turn_ends_with_a_reminder_of_the_reply_length(project, make_
     say(project, endpoints(project, provider), scene, "Leggo al tavolo.")
 
     expected = f"[{project.npc_name(scene, scene.played)}] Leggo al tavolo.\n\n{prompt_text('turns.narrator', 'it')}"
-    if reminded:
-        expected += "\n\n" + prompt_text(f"length.reminder.narrator.{verbosity}", "it")
+    expected += "\n\n" + prompt_text(f"length.reminder.narrator.{verbosity}", "it")
     assert provider.requests[0][-1]["content"] == expected
 
 

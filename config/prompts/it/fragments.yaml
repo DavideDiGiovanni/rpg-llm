@@ -176,14 +176,16 @@ memories.notes: "# Appunti su {npc}"
 
 # Reply length, chosen with the Verbosity option
 length.narrator_turns.brief: "Keep every reply brief: one or two short sentences, about 40 words in all; even significant actions or changes in the scene take at most four sentences. Describe only a new fact, a relevant reaction, or a consequence: no light, sounds, smells or atmosphere unless they change what happens, and nothing already described."
-length.narrator_turns.balanced: "When little changes, one to three short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence. Use more space for significant actions or changes in the scene."
+length.narrator_turns.balanced: "Keep replies to a few short sentences, about 80 words in all; a significant action or change in the scene may take up to about 150 words. When little changes, one to three short sentences are enough. Include description only when it conveys a new fact, a relevant reaction, or a consequence, and nothing already described."
 length.narrator_turns.descriptive: "Write rich, descriptive replies. Even when little changes, frame the moment with a sensory detail or a reaction, in a few sentences. Describe places, people, sounds and atmosphere when the scene changes or someone new appears. Give significant actions or changes in the scene several paragraphs, with their details and the reactions of those present. Do not describe again what is already known, and keep the scene moving."
 length.character.brief: "Adatta il tono al momento e a chi ti parla, e sii breve: una o due frasi, circa 30 parole, una battuta con al massimo un gesto. Anche se qualcuno si dilunga, racconta o ti fa domande, rispondi solo con ciò che conta di più per il tuo personaggio."
-length.character.balanced: "Adatta la lunghezza e il tono al momento e a chi ti parla: a un saluto rapido basta una battuta; se qualcuno si dilunga, racconta o ti fa domande, rispondi con altrettanta ricchezza, spiega, chiedi, aggiungi dettagli che il tuo personaggio direbbe."
+length.character.balanced: "Adatta il tono al momento e a chi ti parla, in poche frasi: circa 60 parole, una battuta con qualche gesto. A un saluto rapido basta una battuta; se qualcuno racconta o ti fa domande, rispondi a ciò che conta per il tuo personaggio, senza allungarti per stargli dietro."
 length.character.descriptive: "Adatta il tono al momento e a chi ti parla, e sii espressivo: insieme alle parole mostra i gesti, le espressioni e la postura del tuo personaggio, in qualche frase. Se qualcuno si dilunga, racconta o ti fa domande, rispondi con ricchezza, spiega, chiedi, aggiungi i dettagli e i ricordi che il tuo personaggio direbbe."
 length.reminder.narrator.brief: "(Rispondi in breve: una o due frasi, circa 40 parole, senza atmosfera.)"
+length.reminder.narrator.balanced: "(Rispondi in poche frasi, circa 80 parole.)"
 length.reminder.narrator.descriptive: "(Rispondi in modo descrittivo, con dettagli sensoriali e le reazioni dei presenti.)"
 length.reminder.character.brief: "Sii breve: una o due frasi, circa 30 parole."
+length.reminder.character.balanced: "Rispondi in poche frasi, circa 60 parole."
 length.reminder.character.descriptive: "Sii espressivo, con gesti, espressioni e i dettagli che il tuo personaggio direbbe."
 
 # How long ago a memory happened

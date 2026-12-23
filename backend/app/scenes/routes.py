@@ -328,7 +328,7 @@ def scenes_router(
                 content = "\n\n".join(part for part in (turn_content(turn, authors, language)[1], request) if part)
             if turn.out_of_game:
                 content += "\n\n" + text("out_of_game.reminder")
-            elif author is None and settings.verbosity != "balanced":
+            elif author is None:
                 # The length rules sit far up in a long prompt: models follow a reminder at the end better.
                 reminder = text(f"length.reminder.narrator.{settings.verbosity}")
                 if content:
