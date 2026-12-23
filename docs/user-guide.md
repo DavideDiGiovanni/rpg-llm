@@ -234,6 +234,18 @@ The model stays loaded for 30 minutes after the last request, so a pause in play
 
 The app keeps a single model loaded in Ollama at a time: before each request it unloads the other models loaded on the same server, so the model in use fits entirely on the GPU. If Game and Memory use different models, each switch takes a few seconds of loading. Use `ollama ps` to see the loaded model.
 
+#### Faster Gemma 4 12B with a draft model
+
+Ollama can pair a Gemma 4 12B model with the small multi-token prediction (MTP) drafter that Google published for it: the drafter proposes the next tokens and the model checks them, so the text is the one the model alone would write, only sooner. Download `MTP/mtp-gemma-4-12B-it-Q4_0.gguf` (about 250 MB) from the Hugging Face repository `unsloth/gemma-4-12B-it-qat-GGUF` into a folder, for example `.local/models/`, and write next to it a file `heretic-12b-mtp.Modelfile`:
+
+```
+FROM igorls/gemma-4-12B-it-qat-q4_0-unquantized-heretic:Q4_0
+DRAFT ./mtp-gemma-4-12B-it-Q4_0.gguf
+PARAMETER draft_num_predict 2
+```
+
+Then run `ollama create heretic-12b-mtp -f heretic-12b-mtp.Modelfile` in that folder and choose `heretic-12b-mtp` in **Options → Models**. `FROM` can name any installed Gemma 4 12B, such as `gemma4:12b`; the drafter was trained on the QAT versions, which gain the most. Ollama copies the drafter among its own files, so the downloaded file can be deleted afterwards. The drafter needs Ollama 0.31 or later and takes about 250 MB more video memory.
+
 ## Replying, regenerating and editing
 
 The narrator's reply appears as the model writes it; **Stop** ends it and keeps the text written so far. If the model stops with an error, the scene stays as it was and you can start the turn again.
