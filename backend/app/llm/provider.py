@@ -3,7 +3,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.client import HTTPException as HTTPResponseError
 from pathlib import Path
 from threading import Condition
@@ -36,6 +36,9 @@ class ChatResult:
     content: str
     prompt_tokens: int | None = None
     done_reason: str | None = None
+    # What the provider counted and timed for the reply: input_tokens and output_tokens, plus the provider's own
+    # details (cached_tokens and reasoning_tokens from ChatGPT, load, input and output seconds from Ollama).
+    usage: dict[str, int | float] = field(default_factory=dict)
 
 
 def generate_chat(provider: ChatProvider, messages: list[ChatMessage]) -> ChatResult:
@@ -452,7 +455,25 @@ def final_result(result: dict, content: str) -> ChatResult:
         content=content,
         prompt_tokens=prompt_count if type(prompt_count) is int and prompt_count > 0 else None,
         done_reason=done_reason if isinstance(done_reason, str) else None,
+        usage=ollama_usage(result),
     )
+
+
+def ollama_usage(result: dict) -> dict[str, int | float]:
+    """The tokens Ollama counted for a reply and how long it took to load the model, read the prompt and write.
+
+    The input tokens include the start of the prompt that Ollama reused from its cache: only the input seconds show it.
+    """
+    counts = {"input_tokens": result.get("prompt_eval_count"), "output_tokens": result.get("eval_count")}
+    durations = {
+        "load_seconds": result.get("load_duration"),
+        "input_seconds": result.get("prompt_eval_duration"),
+        "output_seconds": result.get("eval_duration"),
+    }
+    usage: dict[str, int | float] = {name: count for name, count in counts.items() if type(count) is int}
+    usage.update({name: round(nanoseconds / 1e9, 2) for name, nanoseconds in durations.items()
+                  if type(nanoseconds) is int})
+    return usage
 
 
 def unload_used_models() -> None:

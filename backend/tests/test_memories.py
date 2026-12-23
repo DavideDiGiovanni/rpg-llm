@@ -91,7 +91,8 @@ def test_truncated_recall_retries_with_more_output_tokens(project, make_scene):
         def structured_chat(self, messages, schema):
             requests.append((self.limit, messages, schema))
             if len(requests) <= 2:
-                return ChatResult(content='{"memories":[', done_reason="length")
+                return ChatResult(content='{"memories":[', done_reason="length",
+                                  usage={"output_tokens": 10, "output_seconds": 1.5})
             return super().structured_chat(messages, schema)
 
     router = memories_router(project, lambda: settings, lambda profile: Provider(profile.options.num_predict))
@@ -101,6 +102,10 @@ def test_truncated_recall_retries_with_more_output_tokens(project, make_scene):
     assert [limit for limit, _, _ in requests[:3]] == [4096, 8192, 16384]
     assert requests[0][1:] == requests[1][1:] == requests[2][1:]
     assert [entry.text for entry in result.entries] == [ADVICE]
+    log = project.root / ".local" / "logs" / "memory-analysis.jsonl"
+    recall = next(json.loads(line) for line in log.read_text().splitlines() if "task" not in json.loads(line))
+    assert recall["usage"] == {"output_tokens": 20, "output_seconds": 3.0}
+    assert recall["seconds"] >= 0
     assert result.analyzed_messages == len(scene.messages)
     assert settings.memory.options.num_predict == 1024
 

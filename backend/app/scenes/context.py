@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from math import ceil, floor
+from time import monotonic
 from typing import Any
 
 from pydantic import BaseModel
@@ -17,7 +18,7 @@ from app.llm.provider import (
     ProviderError,
     Settings,
 )
-from app.llm.structured import generate_with_output_retry
+from app.llm.structured import elapsed, generate_with_output_retry
 from app.llm.tokens import estimate_tokens, text_tokens
 
 
@@ -196,13 +197,14 @@ def summarize(
         raise ContextError("error.compaction.context_too_small")
     options = profile.options.model_copy(update={"num_predict": output_limit})
     memory_profile = profile.model_copy(update={"options": options})
+    started = monotonic()
     try:
         result = generate_with_output_retry(memory_profile, provider_factory, messages)
     except ProviderError as error:
         raise ProviderError("error.compaction.failed", reason=error.message) from error
     if log:
         log({"task": "summary", "model": profile.model, "prompt": messages, "done_reason": result.done_reason,
-             "response": result.content})
+             "response": result.content, "seconds": elapsed(started), "usage": result.usage})
     if result.done_reason == "length":
         raise ContextError("error.compaction.truncated")
     summary = result.content.strip()

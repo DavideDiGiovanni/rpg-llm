@@ -165,11 +165,13 @@ def test_stream_yields_the_pieces_then_the_result(monkeypatch):
         {"message": {"content": "Buona"}, "done": False},
         b"",
         {"message": {"content": "sera. "}, "done": False},
-        {"message": {"content": ""}, "done": True, "done_reason": "stop", "prompt_eval_count": 12},
+        {"message": {"content": ""}, "done": True, "done_reason": "stop", "prompt_eval_count": 12, "eval_count": 3,
+         "load_duration": 1_500_000_000, "prompt_eval_duration": 250_000_000, "eval_duration": 125_000_000},
     ])
 
+    usage = {"input_tokens": 12, "output_tokens": 3, "load_seconds": 1.5, "input_seconds": 0.25, "output_seconds": 0.12}
     assert list(stream()) == [
-        "Buona", "sera. ", provider.ChatResult(content="Buonasera.", prompt_tokens=12, done_reason="stop"),
+        "Buona", "sera. ", provider.ChatResult(content="Buonasera.", prompt_tokens=12, done_reason="stop", usage=usage),
     ]
 
 

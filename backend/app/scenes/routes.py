@@ -28,7 +28,7 @@ from app.core.prompts import names_text, prompt_rules, prompt_text
 from app.core.storage import Project, slugify
 from app.core.tasks import CLAIMS, Claim, campaign_change
 from app.i18n import AppError, translate
-from app.llm.provider import ChatProvider, GameProfile, Settings, stream_chat
+from app.llm.provider import ChatProvider, ChatResult, GameProfile, Settings, stream_chat
 from app.llm.settings_api import interface_language
 from app.llm.tokens import estimate_tokens, text_tokens
 from app.llm.turn_log import append_turn_log, write_turn_prompt
@@ -357,7 +357,8 @@ def scenes_router(
             end_turn(claim, session_id)
             raise
 
-        def save(text: str, prompt_tokens: int | None) -> Session:
+        def save(text: str, result: ChatResult | None) -> Session:
+            prompt_tokens = result.prompt_tokens if result else None
             if turn.out_of_game:
                 text = out_of_game_answer(text)
             if finish is None:
@@ -373,7 +374,7 @@ def scenes_router(
             record = {
                 "time": datetime.now(UTC).isoformat(timespec="seconds"), "session": session_id, "seat": author or NARRATOR_SEAT,
                 "model": settings.game.model, "seconds": round(monotonic() - started, 1), "estimated": parts,
-                "prompt_tokens": prompt_tokens, "reply_tokens": text_tokens(text),
+                "prompt_tokens": prompt_tokens, "reply_tokens": text_tokens(text), "usage": result.usage if result else {},
             }
             prompt = write_turn_prompt(project, record, prepared.messages, text)
             append_turn_log(project, {**record, "prompt": prompt.relative_to(project.root).as_posix()})

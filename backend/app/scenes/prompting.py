@@ -115,7 +115,7 @@ def adapt_opening(
     result = generate_chat(provider_factory(settings.game), messages)
     append_memory_log(project, {
         "time": datetime.now(UTC).isoformat(timespec="seconds"), "model": settings.game.model, "task": "opening",
-        "session": session.id, "done_reason": result.done_reason, "seconds": elapsed(started),
+        "session": session.id, "done_reason": result.done_reason, "seconds": elapsed(started), "usage": result.usage,
     })
     if result.done_reason == "length":
         raise ProviderError("error.opening.truncated")

@@ -131,7 +131,7 @@ def event(**fields: object) -> str:
 
 
 def reply_events(
-    pieces: Iterator[str | ChatResult], stopped: Callable[[], bool], finish: Callable[[str, int | None], Session],
+    pieces: Iterator[str | ChatResult], stopped: Callable[[], bool], finish: Callable[[str, ChatResult | None], Session],
     language: str, *, require_complete: bool = False,
 ) -> Iterator[str]:
     """Send each piece of the reply as a line of JSON, then the saved scene or the error in the interface language.
@@ -159,7 +159,7 @@ def reply_events(
                 raise ProviderError("error.ollama.interrupted")
             if result.done_reason == "length":
                 raise ProviderError("error.game_profile.truncated")
-        session = finish(text, result.prompt_tokens if result else None)
+        session = finish(text, result)
         yield event(session=session.model_dump(mode="json"))
     except ProviderError as error:
         # The stream has already answered 200, so the server log would not show the failure otherwise.

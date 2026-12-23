@@ -79,7 +79,7 @@ def test_chatgpt_stream_uses_responses_payload_and_reports_usage(monkeypatch):
 
     assert list(provider.stream_chat([
         {"role": "system", "content": "Narrate."}, {"role": "user", "content": "I wait."},
-    ])) == ["She listens.", ChatResult("She listens.", 25, "stop")]
+    ])) == ["She listens.", ChatResult("She listens.", 25, "stop", {"input_tokens": 25})]
 
 
 @pytest.mark.parametrize(("event", "logged"), [

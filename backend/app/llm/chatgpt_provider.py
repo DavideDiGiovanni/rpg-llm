@@ -159,6 +159,7 @@ def completed_result(response: dict, pieces: list[str], *, incomplete: bool) -> 
     tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
     return ChatResult(
         content, tokens if type(tokens) is int and tokens > 0 else None, "length" if incomplete else "stop",
+        usage_record(response),
     )
 
 

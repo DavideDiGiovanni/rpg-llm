@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from time import monotonic
 from typing import Any
@@ -57,9 +58,11 @@ def generate_with_output_retry(
     if schema is not None:
         output_limit = max(output_limit, min(STRUCTURED_OUTPUT_LIMIT, options.num_ctx - prompt_tokens))
         profile = with_output_limit(profile, output_limit)
+    usage: dict[str, int | float] = {}
     for attempt in range(OUTPUT_RETRIES + 1):
         provider = provider_factory(profile)
         result = generate_chat(provider, messages) if schema is None else generate_structured_chat(provider, messages, schema)
+        usage = added_usage(usage, result.usage)
         if result.done_reason != "length" or attempt == OUTPUT_RETRIES or profile.provider == "chatgpt":
             break
         prompt_tokens = max(prompt_tokens, result.prompt_tokens or 0)
@@ -69,7 +72,12 @@ def generate_with_output_retry(
         logger.info("Retrying a truncated reply with %d output tokens (was %d)", next_limit, output_limit)
         output_limit = next_limit
         profile = with_output_limit(profile, output_limit)
-    return result
+    return replace(result, usage=usage)
+
+
+def added_usage(total: dict[str, int | float], usage: dict[str, int | float]) -> dict[str, int | float]:
+    """The counts and timings of two calls together, as in the log of a request that took both."""
+    return {name: round(total.get(name, 0) + usage.get(name, 0), 2) for name in {**total, **usage}}
 
 
 def parse_reply[M: BaseModel](
@@ -141,17 +149,21 @@ def ask_structured[M: BaseModel](
     }
 
     started = monotonic()
+    usage: dict[str, int | float] = {}
     repairing = False
     while True:
         record = {**record, "prompt": messages}
         try:
             result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
         except ProviderError as error:
-            record_analysis(project, {**record, "error": str(error), "seconds": elapsed(started)}, collecting=collecting)
+            record_analysis(project, {**record, "error": str(error), "seconds": elapsed(started), "usage": usage},
+                            collecting=collecting)
             raise
 
+        usage = added_usage(usage, result.usage)
         result_record = {
             **record, "done_reason": result.done_reason, "response": result.content, "seconds": elapsed(started),
+            "usage": usage,
         }
         try:
             return parse_reply(result, model, truncated=truncated), result_record

@@ -1,13 +1,14 @@
 from collections.abc import Callable, Iterator
 from copy import deepcopy
 from functools import partial
+from time import monotonic
 from typing import Any
 
 from app.core.models import Session
 from app.core.prompts import prompt_text
 from app.i18n import AppError, Language
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile
-from app.llm.structured import generate_with_output_retry, json_request, parse_items
+from app.llm.structured import elapsed, generate_with_output_retry, json_request, parse_items
 from app.llm.tokens import estimate_tokens
 from app.memories.batches import MEMORY_CARRY_MESSAGES, RECENT_MEMORY_LIMIT, BatchResult, MemoryLog
 from app.memories.checks import (
@@ -122,7 +123,9 @@ def recall_batch(
         return BatchResult(end=end, additions=[], rejected=0)
     schema = deepcopy(RECALL_SCHEMA)
     schema["$defs"]["RecalledMemory"]["properties"]["message"]["enum"] = numbers
+    started = monotonic()
     result = generate_with_output_retry(profile, provider_factory, messages, schema=schema)
+    seconds = elapsed(started)
     outcomes: list[dict[str, Any]] = []
     additions: list[MemoryEntry] = []
     rejected = 0
@@ -158,6 +161,7 @@ def recall_batch(
         log({
             "messages": [start + 1, end], "context_from": carry + 1, "attempt": 1, "done_reason": result.done_reason,
             "response": result.content, "proposals": outcomes, "prompt": messages, "schema": schema,
+            "seconds": seconds, "usage": result.usage,
         })
 
 
