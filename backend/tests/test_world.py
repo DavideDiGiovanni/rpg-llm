@@ -10,6 +10,8 @@ from app.core.schemas import ProposalReview
 from app.i18n import AppError
 from app.llm.memory_log import memory_log_path
 from app.llm.provider import ChatResult, Settings
+from app.llm.structured import STRUCTURED_OUTPUT_LIMIT
+from app.llm.tokens import estimate_tokens
 from tests.conftest import NO_REPETITIONS
 
 
@@ -36,8 +38,11 @@ def analysis(events=(), characters=(), locations=()):
     return {"events": list(events), "characters": list(characters), "locations": list(locations)}
 
 
-def routes(project, provider):
+def routes(project, provider, num_ctx=None):
     settings = Settings.read(project.settings_path)
+    if num_ctx is not None:
+        options = settings.memory.options.model_copy(update={"num_ctx": num_ctx})
+        settings = settings.model_copy(update={"memory": settings.memory.model_copy(update={"options": options})})
     router = world.world_router(project, lambda: settings, lambda _profile: provider)
     return {f"{next(iter(route.methods))} {route.path.split('/world', 1)[1]}": route.endpoint for route in router.routes}
 
@@ -298,13 +303,27 @@ def test_manual_fact_and_undo(project, make_scene):
     assert [fact.text for fact in world.facts_in_force(world.read_scene_world(project, scene))] == [first.text]
 
 
-def test_long_scene_is_saved_batch_by_batch(project, make_scene):
+def test_scene_that_fits_the_context_is_analyzed_at_once(project, make_scene):
     scene = make_scene([(WAREHOUSE[0] + FILLER, WAREHOUSE[1] + FILLER), (BRIDGE[0] + FILLER, BRIDGE[1] + FILLER)])
     provider = WorldProvider(lambda sources: analysis())
-    state = routes(project, provider)["POST /analyze"](scene.id)
-    assert provider.batches == [1, 4] and state.analyzed_messages == 5
     assert routes(project, provider)["POST /analyze"](scene.id).analyzed_messages == 5
-    assert provider.batches == [1, 4]
+    assert provider.batches == [1]
+
+
+def test_long_scene_is_saved_batch_by_batch(project, make_scene):
+    turns = [WAREHOUSE, BRIDGE, WAREHOUSE, BRIDGE]
+    scene = make_scene([(player + FILLER, narrator + FILLER) for player, narrator in turns])
+    count = len(scene.messages)
+    archive = world.read_scene_world(project, scene)
+    language = Settings.read(project.settings_path).language
+    last_turn = estimate_tokens(world.world_messages(project, scene, archive, count - 2, count, language=language))
+    provider = WorldProvider(lambda sources: analysis())
+    endpoints = routes(project, provider, num_ctx=STRUCTURED_OUTPUT_LIMIT + last_turn + 200)
+    assert endpoints["POST /analyze"](scene.id).analyzed_messages == count
+    batches = list(provider.batches)
+    assert batches[0] == 1 and len(batches) > 1
+    assert endpoints["POST /analyze"](scene.id).analyzed_messages == count
+    assert provider.batches == batches
 
 
 def test_dismissed_event_cannot_be_restored(project, make_scene):

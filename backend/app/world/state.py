@@ -34,7 +34,7 @@ from app.llm.memory_log import record_analysis
 from app.llm.provider import ChatMessage, ChatProvider, GameProfile, Settings
 from app.llm.repetitions import Repetition, ask_repetitions, check_repetitions
 from app.llm.settings_api import interface_language
-from app.llm.structured import ask_structured, json_request
+from app.llm.structured import STRUCTURED_OUTPUT_LIMIT, ask_structured, json_request
 from app.llm.tokens import estimate_tokens, fill_budget
 from app.scenes.context import cut_points
 from app.scenes.focus import scene_focus
@@ -55,7 +55,6 @@ WORLD_STATE_PAGE = "world_state.md"
 FactKind = Annotated[Literal["character", "location"], BeforeValidator(lambda value: LEGACY_VALUES.get(value, value))]
 Status = Literal["pending", "approved", "dismissed"]
 FACT_KINDS = ("character", "location")
-BATCH_TOKENS = 4_000
 CARRY_MESSAGES = 4
 RECENT_EVENTS = 10
 MAX_EVENTS = 8
@@ -352,21 +351,15 @@ def world_context(
     return render(chosen) if chosen else ""
 
 
-def batch_bounds(session: Session, start: int, stop: int) -> list[tuple[int, int]]:
-    """Split the unanalyzed turns at turn boundaries into batches of about BATCH_TOKENS each."""
-    bounds: list[tuple[int, int]] = []
-    batch_start = previous = start
-    for end in [*cut_points(session.messages, start, stop), stop]:
-        if end <= batch_start:
-            continue
-        size = estimate_tokens([{"role": "user", "content": m.content} for m in session.messages[batch_start:end]])
-        if size > BATCH_TOKENS and previous > batch_start:
-            bounds.append((batch_start, previous))
-            batch_start = previous
-        previous = end
-    if previous > batch_start:
-        bounds.append((batch_start, previous))
-    return bounds
+def batch_end(session: Session, start: int, stop: int, fits: Callable[[int, int], bool]) -> int:
+    """The end of the batch from start: the last turn boundary up to stop whose request fits, else the first one."""
+    ends = [end for end in [*cut_points(session.messages, start, stop), stop] if end > start]
+    end = ends[0]
+    for candidate in ends[1:]:
+        if not fits(start, candidate):
+            break
+        end = candidate
+    return end
 
 
 def world_messages(
@@ -621,10 +614,21 @@ def analyze_scene_world(
             return world_view(archive, session)
         rejected = 0
         added: set[str] = set()
-        for start, end in batch_bounds(session, checkpoint, stop):
+        # The reply needs room as large as a structured reply starts from, more than a narration reply.
+        max_prompt = profile.options.num_ctx - max(profile.options.num_predict, STRUCTURED_OUTPUT_LIMIT)
+
+        def request(first: int, end: int) -> list[ChatMessage]:
+            return world_messages(project, session, archive, first, end, language=language)
+
+        def fits(first: int, end: int) -> bool:
+            return estimate_tokens(request(first, end)) <= max_prompt
+
+        start = checkpoint
+        while start < stop:
+            end = batch_end(session, start, stop, fits)
             analysis, record = WorldAnalysis(events=[], characters=[], locations=[]), None
             if narrator_message_numbers(session, start, end):
-                messages = world_messages(project, session, archive, start, end, language=language)
+                messages = request(start, end)
                 analysis, record = ask_structured(
                     project, provider_factory, profile, messages, world_schema(session, start, end), WorldAnalysis,
                     {"task": "world", "session": session_id, "messages": [start + 1, end]},
@@ -651,6 +655,7 @@ def analyze_scene_world(
                 save_world(project, session.cards, archive)
             added.update(event.id for event in events)
             rejected += sum(item["outcome"] == "rejected" for item in outcomes)
+            start = end
         rejected += unify_events(
             project, session, added, profile, provider_factory, language=language, collecting=collecting,
         )
