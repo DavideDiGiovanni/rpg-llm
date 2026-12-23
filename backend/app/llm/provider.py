@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from http.client import HTTPException as HTTPResponseError
 from pathlib import Path
 from threading import Condition
+from time import monotonic
 from typing import Annotated, Literal, Protocol, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -272,28 +273,42 @@ class Settings(BaseModel):
 BACKGROUND = ContextVar("background_model_request", default=False)
 
 
+# A queued analysis starts only this long after the player's last call: the next turn would wait for all of it.
+QUIET_SECONDS = 20
+
+
 class ModelGate:
     """One model call at a time, where the player's calls go before the queued analyses.
 
     Each call unloads the other models, so concurrent calls would unload each other. A call already running is never
-    interrupted: a player's call waits for it, then goes before every queued one.
+    interrupted: a player's call waits for it, then goes before every queued one. A queued call also waits until the
+    player has made no call for quiet seconds, so that it runs while the player reads or writes rather than between
+    the turns of a round.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, quiet: float = QUIET_SECONDS) -> None:
         self.condition = Condition()
         self.busy = False
         self.waiting = 0
+        self.quiet = quiet
+        self.player_done = float("-inf")
+
+    def background_wait(self) -> float:
+        """How long a queued call still has to wait for the quiet after the player's last call."""
+        return self.player_done + self.quiet - monotonic()
 
     @contextmanager
     def call(self) -> Iterator[None]:
         background = BACKGROUND.get()
         with self.condition:
-            if not background:
+            if background:
+                while self.busy or self.waiting or self.background_wait() > 0:
+                    self.condition.wait(None if self.busy or self.waiting else self.background_wait())
+            else:
                 self.waiting += 1
-            try:
-                self.condition.wait_for(lambda: not self.busy and (not background or self.waiting == 0))
-            finally:
-                if not background:
+                try:
+                    self.condition.wait_for(lambda: not self.busy)
+                finally:
                     self.waiting -= 1
             self.busy = True
         try:
@@ -301,6 +316,8 @@ class ModelGate:
         finally:
             with self.condition:
                 self.busy = False
+                if not background:
+                    self.player_done = monotonic()
                 self.condition.notify_all()
 
 

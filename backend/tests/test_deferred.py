@@ -1,5 +1,7 @@
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from time import monotonic
 
 import pytest
 
@@ -44,7 +46,7 @@ def run_once(worker, campaign):
 
 
 def test_the_player_calls_go_before_the_queued_ones():
-    gate = ModelGate()
+    gate = ModelGate(quiet=0)
     order = []
     holding = threading.Event()
     release = threading.Event()
@@ -75,6 +77,22 @@ def test_the_player_calls_go_before_the_queued_ones():
     for thread in (first, queued, player):
         thread.join(5)
     assert order == ["first", "player", "queued"]
+
+
+def test_a_queued_call_waits_for_the_player_to_be_quiet():
+    gate = ModelGate(quiet=0.3)
+
+    def timed(background):
+        BACKGROUND.set(background)
+        with gate.call():
+            return monotonic()
+
+    with ThreadPoolExecutor() as pool:
+        started = monotonic()
+        assert pool.submit(timed, True).result() - started < 0.2
+        player_done = pool.submit(timed, False).result()
+        queued = pool.submit(timed, True).result()
+    assert queued - player_done >= 0.3
 
 
 def test_save_and_continue_queues_the_closed_scene(project, campaign, make_scene, monkeypatch):
