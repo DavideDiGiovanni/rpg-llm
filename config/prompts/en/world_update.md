@@ -11,8 +11,14 @@ The world state records what really happened, even when no character knows it.
   - reveals: if in the event someone tells a fact already in known_events, its number, with teller, who tells it,
     and told_to, who heard it, eavesdroppers included and leaving out whoever could not hear a whisper; otherwise
     reveals is null, teller empty and told_to empty.
-- characters: for each character whose position or condition has changed, where they are now and in what condition:
-  wounds, lasting mood, important objects. Only the present state, in about 300 characters.
+- characters: only for a character whose situation changes in a way that still matters after the scene: where they
+  are now if they are no longer where they were (they left, they are held prisoner, they moved), wounds or illnesses
+  that will last, death, important objects gained or lost, a new role, job or alliance. Leave out mood, emotions and
+  tension of the moment, passing tiredness and simply being at the scene's location: the character's profile already
+  records them. Leave out also what they did in the scene: it belongs in events. In most scenes characters stays
+  empty. These are not entries of characters: "Lia is frightened", "Berto is on guard", "Lia treated the wounded
+  man". These are: "Berto is locked in the castle dungeons", "Lia lost her left eye". Only the present state, in
+  about 300 characters.
 - locations: lasting changes to a location, such as damage, new rules or who controls it, in about 300 characters.
   scene_location gives the scene's location from the innermost to the outermost; in name use the name of a single
   location.

@@ -11,8 +11,14 @@ Lo stato del mondo registra ciò che è davvero accaduto, anche quando nessun pe
   - reveals: se nell'evento qualcuno racconta un fatto già noto di known_events, il suo numero, con teller, chi lo
     racconta, e told_to, chi l'ha sentito, compreso chi ha origliato e lasciando fuori chi non poteva sentire un
     sussurro; altrimenti reveals è null, teller vuoto e told_to vuoto.
-- characters: per ogni personaggio la cui posizione o condizione è cambiata, dove si trova ora e in che condizioni:
-  ferite, stato d'animo duraturo, oggetti importanti. Solo lo stato presente, in circa 300 caratteri.
+- characters: solo per un personaggio la cui situazione cambia in un modo che conta anche dopo la scena: dove si
+  trova ora se non è più dove stava (è partito, è prigioniero, si è trasferito), ferite o malattie che dureranno, la
+  morte, oggetti importanti ottenuti o persi, un ruolo, un lavoro o un'alleanza nuovi. Ometti lo stato d'animo, le
+  emozioni e la tensione del momento, la stanchezza passeggera e il semplice essere nel luogo della scena: li
+  registra già il profilo del personaggio. Ometti anche ciò che ha fatto nella scena: sta in events. Nella maggior
+  parte delle scene characters resta vuoto. Non sono voci di characters: «Lia è spaventata», «Berto è in allerta»,
+  «Lia ha curato il ferito». Lo sono: «Berto è rinchiuso nelle segrete del castello», «Lia ha perso l'occhio
+  sinistro». Solo lo stato presente, in circa 300 caratteri.
 - locations: cambiamenti durevoli di un luogo, come danni, nuove regole o chi lo controlla, in circa 300 caratteri.
   scene_location indica il luogo della scena dal più interno al più esterno; in name usa il nome di un solo luogo.
 In name, teller e told_to usa il nome principale del personaggio: other_names riporta gli altri nomi con cui è
