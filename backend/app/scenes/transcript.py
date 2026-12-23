@@ -15,6 +15,8 @@ FUZZY_QUOTE_LENGTH = 40
 FUZZY_QUOTE_SIMILARITY = 0.9
 # A memory that repeats this many consecutive words of the quoted message copies the narration.
 COPIED_WORDS = 12
+# Models shorten a quote by joining passages of the message with an ellipsis, sometimes in brackets.
+ELLIPSIS = re.compile(r"[\[(]?(?:\.{3}|…)[\])]?")
 QUOTE_MARKS = str.maketrans({"«": '"', "»": '"', "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'"})
 ROLE_LABELS = {"user": "player", "assistant": "narrator"}
 
@@ -69,22 +71,48 @@ def locate_quote(quote: str, content: str) -> str | None:
     """Return the passage of content that the quote reproduces, or None when it does not appear.
 
     A long quote may also match a passage that is nearly identical, and the passage of the transcript is returned.
+    A quote that joins passages of the message with an ellipsis matches when each passage appears, in order: the
+    passage returned runs from the first to the last.
     """
-    core = re.sub(r"^\W+|\W+$", "", comparable(quote)[0])
     text, positions = comparable(content)
-    if len(core) < 8:
+    span = find_passage(trimmed(quote), text) or find_passages(quote, text)
+    if span is None:
         return None
-    found = text.find(core)
+    found, end = span
+    return content[positions[found]:positions[end - 1] + 1]
+
+
+def trimmed(quote: str) -> str:
+    return re.sub(r"^\W+|\W+$", "", comparable(quote)[0])
+
+
+def find_passage(core: str, text: str, start: int = 0, min_length: int = 8) -> tuple[int, int] | None:
+    """Where core appears in text from start, exactly or, when long, nearly: its start and end."""
+    if len(core) < min_length:
+        return None
+    found = text.find(core, start)
     length = len(core)
     if found < 0 and length >= FUZZY_QUOTE_LENGTH:
-        block = SequenceMatcher(None, core, text, autojunk=False).find_longest_match(0, length, 0, len(text))
-        found = max(0, block.b - block.a)
+        block = SequenceMatcher(None, core, text, autojunk=False).find_longest_match(0, length, start, len(text))
+        found = max(start, block.b - block.a)
         length = min(length, len(text) - found)
         if SequenceMatcher(None, core, text[found:found + length], autojunk=False).ratio() < FUZZY_QUOTE_SIMILARITY:
             found = -1
-    if found < 0:
+    return None if found < 0 else (found, found + length)
+
+
+def find_passages(quote: str, text: str) -> tuple[int, int] | None:
+    """Where the passages a quote joins with an ellipsis appear in text, each after the previous one."""
+    pieces = [piece for piece in map(trimmed, ELLIPSIS.split(quote)) if piece]
+    if len(pieces) < 2:
         return None
-    return content[positions[found]:positions[found + length - 1] + 1]
+    spans: list[tuple[int, int]] = []
+    for piece in pieces:
+        span = find_passage(piece, text, spans[-1][1] if spans else 0, min_length=1)
+        if span is None:
+            return None
+        spans.append(span)
+    return spans[0][0], spans[-1][1]
 
 
 def find_quote(session: Session, number: int, quote: str, start: int, end: int) -> tuple[int, str] | None:

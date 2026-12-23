@@ -38,6 +38,11 @@ LONG_SCENE = [
     ("segna l'incrocio, milo, dice lia", "Segna l'incrocio, Milo,» *dice Lia"),
     ("Il suo nome è Lia.", None),
     ("«...»", None),
+    ("Lia osserva il ponte. ... «poi svolta verso il mercato.»",
+     "Lia osserva il ponte.* «Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato"),
+    ("Segna l'incrocio […] verso il mercato", "Segna l'incrocio, Milo,» *dice Lia,* «poi svolta verso il mercato"),
+    ("poi svolta verso il mercato ... Lia osserva il ponte", None),
+    ("Lia osserva il ponte ... verso la piazza", None),
 ])
 def test_locate_quote(quote, passage):
     assert locate_quote(quote, TRANSCRIPT) == passage
