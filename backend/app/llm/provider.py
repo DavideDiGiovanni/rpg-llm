@@ -27,6 +27,24 @@ class ProviderError(AppError):
     status_code = 502
 
 
+# The grammar closes a list without a limit of its own here: small models can otherwise go on adding items, one for
+# each message of a scene, until the output limit cuts the reply and the whole request is made again. Ollama does not
+# show the schema to the model, so the bound cannot read as a target; our own validators trim the lists further.
+GRAMMAR_MAX_ITEMS = 12
+
+
+def bounded_lists(schema: object) -> object:
+    """A copy of the JSON schema with every array that has no maxItems bounded to GRAMMAR_MAX_ITEMS."""
+    if isinstance(schema, list):
+        return [bounded_lists(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    bounded = {key: bounded_lists(value) for key, value in schema.items()}
+    if bounded.get("type") == "array":
+        bounded.setdefault("maxItems", GRAMMAR_MAX_ITEMS)
+    return bounded
+
+
 class ChatProvider(Protocol):
     def chat(self, messages: list[ChatMessage]) -> str:
         ...
@@ -383,7 +401,7 @@ class Ollama:
         if self.profile.think is not None:
             payload["think"] = self.profile.think
         if schema is not None:
-            payload["format"] = schema
+            payload["format"] = bounded_lists(schema)
         return Request(
             self.endpoint("/api/chat"),
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),

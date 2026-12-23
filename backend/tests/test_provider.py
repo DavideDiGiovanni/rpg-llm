@@ -57,6 +57,23 @@ def test_chat_asks_to_keep_the_model_loaded(monkeypatch):
     assert calls[-1][1]["keep_alive"] == -1
 
 
+def test_structured_chat_bounds_the_lists_without_a_limit(monkeypatch):
+    calls = fake_server(monkeypatch, [])
+    item = {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}
+    schema = {"type": "object", "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}},
+        "picks": {"type": "array", "items": {"type": "integer"}, "maxItems": 3},
+    }, "$defs": {"Item": item}}
+
+    Ollama(profile("gemma4:12b")).structured_chat([{"role": "user", "content": "Ciao"}], schema)
+
+    sent = calls[-1][1]["format"]
+    assert sent["properties"]["items"]["maxItems"] == provider.GRAMMAR_MAX_ITEMS
+    assert sent["properties"]["picks"]["maxItems"] == 3
+    assert sent["$defs"]["Item"]["properties"]["tags"]["maxItems"] == provider.GRAMMAR_MAX_ITEMS
+    assert "maxItems" not in schema["properties"]["items"]
+
+
 def test_stopping_the_app_unloads_only_the_models_it_used(project, monkeypatch):
     calls = fake_server(monkeypatch, ["gemma4:12b", "other:latest"])
     Ollama(profile("gemma4:12b")).chat([{"role": "user", "content": "Ciao"}])
