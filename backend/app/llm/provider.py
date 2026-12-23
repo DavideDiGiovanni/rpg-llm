@@ -274,7 +274,7 @@ BACKGROUND = ContextVar("background_model_request", default=False)
 
 
 # A queued analysis starts only this long after the player's last call: the next turn would wait for all of it.
-QUIET_SECONDS = 20
+QUIET_SECONDS = 5
 
 
 class ModelGate:
